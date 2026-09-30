@@ -1,13 +1,6 @@
 import TrafficOverviewClient from '@/components/monitoring/traffic/trafficOverview'
 import { Suspense } from 'react'
-import RequestOperationsDashboard from './pageClient'
 import { getTrafficDomains, getTrafficMetrics, getTrafficRecords } from '@/utils/monitoring/data'
-import getBlocklist from '@/utils/traffic/getBlocklist'
-import getDomains from '@/utils/traffic/getDomains'
-import getIPs from '@/utils/traffic/getIPs'
-import getLogs from '@/utils/traffic/getLogs'
-import getMetrics from '@/utils/traffic/getMetrics'
-import getUAs from '@/utils/traffic/getUAs'
 import { DashboardHeader, DashboardPage, DashboardPanel } from '@/components/dashboard/ui'
 import type { TrafficDomains, TrafficMetrics, TrafficRecords } from '@/utils/monitoring/types'
 
@@ -23,30 +16,12 @@ export default async function Page({
 
     return (
         <DashboardPage>
-            <DashboardHeader eyebrow='Operations' title='Traffic monitoring' description='Watch live ingress, hot routes, error pressure, and access controls.' />
-            <div className='grid gap-4'>
-                <Suspense key={selectedDomain || 'all'} fallback={<DashboardPanel className='p-4'><p role='status'>Loading traffic statistics…</p></DashboardPanel>}>
-                    <TrafficOverview selectedDomain={selectedDomain} />
-                </Suspense>
-                <DashboardPanel className='p-4'>
-                    <div className='mb-4'>
-                        <h2 className='text-lg font-semibold text-ui-text'>Request operations</h2>
-                        <p className='mt-1 text-sm text-ui-muted'>Route demand, user agents, IP activity, and access controls for production operations.</p>
-                    </div>
-                    <Suspense fallback={<p role='status'>Loading request operations…</p>}>
-                        <RequestOperations />
-                    </Suspense>
-                </DashboardPanel>
-            </div>
+            <DashboardHeader eyebrow='Operations' title='Traffic overview' description='Request volume, response times, routes, and errors.' />
+            <Suspense key={selectedDomain || 'all'} fallback={<DashboardPanel className='p-4'><p role='status'>Loading traffic statistics…</p></DashboardPanel>}>
+                <TrafficOverview selectedDomain={selectedDomain} />
+            </Suspense>
         </DashboardPage>
     )
-}
-
-async function RequestOperations() {
-    const [metrics, blocklist, logs, topDomains, topUAs, topIPs] = await Promise.all([
-        getMetrics(), getBlocklist(), getLogs(), getDomains(), getUAs(), getIPs(),
-    ])
-    return <RequestOperationsDashboard metrics={metrics} blocklist={blocklist} logs={logs} topDomains={topDomains} topUAs={topUAs} topIPs={topIPs} />
 }
 
 async function TrafficOverview({ selectedDomain }: { selectedDomain?: string }) {
