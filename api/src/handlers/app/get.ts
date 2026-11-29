@@ -28,20 +28,47 @@ function normalizePlatform(platform?: string) {
 }
 
 function compareVersions(a: string, b: string) {
-    if (a === b) return 0
-
-    const leftIsNumeric = /^[0-9]+(?:[.-][0-9]+)*$/.test(a)
-    const rightIsNumeric = /^[0-9]+(?:[.-][0-9]+)*$/.test(b)
-    if (!leftIsNumeric || !rightIsNumeric) {
-        return 1
+    const parse = (value: string) => {
+        const match = /^(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(value.trim())
+        if (!match) return null
+        return {
+            numbers: match[1].split('.').map(part => Number.parseInt(part, 10)),
+            prerelease: match[2]?.split('.') ?? null,
+        }
     }
 
-    const left = a.split(/[.-]/).map(part => Number.parseInt(part, 10) || 0)
-    const right = b.split(/[.-]/).map(part => Number.parseInt(part, 10) || 0)
-    const length = Math.max(left.length, right.length)
-    for (let index = 0; index < length; index += 1) {
-        const diff = (left[index] || 0) - (right[index] || 0)
+    const left = parse(a)
+    const right = parse(b)
+    if (!left || !right) return 0
+
+    const numberLength = Math.max(left.numbers.length, right.numbers.length)
+    for (let index = 0; index < numberLength; index += 1) {
+        const diff = (left.numbers[index] || 0) - (right.numbers[index] || 0)
         if (diff !== 0) return diff
+    }
+
+    if (!left.prerelease && !right.prerelease) return 0
+    if (!left.prerelease) return 1
+    if (!right.prerelease) return -1
+
+    const prereleaseLength = Math.max(left.prerelease.length, right.prerelease.length)
+    for (let index = 0; index < prereleaseLength; index += 1) {
+        const leftPart = left.prerelease[index]
+        const rightPart = right.prerelease[index]
+        if (leftPart === undefined) return -1
+        if (rightPart === undefined) return 1
+        if (leftPart === rightPart) continue
+
+        const leftIsNumeric = /^\d+$/.test(leftPart)
+        const rightIsNumeric = /^\d+$/.test(rightPart)
+        if (leftIsNumeric && rightIsNumeric) {
+            const normalizedLeft = leftPart.replace(/^0+/, '') || '0'
+            const normalizedRight = rightPart.replace(/^0+/, '') || '0'
+            if (normalizedLeft.length !== normalizedRight.length) return normalizedLeft.length - normalizedRight.length
+            return normalizedLeft < normalizedRight ? -1 : 1
+        }
+        if (leftIsNumeric !== rightIsNumeric) return leftIsNumeric ? -1 : 1
+        return leftPart < rightPart ? -1 : 1
     }
     return 0
 }

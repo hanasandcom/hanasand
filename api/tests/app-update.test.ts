@@ -72,6 +72,32 @@ test('update feeds and package downloads share manifest metadata and file hash',
     expect(namedDownload.body).toBe(packageBytes.toString())
 })
 
+test('prerelease local installs do not receive older stable updates', async () => {
+    const originalVersion = process.env.HANASAND_APP_VERSION
+    process.env.HANASAND_APP_VERSION = '0.1.66'
+    try {
+        const response = await app.inject('/app?version=0.1.127-local')
+        expect(response.statusCode).toBe(200)
+        expect(response.json()).toMatchObject({ latest_version: '0.1.66', update_available: false })
+    } finally {
+        if (originalVersion === undefined) delete process.env.HANASAND_APP_VERSION
+        else process.env.HANASAND_APP_VERSION = originalVersion
+    }
+})
+
+test('stable updates newer than a prerelease local install remain available', async () => {
+    const originalVersion = process.env.HANASAND_APP_VERSION
+    process.env.HANASAND_APP_VERSION = '0.1.128'
+    try {
+        const response = await app.inject('/app?version=0.1.127-local')
+        expect(response.statusCode).toBe(200)
+        expect(response.json()).toMatchObject({ latest_version: '0.1.128', update_available: true })
+    } finally {
+        if (originalVersion === undefined) delete process.env.HANASAND_APP_VERSION
+        else process.env.HANASAND_APP_VERSION = originalVersion
+    }
+})
+
 test('update endpoints retain no-update and invalid package responses', async () => {
     const current = await app.inject('/app/darwin-aarch64/2.4.0')
     expect(current.statusCode).toBe(204)
