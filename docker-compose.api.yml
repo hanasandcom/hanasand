@@ -22,7 +22,8 @@ services:
       # Mount the directory so a Docker daemon restart can replace docker.sock
       # without leaving this container attached to the deleted socket inode.
       - /run:/host/run:ro
-      - /var/snap/lxd/common/lxd/unix.socket:/var/snap/lxd/common/lxd/unix.socket
+      # Keep the live socket inode after LXD replaces it during a snap restart.
+      - /var/snap/lxd/common/lxd:/var/snap/lxd/common/lxd
       - /var/spool/cron/crontabs:/host/cron/crontabs
       - /var/lib/hanasand:/host/var/lib/hanasand:ro
       - /var/lib/hanasand/docker-storage:/var/lib/hanasand/docker-storage
