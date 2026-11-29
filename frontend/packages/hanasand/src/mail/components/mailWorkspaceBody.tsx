@@ -57,7 +57,6 @@ export function MailWorkspaceBody({ data, search, actions, content, mailboxUser,
                 overview={overview}
                 selectedMailboxId={selectedMailboxId}
                 unreadCount={unreadCount}
-                visibleCount={filteredMessages.length}
                 lastSuccessAt={lastSuccessAt}
                 unreachableSince={unreachableSince}
                 now={now}
