@@ -10,6 +10,7 @@ export default async function ensureStudioSchema() {
     )`)
     await queryOnce('ALTER TABLE studio DROP CONSTRAINT IF EXISTS studio_id_check')
     await queryOnce('INSERT INTO studio (id, title, content) VALUES (1, $1, $2) ON CONFLICT (id) DO NOTHING', ['Studio', ''])
+    await queryOnce('INSERT INTO studio (id, title, content) VALUES (5, $1, $2) ON CONFLICT (id) DO NOTHING', ['Characters', ''])
     await queryOnce(`CREATE TABLE IF NOT EXISTS markdown_images (
         id UUID PRIMARY KEY,
         media_type TEXT NOT NULL CHECK (media_type IN ('image/png', 'image/jpeg', 'image/webp', 'image/gif')),

@@ -6,13 +6,14 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RotateCcw, Search, X } from 'lucide-react'
 
-type Entry = { id: string, name: string, mesh: string, triangles: number, materials: string[], features: string[], material_area_m2: Record<string, number>, bounds: { min: number[], max: number[] } }
-type Part = { material: string, texture: string | null, vertices: number[][], indices: number[] }
+type Entry = { id: string, name: string, mesh: string, triangles: number, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
+type Part = { material: string, texture: string | null, base_color?: number[], metallic?: number, roughness?: number, double_sided?: boolean, vertices: number[][], indices: number[] }
 type Building = { parts: Part[], bounds: { min: number[], max: number[] } }
+type Catalog = 'buildings' | 'characters'
 
 const DEFAULT_YAW = 0.55
 
-async function draw(canvas: HTMLCanvasElement, building: Building, cancelled: () => boolean, onMoved: (moved: boolean) => void, onReady: (reset: () => void, dispose: () => void) => void) {
+async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Catalog, cancelled: () => boolean, onMoved: (moved: boolean) => void, onReady: (reset: () => void, dispose: () => void) => void) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     renderer.setSize(canvas.width, canvas.height, false)
     renderer.setClearColor(0x202b39)
@@ -24,9 +25,10 @@ async function draw(canvas: HTMLCanvasElement, building: Building, cancelled: ()
     scene.add(sun)
     const center = new THREE.Vector3(...building.bounds.min.map((n, i) => (n + building.bounds.max[i]) / 2) as [number, number, number])
     const size = new THREE.Vector3(...building.bounds.min.map((n, i) => building.bounds.max[i] - n) as [number, number, number])
-    const radius = Math.max(size.x, size.y, size.z) * 1.8
+    const radius = Math.max(size.x, size.y, size.z) * (catalog === 'characters' ? 1.8 : 2.25)
     const camera = new THREE.PerspectiveCamera(39, canvas.width / canvas.height, 0.1, 200)
-    camera.position.set(center.x + Math.sin(DEFAULT_YAW) * radius, center.y + radius * 0.65, center.z + Math.cos(DEFAULT_YAW) * radius)
+    const yaw = catalog === 'characters' ? 0.25 : DEFAULT_YAW
+    camera.position.set(center.x + Math.sin(yaw) * radius, center.y + radius * (catalog === 'characters' ? 0.25 : 0.65), center.z + Math.cos(yaw) * radius)
     camera.lookAt(center)
     const defaultPosition = camera.position.clone()
     const controls = new OrbitControls(camera, canvas)
@@ -79,15 +81,19 @@ async function draw(canvas: HTMLCanvasElement, building: Building, cancelled: ()
             geometry.setIndex(part.indices)
             let texture = part.texture ? textures.get(part.texture) : undefined
             if (part.texture && !texture) {
-                texture = await loader.loadAsync(`/buildings/textures/${part.texture}`)
+                const textureUrl = catalog === 'characters' ? `/characters/${part.texture}` : `/buildings/textures/${part.texture}`
+                texture = await loader.loadAsync(textureUrl)
                 if (cancelled()) { texture.dispose(); return }
                 texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+                if (catalog === 'characters') texture.flipY = false
+                texture.needsUpdate = true
                 texture.colorSpace = THREE.SRGBColorSpace
                 textures.set(part.texture, texture)
             }
             const material = new THREE.MeshStandardMaterial({
-                map: texture ?? null, vertexColors: true, side: THREE.DoubleSide,
-                roughness: 0.9, metalness: 0,
+                map: texture ?? null, vertexColors: true, side: part.double_sided === false ? THREE.FrontSide : THREE.DoubleSide,
+                color: part.base_color ? new THREE.Color().setRGB(part.base_color[0], part.base_color[1], part.base_color[2]) : 0xffffff,
+                roughness: part.roughness ?? 0.9, metalness: part.metallic ?? 0,
                 alphaTest: part.material === 'foliage' ? 0.28 : 0,
                 transparent: part.material === 'fire',
             })
@@ -99,9 +105,9 @@ async function draw(canvas: HTMLCanvasElement, building: Building, cancelled: ()
     }
 }
 
-export default function BuildingPreview() {
+export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: Catalog }) {
     const [entries, setEntries] = useState<Entry[]>([])
-    const [selected, setSelected] = useState('keep')
+    const [selected, setSelected] = useState(catalog === 'characters' ? 'ranger' : 'keep')
     const [moved, setMoved] = useState(false)
     const [searchOpen, setSearchOpen] = useState(false)
     const [search, setSearch] = useState('')
@@ -109,7 +115,9 @@ export default function BuildingPreview() {
     const canvas = useRef<HTMLCanvasElement>(null)
     const searchInput = useRef<HTMLInputElement>(null)
     const resetView = useRef<(() => void) | null>(null)
-    useEffect(() => { fetch('/buildings/catalog.json').then(response => response.json()).then(data => setEntries(data.buildings)).catch(() => setError('Building catalog could not be loaded.')) }, [])
+    const singular = catalog === 'characters' ? 'character' : 'building'
+    const title = catalog === 'characters' ? 'Characters' : 'Buildings'
+    useEffect(() => { fetch(`/${catalog}/catalog.json`).then(response => response.json()).then(data => setEntries(data[catalog])).catch(() => setError(`${title} catalog could not be loaded.`)) }, [catalog, title])
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
     const query = search.trim().toLowerCase()
@@ -120,38 +128,39 @@ export default function BuildingPreview() {
         let cleanup = () => {}
         setError('')
         setMoved(false)
-        fetch(`/buildings/${entry.mesh}`).then(response => response.json()).then((data: Building) => {
-            if (!disposed && canvas.current) return draw(canvas.current, data, () => disposed, setMoved, (reset, dispose) => {
+        fetch(`/${catalog}/${entry.mesh}`).then(response => response.json()).then((data: Building) => {
+            if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (reset, dispose) => {
                 resetView.current = reset
                 cleanup = dispose
             })
-        }).catch(() => { if (!disposed) setError('Building preview could not be rendered.') })
+        }).catch(() => { if (!disposed) setError(`${title} preview could not be rendered.`) })
         return () => { disposed = true; cleanup(); resetView.current = null }
-    }, [entry])
-    return <section aria-label='Building models' className='grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
+    }, [entry, catalog, title])
+    return <section aria-label={`${title} models`} className='grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
         <div>
             <div className='mb-3 flex items-center justify-between gap-2'>
-                <h2 className='text-xl font-semibold'>Buildings</h2>
-                <button type='button' onClick={() => { setSearchOpen(value => !value); setSearch('') }} aria-label={searchOpen ? 'Close building search' : 'Search buildings'} aria-expanded={searchOpen} aria-controls='building-search' className='rounded-md p-2 text-ui-secondary hover:bg-ui-canvas hover:text-ui-primary'>
+                <h2 className='text-xl font-semibold'>{title}</h2>
+                <button type='button' onClick={() => { setSearchOpen(value => !value); setSearch('') }} aria-label={searchOpen ? `Close ${singular} search` : `Search ${title.toLowerCase()}`} aria-expanded={searchOpen} aria-controls={`${singular}-search`} className='rounded-md p-2 text-ui-secondary hover:bg-ui-canvas hover:text-ui-primary'>
                     {searchOpen ? <X aria-hidden='true' className='h-4 w-4' /> : <Search aria-hidden='true' className='h-4 w-4' />}
                 </button>
             </div>
-            {searchOpen && <input ref={searchInput} id='building-search' type='search' value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearch('') } }} placeholder='Search buildings' aria-label='Search buildings' className='mb-3 w-full rounded-md border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-primary outline-none focus:border-ui-primary' />}
+            {searchOpen && <input ref={searchInput} id={`${singular}-search`} type='search' value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearch('') } }} placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} className='mb-3 w-full rounded-md border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-primary outline-none focus:border-ui-primary' />}
             <div className='grid gap-2'>{visibleEntries.map(item =>
                 <button key={item.id} type='button' onClick={() => setSelected(item.id)} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
                     <span className='block font-medium'>{item.name}</span><span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>
                 </button>)}</div>
-            {query && visibleEntries.length === 0 && <p className='py-3 text-sm text-ui-secondary'>No buildings found.</p>}
+            {query && visibleEntries.length === 0 && <p className='py-3 text-sm text-ui-secondary'>No {title.toLowerCase()} found.</p>}
         </div>
         <div>
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
-                <canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || 'Building'} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
-                {moved && <button type='button' onClick={() => resetView.current?.()} aria-label='Reset building view' className='absolute right-3 top-3 flex items-center gap-1.5 rounded-md border border-white/30 bg-slate-900/85 px-2.5 py-1.5 text-sm text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' />Reset view</button>}
+                <canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
+                {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} className='absolute right-3 top-3 flex items-center gap-1.5 rounded-md border border-white/30 bg-slate-900/85 px-2.5 py-1.5 text-sm text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' />Reset view</button>}
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
-            {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'><strong>{entry.name}</strong><span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span><Link href={`/buildings/${entry.mesh}`} prefetch={false} className='underline'>Read model JSON</Link><Link href='/buildings/catalog.json' prefetch={false} className='underline'>Read catalog JSON</Link></div>
+            {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'><strong>{entry.name}</strong><span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span><Link href={`/${catalog}/${entry.mesh}`} prefetch={false} className='underline'>Read model JSON</Link><Link href={`/${catalog}/catalog.json`} prefetch={false} className='underline'>Read catalog JSON</Link></div>
                 <p className='mt-3 text-sm text-ui-secondary'>{entry.features.join(' · ')}</p>
-                <p className='mt-1 text-sm text-ui-secondary'>Surface area by material: {Object.entries(entry.material_area_m2).map(([name, area]) => `${name} ${Math.round(area)} m²`).join(' · ')}</p></>}
+                {entry.material_area_m2 && <p className='mt-1 text-sm text-ui-secondary'>Surface area by material: {Object.entries(entry.material_area_m2).map(([name, area]) => `${name} ${Math.round(area)} m²`).join(' · ')}</p>}
+                {entry.joint_count && <p className='mt-1 text-sm text-ui-secondary'>{entry.joint_count} animation joints · {entry.materials.join(' · ')}</p>}</>}
         </div>
     </section>
 }

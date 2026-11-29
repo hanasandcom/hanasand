@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS studio (
 );
 ALTER TABLE studio DROP CONSTRAINT IF EXISTS studio_id_check;
 INSERT INTO studio (id, title, content) VALUES (1, 'Studio', '') ON CONFLICT (id) DO NOTHING;
+INSERT INTO studio (id, title, content) VALUES (5, 'Characters', '') ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS markdown_images (
     id UUID PRIMARY KEY,
