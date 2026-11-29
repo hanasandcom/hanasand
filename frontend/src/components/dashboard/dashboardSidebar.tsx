@@ -17,7 +17,7 @@ import { useDashboardSidebarPreview, DashboardSidebarPreviewPanel } from './dash
 import { DashboardSidebarGroup, DashboardSidebarLink, PendingBadge, sectionIcons } from './dashboardSidebarMenu'
 import { DashboardSidebarHeader } from './dashboardSidebarHeader'
 import { Sidebar } from 'hanasand'
-import type { StudioPage } from '@/utils/studio'
+import { studioPagePath, type StudioPage } from '@/utils/studio'
 
 const emptyThesisNavigation: ReturnType<typeof getThesisNavigation> = []
 
@@ -25,7 +25,7 @@ export default function DashboardSidebar({ initialPreferences = { expanded: {}, 
     const { organizationId, organizations } = useWorkspace()
     const pathname = usePathname()
     const searchParams = useSearchParams()
-    const studio = pathname === '/studio'
+    const studio = pathname === '/studio' || pathname.startsWith('/studio/')
     const selectedPage = Number(searchParams.get('page') || '1')
     const [studioTab, setStudioTab] = useState<'site' | 'pages'>('pages')
     const [studioPages, setStudioPages] = useState<StudioPage[]>([])
@@ -105,7 +105,7 @@ export default function DashboardSidebar({ initialPreferences = { expanded: {}, 
             <button type='button' role='tab' aria-selected={studioTab === 'pages'} onClick={() => setStudioTab('pages')} className={`rounded-full text-xs leading-none transition-colors ${studioTab === 'pages' ? 'bg-ui-border/70 font-medium text-ui-text' : 'text-ui-muted hover:text-ui-text'}`}>Studio</button>
         </div>}
         {studio && studioTab === 'pages' ? <nav aria-label='Studio pages' className='grid gap-1'>
-            {studioPages.map(page => <Link key={page.id} href={page.id === 1 ? '/studio' : `/studio?page=${page.id}`} aria-current={selectedPage === page.id ? 'page' : undefined} className={`rounded-md px-3 py-2 text-sm ${selectedPage === page.id ? 'bg-ui-primary/10 font-semibold text-ui-primary' : 'text-ui-muted hover:bg-ui-canvas hover:text-ui-text'}`}>{page.title}</Link>)}
+            {studioPages.map(page => <Link key={page.id} href={studioPagePath(page, studioPages)} aria-current={pathname === studioPagePath(page, studioPages) || (pathname === '/studio' && selectedPage === page.id) ? 'page' : undefined} className={`rounded-md px-3 py-2 text-sm ${pathname === studioPagePath(page, studioPages) || (pathname === '/studio' && selectedPage === page.id) ? 'bg-ui-primary/10 font-semibold text-ui-primary' : 'text-ui-muted hover:bg-ui-canvas hover:text-ui-text'}`}>{page.title}</Link>)}
         </nav> : <>
             <DashboardSidebarHeader domId={domId} route={pathname} compact={compact} hasExpandedMenu={hasExpandedMenu} searchOpen={searchOpen} setSearchOpen={setSearchOpen} query={query} setQuery={setQuery} searchButton={searchButton} onCollapseAll={() => { collapseAll(); setQuery('') }} />
             <nav aria-label='Main navigation' onMouseLeave={deferPreviewClose} className='grid gap-1'>
