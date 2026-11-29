@@ -1,0 +1,141 @@
+{
+  "characters": [
+    {
+      "bounds": {
+        "max": [
+          0.7848551869392395,
+          2.2200000286102295,
+          0.35899999737739563
+        ],
+        "min": [
+          -0.9549999833106995,
+          0.019999999552965164,
+          -0.6649755835533142
+        ]
+      },
+      "collision": {
+        "center_y": 1.0499999523162842,
+        "height": 2.0999999046325684,
+        "radius": 0.3400000035762787
+      },
+      "features": [
+        "quilted coat",
+        "leather gear",
+        "cape",
+        "bow"
+      ],
+      "id": "ranger",
+      "joint_count": 21,
+      "materials": [
+        "cloth",
+        "leather",
+        "steel",
+        "brass",
+        "cape",
+        "skin",
+        "hair",
+        "teal",
+        "dark",
+        "face"
+      ],
+      "mesh": "ranger.json",
+      "name": "Ranger",
+      "triangles": 5399
+    },
+    {
+      "bounds": {
+        "max": [
+          0.6200000047683716,
+          2.2200000286102295,
+          0.35899999737739563
+        ],
+        "min": [
+          -0.7689999938011169,
+          0.019999999552965164,
+          -0.6649755835533142
+        ]
+      },
+      "collision": {
+        "center_y": 1.0499999523162842,
+        "height": 2.0999999046325684,
+        "radius": 0.3400000035762787
+      },
+      "features": [
+        "blue uniform",
+        "steel armor",
+        "cape",
+        "shield"
+      ],
+      "id": "captain",
+      "joint_count": 21,
+      "materials": [
+        "cloth",
+        "leather",
+        "steel",
+        "brass",
+        "cape",
+        "skin",
+        "hair",
+        "teal",
+        "dark",
+        "face"
+      ],
+      "mesh": "captain.json",
+      "name": "Captain",
+      "triangles": 6314
+    },
+    {
+      "bounds": {
+        "max": [
+          0.6600000262260437,
+          3.2799999713897705,
+          0.6247274875640869
+        ],
+        "min": [
+          -1.1410000324249268,
+          0.019999999552965164,
+          -0.6649755835533142
+        ]
+      },
+      "collision": {
+        "center_y": 1.090000033378601,
+        "height": 2.180000066757202,
+        "radius": 0.41999998688697815
+      },
+      "features": [
+        "dark armor",
+        "torn cape",
+        "shield",
+        "weapon"
+      ],
+      "id": "fallen-knight",
+      "joint_count": 21,
+      "materials": [
+        "cloth",
+        "leather",
+        "steel",
+        "brass",
+        "cape",
+        "skin",
+        "hair",
+        "teal",
+        "dark",
+        "face"
+      ],
+      "mesh": "fallen-knight.json",
+      "name": "Fallen knight",
+      "triangles": 5906
+    }
+  ],
+  "format": "hanasand-character-catalog-v1",
+  "textures": [
+    "textures/armor-steel-v2.png",
+    "textures/cape-cloth-atlas.png",
+    "textures/captain-face-v2.png",
+    "textures/captain-wool-v1.png",
+    "textures/character-hair-v1.png",
+    "textures/leather-v1.png",
+    "textures/ranger-face-v2.png",
+    "textures/ranger-quilt-v1.png"
+  ]
+}
