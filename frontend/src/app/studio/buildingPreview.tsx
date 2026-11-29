@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw, Search, X } from 'lucide-react'
 
 type Entry = { id: string, name: string, mesh: string, triangles: number, materials: string[], features: string[], material_area_m2: Record<string, number>, bounds: { min: number[], max: number[] } }
 type Part = { material: string, texture: string | null, vertices: number[][], indices: number[] }
@@ -103,11 +103,17 @@ export default function BuildingPreview() {
     const [entries, setEntries] = useState<Entry[]>([])
     const [selected, setSelected] = useState('keep')
     const [moved, setMoved] = useState(false)
+    const [searchOpen, setSearchOpen] = useState(false)
+    const [search, setSearch] = useState('')
     const [error, setError] = useState('')
     const canvas = useRef<HTMLCanvasElement>(null)
+    const searchInput = useRef<HTMLInputElement>(null)
     const resetView = useRef<(() => void) | null>(null)
     useEffect(() => { fetch('/buildings/catalog.json').then(response => response.json()).then(data => setEntries(data.buildings)).catch(() => setError('Building catalog could not be loaded.')) }, [])
+    useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
+    const query = search.trim().toLowerCase()
+    const visibleEntries = query ? entries.filter(item => `${item.name} ${item.features.join(' ')}`.toLowerCase().includes(query)) : entries
     useEffect(() => {
         if (!entry || !canvas.current) return
         let disposed = false
@@ -123,10 +129,20 @@ export default function BuildingPreview() {
         return () => { disposed = true; cleanup(); resetView.current = null }
     }, [entry])
     return <section aria-label='Building models' className='grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
-        <div><h2 className='mb-3 text-xl font-semibold'>Buildings</h2><div className='grid gap-2'>{entries.map(item =>
-            <button key={item.id} type='button' onClick={() => setSelected(item.id)} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
-                <span className='block font-medium'>{item.name}</span><span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>
-            </button>)}</div></div>
+        <div>
+            <div className='mb-3 flex items-center justify-between gap-2'>
+                <h2 className='text-xl font-semibold'>Buildings</h2>
+                <button type='button' onClick={() => { setSearchOpen(value => !value); setSearch('') }} aria-label={searchOpen ? 'Close building search' : 'Search buildings'} aria-expanded={searchOpen} aria-controls='building-search' className='rounded-md p-2 text-ui-secondary hover:bg-ui-canvas hover:text-ui-primary'>
+                    {searchOpen ? <X aria-hidden='true' className='h-4 w-4' /> : <Search aria-hidden='true' className='h-4 w-4' />}
+                </button>
+            </div>
+            {searchOpen && <input ref={searchInput} id='building-search' type='search' value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearch('') } }} placeholder='Search buildings' aria-label='Search buildings' className='mb-3 w-full rounded-md border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-primary outline-none focus:border-ui-primary' />}
+            <div className='grid gap-2'>{visibleEntries.map(item =>
+                <button key={item.id} type='button' onClick={() => setSelected(item.id)} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
+                    <span className='block font-medium'>{item.name}</span><span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>
+                </button>)}</div>
+            {query && visibleEntries.length === 0 && <p className='py-3 text-sm text-ui-secondary'>No buildings found.</p>}
+        </div>
         <div>
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
                 <canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || 'Building'} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
