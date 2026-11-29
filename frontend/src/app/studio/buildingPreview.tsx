@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import * as THREE from 'three'
 
 type Entry = { id: string, name: string, mesh: string, triangles: number, materials: string[], features: string[], material_area_m2: Record<string, number>, bounds: { min: number[], max: number[] } }
@@ -96,7 +97,7 @@ export default function BuildingPreview() {
             </button>)}</div></div>
         <div><div className='overflow-hidden rounded-lg border border-ui-border bg-slate-900'><canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || 'Building'} model preview`} className='block aspect-[48/31] w-full' /></div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
-            {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'><strong>{entry.name}</strong><button type='button' onClick={() => setYaw(value => value - Math.PI / 2)} className='rounded border border-ui-border px-3 py-1'>Turn left</button><button type='button' onClick={() => setYaw(value => value + Math.PI / 2)} className='rounded border border-ui-border px-3 py-1'>Turn right</button><a href={`/buildings/${entry.mesh}`} className='underline'>Read model JSON</a><a href='/buildings/catalog.json' className='underline'>Read catalog JSON</a></div>
+            {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'><strong>{entry.name}</strong><button type='button' onClick={() => setYaw(value => value - Math.PI / 2)} className='rounded border border-ui-border px-3 py-1'>Turn left</button><button type='button' onClick={() => setYaw(value => value + Math.PI / 2)} className='rounded border border-ui-border px-3 py-1'>Turn right</button><Link href={`/buildings/${entry.mesh}`} prefetch={false} className='underline'>Read model JSON</Link><Link href='/buildings/catalog.json' prefetch={false} className='underline'>Read catalog JSON</Link></div>
                 <p className='mt-3 text-sm text-ui-secondary'>{entry.features.join(' · ')}</p>
                 <p className='mt-1 text-sm text-ui-secondary'>Surface area by material: {Object.entries(entry.material_area_m2).map(([name, area]) => `${name} ${Math.round(area)} m²`).join(' · ')}</p></>}
         </div>
