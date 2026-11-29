@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { loadStudio } from '@/utils/studio'
+import { redirect } from 'next/navigation'
+import { loadStudio, loadStudioPages, studioPagePath } from '@/utils/studio'
 import { isHanasandOrganizationMember } from '@/utils/organizations/hanasandMembership'
 import StudioClient from './studioClient'
 import GameChatBubble from './gameChatBubble'
@@ -17,6 +18,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
     const id = cookieStore.get('id')?.value
     const document = await loadStudio(page)
     if (!document) notFound()
+    if (page !== 1) redirect(studioPagePath(document, await loadStudioPages()))
     const canEdit = token && id ? await isHanasandOrganizationMember(token, id).catch(() => false) : false
     return <><StudioClient key={page} initialDocument={document} canEdit={canEdit} /><GameChatBubble /></>
 }

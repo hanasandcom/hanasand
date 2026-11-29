@@ -1,0 +1,199 @@
+{
+  "buildings": [
+    {
+      "bounds": {
+        "max": [
+          -1.077794075012207,
+          7.539999961853027,
+          11.020000457763672
+        ],
+        "min": [
+          -14.649999618530273,
+          -0.0007826468790881336,
+          -0.8899998664855957
+        ]
+      },
+      "features": [
+        "timber frame",
+        "plaster walls",
+        "slate roof",
+        "chimney",
+        "windows on all sides",
+        "garden fence and shrubs"
+      ],
+      "id": "homestead",
+      "material_area_m2": {
+        "detail": 24.899999618530273,
+        "foliage": 21.399999618530273,
+        "plaster": 211.60000610351562,
+        "slate": 167.0,
+        "stone": 314.29998779296875,
+        "timber": 343.3999938964844
+      },
+      "materials": [
+        "stone",
+        "plaster",
+        "timber",
+        "slate",
+        "detail",
+        "foliage"
+      ],
+      "mesh": "homestead.json",
+      "name": "Small house",
+      "triangles": 7804
+    },
+    {
+      "bounds": {
+        "max": [
+          19.157501220703125,
+          16.369998931884766,
+          21.357500076293945
+        ],
+        "min": [
+          0.8424997329711914,
+          0.0,
+          3.604999542236328
+        ]
+      },
+      "features": [
+        "limewashed curtain walls",
+        "cut-stone foundation and battlements",
+        "four corner towers",
+        "gate arch and doors",
+        "rear watchtower",
+        "stairs"
+      ],
+      "id": "keep",
+      "material_area_m2": {
+        "detail": 35.099998474121094,
+        "fire": 0.800000011920929,
+        "plaster": 1455.699951171875,
+        "slate": 230.1999969482422,
+        "stone": 1442.0,
+        "timber": 233.10000610351562
+      },
+      "materials": [
+        "stone",
+        "plaster",
+        "detail",
+        "timber",
+        "slate",
+        "fire"
+      ],
+      "mesh": "keep.json",
+      "name": "Alliance keep",
+      "triangles": 9870
+    },
+    {
+      "bounds": {
+        "max": [
+          -13.46500015258789,
+          4.5858049392700195,
+          18.611000061035156
+        ],
+        "min": [
+          -24.139999389648438,
+          0.0,
+          12.625
+        ]
+      },
+      "features": [
+        "plaster storehouse",
+        "slate roof",
+        "porch",
+        "garden beds"
+      ],
+      "id": "farm",
+      "material_area_m2": {
+        "detail": 26.5,
+        "foliage": 8.600000381469727,
+        "plaster": 91.9000015258789,
+        "slate": 71.9000015258789,
+        "stone": 122.5999984741211,
+        "timber": 93.5999984741211
+      },
+      "materials": [
+        "stone",
+        "plaster",
+        "timber",
+        "detail",
+        "slate",
+        "foliage"
+      ],
+      "mesh": "farm.json",
+      "name": "Farm and garden",
+      "triangles": 3046
+    },
+    {
+      "bounds": {
+        "max": [
+          -4.025000095367432,
+          2.765000104904175,
+          2.6500000953674316
+        ],
+        "min": [
+          -5.974999904632568,
+          0.0,
+          2.0850000381469727
+        ]
+      },
+      "features": [
+        "timber posts",
+        "notice board"
+      ],
+      "id": "notice-post",
+      "material_area_m2": {
+        "detail": 1.600000023841858,
+        "timber": 10.699999809265137
+      },
+      "materials": [
+        "timber",
+        "detail"
+      ],
+      "mesh": "notice-post.json",
+      "name": "Notice post",
+      "triangles": 60
+    },
+    {
+      "bounds": {
+        "max": [
+          5.199999809265137,
+          5.744999885559082,
+          29.200000762939453
+        ],
+        "min": [
+          0.7999999523162842,
+          0.0,
+          24.760000228881836
+        ]
+      },
+      "features": [
+        "stone footings",
+        "timber frame",
+        "signal platform"
+      ],
+      "id": "launcher",
+      "material_area_m2": {
+        "detail": 1.899999976158142,
+        "stone": 13.699999809265137,
+        "timber": 75.4000015258789
+      },
+      "materials": [
+        "stone",
+        "timber",
+        "detail"
+      ],
+      "mesh": "launcher.json",
+      "name": "Signal launcher",
+      "triangles": 156
+    }
+  ],
+  "format": "hanasand-building-catalog-v1",
+  "textures": [
+    "leaf-cluster.png",
+    "limestone-blocks.png",
+    "plaster-wall.png",
+    "slate-roof.png",
+    "timber-wood.png"
+  ]
+}
