@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RotateCcw } from 'lucide-react'
 
 type Entry = { id: string, name: string, mesh: string, triangles: number, materials: string[], features: string[], material_area_m2: Record<string, number>, bounds: { min: number[], max: number[] } }
 type Part = { material: string, texture: string | null, vertices: number[][], indices: number[] }
 type Building = { parts: Part[], bounds: { min: number[], max: number[] } }
 
-async function draw(canvas: HTMLCanvasElement, building: Building, yaw: number, cancelled: () => boolean) {
+const DEFAULT_YAW = 0.55
+
+async function draw(canvas: HTMLCanvasElement, building: Building, cancelled: () => boolean, onMoved: (moved: boolean) => void, onReady: (reset: () => void, dispose: () => void) => void) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     renderer.setSize(canvas.width, canvas.height, false)
     renderer.setClearColor(0x202b39)
@@ -20,12 +24,40 @@ async function draw(canvas: HTMLCanvasElement, building: Building, yaw: number, 
     scene.add(sun)
     const center = new THREE.Vector3(...building.bounds.min.map((n, i) => (n + building.bounds.max[i]) / 2) as [number, number, number])
     const size = new THREE.Vector3(...building.bounds.min.map((n, i) => building.bounds.max[i] - n) as [number, number, number])
-    const radius = Math.max(size.x, size.y, size.z) * 2.6
+    const radius = Math.max(size.x, size.y, size.z) * 1.8
     const camera = new THREE.PerspectiveCamera(39, canvas.width / canvas.height, 0.1, 200)
-    camera.position.set(center.x + Math.sin(yaw) * radius, center.y + radius * 0.57, center.z + Math.cos(yaw) * radius)
+    camera.position.set(center.x + Math.sin(DEFAULT_YAW) * radius, center.y + radius * 0.65, center.z + Math.cos(DEFAULT_YAW) * radius)
     camera.lookAt(center)
+    const defaultPosition = camera.position.clone()
+    const controls = new OrbitControls(camera, canvas)
+    controls.target.copy(center)
+    controls.enablePan = false
+    controls.minDistance = radius * 0.55
+    controls.maxDistance = radius * 2.5
+    controls.maxPolarAngle = Math.PI - 0.08
+    controls.update()
+    controls.saveState()
+    const render = () => {
+        if (cancelled()) return
+        renderer.render(scene, camera)
+        onMoved(camera.position.distanceToSquared(defaultPosition) > 0.0001)
+    }
+    controls.addEventListener('change', render)
     const loader = new THREE.TextureLoader()
     const textures = new Map<string, THREE.Texture>()
+    const dispose = () => {
+        controls.removeEventListener('change', render)
+        controls.dispose()
+        scene.traverse(object => {
+            if (object instanceof THREE.Mesh) {
+                object.geometry.dispose()
+                if (object.material instanceof THREE.Material) object.material.dispose()
+            }
+        })
+        textures.forEach(texture => texture.dispose())
+        renderer.dispose()
+    }
+    onReady(() => controls.reset(), dispose)
     try {
         for (const part of building.parts) {
             if (cancelled()) return
@@ -48,6 +80,7 @@ async function draw(canvas: HTMLCanvasElement, building: Building, yaw: number, 
             let texture = part.texture ? textures.get(part.texture) : undefined
             if (part.texture && !texture) {
                 texture = await loader.loadAsync(`/buildings/textures/${part.texture}`)
+                if (cancelled()) { texture.dispose(); return }
                 texture.wrapS = texture.wrapT = THREE.RepeatWrapping
                 texture.colorSpace = THREE.SRGBColorSpace
                 textures.set(part.texture, texture)
@@ -60,44 +93,47 @@ async function draw(canvas: HTMLCanvasElement, building: Building, yaw: number, 
             })
             scene.add(new THREE.Mesh(geometry, material))
         }
-        if (!cancelled()) renderer.render(scene, camera)
-    } finally {
-        scene.traverse(object => {
-            if (object instanceof THREE.Mesh) {
-                object.geometry.dispose()
-                if (object.material instanceof THREE.Material) object.material.dispose()
-            }
-        })
-        textures.forEach(texture => texture.dispose())
-        renderer.dispose()
+        render()
+    } catch (error) {
+        if (!cancelled()) throw error
     }
 }
 
 export default function BuildingPreview() {
     const [entries, setEntries] = useState<Entry[]>([])
     const [selected, setSelected] = useState('keep')
-    const [yaw, setYaw] = useState(-0.55)
+    const [moved, setMoved] = useState(false)
     const [error, setError] = useState('')
     const canvas = useRef<HTMLCanvasElement>(null)
+    const resetView = useRef<(() => void) | null>(null)
     useEffect(() => { fetch('/buildings/catalog.json').then(response => response.json()).then(data => setEntries(data.buildings)).catch(() => setError('Building catalog could not be loaded.')) }, [])
     const entry = entries.find(item => item.id === selected)
     useEffect(() => {
         if (!entry || !canvas.current) return
         let disposed = false
+        let cleanup = () => {}
         setError('')
+        setMoved(false)
         fetch(`/buildings/${entry.mesh}`).then(response => response.json()).then((data: Building) => {
-            if (!disposed && canvas.current) return draw(canvas.current, data, yaw, () => disposed)
+            if (!disposed && canvas.current) return draw(canvas.current, data, () => disposed, setMoved, (reset, dispose) => {
+                resetView.current = reset
+                cleanup = dispose
+            })
         }).catch(() => { if (!disposed) setError('Building preview could not be rendered.') })
-        return () => { disposed = true }
-    }, [entry, yaw])
+        return () => { disposed = true; cleanup(); resetView.current = null }
+    }, [entry])
     return <section aria-label='Building models' className='grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
         <div><h2 className='mb-3 text-xl font-semibold'>Buildings</h2><div className='grid gap-2'>{entries.map(item =>
-            <button key={item.id} type='button' onClick={() => { setSelected(item.id); setYaw(-0.55) }} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
-                <span className='block font-medium'>{item.name}</span><span className='text-sm text-ui-secondary'>{item.triangles.toLocaleString()} triangles</span>
+            <button key={item.id} type='button' onClick={() => setSelected(item.id)} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
+                <span className='block font-medium'>{item.name}</span><span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>
             </button>)}</div></div>
-        <div><div className='overflow-hidden rounded-lg border border-ui-border bg-slate-900'><canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || 'Building'} model preview`} className='block aspect-[48/31] w-full' /></div>
+        <div>
+            <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
+                <canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || 'Building'} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
+                {moved && <button type='button' onClick={() => resetView.current?.()} aria-label='Reset building view' className='absolute right-3 top-3 flex items-center gap-1.5 rounded-md border border-white/30 bg-slate-900/85 px-2.5 py-1.5 text-sm text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' />Reset view</button>}
+            </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
-            {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'><strong>{entry.name}</strong><button type='button' onClick={() => setYaw(value => value - Math.PI / 2)} className='rounded border border-ui-border px-3 py-1'>Turn left</button><button type='button' onClick={() => setYaw(value => value + Math.PI / 2)} className='rounded border border-ui-border px-3 py-1'>Turn right</button><Link href={`/buildings/${entry.mesh}`} prefetch={false} className='underline'>Read model JSON</Link><Link href='/buildings/catalog.json' prefetch={false} className='underline'>Read catalog JSON</Link></div>
+            {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'><strong>{entry.name}</strong><span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span><Link href={`/buildings/${entry.mesh}`} prefetch={false} className='underline'>Read model JSON</Link><Link href='/buildings/catalog.json' prefetch={false} className='underline'>Read catalog JSON</Link></div>
                 <p className='mt-3 text-sm text-ui-secondary'>{entry.features.join(' · ')}</p>
                 <p className='mt-1 text-sm text-ui-secondary'>Surface area by material: {Object.entries(entry.material_area_m2).map(([name, area]) => `${name} ${Math.round(area)} m²`).join(' · ')}</p></>}
         </div>
