@@ -11,7 +11,6 @@ type Props = {
     overview: MailOverview | null
     selectedMailboxId: string | null
     unreadCount: number
-    visibleCount: number
     lastSuccessAt: number | null
     unreachableSince: number | null
     now: number
@@ -26,7 +25,7 @@ type Props = {
     onCompose: () => void
 }
 
-export function MailWorkspaceToolbar({ overview, selectedMailboxId, unreadCount, visibleCount, lastSuccessAt, unreachableSince, now, searchOpen, query, searchInput, loading, onAccountChange, onMailboxChange, onQueryChange, onSearchOpenChange, onCompose }: Props) {
+export function MailWorkspaceToolbar({ overview, selectedMailboxId, unreadCount, lastSuccessAt, unreachableSince, now, searchOpen, query, searchInput, loading, onAccountChange, onMailboxChange, onQueryChange, onSearchOpenChange, onCompose }: Props) {
     return (
 <section className='rounded-lg border border-ui-border bg-ui-panel shadow-sm shadow-ui-canvas/10 dark:shadow-ui-canvas/20 flex shrink-0 flex-wrap items-center gap-2 p-2.5 sm:p-3' id='mail-toolbar'>
                 <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
@@ -61,9 +60,7 @@ export function MailWorkspaceToolbar({ overview, selectedMailboxId, unreadCount,
                     <div className='flex flex-wrap items-center gap-2 text-xs font-semibold text-ui-muted' data-mail-counts>
                         {overview ? <>
                             <span className='inline-flex h-8 items-center rounded-md border border-ui-border bg-ui-raised px-2'>{unreadCount} unread</span>
-                            <span className='inline-flex h-8 items-center rounded-md border border-ui-border bg-ui-raised px-2'>{visibleCount} visible</span>
                         </> : <>
-                            <span aria-hidden='true' className='h-8 w-20 animate-pulse rounded-md bg-ui-raised' />
                             <span aria-hidden='true' className='h-8 w-20 animate-pulse rounded-md bg-ui-raised' />
                         </>}
                     </div>
