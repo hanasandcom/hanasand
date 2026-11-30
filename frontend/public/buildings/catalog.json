@@ -88,41 +88,40 @@
       "bounds": {
         "max": [
           -13.46500015258789,
-          4.5858049392700195,
+          4.59499979019165,
           18.611000061035156
         ],
         "min": [
           -24.139999389648438,
           0.0,
-          12.625
+          12.524999618530273
         ]
       },
       "features": [
         "plaster storehouse",
-        "slate roof",
-        "porch",
-        "garden beds"
+        "warm timber shingle roof and stone chimney",
+        "framed entry porch and door fittings",
+        "shuttered windows",
+        "planted garden beds"
       ],
       "id": "farm",
       "material_area_m2": {
-        "detail": 26.5,
-        "foliage": 8.600000381469727,
+        "detail": 103.5999984741211,
+        "foliage": 12.100000381469727,
         "plaster": 91.9000015258789,
-        "slate": 71.9000015258789,
-        "stone": 122.5999984741211,
-        "timber": 93.5999984741211
+        "stone": 133.5,
+        "timber": 131.5
       },
       "materials": [
         "stone",
         "plaster",
         "timber",
         "detail",
-        "slate",
         "foliage"
       ],
       "mesh": "farm.json",
       "name": "Farm and garden",
-      "triangles": 3046
+      "triangles": 4104
     },
     {
       "bounds": {
