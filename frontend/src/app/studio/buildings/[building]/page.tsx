@@ -20,6 +20,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function StudioBuildingPage({ params }: Props) {
     const { building } = await params
     if (building === 'alliance-keep') redirect('/studio/buildings/clan-castle')
+    if (building === 'clan-castle-village') redirect('/studio/buildings/clan-castle-stronghold')
     const entry = buildingCatalog.buildings.find(candidate => buildingPath(candidate.name) === `/studio/buildings/${building}`)
     if (!entry) notFound()
     const document = await loadStudio(4)
