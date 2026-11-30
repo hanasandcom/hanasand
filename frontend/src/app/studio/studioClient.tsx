@@ -29,7 +29,7 @@ const clearDraft = (key: string, saved: StudioDocument) => {
     } catch { /* Keep a damaged backup for manual recovery. */ }
 }
 
-export default function StudioClient({ initialDocument, canEdit }: { initialDocument: StudioDocument, canEdit: boolean }) {
+export default function StudioClient({ initialDocument, canEdit, initialBuildingId }: { initialDocument: StudioDocument, canEdit: boolean, initialBuildingId?: string }) {
     const router = useRouter()
     const draftKey = `hanasand-studio-draft:${initialDocument.id}`
     const [document, setDocument] = useState(initialDocument)
@@ -153,7 +153,7 @@ export default function StudioClient({ initialDocument, canEdit }: { initialDocu
         </header>
         {recovery && <div className='flex flex-wrap items-center gap-3 rounded-lg border border-ui-border p-3'><span>Unsaved draft found in this browser.</span><button className='rounded border border-ui-border px-3 py-1' onClick={() => { draft.current = recovery; setDocument(recovery); setRecovery(null); setStatus('Saving…'); void saveRef.current() }}>Restore draft</button><button className='rounded border border-ui-border px-3 py-1' onClick={() => { clearDraft(draftKey, recovery); setRecovery(null) }}>Discard</button></div>}
         {conflict && <div role='alert' className='flex flex-wrap items-center gap-3 rounded-lg border border-ui-border p-3'><span>Another tab updated Studio. Choose which version to keep.</span><button className='rounded border border-ui-border px-3 py-1' onClick={() => resolve(true)}>Use my draft</button><button className='rounded border border-ui-border px-3 py-1' onClick={() => resolve(false)}>Use latest version</button></div>}
-        {document.id === 4 && <BuildingPreview />}
+        {document.id === 4 && <BuildingPreview initialSelected={initialBuildingId} />}
         {document.id === 5 && <BuildingPreview catalog='characters' />}
         <MarkdownDocumentEditor value={document.body} onChange={update} uploadImage={file => uploadMarkdownImage(file, true)} disabled={!canEdit} />
     </main>
