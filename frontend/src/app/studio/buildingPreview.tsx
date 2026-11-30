@@ -168,10 +168,14 @@ export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: C
                 {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} className='absolute right-3 top-3 flex items-center gap-1.5 rounded-md border border-white/30 bg-slate-900/85 px-2.5 py-1.5 text-sm text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' />Reset view</button>}
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
-            {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'><strong>{entry.name}</strong><span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span><Link href={`/${catalog}/${entry.mesh}`} prefetch={false} className='underline'>Read model JSON</Link><Link href={`/${catalog}/catalog.json`} prefetch={false} className='underline'>Read catalog JSON</Link></div>
-                <p className='mt-3 text-sm text-ui-secondary'>{entry.features.join(' · ')}</p>
-                {entry.material_area_m2 && <p className='mt-1 text-sm text-ui-secondary'>Surface area by material: {Object.entries(entry.material_area_m2).map(([name, area]) => `${name} ${Math.round(area)} m²`).join(' · ')}</p>}
-                {entry.joint_count && <p className='mt-1 text-sm text-ui-secondary'>{entry.joint_count} animation joints · {entry.materials.join(' · ')}</p>}</>}
+            {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'>
+                <strong>{entry.name}</strong><span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span>
+                <Link href={`/${catalog}/${entry.mesh}`} prefetch={false} aria-label={`Read ${entry.name} model JSON`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>JSON</Link>
+                <Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>Catalog</Link>
+            </div>
+            <p className='mt-3 text-sm text-ui-secondary'>{entry.features.join(' · ')}</p>
+            {entry.material_area_m2 && <p className='mt-1 text-sm text-ui-secondary'>Surface area by material: {Object.entries(entry.material_area_m2).map(([name, area]) => `${name} ${Math.round(area)} m²`).join(' · ')}</p>}
+            {entry.joint_count && <p className='mt-1 text-sm text-ui-secondary'>{entry.joint_count} animation joints · {entry.materials.join(' · ')}</p>}</>}
         </div>
     </section>
 }
