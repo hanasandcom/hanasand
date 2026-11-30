@@ -17,7 +17,7 @@
       "material_area_m2": {
         "detail": 24.899999618530273,
         "foliage": 21.399999618530273,
-        "plaster": 211.60000610351562,
+        "plaster": 347.3999938964844,
         "slate": 167.0,
         "stone": 314.29998779296875,
         "timber": 343.3999938964844
@@ -32,7 +32,7 @@
       ],
       "mesh": "homestead.json",
       "name": "Small house",
-      "triangles": 7804
+      "triangles": 7896
     },
     {
       "bounds": {
@@ -51,7 +51,7 @@
       "material_area_m2": {
         "detail": 35.099998474121094,
         "fire": 0.800000011920929,
-        "plaster": 1460.5999755859375,
+        "plaster": 2085.39990234375,
         "slate": 230.1999969482422,
         "stone": 1517.199951171875,
         "timber": 259.3999938964844
@@ -66,7 +66,7 @@
       ],
       "mesh": "keep.json",
       "name": "Alliance keep",
-      "triangles": 10064
+      "triangles": 10380
     },
     {
       "bounds": {
@@ -83,7 +83,7 @@
       "id": "farm",
       "material_area_m2": {
         "detail": 103.80000305175781,
-        "plaster": 103.5999984741211,
+        "plaster": 158.5,
         "stone": 133.5,
         "timber": 149.0
       },
@@ -95,7 +95,7 @@
       ],
       "mesh": "farm.json",
       "name": "Farm and garden",
-      "triangles": 4328
+      "triangles": 4370
     },
     {
       "bounds": {
