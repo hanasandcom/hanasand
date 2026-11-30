@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RotateCcw, Search, X } from 'lucide-react'
 import PreviewLoading, { type PreviewProgress } from './previewLoading'
+import MaterialAreaChart from './materialAreaChart'
 
 type Entry = { id: string, name: string, mesh: string, triangles: number, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
 type Part = { material: string, texture: string | null, base_color?: number[], metallic?: number, roughness?: number, double_sided?: boolean, vertices: number[][], indices: number[] }
@@ -173,8 +174,13 @@ export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: C
                 <Link href={`/${catalog}/${entry.mesh}`} prefetch={false} aria-label={`Read ${entry.name} model JSON`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>JSON</Link>
                 <Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>Catalog</Link>
             </div>
-            <p className='mt-3 text-sm text-ui-secondary'>{entry.features.join(' · ')}</p>
-            {entry.material_area_m2 && <p className='mt-1 text-sm text-ui-secondary'>Surface area by material: {Object.entries(entry.material_area_m2).map(([name, area]) => `${name} ${Math.round(area)} m²`).join(' · ')}</p>}
+            <section aria-label={`${entry.name} features`} className='mt-4'>
+                <h3 className='mb-2 font-semibold'>Features</h3>
+                <ul className='grid gap-2 text-sm sm:grid-cols-2'>{entry.features.map(feature => <li key={feature} className='flex items-start gap-2 rounded-md bg-ui-canvas px-3 py-2'>
+                    <span aria-hidden='true' className='mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ui-primary' />{feature}
+                </li>)}</ul>
+            </section>
+            {entry.material_area_m2 && <MaterialAreaChart areas={entry.material_area_m2} />}
             {entry.joint_count && <p className='mt-1 text-sm text-ui-secondary'>{entry.joint_count} animation joints · {entry.materials.join(' · ')}</p>}</>}
         </div>
     </section>
