@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { isHanasandOrganizationMember } from '@/utils/organizations/hanasandMembership'
 import { loadStudio } from '@/utils/studio'
 import { buildingPath } from '@/utils/buildingPath'
@@ -19,6 +19,7 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function StudioBuildingPage({ params }: Props) {
     const { building } = await params
+    if (building === 'alliance-keep') redirect('/studio/buildings/clan-castle')
     const entry = buildingCatalog.buildings.find(candidate => buildingPath(candidate.name) === `/studio/buildings/${building}`)
     if (!entry) notFound()
     const document = await loadStudio(4)
