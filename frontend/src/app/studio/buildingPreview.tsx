@@ -5,6 +5,7 @@ import Link from 'next/link'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RotateCcw, Search, X } from 'lucide-react'
+import PreviewLoading, { type PreviewProgress } from './previewLoading'
 
 type Entry = { id: string, name: string, mesh: string, triangles: number, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
 type Part = { material: string, texture: string | null, base_color?: number[], metallic?: number, roughness?: number, double_sided?: boolean, vertices: number[][], indices: number[] }
@@ -13,7 +14,7 @@ type Catalog = 'buildings' | 'characters'
 
 const DEFAULT_YAW = 0.55
 
-async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Catalog, cancelled: () => boolean, onMoved: (moved: boolean) => void, onReady: (reset: () => void, dispose: () => void) => void) {
+async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Catalog, cancelled: () => boolean, onMoved: (moved: boolean) => void, onProgress: (loaded: number, phase: PreviewProgress['phase']) => void, onReady: (reset: () => void, dispose: () => void) => void) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
     renderer.setSize(canvas.width, canvas.height, false)
     renderer.setClearColor(0x202b39)
@@ -61,6 +62,7 @@ async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Cata
     }
     onReady(() => controls.reset(), dispose)
     try {
+        let loaded = 0
         for (const part of building.parts) {
             if (cancelled()) return
             const geometry = new THREE.BufferGeometry()
@@ -81,6 +83,7 @@ async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Cata
             geometry.setIndex(part.indices)
             let texture = part.texture ? textures.get(part.texture) : undefined
             if (part.texture && !texture) {
+                onProgress(loaded, 'texture')
                 const textureUrl = catalog === 'characters' ? `/characters/${part.texture}` : `/buildings/textures/${part.texture}`
                 texture = await loader.loadAsync(textureUrl)
                 if (cancelled()) { texture.dispose(); return }
@@ -98,6 +101,8 @@ async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Cata
                 transparent: part.material === 'fire',
             })
             scene.add(new THREE.Mesh(geometry, material))
+            loaded += part.indices.length / 3
+            onProgress(loaded, 'geometry')
         }
         render()
     } catch (error) {
@@ -112,12 +117,13 @@ export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: C
     const [searchOpen, setSearchOpen] = useState(false)
     const [search, setSearch] = useState('')
     const [error, setError] = useState('')
+    const [progress, setProgress] = useState<PreviewProgress | null>({ phase: 'catalog', loaded: 0, total: 0, startedAt: Date.now() })
     const canvas = useRef<HTMLCanvasElement>(null)
     const searchInput = useRef<HTMLInputElement>(null)
     const resetView = useRef<(() => void) | null>(null)
     const singular = catalog === 'characters' ? 'character' : 'building'
     const title = catalog === 'characters' ? 'Characters' : 'Buildings'
-    useEffect(() => { fetch(`/${catalog}/catalog.json`).then(response => response.json()).then(data => setEntries(data[catalog])).catch(() => setError(`${title} catalog could not be loaded.`)) }, [catalog, title])
+    useEffect(() => { fetch(`/${catalog}/catalog.json`).then(response => response.json()).then(data => setEntries(data[catalog])).catch(() => { setError(`${title} catalog could not be loaded.`); setProgress(null) }) }, [catalog, title])
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
     const query = search.trim().toLowerCase()
@@ -128,12 +134,16 @@ export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: C
         let cleanup = () => {}
         setError('')
         setMoved(false)
+        const startedAt = Date.now()
+        setProgress({ phase: 'model', loaded: 0, total: entry.triangles, startedAt })
         fetch(`/${catalog}/${entry.mesh}`).then(response => response.json()).then((data: Building) => {
-            if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (reset, dispose) => {
+            if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (loaded, phase) => {
+                if (!disposed) setProgress({ phase, loaded, total: entry.triangles, startedAt })
+            }, (reset, dispose) => {
                 resetView.current = reset
                 cleanup = dispose
-            })
-        }).catch(() => { if (!disposed) setError(`${title} preview could not be rendered.`) })
+            }).then(() => { if (!disposed) setProgress(null) })
+        }).catch(() => { if (!disposed) { setError(`${title} preview could not be rendered.`); setProgress(null) } })
         return () => { disposed = true; cleanup(); resetView.current = null }
     }, [entry, catalog, title])
     return <section aria-label={`${title} models`} className='grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
@@ -154,6 +164,7 @@ export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: C
         <div>
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
                 <canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
+                {progress && <PreviewLoading progress={progress} />}
                 {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} className='absolute right-3 top-3 flex items-center gap-1.5 rounded-md border border-white/30 bg-slate-900/85 px-2.5 py-1.5 text-sm text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' />Reset view</button>}
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
