@@ -57,7 +57,7 @@ export default async function layout({ children }: { children: ReactNode }) {
                         <RouteFrame serverPath={path} token={token}
                             sidebar={id && token ? <Suspense fallback={<DashboardSidebar {...sidebarProps} canManageOrganizations={false} canViewInternalPages={false} />}>
                                 <AuthorizedSidebar {...sidebarProps} />
-                            </Suspense> : null}
+                            </Suspense> : <DashboardSidebar {...sidebarProps} canManageOrganizations={false} canViewInternalPages={false} />}
                             banner={impersonatingId ? <ImpersonationBanner id={impersonatingId} name={impersonatingName} /> : null}>
                             {children}
                         </RouteFrame>

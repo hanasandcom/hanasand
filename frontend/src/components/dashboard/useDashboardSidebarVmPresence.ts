@@ -6,6 +6,7 @@ export function useDashboardSidebarVmPresence(userId: string) {
     const [hasVMs, setHasVMs] = useState(false)
 
     useEffect(() => {
+        if (!userId) return
         const controller = new AbortController()
         const refresh = createQueuedRefresh(async () => {
             try {

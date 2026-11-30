@@ -18,6 +18,10 @@ export function isInternalAppPath(path: string) {
     return matches(path, '/gallery') || matches(path, '/upload') || matches(path, '/support') || matches(path, '/dashboard') || matches(path, '/organizations') || appPagePath(path) !== path
 }
 
+export function isStudioPath(path: string) {
+    return matches(path, '/studio')
+}
+
 export function hasAppSidebar(path: string) {
-    return isInternalAppPath(path) || matches(path, '/studio') || matches(path, '/thesis') || matches(path, '/profile') || matches(path, '/ti') || matches(path, '/sandbox') || path === '/api' || path === '/api/openapi' || path.startsWith('/solutions/') || matches(path, '/pwned') || matches(path, '/test')
+    return isInternalAppPath(path) || isStudioPath(path) || matches(path, '/thesis') || matches(path, '/profile') || matches(path, '/ti') || matches(path, '/sandbox') || path === '/api' || path === '/api/openapi' || path.startsWith('/solutions/') || matches(path, '/pwned') || matches(path, '/test')
 }

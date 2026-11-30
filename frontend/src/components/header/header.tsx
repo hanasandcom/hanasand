@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import ThemeSwitch from '@/components/theme/themeSwitch'
-import { hasAppSidebar } from '@/utils/routes/appRoutes'
+import { hasAppSidebar, isStudioPath } from '@/utils/routes/appRoutes'
 import Menu from '@/components/menu/menu'
 import Link from 'next/link'
 import SiteSearch from './siteSearch'
@@ -22,7 +22,7 @@ export default function Header({ token, id, username, path: serverPath }: { toke
     const [recentUsers, setRecentUsers] = useState<RecentUser[]>([])
     const isAiWorkbench = pathname.startsWith('/ai') && pathname !== '/ai/window'
     const isAppSurface = isAppSurfacePath(pathname, {
-        sidebarVisible: Boolean(token && hasAppSidebar(pathname)),
+        sidebarVisible: hasAppSidebar(pathname) && (token || isStudioPath(pathname)),
         loggedInTi: token && (pathname === '/ti' || pathname.startsWith('/ti/')),
         aiPath: pathname.endsWith('/ai') || pathname.includes('/ai/'),
     })

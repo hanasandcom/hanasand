@@ -170,7 +170,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
                 <canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
                 {progress && <PreviewLoading progress={progress} />}
-                {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} className='absolute right-3 top-3 flex items-center gap-1.5 rounded-md border border-white/30 bg-slate-900/85 px-2.5 py-1.5 text-sm text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' />Reset view</button>}
+                {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} title='Reset view' className='absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' /></button>}
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
             {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'>

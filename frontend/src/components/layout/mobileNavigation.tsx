@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import { hasAppSidebar } from '@/utils/routes/appRoutes'
+import { hasAppSidebar, isStudioPath } from '@/utils/routes/appRoutes'
 
 const MobileNavigationContext = createContext({ enabled: false, open: false, toggle: () => {}, close: () => {} })
 
@@ -14,7 +14,7 @@ export default function MobileNavigation({ enabled, children }: { enabled: boole
     const pathname = usePathname()
     const [openPath, setOpenPath] = useState<string | null>(null)
     const trigger = useRef<HTMLElement | null>(null)
-    const available = enabled && hasAppSidebar(pathname)
+    const available = (enabled || isStudioPath(pathname)) && hasAppSidebar(pathname)
     const open = available && openPath === pathname
     function close() {
         setOpenPath(null)
