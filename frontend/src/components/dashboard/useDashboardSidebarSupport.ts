@@ -21,6 +21,7 @@ export function useDashboardSidebarSupport(userId: string, pathname: string) {
     const hasUnreadSupport = supportQueue?.userId === userId && supportQueue.hasUnread
 
     useEffect(() => {
+        if (!userId) return
         const controller = new AbortController()
         const refresh = createQueuedRefresh(async () => {
             try {

@@ -1,6 +1,6 @@
 'use client'
 
-import { hasAppSidebar } from '@/utils/routes/appRoutes'
+import { hasAppSidebar, isStudioPath } from '@/utils/routes/appRoutes'
 
 import { ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
@@ -14,7 +14,7 @@ export default function RouteFrame({ children, serverPath, token, sidebar, banne
     const pathname = usePathname() || serverPath
     const isBrowserLanding = pathname === '/sandbox'
     const isShare = isSharePath(pathname)
-    const showSidebar = Boolean(sidebar) && hasAppSidebar(pathname)
+    const showSidebar = Boolean(sidebar) && hasAppSidebar(pathname) && (token || isStudioPath(pathname))
     const isAiWorkbench = pathname.startsWith('/ai') && pathname !== '/ai/window'
     const isThesisPage = pathname === '/thesis' || pathname.startsWith('/thesis/') || pathname === '/content/thesis' || pathname.startsWith('/content/thesis/')
     const isLoggedInTi = token && (pathname === '/ti' || pathname.startsWith('/ti/'))

@@ -26,6 +26,7 @@ export function useDashboardSidebarPreferences({ userId, storageKey, pathname, a
     }, [storageKey, userId])
 
     useEffect(() => {
+        if (!userId) return
         let saved = readNavigationPreferences(getCookie(NAVIGATION_COOKIE) || undefined, userId)
         try {
             if (!getCookie(NAVIGATION_COOKIE)) {
