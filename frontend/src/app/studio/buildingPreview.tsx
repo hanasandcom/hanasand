@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RotateCcw, Search, X } from 'lucide-react'
 import PreviewLoading, { type PreviewProgress } from './previewLoading'
 import MaterialAreaChart from './materialAreaChart'
+import { buildingPath } from '@/utils/buildingPath'
 
 type Entry = { id: string, name: string, mesh: string, triangles: number, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
 type Part = { material: string, texture: string | null, base_color?: number[], metallic?: number, roughness?: number, double_sided?: boolean, vertices: number[][], indices: number[] }
@@ -111,9 +113,10 @@ async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Cata
     }
 }
 
-export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: Catalog }) {
+export default function BuildingPreview({ catalog = 'buildings', initialSelected }: { catalog?: Catalog, initialSelected?: string }) {
+    const router = useRouter()
     const [entries, setEntries] = useState<Entry[]>([])
-    const [selected, setSelected] = useState(catalog === 'characters' ? 'ranger' : 'keep')
+    const [selected, setSelected] = useState(initialSelected ?? (catalog === 'characters' ? 'ranger' : 'keep'))
     const [moved, setMoved] = useState(false)
     const [searchOpen, setSearchOpen] = useState(false)
     const [search, setSearch] = useState('')
@@ -124,6 +127,7 @@ export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: C
     const resetView = useRef<(() => void) | null>(null)
     const singular = catalog === 'characters' ? 'character' : 'building'
     const title = catalog === 'characters' ? 'Characters' : 'Buildings'
+    useEffect(() => { if (initialSelected) setSelected(initialSelected) }, [initialSelected])
     useEffect(() => { fetch(`/${catalog}/catalog.json`).then(response => response.json()).then(data => setEntries(data[catalog])).catch(() => { setError(`${title} catalog could not be loaded.`); setProgress(null) }) }, [catalog, title])
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
@@ -157,7 +161,7 @@ export default function BuildingPreview({ catalog = 'buildings' }: { catalog?: C
             </div>
             {searchOpen && <input ref={searchInput} id={`${singular}-search`} type='search' value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearch('') } }} placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} className='mb-3 w-full rounded-md border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-primary outline-none focus:border-ui-primary' />}
             <div className='grid gap-2'>{visibleEntries.map(item =>
-                <button key={item.id} type='button' onClick={() => setSelected(item.id)} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
+                <button key={item.id} type='button' onClick={() => { setSelected(item.id); if (catalog === 'buildings' && item.id !== selected) router.push(buildingPath(item.name), { scroll: false }) }} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
                     <span className='block font-medium'>{item.name}</span><span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>
                 </button>)}</div>
             {query && visibleEntries.length === 0 && <p className='py-3 text-sm text-ui-secondary'>No {title.toLowerCase()} found.</p>}
