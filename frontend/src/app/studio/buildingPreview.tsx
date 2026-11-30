@@ -29,10 +29,10 @@ async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Cata
     scene.add(sun)
     const center = new THREE.Vector3(...building.bounds.min.map((n, i) => (n + building.bounds.max[i]) / 2) as [number, number, number])
     const size = new THREE.Vector3(...building.bounds.min.map((n, i) => building.bounds.max[i] - n) as [number, number, number])
-    const radius = Math.max(size.x, size.y, size.z) * (catalog === 'characters' ? 1.8 : 2.25)
+    const radius = Math.max(size.x, size.y, size.z) * (catalog === 'characters' ? 1.8 : size.y < 1.5 ? 1.45 : 2.0)
     const camera = new THREE.PerspectiveCamera(39, canvas.width / canvas.height, 0.1, 200)
     const yaw = catalog === 'characters' ? 0.25 : DEFAULT_YAW
-    camera.position.set(center.x + Math.sin(yaw) * radius, center.y + radius * (catalog === 'characters' ? 0.25 : 0.65), center.z + Math.cos(yaw) * radius)
+    camera.position.set(center.x + Math.sin(yaw) * radius, center.y + radius * (catalog === 'characters' ? 0.25 : 0.65), center.z + (catalog === 'characters' ? 1 : -1) * Math.cos(yaw) * radius)
     camera.lookAt(center)
     const defaultPosition = camera.position.clone()
     const controls = new OrbitControls(camera, canvas)
