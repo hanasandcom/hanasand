@@ -1,0 +1,49 @@
+'use client'
+
+import Link from 'next/link'
+import { useCallback, useEffect, useState } from 'react'
+
+type Status = 'loading' | 'signed-out' | 'unavailable'
+
+export default function GameShop() {
+    const [status, setStatus] = useState<Status>('loading')
+    const check = useCallback(async (signal?: AbortSignal) => {
+        setStatus('loading')
+        try {
+            const response = await fetch('/api/game-shop', { cache: 'no-store', signal })
+            if (!signal?.aborted) setStatus(response.status === 401 ? 'signed-out' : 'unavailable')
+        } catch {
+            if (!signal?.aborted) setStatus('unavailable')
+        }
+    }, [])
+    useEffect(() => {
+        const controller = new AbortController()
+        void check(controller.signal)
+        return () => controller.abort()
+    }, [check])
+
+    return <main className='min-h-app-viewport bg-ui-canvas px-4 py-12 text-ui-text sm:px-8'>
+        <div className='mx-auto grid max-w-3xl gap-8'>
+            <header className='grid gap-3'>
+                <Link href='/studio' className='w-fit text-sm text-ui-primary hover:underline'>← Back to Studio</Link>
+                <p className='text-sm font-semibold uppercase tracking-wide text-ui-primary'>Hanasand game</p>
+                <h1 className='text-4xl font-semibold sm:text-5xl'>Game shop</h1>
+                <p className='max-w-xl text-lg text-ui-muted'>Your game balance and offers will appear here when the shop is ready.</p>
+            </header>
+            <section aria-labelledby='balance-title' className='rounded-2xl border border-ui-border bg-ui-panel p-6'>
+                <h2 id='balance-title' className='text-xl font-semibold'>Your balance</h2>
+                <div role='status' aria-live='polite' className='mt-4 text-sm leading-6 text-ui-muted'>
+                    {status === 'loading' && <p>Checking your account…</p>}
+                    {status === 'signed-out' && <p>Sign in to check your game account. <Link href='/login?path=%2Fgame%2Fshop' className='font-semibold text-ui-primary hover:underline'>Sign in</Link></p>}
+                    {status === 'unavailable' && <p>Game balances are unavailable right now. Please try again later.</p>}
+                </div>
+                {status === 'unavailable' && <button type='button' onClick={() => void check()} className='mt-4 rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold hover:bg-ui-raised'>Try again</button>}
+            </section>
+            <section aria-labelledby='offers-title' className='rounded-2xl border border-ui-border bg-ui-panel p-6'>
+                <h2 id='offers-title' className='text-xl font-semibold'>Offers</h2>
+                <p className='mt-3 text-sm leading-6 text-ui-muted'>The shop is not available yet.</p>
+            </section>
+            <p className='text-sm leading-6 text-ui-muted'>To link your game account, open the game and follow the account linking steps there.</p>
+        </div>
+    </main>
+}
