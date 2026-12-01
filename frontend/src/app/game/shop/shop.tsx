@@ -38,9 +38,7 @@ export default function GameShop() {
                     {status === 'loading' && <p>Checking your account…</p>}
                     {status === 'signed-out' && <p>Sign in to check your game account. <Link href='/login?path=%2Fgame%2Fshop' className='font-semibold text-ui-primary hover:underline'>Sign in</Link></p>}
                     {status === 'unavailable' && <p>Game balances are unavailable right now. Please try again later.</p>}
-                    {typeof status === 'object' && status.state === 'unlinked' && <p>Link your game account to see your balance. Open the game and follow the account linking steps there.</p>}
-                    {typeof status === 'object' && status.state === 'migration_pending' && <p>Your game balance needs to be reconciled before it can be shown here.</p>}
-                    {typeof status === 'object' && status.state === 'linked' && <dl className='grid grid-cols-2 gap-4'><div><dt>Gold</dt><dd className='mt-1 text-xl font-semibold text-ui-text'>{status.gold.toLocaleString()}</dd></div><div><dt>Gems</dt><dd className='mt-1 text-xl font-semibold text-ui-text'>{status.gems.toLocaleString()}</dd></div></dl>}
+                    {typeof status === 'object' && <AccountBalance account={status} />}
                 </div>
                 {status === 'unavailable' && <button type='button' onClick={() => void check()} className='mt-4 rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold hover:bg-ui-raised'>Try again</button>}
             </section>
@@ -51,4 +49,10 @@ export default function GameShop() {
             <p className='text-sm leading-6 text-ui-muted'>To link your game account, open the game and follow the account linking steps there.</p>
         </div>
     </main>
+}
+
+export function AccountBalance({ account }: { account: GameAccount }) {
+    if (account.state === 'unlinked') return <p>Link your game account to see your balance. Open the game and follow the account linking steps there.</p>
+    if (account.state === 'migration_pending') return <p>Your game balance needs to be reconciled before it can be shown here.</p>
+    return <dl className='grid grid-cols-2 gap-4'><div><dt>Gold</dt><dd className='mt-1 text-xl font-semibold text-ui-text'>{account.gold.toLocaleString()}</dd></div><div><dt>Gems</dt><dd className='mt-1 text-xl font-semibold text-ui-text'>{account.gems.toLocaleString()}</dd></div></dl>
 }
