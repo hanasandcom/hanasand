@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { redirect } from 'next/navigation'
 import { loadStudio, loadStudioPages, studioPagePath } from '@/utils/studio'
@@ -20,5 +21,5 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
     if (!document) notFound()
     if (page !== 1) redirect(studioPagePath(document, await loadStudioPages()))
     const canEdit = token && id ? await isHanasandOrganizationMember(token, id).catch(() => false) : false
-    return <><StudioClient key={page} initialDocument={document} canEdit={canEdit} /><GameChatBubble /></>
+    return <><div className='mx-auto max-w-6xl px-4 pt-6 md:px-8'><Link href='/game/shop' className='inline-flex rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold text-ui-text hover:bg-ui-raised'>Game shop</Link></div><StudioClient key={page} initialDocument={document} canEdit={canEdit} /><GameChatBubble /></>
 }
