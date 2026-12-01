@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         const value: unknown = await response.json()
         if (!value || typeof value !== 'object') return unavailable()
         const order = value as Record<string, unknown>
-        if (order.id !== id || !['created', 'fulfilled', 'review'].includes(String(order.status))) return unavailable()
+        if (order.id !== id || !['created', 'pending', 'failed', 'fulfilled', 'review'].includes(String(order.status))) return unavailable()
         return NextResponse.json({ status: order.status }, { headers: { 'cache-control': 'no-store' } })
     } catch { return unavailable() }
 }

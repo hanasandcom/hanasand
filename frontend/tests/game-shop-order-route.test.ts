@@ -21,7 +21,7 @@ test('order status comes from the identity-bound server and rejects unknown stat
         expect(init?.headers).toEqual({ 'x-game-link-secret': 'secret', 'x-hanasand-user-id': 'trusted-user' })
         return Response.json(body)
     }) as typeof fetch
-    for (const status of ['created', 'fulfilled', 'review']) {
+    for (const status of ['created', 'pending', 'failed', 'fulfilled', 'review']) {
         body = { id, status }
         const response = await GET(request, { params: Promise.resolve({ id }) })
         expect(response.status).toBe(200)
