@@ -1,0 +1,37 @@
+import { expect, mock, test } from 'bun:test'
+import { NextRequest } from 'next/server'
+
+// Run only against the explicitly identified disposable localhost harness.
+const enabled = process.env.RUN_GAME_SHOP_LOCAL_INTEGRATION === '1'
+let identity = 'local_fixture'
+
+test.skipIf(!enabled)('website proxies communicate with the disposable game server and retry one synthetic order', async () => {
+    mock.module('@/utils/proxy/requireApiSession', () => ({ default: async () => ({ identity: { id: identity, token: 'synthetic' } }) }))
+    const { GET: account } = await import('../src/app/api/game-shop/route')
+    const { GET: catalog } = await import('../src/app/api/game-shop/catalog/route')
+    const { POST: checkout } = await import('../src/app/api/game-shop/checkout/route')
+    expect(process.env.GAME_SERVER_INTERNAL_URL).toBe('http://127.0.0.1:18779')
+    expect(process.env.NODE_ENV).not.toBe('production')
+    const read = new NextRequest('http://localhost:3217/api/game-shop')
+    const balance = await account(read)
+    expect(balance.status).toBe(200)
+    expect(await balance.json()).toEqual({ state: 'linked', gold: 0 })
+    const listing = await catalog(read)
+    expect(listing.status).toBe(200)
+    const products = (await listing.json()).products
+    expect(products).toEqual([{ key: 'synthetic_gold', amount: 99, currency: 'usd', gold: 10 }])
+    const retryKey = crypto.randomUUID()
+    const makeRequest = () => new NextRequest('http://localhost:3217/api/game-shop/checkout', {
+        method: 'POST', headers: { origin: 'http://localhost:3217', 'content-type': 'application/json' },
+        body: JSON.stringify({ productKey: 'synthetic_gold', retryKey }),
+    })
+    const first = await checkout(makeRequest())
+    expect(first.status).toBe(200)
+    const created = await first.json()
+    expect(created.checkoutUrl).toStartWith('https://checkout.stripe.com/c/pay/cs_test_')
+    const retry = await checkout(makeRequest())
+    expect(retry.status).toBe(200)
+    expect(await retry.json()).toEqual(created)
+    identity = 'different_fixture'
+    expect((await checkout(makeRequest())).status).toBe(503)
+})
