@@ -52,5 +52,6 @@ export default function GameShop() {
 export function AccountBalance({ account }: { account: GameAccount }) {
     if (account.state === 'unlinked') return <p>Link your game account to see your balance. Open the game and follow the account linking steps there.</p>
     if (account.state === 'migration_pending') return <p>Your game balance needs to be reconciled before it can be shown here.</p>
+    if (account.state === 'review') return <p>Your game balance is being reviewed and is unavailable right now.</p>
     return <dl className='grid grid-cols-2 gap-4'><div><dt>Gold</dt><dd className='mt-1 text-xl font-semibold text-ui-text'>{account.gold.toLocaleString()}</dd></div><div><dt>Gems</dt><dd className='mt-1 text-sm text-ui-muted'>Unavailable</dd></div></dl>
 }

@@ -38,7 +38,7 @@ test('authenticated proxy derives identity and rejects invalid or unavailable ba
     expect(linked.status).toBe(200)
     expect(linked.headers.get('cache-control')).toBe('no-store')
     expect(await linked.json()).toEqual({ state: 'linked', gold: 42 })
-    for (const status of ['unlinked', 'migration_pending']) {
+    for (const status of ['unlinked', 'migration_pending', 'review']) {
         body = { status, coins: null }
         expect(await (await GET(request)).json()).toEqual({ state: status })
     }
