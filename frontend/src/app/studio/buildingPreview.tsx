@@ -20,12 +20,12 @@ export const levelLabel = (level: number) => ({ 1: 'Ruins', 2: 'Repaired', 3: 'U
 export const selectedModel = (entry: Entry, level: number) => entry.variants?.find(variant => variant.level === level) ?? entry.variants?.[0] ?? entry
 
 export function LevelSelector({ variants, level, onSelect }: { variants: Variant[], level: number, onSelect: (level: number) => void }) {
-    const levels = [...new Set([1, 2, 3, ...variants.map(variant => variant.level)])].sort((a, b) => a - b)
+    const levels = [...new Set([...Array.from({ length: 10 }, (_, index) => index + 1), ...variants.map(variant => variant.level)])].sort((a, b) => a - b)
     return <div role='group' aria-label='Building level' className='mt-3 flex flex-wrap gap-2'>
         {levels.map(value => {
             const variant = variants.find(item => item.level === value)
             return <button key={value} type='button' disabled={!variant} aria-pressed={level === value} onClick={() => onSelect(value)} className={`rounded-md border px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-60 ${level === value ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
-                Level {value} · {variant ? levelLabel(value) : 'Unavailable'}
+                Level {value}{!variant ? ' · Unavailable' : value <= 3 ? ` · ${levelLabel(value)}` : ''}
             </button>
         })}
     </div>
@@ -117,7 +117,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                 <div><dt className='text-ui-secondary'>Hitpoints</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
                 <div><dt className='text-ui-secondary'>Resource production</dt><dd className='mt-1 font-semibold'>{['main-castle', 'clan-castle', 'barracks', 'boat'].includes(entry.id) ? 'Not applicable' : 'Unavailable'}</dd></div>
             </dl>}
-            {catalog === 'buildings' && (entry.variants?.length ? <LevelSelector variants={entry.variants} level={'level' in model! ? model.level : 1} onSelect={level => setSelectedLevel({ id: entry.id, level })} /> : <p className='mt-3 text-sm text-ui-secondary'>Level models unavailable · showing the existing preview.</p>)}
+            {catalog === 'buildings' && <><LevelSelector variants={entry.variants ?? []} level={model && 'level' in model ? model.level : 0} onSelect={level => setSelectedLevel({ id: entry.id, level })} />{!entry.variants?.length && <p className='mt-3 text-sm text-ui-secondary'>Level models unavailable · showing the existing preview.</p>}</>}
             <section aria-label={`${entry.name} features`} className='mt-4'>
                 <h3 className='mb-2 font-semibold'>Features</h3>
                 <ul className='grid gap-2 text-sm sm:grid-cols-2'>{entry.features.map(feature => <li key={feature} className='flex items-start gap-2 rounded-md bg-ui-canvas px-3 py-2'>
