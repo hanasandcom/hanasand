@@ -3,22 +3,17 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import * as THREE from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { PieChart, RotateCcw, Search, X } from 'lucide-react'
 import PreviewLoading, { type PreviewProgress } from './previewLoading'
 import MaterialAreaChart from './materialAreaChart'
 import { materialAreas } from './materialAreas'
 import { drawGlb } from './glbPreview'
+import { draw, type Building } from './jsonPreview'
 import { buildingPath } from '@/utils/buildingPath'
 
 type Variant = { level: number, mesh: string, triangles: number }
-type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
-type Part = { material: string, texture: string | null, base_color?: number[], metallic?: number, roughness?: number, double_sided?: boolean, vertices: number[][], indices: number[] }
-type Building = { parts: Part[], bounds: { min: number[], max: number[] } }
+type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
 type Catalog = 'buildings' | 'characters'
-
-const DEFAULT_YAW = 0.55
 
 export const levelLabel = (level: number) => ({ 1: 'Ruins', 2: 'Repaired', 3: 'Upgraded' }[level] ?? `Level ${level}`)
 export const selectedModel = (entry: Entry, level: number) => entry.variants?.find(variant => variant.level === level) ?? entry.variants?.find(variant => variant.level === 1) ?? entry
@@ -31,101 +26,6 @@ export function LevelSelector({ variants, level, onSelect }: { variants: Variant
     </div>
 }
 
-async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Catalog, cancelled: () => boolean, onMoved: (moved: boolean) => void, onProgress: (loaded: number, phase: PreviewProgress['phase']) => void, onReady: (reset: () => void, dispose: () => void) => void) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-    renderer.setSize(canvas.width, canvas.height, false)
-    renderer.setClearColor(0x202b39)
-    renderer.outputColorSpace = THREE.SRGBColorSpace
-    const scene = new THREE.Scene()
-    scene.add(new THREE.AmbientLight(0xffffff, 2.1))
-    const sun = new THREE.DirectionalLight(0xffffff, 2.7)
-    sun.position.set(-5, 10, 7)
-    scene.add(sun)
-    const center = new THREE.Vector3(...building.bounds.min.map((n, i) => (n + building.bounds.max[i]) / 2) as [number, number, number])
-    const size = new THREE.Vector3(...building.bounds.min.map((n, i) => building.bounds.max[i] - n) as [number, number, number])
-    const radius = Math.max(size.x, size.y, size.z) * (catalog === 'characters' ? 1.8 : size.y < 1.5 ? 1.45 : 2.0)
-    const camera = new THREE.PerspectiveCamera(39, canvas.width / canvas.height, 0.1, 200)
-    const yaw = catalog === 'characters' ? 0.25 : DEFAULT_YAW
-    camera.position.set(center.x + Math.sin(yaw) * radius, center.y + radius * (catalog === 'characters' ? 0.25 : 0.65), center.z + (catalog === 'characters' ? 1 : -1) * Math.cos(yaw) * radius)
-    camera.lookAt(center)
-    const defaultPosition = camera.position.clone()
-    const controls = new OrbitControls(camera, canvas)
-    controls.target.copy(center)
-    controls.enablePan = false
-    controls.minDistance = radius * 0.55
-    controls.maxDistance = radius * 2.5
-    controls.maxPolarAngle = Math.PI - 0.08
-    controls.update()
-    controls.saveState()
-    const render = () => {
-        if (cancelled()) return
-        renderer.render(scene, camera)
-        onMoved(camera.position.distanceToSquared(defaultPosition) > 0.0001)
-    }
-    controls.addEventListener('change', render)
-    const loader = new THREE.TextureLoader()
-    const textures = new Map<string, THREE.Texture>()
-    const dispose = () => {
-        controls.removeEventListener('change', render)
-        controls.dispose()
-        scene.traverse(object => {
-            if (object instanceof THREE.Mesh) {
-                object.geometry.dispose()
-                if (object.material instanceof THREE.Material) object.material.dispose()
-            }
-        })
-        textures.forEach(texture => texture.dispose())
-        renderer.dispose()
-    }
-    onReady(() => controls.reset(), dispose)
-    try {
-        let loaded = 0
-        for (const part of building.parts) {
-            if (cancelled()) return
-            const geometry = new THREE.BufferGeometry()
-            const positions = new Float32Array(part.vertices.length * 3)
-            const normals = new Float32Array(part.vertices.length * 3)
-            const uvs = new Float32Array(part.vertices.length * 2)
-            const colors = new Float32Array(part.vertices.length * 3)
-            part.vertices.forEach((v, i) => {
-                positions.set(v.slice(0, 3), i * 3)
-                normals.set(v.slice(3, 6), i * 3)
-                uvs.set(v.slice(6, 8), i * 2)
-                colors.set(v.slice(8, 11), i * 3)
-            })
-            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-            geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
-            geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
-            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-            geometry.setIndex(part.indices)
-            let texture = part.texture ? textures.get(part.texture) : undefined
-            if (part.texture && !texture) {
-                onProgress(loaded, 'texture')
-                const textureUrl = catalog === 'characters' ? `/characters/${part.texture}` : `/buildings/textures/${part.texture}`
-                texture = await loader.loadAsync(textureUrl)
-                if (cancelled()) { texture.dispose(); return }
-                texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-                if (catalog === 'characters') texture.flipY = false
-                texture.needsUpdate = true
-                texture.colorSpace = THREE.SRGBColorSpace
-                textures.set(part.texture, texture)
-            }
-            const material = new THREE.MeshStandardMaterial({
-                map: texture ?? null, vertexColors: true, side: part.double_sided === false ? THREE.FrontSide : THREE.DoubleSide,
-                color: part.base_color ? new THREE.Color().setRGB(part.base_color[0], part.base_color[1], part.base_color[2]) : 0xffffff,
-                roughness: part.roughness ?? 0.9, metalness: part.metallic ?? 0,
-                alphaTest: part.material === 'foliage' ? 0.28 : 0,
-                transparent: part.material === 'fire',
-            })
-            scene.add(new THREE.Mesh(geometry, material))
-            loaded += part.indices.length / 3
-            onProgress(loaded, 'geometry')
-        }
-        render()
-    } catch (error) {
-        if (!cancelled()) throw error
-    }
-}
 
 export default function BuildingPreview({ catalog = 'buildings', initialSelected }: { catalog?: Catalog, initialSelected?: string }) {
     const router = useRouter()
@@ -197,7 +97,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
             {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'>
-                <strong>{entry.name}</strong><span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span>
+                <strong>{entry.name}</strong>{entry.model_status && <span className='text-ui-secondary'>{entry.model_status}</span>}<span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span>
                 <Link href={`/${catalog}/${model?.mesh}`} prefetch={false} aria-label={`Open ${entry.name} model file`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>{model?.mesh.toLowerCase().endsWith('.glb') ? 'GLB' : 'JSON'}</Link>
                 <Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>Catalog</Link>
             </div>
