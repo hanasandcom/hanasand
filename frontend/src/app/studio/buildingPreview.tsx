@@ -9,9 +9,10 @@ import MaterialAreaChart from './materialAreaChart'
 import { materialAreas } from './materialAreas'
 import { drawGlb } from './glbPreview'
 import { draw, type Building } from './jsonPreview'
+import { loadWithFallback } from './previewFallback'
 import { buildingPath } from '@/utils/buildingPath'
 
-type Variant = { level: number, mesh: string, triangles: number }
+type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
 type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
 type Catalog = 'buildings' | 'characters'
 
@@ -62,15 +63,21 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         setProgress({ phase: 'model', loaded: 0, total: model.triangles, startedAt })
         const url = `/${catalog}/${model.mesh}`
         const ready = (reset: () => void, dispose: () => void) => { resetView.current = reset; cleanup = dispose }
+        const loadJson = (path: string, total: number) => fetch(path).then(response => { if (!response.ok) throw new Error('Model unavailable'); return response.json() }).then((data: Building) => {
+            if (!disposed) setAreas(materialAreas(data.parts))
+            if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (loaded, phase) => {
+                if (!disposed) setProgress({ phase, loaded, total, startedAt })
+            }, ready)
+        })
         const loading = model.mesh.toLowerCase().endsWith('.glb')
-            ? drawGlb(canvas.current, url, () => disposed, setMoved, setAreas, ready)
-            : fetch(url).then(response => { if (!response.ok) throw new Error('Model unavailable'); return response.json() }).then((data: Building) => {
-                if (!disposed) setAreas(materialAreas(data.parts))
-                if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (loaded, phase) => {
-                    if (!disposed) setProgress({ phase, loaded, total: model.triangles, startedAt })
-                }, ready)
-            })
-        loading.then(() => { if (!disposed) setProgress(null) }).catch(() => { if (!disposed) { setError(`${title} preview could not be rendered.`); setProgress(null) } })
+            ? loadWithFallback(
+                () => drawGlb(canvas.current!, url, () => disposed, setMoved, setAreas, ready),
+                'fallback_mesh' in model && model.fallback_mesh ? () => loadJson('/' + catalog + '/' + model.fallback_mesh, 0) : undefined,
+                () => disposed,
+                () => setError('The selected model is unavailable. Showing the older preview instead.'),
+            )
+            : loadJson(url, model.triangles)
+        loading.then(() => { if (!disposed) setProgress(null) }).catch(() => { if (!disposed) { setError(title + ' preview could not be rendered.'); setProgress(null) } })
         return () => { disposed = true; cleanup(); resetView.current = null }
     }, [model, catalog, title])
     return <section aria-label={`${title} models`} className='grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
