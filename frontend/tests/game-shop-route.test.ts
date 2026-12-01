@@ -1,23 +1,51 @@
-import { expect, mock, test } from 'bun:test'
+import { afterAll, expect, mock, test } from 'bun:test'
 import { NextRequest, NextResponse } from 'next/server'
 
 let signedIn = false
 mock.module('@/utils/proxy/requireApiSession', () => ({
     default: async () => signedIn
-        ? { identity: { id: 'player', token: 'session', canEditInternalPages: false } }
+        ? { identity: { id: 'trusted-player', token: 'session', canEditInternalPages: false } }
         : { response: NextResponse.json({ error: 'Sign in' }, { status: 401, headers: { 'cache-control': 'no-store' } }) },
 }))
 const { GET } = await import('../src/app/api/game-shop/route')
+const originalFetch = globalThis.fetch
+const originalEnv = { enabled: process.env.GAME_WALLET_TEST_ENABLED, base: process.env.GAME_SERVER_INTERNAL_URL, secret: process.env.GAME_LINK_SECRET }
+afterAll(() => {
+    globalThis.fetch = originalFetch
+    for (const [key, value] of Object.entries({ GAME_WALLET_TEST_ENABLED: originalEnv.enabled, GAME_SERVER_INTERNAL_URL: originalEnv.base, GAME_LINK_SECRET: originalEnv.secret })) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value
+    }
+})
 
-test('shop requires a session and never exposes an invented balance or offer', async () => {
-    const request = new NextRequest('https://hanasand.com/api/game-shop')
+test('authenticated proxy derives identity and rejects invalid or unavailable balances', async () => {
+    const request = new NextRequest('https://hanasand.com/api/game-shop', { headers: { 'x-hanasand-user-id': 'attacker', 'x-game-link-secret': 'attacker' } })
     signedIn = false
-    const anonymous = await GET(request)
-    expect(anonymous.status).toBe(401)
-    expect(anonymous.headers.get('cache-control')).toBe('no-store')
+    expect((await GET(request)).status).toBe(401)
     signedIn = true
-    const unavailable = await GET(request)
-    expect(unavailable.status).toBe(503)
-    expect(unavailable.headers.get('cache-control')).toBe('no-store')
-    expect(await unavailable.json()).toEqual({ error: 'Game balances and the shop are currently unavailable.' })
+    process.env.GAME_WALLET_TEST_ENABLED = 'false'
+    expect((await GET(request)).status).toBe(503)
+    process.env.GAME_WALLET_TEST_ENABLED = 'true'
+    process.env.GAME_SERVER_INTERNAL_URL = 'http://game.internal'
+    process.env.GAME_LINK_SECRET = 'server-secret'
+    let body: unknown = { status: 'linked', coins: 42 }
+    globalThis.fetch = mock(async (input, init) => {
+        expect(String(input)).toBe('http://game.internal/wallet/account')
+        expect(init?.headers).toEqual({ 'x-game-link-secret': 'server-secret', 'x-hanasand-user-id': 'trusted-player' })
+        expect(init?.cache).toBe('no-store')
+        return Response.json(body)
+    }) as typeof fetch
+    const linked = await GET(request)
+    expect(linked.status).toBe(200)
+    expect(linked.headers.get('cache-control')).toBe('no-store')
+    expect(await linked.json()).toEqual({ state: 'linked', gold: 42 })
+    for (const status of ['unlinked', 'migration_pending']) {
+        body = { status, coins: null }
+        expect(await (await GET(request)).json()).toEqual({ state: status })
+    }
+    for (const invalid of [{ status: 'linked', coins: null }, { status: 'linked', coins: -1 }, { status: 'unlinked', coins: 5 }, { status: 'unknown', coins: 0 }]) {
+        body = invalid
+        expect((await GET(request)).status).toBe(503)
+    }
+    globalThis.fetch = mock(async () => { throw new Error('offline') }) as typeof fetch
+    expect((await GET(request)).status).toBe(503)
 })
