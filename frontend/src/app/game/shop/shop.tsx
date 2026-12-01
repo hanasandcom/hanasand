@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { parseGameAccount, type GameAccount } from './account'
+import Offers from './offers'
 
 type Status = 'loading' | 'signed-out' | 'unavailable' | GameAccount
 
@@ -42,10 +43,7 @@ export default function GameShop() {
                 </div>
                 {status === 'unavailable' && <button type='button' onClick={() => void check()} className='mt-4 rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold hover:bg-ui-raised'>Try again</button>}
             </section>
-            <section aria-labelledby='offers-title' className='rounded-2xl border border-ui-border bg-ui-panel p-6'>
-                <h2 id='offers-title' className='text-xl font-semibold'>Offers</h2>
-                <p className='mt-3 text-sm leading-6 text-ui-muted'>The shop is not available yet.</p>
-            </section>
+            <Offers />
             <p className='text-sm leading-6 text-ui-muted'>To link your game account, open the game and follow the account linking steps there.</p>
         </div>
     </main>
@@ -54,5 +52,5 @@ export default function GameShop() {
 export function AccountBalance({ account }: { account: GameAccount }) {
     if (account.state === 'unlinked') return <p>Link your game account to see your balance. Open the game and follow the account linking steps there.</p>
     if (account.state === 'migration_pending') return <p>Your game balance needs to be reconciled before it can be shown here.</p>
-    return <dl className='grid grid-cols-2 gap-4'><div><dt>Gold</dt><dd className='mt-1 text-xl font-semibold text-ui-text'>{account.gold.toLocaleString()}</dd></div><div><dt>Gems</dt><dd className='mt-1 text-xl font-semibold text-ui-text'>{account.gems.toLocaleString()}</dd></div></dl>
+    return <dl className='grid grid-cols-2 gap-4'><div><dt>Gold</dt><dd className='mt-1 text-xl font-semibold text-ui-text'>{account.gold.toLocaleString()}</dd></div><div><dt>Gems</dt><dd className='mt-1 text-sm text-ui-muted'>Unavailable</dd></div></dl>
 }
