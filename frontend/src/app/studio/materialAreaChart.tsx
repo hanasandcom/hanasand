@@ -29,7 +29,7 @@ export default function MaterialAreaChart({ areas }: { areas: Record<string, num
 
     return <section aria-label='Material surface area' className='mt-4 rounded-lg border border-ui-border bg-ui-canvas p-4'>
         <h3 className='font-semibold'>Surface materials</h3>
-        <p className='mt-0.5 text-xs text-ui-secondary'>Share of the modeled surface area</p>
+        <p className='mt-0.5 text-xs text-ui-secondary'>Share of all modeled triangle surfaces, including hidden surfaces</p>
         <div className='mt-4 grid items-center gap-5 sm:grid-cols-[10rem_minmax(0,1fr)]'>
             <div aria-hidden='true' className='flex h-40 w-40 items-center justify-center rounded-full' style={{ background: `conic-gradient(${slices.map(slice => slice.stop).join(', ')})` }}>
                 <div className='flex h-24 w-24 flex-col items-center justify-center rounded-full bg-ui-canvas text-center'>
