@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
         const account: unknown = await response.json()
         if (!account || typeof account !== 'object') return unavailable()
         const { status, coins } = account as Record<string, unknown>
-        if ((status === 'unlinked' || status === 'migration_pending') && coins === null) {
+        if ((status === 'unlinked' || status === 'migration_pending' || status === 'review') && coins === null) {
             return NextResponse.json({ state: status }, { headers: { 'cache-control': 'no-store' } })
         }
         if (status === 'linked' && typeof coins === 'number' && Number.isSafeInteger(coins) && coins >= 0) {
