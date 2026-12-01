@@ -9,6 +9,7 @@ import { PieChart, RotateCcw, Search, X } from 'lucide-react'
 import PreviewLoading, { type PreviewProgress } from './previewLoading'
 import MaterialAreaChart from './materialAreaChart'
 import { materialAreas } from './materialAreas'
+import { drawGlb } from './glbPreview'
 import { buildingPath } from '@/utils/buildingPath'
 
 type Variant = { level: number, mesh: string, triangles: number }
@@ -159,15 +160,17 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         setMoved(false)
         const startedAt = Date.now()
         setProgress({ phase: 'model', loaded: 0, total: model.triangles, startedAt })
-        fetch(`/${catalog}/${model.mesh}`).then(response => response.json()).then((data: Building) => {
-            if (!disposed) setAreas(materialAreas(data.parts))
-            if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (loaded, phase) => {
-                if (!disposed) setProgress({ phase, loaded, total: model.triangles, startedAt })
-            }, (reset, dispose) => {
-                resetView.current = reset
-                cleanup = dispose
-            }).then(() => { if (!disposed) setProgress(null) })
-        }).catch(() => { if (!disposed) { setError(`${title} preview could not be rendered.`); setProgress(null) } })
+        const url = `/${catalog}/${model.mesh}`
+        const ready = (reset: () => void, dispose: () => void) => { resetView.current = reset; cleanup = dispose }
+        const loading = model.mesh.toLowerCase().endsWith('.glb')
+            ? drawGlb(canvas.current, url, () => disposed, setMoved, setAreas, ready)
+            : fetch(url).then(response => { if (!response.ok) throw new Error('Model unavailable'); return response.json() }).then((data: Building) => {
+                if (!disposed) setAreas(materialAreas(data.parts))
+                if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (loaded, phase) => {
+                    if (!disposed) setProgress({ phase, loaded, total: model.triangles, startedAt })
+                }, ready)
+            })
+        loading.then(() => { if (!disposed) setProgress(null) }).catch(() => { if (!disposed) { setError(`${title} preview could not be rendered.`); setProgress(null) } })
         return () => { disposed = true; cleanup(); resetView.current = null }
     }, [model, catalog, title])
     return <section aria-label={`${title} models`} className='grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
@@ -195,7 +198,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
             {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'>
                 <strong>{entry.name}</strong><span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span>
-                <Link href={`/${catalog}/${model?.mesh}`} prefetch={false} aria-label={`Read ${entry.name} model JSON`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>JSON</Link>
+                <Link href={`/${catalog}/${model?.mesh}`} prefetch={false} aria-label={`Open ${entry.name} model file`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>{model?.mesh.toLowerCase().endsWith('.glb') ? 'GLB' : 'JSON'}</Link>
                 <Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} className='rounded-md border border-ui-border px-2.5 py-1 font-medium hover:bg-ui-canvas'>Catalog</Link>
             </div>
             {catalog === 'buildings' && <dl className='mt-4 grid grid-cols-3 gap-2 rounded-lg border border-ui-border bg-ui-canvas p-3 text-sm'>
