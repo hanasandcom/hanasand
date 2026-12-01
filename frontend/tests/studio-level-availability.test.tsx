@@ -1,0 +1,14 @@
+import { expect, test } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { LevelSelector, selectedModel } from '../src/app/studio/buildingPreview'
+
+test('shows missing levels as unavailable and selects an existing variant', () => {
+    const variant = { level: 2, mesh: 'repaired.glb', triangles: 10 }
+    const entry = { id: 'boat', name: 'Boat', mesh: 'legacy.json', triangles: 3, variants: [variant], materials: [], features: [], bounds: { min: [], max: [] } }
+    expect(selectedModel(entry, 1)).toEqual(variant)
+    const html = renderToStaticMarkup(<LevelSelector variants={[variant]} level={2} onSelect={() => {}} />)
+    expect(html).toContain('Level 1 · Unavailable')
+    expect(html).toContain('Level 2 · Repaired')
+    expect(html).toContain('Level 3 · Unavailable')
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(2)
+})
