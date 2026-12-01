@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
-type State = 'loading' | 'sign-in' | 'created' | 'fulfilled' | 'review' | 'unavailable'
+type State = 'loading' | 'sign-in' | 'created' | 'pending' | 'failed' | 'fulfilled' | 'review' | 'unavailable'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export default function OrderStatus({ orderId }: { orderId: string }) {
@@ -15,7 +15,7 @@ export default function OrderStatus({ orderId }: { orderId: string }) {
             const response = await fetch(`/api/game-shop/orders/${orderId}`, { cache: 'no-store', signal })
             const body: unknown = response.ok ? await response.json() : null
             const status = body && typeof body === 'object' ? (body as Record<string, unknown>).status : null
-            if (!signal?.aborted) setState(response.status === 401 ? 'sign-in' : status === 'created' || status === 'fulfilled' || status === 'review' ? status : 'unavailable')
+            if (!signal?.aborted) setState(response.status === 401 ? 'sign-in' : status === 'created' || status === 'pending' || status === 'failed' || status === 'fulfilled' || status === 'review' ? status : 'unavailable')
         } catch { if (!signal?.aborted) setState('unavailable') }
     }, [orderId])
     useEffect(() => {
@@ -31,11 +31,16 @@ export default function OrderStatus({ orderId }: { orderId: string }) {
                 {state === 'loading' && <p>Checking your purchase…</p>}
                 {state === 'sign-in' && <p>Sign in to check this purchase. <Link href={`/login?path=${encodeURIComponent(`/game/shop/order?order=${orderId}`)}`} className='text-ui-primary underline'>Sign in</Link></p>}
                 {state === 'created' && <p>Your purchase is not confirmed yet. Check again later.</p>}
+                {(state === 'pending' || state === 'failed') && <PaymentMessage status={state} />}
                 {state === 'fulfilled' && <p>Your purchase has been added to your game balance.</p>}
                 {state === 'review' && <p>Your purchase is being reviewed. Your balance may be unavailable while we check it.</p>}
                 {state === 'unavailable' && <p>We can’t check this purchase right now. Please try again later.</p>}
-                {(state === 'created' || state === 'unavailable') && <button type='button' onClick={() => void check()} className='mt-4 rounded-lg border border-ui-border px-4 py-2 font-semibold text-ui-text hover:bg-ui-raised'>Try again</button>}
+                {(state === 'created' || state === 'pending' || state === 'failed' || state === 'unavailable') && <button type='button' onClick={() => void check()} className='mt-4 rounded-lg border border-ui-border px-4 py-2 font-semibold text-ui-text hover:bg-ui-raised'>Try again</button>}
             </div>
         </div>
     </main>
+}
+
+export function PaymentMessage({ status }: { status: 'pending' | 'failed' }) {
+    return status === 'pending' ? <p>Your payment is processing. Gold will be added after payment is confirmed.</p> : <p>Your payment failed. Gold has not been added for this purchase.</p>
 }
