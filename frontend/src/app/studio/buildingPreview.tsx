@@ -44,10 +44,13 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const [searchOpen, setSearchOpen] = useState(false)
     const [search, setSearch] = useState('')
     const [error, setError] = useState('')
+    const [readyModel, setReadyModel] = useState('')
     const [progress, setProgress] = useState<PreviewProgress | null>({ phase: 'catalog', loaded: 0, total: 0, startedAt: Date.now() })
     const canvas = useRef<HTMLCanvasElement>(null)
     const searchInput = useRef<HTMLInputElement>(null)
     const resetView = useRef<(() => void) | null>(null)
+    const modelAssets = useRef(new Map<string, Promise<Building | ArrayBuffer>>())
+    const modelTextures = useRef(new Map<string, HTMLImageElement>())
     const singular = catalog === 'characters' ? 'character' : 'building'
     const title = catalog === 'characters' ? 'Characters' : 'Buildings'
     useEffect(() => { if (initialSelected) setSelected(initialSelected) }, [initialSelected])
@@ -55,6 +58,37 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
     const model = entry ? selectedModel(entry, selectedLevel?.id === entry.id ? selectedLevel.level : entry.id === 'clan-castle' ? 0 : 1) : undefined
+    const loadModelAsset = (path: string): Promise<Building | ArrayBuffer> => {
+        const cached = modelAssets.current.get(path)
+        if (cached) return cached
+        const pending = fetch(path).then(response => {
+            if (!response.ok) throw new Error('Model unavailable')
+            return path.toLowerCase().endsWith('.glb') ? response.arrayBuffer() : response.json()
+        }).catch(error => { if (modelAssets.current.get(path) === pending) modelAssets.current.delete(path); throw error })
+        modelAssets.current.set(path, pending)
+        return pending
+    }
+    useEffect(() => {
+        if (!entry || !model || readyModel !== `/${catalog}/${model.mesh}`) return
+        let active = true
+        for (const variant of entry.variants ?? []) {
+            if (model && variant.mesh === model.mesh) continue
+            const path = `/${catalog}/${variant.mesh}`
+            void loadModelAsset(path).then(data => {
+                if (!active || data instanceof ArrayBuffer) return
+                for (const part of data.parts) {
+                    if (!part.texture) continue
+                    const url = catalog === 'characters' ? `/characters/${part.texture}` : `/buildings/textures/${part.texture}`
+                    if (modelTextures.current.has(url)) continue
+                    const image = new Image()
+                    image.src = url
+                    modelTextures.current.set(url, image)
+                }
+            }).catch(() => {})
+        }
+        return () => { active = false }
+    }, [catalog, entry, model, readyModel])
+    useEffect(() => () => { modelAssets.current.clear(); modelTextures.current.clear() }, [catalog, selected])
     const query = search.trim().toLowerCase()
     const visibleEntries = query ? entries.filter(item => `${item.name} ${item.features.join(' ')}`.toLowerCase().includes(query)) : entries
     useEffect(() => {
@@ -68,7 +102,8 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         setProgress({ phase: 'model', loaded: 0, total: model.triangles, startedAt })
         const url = `/${catalog}/${model.mesh}`
         const ready = (reset: () => void, dispose: () => void) => { resetView.current = reset; cleanup = dispose }
-        const loadJson = (path: string, total: number) => fetch(path).then(response => { if (!response.ok) throw new Error('Model unavailable'); return response.json() }).then((data: Building) => {
+        const loadJson = (path: string, total: number) => loadModelAsset(path).then(data => {
+            if (data instanceof ArrayBuffer) throw new Error('Invalid model data')
             if (!disposed) setAreas(materialAreas(data.parts))
             if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (loaded, phase) => {
                 if (!disposed) setProgress({ phase, loaded, total, startedAt })
@@ -76,13 +111,17 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         })
         const loading = model.mesh.toLowerCase().endsWith('.glb')
             ? loadWithFallback(
-                () => drawGlb(canvas.current!, url, () => disposed, setMoved, setAreas, ready),
+                async () => {
+                    const cached = await loadModelAsset(url)
+                    if (!(cached instanceof ArrayBuffer)) throw new Error('Invalid model data')
+                    if (!disposed) await drawGlb(canvas.current!, url, () => disposed, setMoved, setAreas, ready, cached)
+                },
                 'fallback_mesh' in model && model.fallback_mesh ? () => loadJson('/' + catalog + '/' + model.fallback_mesh, 0) : undefined,
                 () => disposed,
                 () => setError('The selected model is unavailable. Showing the older preview instead.'),
             )
             : loadJson(url, model.triangles)
-        loading.then(() => { if (!disposed) setProgress(null) }).catch(() => { if (!disposed) { setError(title + ' preview could not be rendered.'); setProgress(null) } })
+        loading.then(() => { if (!disposed) { setProgress(null); setReadyModel(url) } }).catch(() => { if (!disposed) { setError(title + ' preview could not be rendered.'); setProgress(null) } })
         return () => { disposed = true; cleanup(); resetView.current = null }
     }, [model, catalog, title])
     return <section aria-label={`${title} models`} className='grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
