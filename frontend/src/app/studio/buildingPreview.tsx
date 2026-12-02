@@ -25,7 +25,7 @@ export function LevelSelector({ variants, level, onSelect }: { variants: Variant
         {levels.map(value => {
             const variant = variants.find(item => item.level === value)
             return <button key={value} type='button' disabled={!variant} aria-pressed={level === value} onClick={() => onSelect(value)} className={`rounded-md border px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-60 ${level === value ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
-                Level {value}{!variant ? ' · Unavailable' : value <= 3 ? ` · ${levelLabel(value)}` : ''}
+                Level {value}{!variant ? ' · Unavailable' : value === 0 ? ' · Demolished' : value <= 3 ? ` · ${levelLabel(value)}` : ''}
             </button>
         })}
     </div>
@@ -35,10 +35,11 @@ export function LevelSelector({ variants, level, onSelect }: { variants: Variant
 export default function BuildingPreview({ catalog = 'buildings', initialSelected }: { catalog?: Catalog, initialSelected?: string }) {
     const router = useRouter()
     const [entries, setEntries] = useState<Entry[]>([])
-    const [selected, setSelected] = useState(initialSelected ?? (catalog === 'characters' ? 'ranger' : 'keep'))
+    const [selected, setSelected] = useState(initialSelected ?? (catalog === 'characters' ? 'ranger' : 'clan-castle'))
     const [selectedLevel, setSelectedLevel] = useState<{ id: string, level: number } | null>(null)
     const [moved, setMoved] = useState(false)
     const [showMaterials, setShowMaterials] = useState(false)
+    const [showRuinArtwork, setShowRuinArtwork] = useState(false)
     const [areas, setAreas] = useState<Record<string, number> | null>(null)
     const [searchOpen, setSearchOpen] = useState(false)
     const [search, setSearch] = useState('')
@@ -53,7 +54,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { fetch(`/${catalog}/catalog.json`).then(response => response.json()).then(data => setEntries(data[catalog])).catch(() => { setError(`${title} catalog could not be loaded.`); setProgress(null) }) }, [catalog, title])
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
-    const model = entry ? selectedModel(entry, selectedLevel?.id === entry.id ? selectedLevel.level : 1) : undefined
+    const model = entry ? selectedModel(entry, selectedLevel?.id === entry.id ? selectedLevel.level : entry.id === 'clan-castle' ? 0 : 1) : undefined
     const query = search.trim().toLowerCase()
     const visibleEntries = query ? entries.filter(item => `${item.name} ${item.features.join(' ')}`.toLowerCase().includes(query)) : entries
     useEffect(() => {
@@ -103,9 +104,11 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
                 <canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
                 {progress && <PreviewLoading progress={progress} />}
+                {entry?.id === 'clan-castle' && model && 'level' in model && model.level === 0 && showRuinArtwork && <img src='/buildings/clan-castle-l0-sprite.png' alt='Demolished Clan Castle artwork' className='absolute inset-0 h-full w-full bg-slate-900 object-contain' />}
                 {catalog === 'buildings' && <button type='button' onClick={() => setShowMaterials(value => !value)} aria-label={showMaterials ? 'Hide surface materials' : 'Show surface materials'} aria-expanded={showMaterials} aria-controls='surface-materials' title='Surface materials' className='absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800'><PieChart aria-hidden='true' className='h-4 w-4' /></button>}
                 {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} title='Reset view' className={`absolute ${catalog === 'buildings' ? 'right-14' : 'right-3'} top-3 grid h-9 w-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800`}><RotateCcw aria-hidden='true' className='h-4 w-4' /></button>}
             </div>
+            {entry?.id === 'clan-castle' && model && 'level' in model && model.level === 0 && <div className='mt-3 flex flex-wrap items-center gap-2 text-sm'><button type='button' aria-pressed={!showRuinArtwork} onClick={() => setShowRuinArtwork(false)} className='rounded-md border border-ui-border px-3 py-1.5'>3D draft</button><button type='button' aria-pressed={showRuinArtwork} onClick={() => setShowRuinArtwork(true)} className='rounded-md border border-ui-border px-3 py-1.5'>Artwork</button><a href='/buildings/clan-castle-l0-sprite.png' download className='rounded-md border border-ui-border px-3 py-1.5'>Download artwork</a><span className='text-ui-secondary'>The 3D model is an early draft and does not yet match the artwork.</span></div>}
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
             {entry && <><div className='mt-3 flex flex-wrap items-center gap-3 text-sm'>
                 <strong>{entry.name}</strong>{entry.model_status && <span className='text-ui-secondary'>{entry.model_status}</span>}<span className='text-ui-secondary'>Drag to rotate · Scroll to zoom</span>

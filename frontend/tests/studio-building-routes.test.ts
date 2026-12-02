@@ -20,7 +20,7 @@ test('the former alliance keep URL redirects to the clan castle', async () => {
     await expect(page({ params: Promise.resolve({ building: 'alliance-keep' }) }))
         .rejects.toThrow('redirect:/studio/buildings/clan-castle')
     await expect(page({ params: Promise.resolve({ building: 'clan-castle-village' }) }))
-        .rejects.toThrow('redirect:/studio/buildings/clan-castle-stronghold')
+        .rejects.toThrow('redirect:/studio/buildings/clan-castle')
     await expect(page({ params: Promise.resolve({ building: 'unknown-building' }) }))
         .rejects.toThrow('not found')
 })
