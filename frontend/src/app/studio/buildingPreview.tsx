@@ -17,14 +17,16 @@ type Entry = { id: string, name: string, mesh: string, triangles: number, varian
 type Catalog = 'buildings' | 'characters'
 
 export const levelLabel = (level: number) => level === 0 ? 'Ruins' : `Level ${level}`
-export const selectedModel = (entry: Entry, level: number) => entry.variants?.find(variant => variant.level === level) ?? entry.variants?.[0] ?? entry
+export const selectedModel = (entry: Entry, level: number) => entry.variants ? entry.variants.find(variant => variant.level === level) : level === 1 && entry.mesh ? entry : undefined
 
-export function LevelSelector({ variants, level, onSelect }: { variants: Variant[], level: number, onSelect: (level: number) => void }) {
+const referenceIds: Record<string, string> = { 'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks', boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle', farm: 'farm', 'wheat-field': 'farm', firemites: 'firemites', 'gold-mine': 'goldmine', 'hidden-tesla': 'hiddentesla', inferno: 'inferno', lumberyard: 'lumbermill', marketplace: 'marketplace', 'scout-tower': 'scouttower', townhouse: 'townhouse', wall: 'wall', 'wizard-tower': 'wizardtower', 'x-bow': 'xbow' }
+
+export function LevelSelector({ variants, level, onSelect, hasArtwork = false }: { variants: Variant[], level: number, onSelect: (level: number) => void, hasArtwork?: boolean }) {
     const levels = [...new Set([...Array.from({ length: 10 }, (_, index) => index + 1), ...variants.map(variant => variant.level)])].sort((a, b) => a - b)
     return <div role='group' aria-label='Building level' className='flex max-h-full flex-col gap-1 overflow-y-auto rounded-md border border-white/30 bg-slate-900/85 p-1 text-white'>
         {levels.map(value => {
             const variant = variants.find(item => item.level === value)
-            return <button key={value} type='button' disabled={!variant} aria-label={`Level ${value}${!variant ? ' unavailable' : ''}`} aria-pressed={level === value} onClick={() => onSelect(value)} className={`h-9 w-9 shrink-0 rounded text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-35 ${level === value ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>
+            return <button key={value} type='button' disabled={!variant && !hasArtwork} aria-label={`${value === 0 ? 'Ruins' : `Level ${value}`}${!variant && !hasArtwork ? ' unavailable' : ''}`} aria-pressed={level === value} onClick={() => onSelect(value)} className={`h-9 w-9 shrink-0 rounded text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-35 ${level === value ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>
                 {value}
             </button>
         })}
@@ -39,7 +41,8 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const [selectedLevel, setSelectedLevel] = useState<{ id: string, level: number } | null>(null)
     const [moved, setMoved] = useState(false)
     const [showMaterials, setShowMaterials] = useState(false)
-    const [showRuinArtwork, setShowRuinArtwork] = useState(false)
+    const [showArtwork, setShowArtwork] = useState(false)
+    const [clanArtwork, setClanArtwork] = useState(0)
     const [areas, setAreas] = useState<Record<string, number> | null>(null)
     const [searchOpen, setSearchOpen] = useState(false)
     const [search, setSearch] = useState('')
@@ -57,7 +60,11 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { fetch(`/${catalog}/catalog.json`).then(response => response.json()).then(data => setEntries(data[catalog])).catch(() => { setError(`${title} catalog could not be loaded.`); setProgress(null) }) }, [catalog, title])
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
-    const model = entry ? selectedModel(entry, selectedLevel?.id === entry.id ? selectedLevel.level : entry.id === 'clan-castle' ? 0 : 1) : undefined
+    const level = entry && selectedLevel?.id === entry.id ? selectedLevel.level : entry?.id === 'clan-castle' ? 0 : 1
+    const model = entry ? selectedModel(entry, level) : undefined
+    useEffect(() => { if (entry && !entry.mesh) setShowArtwork(true) }, [entry])
+    const reference = entry ? referenceIds[entry.id] : undefined
+    const artwork = entry?.id === 'clan-castle' && level <= 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-${level}.png` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.png` : entry?.id === 'clan-castle' && level === 0 ? '/buildings/reference-sprites/clancastle_demolished-0.png' : undefined
     const loadModelAsset = (path: string): Promise<Building | ArrayBuffer> => {
         const cached = modelAssets.current.get(path)
         if (cached) return cached
@@ -134,30 +141,33 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             </div>
             {searchOpen && <input ref={searchInput} id={`${singular}-search`} type='search' value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearch('') } }} placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} className='mb-3 w-full rounded-md border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-primary outline-none focus:border-ui-primary' />}
             <div tabIndex={0} aria-label={`${title} list`} className='grid max-h-48 content-start gap-2 overflow-y-auto pr-1 md:max-h-[32rem]'>{visibleEntries.map(item =>
-                <button key={item.id} type='button' onClick={() => { setSelected(item.id); if (catalog === 'buildings' && item.id !== selected) router.push(buildingPath(item.name), { scroll: false }) }} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
-                    <span className='block font-medium'>{item.name}</span><span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>
+                <button key={item.id} type='button' onClick={() => { setSelected(item.id); setShowArtwork(!item.mesh); setClanArtwork(0); if (catalog === 'buildings' && item.id !== selected) router.push(buildingPath(item.name), { scroll: false }) }} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
+                    <span className='block font-medium'>{item.name}</span>{item.mesh && <span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>}
                 </button>)}</div>
             {query && visibleEntries.length === 0 && <p className='py-3 text-sm text-ui-secondary'>No {title.toLowerCase()} found.</p>}
         </div>
         <div>
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
-                <canvas ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
-                {progress && <PreviewLoading progress={progress} />}
-                {entry?.id === 'clan-castle' && model && 'level' in model && model.level === 0 && showRuinArtwork && <img src='/buildings/clan-castle-l0-sprite.png' alt='Demolished Clan Castle artwork' className='absolute inset-0 h-full w-full bg-slate-900 object-contain' />}
+                <canvas key={model?.mesh ?? 'unavailable'} ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
+                {progress && model && !showArtwork && <PreviewLoading progress={progress} />}
+                {showArtwork && artwork && <img src={artwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} className='absolute inset-0 h-full w-full bg-slate-900 object-contain' />}
+                {!showArtwork && !model && <div className='absolute inset-0 grid place-items-center bg-slate-900 p-12 text-center text-white'>3D model for this level is not available yet.</div>}
+                {!showArtwork && model && reference && <span className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'>Existing 3D model</span>}
                 <div className={`absolute top-3 flex items-center gap-1 ${catalog === 'buildings' ? 'right-16' : 'right-3'}`}>
-                    {entry && <><Link href={`/${catalog}/${model?.mesh}`} prefetch={false} aria-label={`Open ${entry.name} model file`} className='grid h-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 px-2 text-xs font-semibold text-white hover:bg-slate-800'>{model?.mesh.toLowerCase().endsWith('.glb') ? 'GLB' : 'JSON'}</Link><Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} className='grid h-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 px-2 text-xs font-semibold text-white hover:bg-slate-800'>Catalog</Link></>}
+                    {entry && model && <><Link href={`/${catalog}/${model?.mesh}`} prefetch={false} aria-label={`Open ${entry.name} model file`} className='grid h-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 px-2 text-xs font-semibold text-white hover:bg-slate-800'>{model?.mesh.toLowerCase().endsWith('.glb') ? 'GLB' : 'JSON'}</Link><Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} className='grid h-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 px-2 text-xs font-semibold text-white hover:bg-slate-800'>Catalog</Link></>}
                     {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} title='Reset view' className='grid h-9 w-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' /></button>}
                     {catalog === 'buildings' && <button type='button' onClick={() => setShowMaterials(value => !value)} aria-label={showMaterials ? 'Hide surface materials' : 'Show surface materials'} aria-expanded={showMaterials} aria-controls='surface-materials' title='Surface materials' className='grid h-9 w-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800'><PieChart aria-hidden='true' className='h-4 w-4' /></button>}
                 </div>
-                {catalog === 'buildings' && entry && <div className='absolute bottom-3 right-3 top-3'><LevelSelector variants={entry.variants ?? []} level={model && 'level' in model ? model.level : 0} onSelect={level => setSelectedLevel({ id: entry.id, level })} /></div>}
-                {entry?.id === 'clan-castle' && model && 'level' in model && model.level === 0 && <div role='group' aria-label='Preview type' className='absolute bottom-3 left-3 flex gap-1 rounded-md border border-white/30 bg-slate-900/90 p-1 text-white'>
-                    <button type='button' aria-label='Show 3D model' aria-pressed={!showRuinArtwork} onClick={() => setShowRuinArtwork(false)} className={`min-h-9 rounded px-3 text-sm font-semibold ${!showRuinArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>3D</button>
-                    <button type='button' aria-label='Show 2D artwork' aria-pressed={showRuinArtwork} onClick={() => setShowRuinArtwork(true)} className={`min-h-9 rounded px-3 text-sm font-semibold ${showRuinArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>2D</button>
+                {catalog === 'buildings' && entry && <div className='absolute bottom-3 right-3 top-3'><LevelSelector variants={entry.variants ?? (entry.mesh ? [{level: 1, mesh: entry.mesh, triangles: entry.triangles}] : [])} level={level} hasArtwork={!!reference} onSelect={level => { setSelectedLevel({ id: entry.id, level }); setClanArtwork(0) }} /></div>}
+                {artwork && <div role='group' aria-label='Preview type' className='absolute bottom-3 left-3 flex gap-1 rounded-md border border-white/30 bg-slate-900/90 p-1 text-white'>
+                    <button type='button' aria-label='Show 3D model' aria-pressed={!showArtwork} onClick={() => setShowArtwork(false)} className={`min-h-9 rounded px-3 text-sm font-semibold ${!showArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>3D</button>
+                    <button type='button' aria-label='Show 2D artwork' aria-pressed={showArtwork} onClick={() => setShowArtwork(true)} className={`min-h-9 rounded px-3 text-sm font-semibold ${showArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>2D</button>
+                    {showArtwork && entry?.id === 'clan-castle' && level <= 1 && [0, 1, 2].filter(value => level === 1 || value !== 0).map(value => <button key={value} type='button' aria-label={`Artwork ${value + 1}`} aria-pressed={clanArtwork === value} onClick={() => setClanArtwork(value)} className={`min-h-9 rounded px-2 text-sm ${clanArtwork === value ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>{value + 1}</button>)}
                 </div>}
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
             {entry && <>            {catalog === 'buildings' && <dl className='mt-4 grid grid-cols-3 gap-2 rounded-lg border border-ui-border bg-ui-canvas p-3 text-sm'>
-                <div><dt className='text-ui-secondary'>Level</dt><dd className='mt-1 font-semibold'>{model && 'level' in model ? model.level : 'Unavailable'}</dd></div>
+                <div><dt className='text-ui-secondary'>Level</dt><dd className='mt-1 font-semibold'>{level}</dd></div>
                 <div><dt className='text-ui-secondary'>Hitpoints</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
                 <div><dt className='text-ui-secondary'>Resource production</dt><dd className='mt-1 font-semibold'>{['main-castle', 'clan-castle', 'barracks', 'boat'].includes(entry.id) ? 'Not applicable' : 'Unavailable'}</dd></div>
             </dl>}
