@@ -11,6 +11,7 @@ import { drawGlb } from './glbPreview'
 import { draw, type Building } from './jsonPreview'
 import { loadWithFallback } from './previewFallback'
 import { buildingPath } from '@/utils/buildingPath'
+import ArtworkPreview from './artworkPreview'
 
 type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
 type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
@@ -20,14 +21,6 @@ export const levelLabel = (level: number) => level === 0 ? 'Ruins' : `Level ${le
 export const selectedModel = (entry: Entry, level: number) => entry.variants ? entry.variants.find(variant => variant.level === level) : level === 1 && entry.mesh ? entry : undefined
 
 const referenceIds: Record<string, string> = { 'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks', boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle', 'wheat-field': 'farm', firemites: 'firemites', 'gold-mine': 'goldmine', 'hidden-tesla': 'hiddentesla', inferno: 'inferno', lumberyard: 'lumbermill', marketplace: 'marketplace', 'scout-tower': 'scouttower', townhouse: 'townhouse', wall: 'wall', 'wizard-tower': 'wizardtower', 'x-bow': 'xbow' }
-
-function ArtworkPreview({ src, alt }: { src: string, alt: string }) {
-    const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-    return <div className='absolute inset-0 bg-slate-900'>
-        {status !== 'ready' && <div role='status' className='grid h-full place-items-center text-sm text-white'>{status === 'error' ? 'Artwork could not be loaded.' : 'Loading artwork…'}</div>}
-        <img src={src} alt={alt} onLoad={() => setStatus('ready')} onError={() => setStatus('error')} className={`absolute inset-0 h-full w-full object-contain ${status === 'ready' ? '' : 'invisible'}`} />
-    </div>
-}
 
 export function LevelSelector({ variants, level, onSelect, hasArtwork = false }: { variants: Variant[], level: number, onSelect: (level: number) => void, hasArtwork?: boolean }) {
     const levels = [...new Set([...Array.from({ length: 10 }, (_, index) => index + 1), ...variants.map(variant => variant.level)])].sort((a, b) => a - b)
