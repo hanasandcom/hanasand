@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ReferenceModelPreview } from './buildingPreview'
+import ReferenceModelPreview from './ReferenceModelPreview'
 
 const references = [
     ['airdefense', 'Air defense'], ['archertower', 'Archer tower'],
