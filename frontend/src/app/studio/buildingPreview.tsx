@@ -21,6 +21,14 @@ export const selectedModel = (entry: Entry, level: number) => entry.variants ? e
 
 const referenceIds: Record<string, string> = { 'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks', boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle', 'wheat-field': 'farm', firemites: 'firemites', 'gold-mine': 'goldmine', 'hidden-tesla': 'hiddentesla', inferno: 'inferno', lumberyard: 'lumbermill', marketplace: 'marketplace', 'scout-tower': 'scouttower', townhouse: 'townhouse', wall: 'wall', 'wizard-tower': 'wizardtower', 'x-bow': 'xbow' }
 
+function ArtworkPreview({ src, alt }: { src: string, alt: string }) {
+    const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+    return <div className='absolute inset-0 bg-slate-900'>
+        {status !== 'ready' && <div role='status' className='grid h-full place-items-center text-sm text-white'>{status === 'error' ? 'Artwork could not be loaded.' : 'Loading artwork…'}</div>}
+        <img src={src} alt={alt} onLoad={() => setStatus('ready')} onError={() => setStatus('error')} className={`absolute inset-0 h-full w-full object-contain ${status === 'ready' ? '' : 'invisible'}`} />
+    </div>
+}
+
 export function LevelSelector({ variants, level, onSelect, hasArtwork = false }: { variants: Variant[], level: number, onSelect: (level: number) => void, hasArtwork?: boolean }) {
     const levels = [...new Set([...Array.from({ length: 10 }, (_, index) => index + 1), ...variants.map(variant => variant.level)])].sort((a, b) => a - b)
     return <div role='group' aria-label='Building level' className='flex max-h-full flex-col gap-1 overflow-y-auto rounded-md border border-white/30 bg-slate-900/85 p-1 text-white'>
@@ -64,7 +72,17 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const model = entry ? selectedModel(entry, level) : undefined
     useEffect(() => { if (entry && !entry.mesh) setShowArtwork(true) }, [entry])
     const reference = entry ? referenceIds[entry.id] : undefined
-    const artwork = entry?.id === 'clan-castle' && level === 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 1 ? '_2' : ''}-0.png` : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.png` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.png` : undefined
+    const artwork = entry?.id === 'clan-castle' && level === 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 1 ? '_2' : ''}-0.webp` : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined
+    useEffect(() => {
+        if (!reference) return
+        const images = Array.from({ length: 10 }, (_, index) => {
+            const image = new Image()
+            image.fetchPriority = 'low'
+            image.src = `/buildings/reference-sprites/${reference}-${index + 1}.webp`
+            return image
+        })
+        return () => { images.forEach(image => { image.onload = null; image.onerror = null }) }
+    }, [reference])
     const loadModelAsset = (path: string): Promise<Building | ArrayBuffer> => {
         const cached = modelAssets.current.get(path)
         if (cached) return cached
@@ -141,7 +159,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             </div>
             {searchOpen && <input ref={searchInput} id={`${singular}-search`} type='search' value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearch('') } }} placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} className='mb-3 w-full rounded-md border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-primary outline-none focus:border-ui-primary' />}
             <div tabIndex={0} aria-label={`${title} list`} className='grid max-h-48 content-start gap-2 overflow-y-auto pr-1 md:max-h-[32rem]'>{visibleEntries.map(item =>
-                <button key={item.id} type='button' onClick={() => { setSelected(item.id); setShowArtwork(!item.mesh); setClanArtwork(0); if (catalog === 'buildings' && item.id !== selected) router.push(buildingPath(item.name), { scroll: false }) }} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
+                <button key={item.id} type='button' onClick={() => { setSelected(item.id); setShowArtwork(current => !item.mesh || (current && !!referenceIds[item.id])); setClanArtwork(0); if (catalog === 'buildings' && item.id !== selected) router.push(buildingPath(item.name), { scroll: false }) }} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
                     <span className='block font-medium'>{item.name}</span>{item.mesh && <span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>}
                 </button>)}</div>
             {query && visibleEntries.length === 0 && <p className='py-3 text-sm text-ui-secondary'>No {title.toLowerCase()} found.</p>}
@@ -150,7 +168,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
                 <canvas key={model?.mesh ?? 'unavailable'} ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
                 {progress && model && !showArtwork && <PreviewLoading progress={progress} />}
-                {showArtwork && artwork && <img src={artwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} className='absolute inset-0 h-full w-full bg-slate-900 object-contain' />}
+                {showArtwork && artwork && <ArtworkPreview key={artwork} src={artwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} />}
                 {!showArtwork && !model && <div className='absolute inset-0 grid place-items-center bg-slate-900 p-4 pr-20 text-center text-white'>3D model for this level is not available yet.</div>}
                 {!showArtwork && !error && model && reference && <span className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'>{entry?.model_status || 'Existing 3D model'}</span>}
                 <div className={`absolute top-3 flex items-center gap-1 ${catalog === 'buildings' ? 'right-16' : 'right-3'}`}>
