@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ReferenceModelPreview } from './buildingPreview'
 
 const references = [
     ['airdefense', 'Air defense'], ['archertower', 'Archer tower'],
@@ -11,6 +12,9 @@ const references = [
     ['scouttower', 'Scout tower'], ['townhouse', 'Townhouse'], ['wall', 'Wall'],
     ['wizardtower', 'Wizard tower'], ['xbow', 'X-bow'],
 ] as const
+
+// Only add models here after they are verified against the exact reference.
+const referenceModels: Record<string, { mesh: string, triangles: number }> = {}
 
 const initialReferences: Record<string, string> = {
     'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks',
@@ -47,10 +51,13 @@ export default function BuildingReferences({ initialSelected }: { initialSelecte
                     {selected === 'clancastle' && [['alternate-ruin-1', 'Ruins 1'], ['alternate-ruin-2', 'Ruins 2'], ['alternate-level-1', 'Level 1 reference 1'], ['alternate-level-2', 'Level 1 reference 2']].map(([value, label]) => <button key={value} type='button' aria-pressed={level === value} onClick={() => setLevel(value)} className={`rounded-md border px-3 py-1.5 ${level === value ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>{label}</button>)}
                 </div>
             </div>
-            <figure>
-                <img src={`/buildings/reference-sprites/${image}.png`} alt={description} className='mx-auto block max-h-[32rem] max-w-full rounded-lg' />
-                <figcaption className='mt-2 text-sm text-ui-secondary'>{description}. Matching 3D model availability is being verified.</figcaption>
-            </figure>
+            <div className='grid items-start gap-4 sm:grid-cols-2'>
+                <figure>
+                    <img src={`/buildings/reference-sprites/${image}.png`} alt={description} className='mx-auto block max-h-[32rem] max-w-full rounded-lg' />
+                    <figcaption className='mt-2 text-sm text-ui-secondary'>{description}</figcaption>
+                </figure>
+                <div><h3 className='mb-2 font-medium'>3D model</h3><ReferenceModelPreview model={referenceModels[image]} description={description} /></div>
+            </div>
         </div>
     </section>
 }
