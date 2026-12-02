@@ -4,7 +4,7 @@ import { buildingPath } from '../src/utils/buildingPath'
 
 test('every building has a unique readable Studio URL', () => {
     const paths = buildingCatalog.buildings.map(building => buildingPath(building.name))
-    expect(paths).toContain('/studio/buildings/small-house')
+    expect(paths).toContain('/studio/buildings/house')
     expect(new Set(paths).size).toBe(paths.length)
 })
 
