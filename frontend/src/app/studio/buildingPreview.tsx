@@ -12,6 +12,7 @@ import { draw, type Building } from './jsonPreview'
 import { loadWithFallback } from './previewFallback'
 import { buildingPath } from '@/utils/buildingPath'
 import ArtworkPreview from './artworkPreview'
+import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
 
 type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
 type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
@@ -62,10 +63,12 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
     const level = entry && selectedLevel?.id === entry.id ? selectedLevel.level : entry?.id === 'clan-castle' ? 0 : 1
-    const model = entry ? selectedModel(entry, level) : undefined
     useEffect(() => { if (entry && !entry.mesh) setShowArtwork(true) }, [entry])
     const reference = entry ? referenceIds[entry.id] : undefined
     const artwork = entry?.id === 'clan-castle' && level === 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 1 ? '_2' : ''}-0.webp` : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined
+    const referenceKey = referenceKeyForArtwork(artwork)
+    const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
+    const model = reviewedModel ?? (entry && clanArtwork === 0 ? selectedModel(entry, level) : undefined)
     useEffect(() => {
         if (!reference) return
         const images = Array.from({ length: 10 }, (_, index) => {
@@ -163,7 +166,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                 {progress && model && !showArtwork && <PreviewLoading progress={progress} />}
                 {showArtwork && artwork && <ArtworkPreview key={artwork} src={artwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} />}
                 {!showArtwork && !model && <div className='absolute inset-0 grid place-items-center bg-slate-900 p-4 pr-20 text-center text-white'>3D model for this level is not available yet.</div>}
-                {!showArtwork && !error && model && reference && <span className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'>{entry?.model_status || 'Existing 3D model'}</span>}
+                {!showArtwork && !error && model && reference && <span className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'>{reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'}</span>}
                 <div className={`absolute top-3 flex items-center gap-1 ${catalog === 'buildings' ? 'right-16' : 'right-3'}`}>
                     {entry && model && <><Link href={`/${catalog}/${model?.mesh}`} prefetch={false} aria-label={`Open ${entry.name} model file`} className='grid h-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 px-2 text-xs font-semibold text-white hover:bg-slate-800'>{model?.mesh.toLowerCase().endsWith('.glb') ? 'GLB' : 'JSON'}</Link><Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} className='grid h-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 px-2 text-xs font-semibold text-white hover:bg-slate-800'>Catalog</Link></>}
                     {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} title='Reset view' className='grid h-9 w-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' /></button>}
@@ -173,7 +176,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                 {artwork && <div role='group' aria-label='Preview type' className='absolute bottom-3 left-3 flex gap-1 rounded-md border border-white/30 bg-slate-900/90 p-1 text-white'>
                     <button type='button' aria-label='Show 3D model' aria-pressed={!showArtwork} onClick={() => setShowArtwork(false)} className={`min-h-9 rounded px-3 text-sm font-semibold ${!showArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>3D</button>
                     <button type='button' aria-label='Show 2D artwork' aria-pressed={showArtwork} onClick={() => setShowArtwork(true)} className={`min-h-9 rounded px-3 text-sm font-semibold ${showArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>2D</button>
-                    {showArtwork && entry?.id === 'clan-castle' && level <= 1 && (level === 0 ? [0, 1] : [0, 1, 2]).map(value => <button key={value} type='button' aria-label={`Artwork ${value + 1}`} aria-pressed={clanArtwork === value} onClick={() => setClanArtwork(value)} className={`min-h-9 rounded px-2 text-sm ${clanArtwork === value ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>{value + 1}</button>)}
+                    {entry?.id === 'clan-castle' && level <= 1 && (level === 0 ? [0, 1] : [0, 1, 2]).map(value => <button key={value} type='button' aria-label={`${showArtwork ? 'Artwork' : 'Variant'} ${value + 1}`} aria-pressed={clanArtwork === value} onClick={() => setClanArtwork(value)} className={`min-h-9 rounded px-2 text-sm ${clanArtwork === value ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>{value + 1}</button>)}
                 </div>}
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
