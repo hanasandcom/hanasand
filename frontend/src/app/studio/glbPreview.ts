@@ -62,8 +62,9 @@ export function fitDistance(bounds: THREE.Box3, direction: THREE.Vector3, fov: n
     return Math.max(distance, 0.01)
 }
 
-export async function drawGlb(canvas: HTMLCanvasElement, url: string, cancelled: () => boolean, onMoved: (moved: boolean) => void, onAreas: (areas: Record<string, number>) => void, onReady: (reset: () => void, dispose: () => void) => void) {
-    const gltf = await new GLTFLoader().loadAsync(url)
+export async function drawGlb(canvas: HTMLCanvasElement, url: string, cancelled: () => boolean, onMoved: (moved: boolean) => void, onAreas: (areas: Record<string, number>) => void, onReady: (reset: () => void, dispose: () => void) => void, cachedData?: ArrayBuffer) {
+    const loader = new GLTFLoader()
+    const gltf = cachedData ? await loader.parseAsync(cachedData.slice(0), url.slice(0, url.lastIndexOf('/') + 1)) : await loader.loadAsync(url)
     const root = gltf.scene
     if (cancelled()) { disposeModel(root); return }
     const bounds = new THREE.Box3().setFromObject(root)
