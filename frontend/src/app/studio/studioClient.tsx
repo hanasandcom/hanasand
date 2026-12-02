@@ -10,6 +10,7 @@ import { studioPagePath, type StudioDocument } from '@/utils/studio'
 import MarkdownDocumentEditor from '@/components/markdown/MarkdownDocumentEditor'
 import uploadMarkdownImage from '@/components/markdown/uploadMarkdownImage'
 import BuildingPreview from './buildingPreview'
+import BuildingReferences from './BuildingReferences'
 
 const same = (a: StudioDocument, b: StudioDocument) => a.id === b.id && a.title === b.title && a.body === b.body
 const responseError = (payload: unknown, status: number, fallback: string) => {
@@ -153,7 +154,7 @@ export default function StudioClient({ initialDocument, canEdit, initialBuilding
         </header>
         {recovery && <div className='flex flex-wrap items-center gap-3 rounded-lg border border-ui-border p-3'><span>Unsaved draft found in this browser.</span><button className='rounded border border-ui-border px-3 py-1' onClick={() => { draft.current = recovery; setDocument(recovery); setRecovery(null); setStatus('Saving…'); void saveRef.current() }}>Restore draft</button><button className='rounded border border-ui-border px-3 py-1' onClick={() => { clearDraft(draftKey, recovery); setRecovery(null) }}>Discard</button></div>}
         {conflict && <div role='alert' className='flex flex-wrap items-center gap-3 rounded-lg border border-ui-border p-3'><span>Another tab updated Studio. Choose which version to keep.</span><button className='rounded border border-ui-border px-3 py-1' onClick={() => resolve(true)}>Use my draft</button><button className='rounded border border-ui-border px-3 py-1' onClick={() => resolve(false)}>Use latest version</button></div>}
-        {document.id === 4 && <BuildingPreview initialSelected={initialBuildingId} />}
+        {document.id === 4 && <><BuildingPreview initialSelected={initialBuildingId} /><BuildingReferences initialSelected={initialBuildingId} /></>}
         {document.id === 5 && <BuildingPreview catalog='characters' />}
         <MarkdownDocumentEditor value={document.body} onChange={update} uploadImage={file => uploadMarkdownImage(file, true)} disabled={!canEdit} />
     </main>
