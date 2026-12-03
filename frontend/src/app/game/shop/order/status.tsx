@@ -23,7 +23,7 @@ export default function OrderStatus({ orderId }: { orderId: string }) {
         void check(controller.signal)
         return () => controller.abort()
     }, [check])
-    return <main className='min-h-app-viewport bg-ui-canvas px-4 py-12 text-ui-text sm:px-8'>
+    return <div className='min-h-app-viewport bg-ui-canvas px-4 py-12 text-ui-text sm:px-8'>
         <div className='mx-auto max-w-2xl'>
             <Link href='/game/shop' className='text-sm text-ui-primary hover:underline'>← Back to shop</Link>
             <h1 className='mt-5 text-3xl font-semibold'>Purchase status</h1>
@@ -35,10 +35,10 @@ export default function OrderStatus({ orderId }: { orderId: string }) {
                 {state === 'fulfilled' && <p>Your purchase has been added to your game balance.</p>}
                 {state === 'review' && <p>Your purchase is being reviewed. Your balance may be unavailable while we check it.</p>}
                 {state === 'unavailable' && <p>We can’t check this purchase right now. Please try again later.</p>}
-                {(state === 'created' || state === 'pending' || state === 'failed' || state === 'unavailable') && <button type='button' onClick={() => void check()} className='mt-4 rounded-lg border border-ui-border px-4 py-2 font-semibold text-ui-text hover:bg-ui-raised'>Try again</button>}
+                {(state === 'created' || state === 'pending' || state === 'failed' || state === 'review' || state === 'unavailable') && <button type='button' onClick={() => void check()} className='mt-4 min-h-11 rounded-lg border border-ui-border px-4 py-2 font-semibold text-ui-text hover:bg-ui-raised'>Try again</button>}
             </div>
         </div>
-    </main>
+    </div>
 }
 
 export function PaymentMessage({ status }: { status: 'pending' | 'failed' }) {
