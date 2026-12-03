@@ -98,7 +98,7 @@ export function UvmPanelScannerSetup({ data, busy, region, setRegion, accessKey,
         </div>
     })
     return <>
-        {servicesPaused && <UvmOfflinePreparation key={preparationStorageScope} storageScope={preparationStorageScope} apiAvailable={!apiUnavailable} onRegisterAsset={createAssetAction} onAssetsRegistered={onAssetsRegistered} onDraftChange={onDraftChange} />}
+        {servicesPaused && <UvmOfflinePreparation key={preparationStorageScope} storageScope={preparationStorageScope} apiAvailable={!apiUnavailable} servicesPaused={servicesPaused} engines={data.engines} onRegisterAsset={createAssetAction} onAssetsRegistered={onAssetsRegistered} onDraftChange={onDraftChange} />}
         <section className='rounded-lg border border-ui-border bg-ui-panel p-4'>
             <div className='flex items-center justify-between gap-3'><div><h2 className='text-lg font-semibold'>Scanner suite</h2><p className='mt-1 text-xs text-ui-muted'>{productCatalog.length} products · {assetEngineCount} asset engines · {imageToolCount} image tools{servicesPaused ? ' · 0 running' : ''}</p></div><UvmHelp label='Scanner suite' text='Readiness labels mark tools that still need an adapter, license, or supported host.' /></div>
             <label className='mt-3 block'><span className='sr-only'>Filter scanners</span><input value={productQuery} onChange={event => setProductQuery(event.target.value)} placeholder='Filter scanners' className='h-9 w-full rounded-md border border-ui-border bg-ui-canvas px-3 text-sm text-ui-text placeholder:text-ui-muted' /></label>
