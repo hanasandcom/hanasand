@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function StudioBuildingPage({ params }: Props) {
     const { building } = await params
-    if (building === 'small-house') redirect('/studio/buildings/house')
+    if (building === 'small-house' || building === 'house') redirect('/studio/buildings/townhouse')
     if (building === 'farm-and-garden') redirect('/studio/buildings/farm')
     if (building === 'alliance-keep') redirect('/studio/buildings/clan-castle')
     if (building === 'clan-castle-village' || building === 'clan-castle-stronghold') redirect('/studio/buildings/clan-castle')
