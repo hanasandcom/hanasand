@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
-import type { NetworkScanProfile, UvmAssessmentMode, UvmEngineId } from '@/utils/monitoring/types'
+import type { NetworkScanProfile, UvmAssessmentMode, UvmDashboard, UvmEngineId } from '@/utils/monitoring/types'
 import { buildUvmAssessmentEnginePlan } from './uvmPanelEnginePlans'
 import { getScannerSuiteCatalog } from './scannerSuiteCatalog'
 import { UVM_ASSET_ASSESSMENT_ENGINE_IDS } from './uvmPanelAssessmentControls'
@@ -11,9 +11,11 @@ export type PreparationDraft = { targets: string, mode: UvmAssessmentMode, engin
 const emptyDraft: PreparationDraft = { targets: '', mode: 'automatic', engines: ['tenable-vm'], nmapProfile: 'tcp-top-1000' }
 const supportedEngines = new Set<string>(UVM_ASSET_ASSESSMENT_ENGINE_IDS)
 
-export default function UvmOfflinePreparation({ storageScope, apiAvailable, onRegisterAsset, onAssetsRegistered, onDraftChange }: {
+export default function UvmOfflinePreparation({ storageScope, apiAvailable, servicesPaused, engines, onRegisterAsset, onAssetsRegistered, onDraftChange }: {
     storageScope: string
     apiAvailable: boolean
+    servicesPaused: boolean
+    engines: UvmDashboard['engines']
     onRegisterAsset: (input: { hostname: string }) => Promise<unknown>
     onAssetsRegistered: () => Promise<void>
     onDraftChange: (draft: PreparationDraft) => void
@@ -142,7 +144,7 @@ export default function UvmOfflinePreparation({ storageScope, apiAvailable, onRe
                     const checked = draft.engines.includes(engine)
                     return <label key={item.id || item.name} className='flex items-start gap-2 rounded-md border border-ui-border p-3 text-sm'>
                         <input type='checkbox' checked={checked} onChange={event => setDraft(current => ({ ...current, engines: event.target.checked ? [...new Set([...current.engines, engine])] : current.engines.filter(value => value !== engine) }))} className='mt-0.5 accent-ui-primary' />
-                        <span><span className='font-semibold'>{item.name}</span><small className='block text-xs text-ui-warning'>Configured adapter · runtime not verified</small></span>
+                        <span><span className='font-semibold'>{item.name}</span><small className={`block text-xs ${apiAvailable && !servicesPaused && engines.some(status => status.id === engine && status.status === 'available') ? 'text-ui-success' : 'text-ui-warning'}`}>{!apiAvailable ? 'Unavailable' : servicesPaused ? 'Stopped' : engines.some(status => status.id === engine && status.status === 'available') ? 'Ready' : 'Unavailable'}</small></span>
                     </label>
                 })}</div>
                 {draft.mode === 'manual' && draft.engines.includes('nmap') && <label className='grid w-fit gap-1 text-xs text-ui-muted'>Nmap profile<select value={draft.nmapProfile} onChange={event => setDraft(current => ({ ...current, nmapProfile: event.target.value as NetworkScanProfile }))} className='h-9 rounded-md border border-ui-border bg-ui-canvas px-2 text-sm text-ui-text'><option value='tcp-top-1000'>Standard · top 1,000 TCP</option><option value='tcp-top-100'>Quick · top 100 TCP</option><option value='tcp-top-1000-safe-vuln'>NSE checks · top 1,000 TCP</option><option value='tcp-all'>Thorough · all TCP ports</option><option value='udp-top-100'>UDP · top 100</option></select></label>}
