@@ -25,13 +25,13 @@ export default function GameShop() {
         return () => controller.abort()
     }, [check])
 
-    return <main className='min-h-app-viewport bg-ui-canvas px-4 py-12 text-ui-text sm:px-8'>
+    return <div className='min-h-app-viewport bg-ui-canvas px-4 py-12 text-ui-text sm:px-8'>
         <div className='mx-auto grid max-w-3xl gap-8'>
             <header className='grid gap-3'>
                 <Link href='/studio' className='w-fit text-sm text-ui-primary hover:underline'>← Back to Studio</Link>
                 <p className='text-sm font-semibold uppercase tracking-wide text-ui-primary'>Hanasand game</p>
                 <h1 className='text-4xl font-semibold sm:text-5xl'>Game shop</h1>
-                <p className='max-w-xl text-lg text-ui-muted'>Your game balance and offers will appear here when the shop is ready.</p>
+                <p className='max-w-xl text-lg text-ui-muted'>View your game balance and offers here.</p>
             </header>
             <section aria-labelledby='balance-title' className='rounded-2xl border border-ui-border bg-ui-panel p-6'>
                 <h2 id='balance-title' className='text-xl font-semibold'>Your balance</h2>
@@ -41,12 +41,12 @@ export default function GameShop() {
                     {status === 'unavailable' && <p>Game balances are unavailable right now. Please try again later.</p>}
                     {typeof status === 'object' && <AccountBalance account={status} />}
                 </div>
-                {status === 'unavailable' && <button type='button' onClick={() => void check()} className='mt-4 rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold hover:bg-ui-raised'>Try again</button>}
+                {status === 'unavailable' && <button type='button' onClick={() => void check()} className='mt-4 min-h-11 rounded-lg border border-ui-border px-4 py-2 text-sm font-semibold hover:bg-ui-raised'>Try again</button>}
             </section>
             <Offers />
-            <p className='text-sm leading-6 text-ui-muted'>To link your game account, open the game and follow the account linking steps there.</p>
+            {typeof status !== 'object' && <p className='text-sm leading-6 text-ui-muted'>To link your game account, open the game and follow the account linking steps there.</p>}
         </div>
-    </main>
+    </div>
 }
 
 export function AccountBalance({ account }: { account: GameAccount }) {
