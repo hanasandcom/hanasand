@@ -84,6 +84,7 @@ export const generatedSearchRoutes = [
     { id: 'route:/g', title: 'G', detail: 'Page · /g', href: '/g' },
     { id: 'route:/g/stats', title: 'G · Stats', detail: 'Page · /g/stats', href: '/g/stats' },
     { id: 'route:/gallery', title: 'Gallery', detail: 'Page · /gallery', href: '/gallery' },
+    { id: 'route:/game/shop', title: 'Game · Shop', detail: 'Page · /game/shop', href: '/game/shop' },
     { id: 'route:/login', title: 'Login', detail: 'Page · /login', href: '/login' },
     { id: 'route:/logout', title: 'Logout', detail: 'Page · /logout', href: '/logout' },
     { id: 'route:/monitor', title: 'Monitor', detail: 'Page · /monitor', href: '/monitor' },

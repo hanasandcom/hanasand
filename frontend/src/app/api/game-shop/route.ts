@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     if ('response' in session) return session.response
     const base = process.env.GAME_SERVER_INTERNAL_URL
     const secret = process.env.GAME_LINK_SECRET
-    if (process.env.GAME_WALLET_TEST_ENABLED !== 'true' || !base || !secret) return unavailable()
+    if (process.env.NODE_ENV === 'production' || process.env.GAME_WALLET_TEST_ENABLED !== 'true' || !base || !secret) return unavailable()
     try {
         const response = await fetch(`${base.replace(/\/$/, '')}/wallet/account`, {
             cache: 'no-store', signal: AbortSignal.timeout(5000),

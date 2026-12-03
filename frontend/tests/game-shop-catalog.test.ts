@@ -4,10 +4,10 @@ import { NextRequest } from 'next/server'
 mock.module('@/utils/proxy/requireApiSession', () => ({ default: async () => ({ identity: { id: 'trusted-player', token: 'session' } }) }))
 const { GET } = await import('../src/app/api/game-shop/catalog/route')
 const previousFetch = globalThis.fetch
-const old = { enabled: process.env.GAME_WALLET_TEST_ENABLED, base: process.env.GAME_SERVER_INTERNAL_URL, secret: process.env.GAME_LINK_SECRET }
+const old = { nodeEnv: process.env.NODE_ENV, enabled: process.env.GAME_WALLET_TEST_ENABLED, base: process.env.GAME_SERVER_INTERNAL_URL, secret: process.env.GAME_LINK_SECRET }
 afterAll(() => {
     globalThis.fetch = previousFetch
-    for (const [key, value] of Object.entries({ GAME_WALLET_TEST_ENABLED: old.enabled, GAME_SERVER_INTERNAL_URL: old.base, GAME_LINK_SECRET: old.secret })) {
+    for (const [key, value] of Object.entries({ NODE_ENV: old.nodeEnv, GAME_WALLET_TEST_ENABLED: old.enabled, GAME_SERVER_INTERNAL_URL: old.base, GAME_LINK_SECRET: old.secret })) {
         if (value === undefined) delete process.env[key]; else process.env[key] = value
     }
 })
@@ -17,6 +17,12 @@ test('only configured test offers with valid prices and Gold are returned', asyn
     process.env.GAME_SERVER_INTERNAL_URL = 'http://game.internal'
     process.env.GAME_LINK_SECRET = 'server-secret'
     const request = new NextRequest('https://hanasand.com/api/game-shop/catalog')
+    const blockedFetch = mock(async () => Response.json([]))
+    globalThis.fetch = blockedFetch as typeof fetch
+    process.env.NODE_ENV = 'production'
+    expect((await GET(request)).status).toBe(503)
+    expect(blockedFetch).not.toHaveBeenCalled()
+    process.env.NODE_ENV = 'test'
     let body: unknown = [{ key: 'pack', amount_minor: 499, currency: 'usd', coins: 100 }]
     globalThis.fetch = mock(async (_input, init) => {
         expect(init?.headers).toEqual({ 'x-game-link-secret': 'server-secret', 'x-hanasand-user-id': 'trusted-player' })
