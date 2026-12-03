@@ -37,7 +37,21 @@ test.skipIf(!enabled)('website proxies communicate with the disposable game serv
     const retry = await checkout(makeRequest())
     expect(retry.status).toBe(200)
     expect(await retry.json()).toEqual(created)
+    const event = async (kind: 'paid' | 'refund', user = 'local_fixture') => fetch(`http://127.0.0.1:18779/_synthetic/orders/${created.id}/${kind}`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-game-link-secret': process.env.GAME_LINK_SECRET!, 'x-hanasand-user-id': user }, body: '{}',
+    })
+    expect((await event('paid', 'different_fixture')).ok).toBe(false)
+    expect((await event('paid')).ok).toBe(true)
+    expect((await event('paid')).ok).toBe(true)
+    expect(await (await account(read)).json()).toEqual({ state: 'linked', gold: 10 })
+    expect(await (await orderStatus(statusRequest, { params: Promise.resolve({ id: created.id }) })).json()).toEqual({ status: 'fulfilled' })
     identity = 'different_fixture'
     expect((await checkout(makeRequest())).status).toBe(503)
     expect((await orderStatus(statusRequest, { params: Promise.resolve({ id: created.id }) })).status).toBe(503)
+    expect((await event('refund', 'different_fixture')).ok).toBe(false)
+    identity = 'local_fixture'
+    expect((await event('refund')).ok).toBe(true)
+    expect((await event('refund')).ok).toBe(true)
+    expect(await (await account(read)).json()).toEqual({ state: 'review' })
+    expect(await (await orderStatus(statusRequest, { params: Promise.resolve({ id: created.id }) })).json()).toEqual({ status: 'review' })
 })
