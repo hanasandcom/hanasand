@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test'
 import { NextRequest } from 'next/server'
+import { createHmac } from 'node:crypto'
 
 // Run only against the explicitly identified disposable localhost harness.
 const enabled = process.env.RUN_GAME_SHOP_LOCAL_INTEGRATION === '1'
@@ -37,10 +38,21 @@ test.skipIf(!enabled)('website proxies communicate with the disposable game serv
     const retry = await checkout(makeRequest())
     expect(retry.status).toBe(200)
     expect(await retry.json()).toEqual(created)
-    const event = async (kind: 'paid' | 'refund', user = 'local_fixture') => fetch(`http://127.0.0.1:18779/_synthetic/orders/${created.id}/${kind}`, {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-game-link-secret': process.env.GAME_LINK_SECRET!, 'x-hanasand-user-id': user }, body: '{}',
-    })
+    // The harness verifies the exact webhook bytes but injects synthetic provider state.
+    const event = async (kind: 'paid' | 'refunded', user = 'local_fixture', valid = true) => {
+        const payload = JSON.stringify({
+            id: `evt_${kind === 'paid' ? 'paid' : 'refund'}_${created.id}`, object: 'event', livemode: false,
+            type: kind === 'paid' ? 'checkout.session.completed' : 'charge.refunded',
+            data: { object: { id: `${kind === 'paid' ? 'cs_test_synthetic' : 'ch_synthetic'}_${created.id}` } },
+        })
+        const signature = createHmac('sha256', 'whsec_synthetic_fixture').update(`1000.${payload}`).digest('hex')
+        return fetch(`http://127.0.0.1:18779/_synthetic/signed/${created.id}/${kind}`, {
+            method: 'POST', headers: { 'content-type': 'application/json', 'x-game-link-secret': process.env.GAME_LINK_SECRET!, 'x-hanasand-user-id': user, 'stripe-signature': `t=1000,v1=${valid ? signature : '00'}` }, body: payload,
+        })
+    }
     expect((await event('paid', 'different_fixture')).ok).toBe(false)
+    expect((await event('paid', 'local_fixture', false)).ok).toBe(false)
+    expect(await (await account(read)).json()).toEqual({ state: 'linked', gold: 0 })
     expect((await event('paid')).ok).toBe(true)
     expect((await event('paid')).ok).toBe(true)
     expect(await (await account(read)).json()).toEqual({ state: 'linked', gold: 10 })
@@ -48,10 +60,10 @@ test.skipIf(!enabled)('website proxies communicate with the disposable game serv
     identity = 'different_fixture'
     expect((await checkout(makeRequest())).status).toBe(503)
     expect((await orderStatus(statusRequest, { params: Promise.resolve({ id: created.id }) })).status).toBe(503)
-    expect((await event('refund', 'different_fixture')).ok).toBe(false)
+    expect((await event('refunded', 'different_fixture')).ok).toBe(false)
     identity = 'local_fixture'
-    expect((await event('refund')).ok).toBe(true)
-    expect((await event('refund')).ok).toBe(true)
+    expect((await event('refunded')).ok).toBe(true)
+    expect((await event('refunded')).ok).toBe(true)
     expect(await (await account(read)).json()).toEqual({ state: 'review' })
     expect(await (await orderStatus(statusRequest, { params: Promise.resolve({ id: created.id }) })).json()).toEqual({ status: 'review' })
 })
