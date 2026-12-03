@@ -4,7 +4,7 @@ import { buildingPath } from '../src/utils/buildingPath'
 
 test('every building has a unique readable Studio URL', () => {
     const paths = buildingCatalog.buildings.map(building => buildingPath(building.name))
-    expect(paths).toContain('/studio/buildings/small-house')
+    expect(paths).toContain('/studio/buildings/house')
     expect(new Set(paths).size).toBe(paths.length)
 })
 
@@ -20,7 +20,7 @@ test('the former alliance keep URL redirects to the clan castle', async () => {
     await expect(page({ params: Promise.resolve({ building: 'alliance-keep' }) }))
         .rejects.toThrow('redirect:/studio/buildings/clan-castle')
     await expect(page({ params: Promise.resolve({ building: 'clan-castle-village' }) }))
-        .rejects.toThrow('redirect:/studio/buildings/clan-castle-stronghold')
+        .rejects.toThrow('redirect:/studio/buildings/clan-castle')
     await expect(page({ params: Promise.resolve({ building: 'unknown-building' }) }))
         .rejects.toThrow('not found')
 })

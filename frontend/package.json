@@ -27,7 +27,7 @@
     "lint:fix": "eslint ./src ./tests ./scripts --fix",
     "lint": "bun run lint:eslint && bun run lint:guardrails && bun run typecheck",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
-    "test": "bun run check:line-cap:all && bun scripts/index.ts",
+    "test": "node scripts/check-reference-models.mjs && bun test scripts/check-reference-models.test.mjs && bun test tests/studio-reviewed-models.test.ts && bun run check:line-cap:all && bun scripts/index.ts",
     "test:status-traffic": "bun scripts/index.ts --only=status-traffic",
     "test:article-fallback": "bun scripts/index.ts --only=article-fallback",
     "test:public-archive": "RUN_SERVER_TESTS=1 bun scripts/index.ts --only=public-archive",
