@@ -180,10 +180,12 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                 </div>}
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
-            {entry && <>            {catalog === 'buildings' && <dl className='mt-4 grid grid-cols-3 gap-2 rounded-lg border border-ui-border bg-ui-canvas p-3 text-sm'>
+            {entry && <>            {catalog === 'buildings' && <dl className='mt-4 grid grid-cols-2 gap-3 rounded-lg border border-ui-border bg-ui-canvas p-3 text-sm sm:grid-cols-3 lg:grid-cols-5'>
                 <div><dt className='text-ui-secondary'>Level</dt><dd className='mt-1 font-semibold'>{level}</dd></div>
                 <div><dt className='text-ui-secondary'>Hitpoints</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
-                <div><dt className='text-ui-secondary'>Resource production</dt><dd className='mt-1 font-semibold'>{['main-castle', 'clan-castle', 'barracks', 'boat'].includes(entry.id) ? 'Not applicable' : 'Unavailable'}</dd></div>
+                <div><dt className='text-ui-secondary'>Resource production</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
+                <div><dt className='text-ui-secondary'>Upgrade cost</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
+                <div><dt className='text-ui-secondary'>Upgrade time</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
             </dl>}
             <section aria-label={`${entry.name} features`} className='mt-4'>
                 <h3 className='mb-2 font-semibold'>Features</h3>
