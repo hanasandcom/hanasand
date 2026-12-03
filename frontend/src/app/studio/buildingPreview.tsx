@@ -1,5 +1,4 @@
 'use client'
-
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -14,16 +13,13 @@ import { buildingPath } from '@/utils/buildingPath'
 import ArtworkPreview from './artworkPreview'
 import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
 import { loadStudioBuildings, studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
-
 type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
 type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] }, levels?: Record<string, BuildingLevelData> }
 type Catalog = 'buildings' | 'characters'
 export const levelLabel = (level: number) => level === 0 ? 'Ruins' : `Level ${level}`
 export const selectedModel = (entry: Entry, level: number) => entry.variants ? entry.variants.find(variant => variant.level === level) : level === 1 && entry.mesh ? entry : undefined
 const modelPath = (catalog: Catalog, mesh: string) => mesh.startsWith('/api/studio/building-assets/') ? studioAssetUrl(mesh) : `/${catalog}/${mesh}`
-
 const referenceIds: Record<string, string> = { 'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks', boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle', 'wheat-field': 'farm', firemites: 'firemites', 'gold-mine': 'goldmine', 'hidden-tesla': 'hiddentesla', inferno: 'inferno', lumberyard: 'lumbermill', marketplace: 'marketplace', 'scout-tower': 'scouttower', townhouse: 'townhouse', wall: 'wall', 'wizard-tower': 'wizardtower', 'x-bow': 'xbow' }
-
 export function LevelSelector({ variants, level, onSelect, hasArtwork = false }: { variants: Variant[], level: number, onSelect: (level: number) => void, hasArtwork?: boolean }) {
     const levels = [...new Set([...Array.from({ length: 10 }, (_, index) => index + 1), ...variants.map(variant => variant.level)])].sort((a, b) => a - b)
     return <div role='group' aria-label='Building level' className='flex max-h-full flex-col gap-1 overflow-y-auto rounded-md border border-white/30 bg-slate-900/85 p-1 text-white'>
