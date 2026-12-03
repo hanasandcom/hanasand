@@ -10,6 +10,10 @@ const materialColors: Record<string, string> = {
 
 const otherColors = ['#9b83ac', '#70a7a1', '#c2a860']
 
+function displayArea(value: number) {
+    return value < 0.1 ? '<0.1' : value < 1 ? value.toFixed(1) : Math.round(value).toLocaleString()
+}
+
 function percentage(value: number, total: number) {
     const share = value / total * 100
     return share < 0.1 ? '<0.1%' : `${share.toFixed(1).replace(/\.0$/, '')}%`
@@ -40,7 +44,7 @@ export default function MaterialAreaChart({ areas }: { areas: Record<string, num
             <ul className='grid gap-x-4 gap-y-2 sm:grid-cols-2'>
                 {slices.map(({ name, area, color }) => <li key={name} className='flex items-start gap-2 text-sm'>
                     <span aria-hidden='true' className='mt-1 h-3 w-3 shrink-0 rounded-sm' style={{ backgroundColor: color }} />
-                    <span><span className='block font-medium capitalize'>{name}</span><span className='text-xs text-ui-secondary'>{Math.round(area).toLocaleString()} m² · {percentage(area, total)}</span></span>
+                    <span><span className='block font-medium capitalize'>{name.replaceAll('_', ' ')}</span><span className='text-xs text-ui-secondary'>{displayArea(area)} m² · {percentage(area, total)}</span></span>
                 </li>)}
             </ul>
         </div>
