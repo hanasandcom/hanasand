@@ -9,10 +9,10 @@ mock.module('@/utils/proxy/requireApiSession', () => ({
 }))
 const { GET } = await import('../src/app/api/game-shop/route')
 const originalFetch = globalThis.fetch
-const originalEnv = { enabled: process.env.GAME_WALLET_TEST_ENABLED, base: process.env.GAME_SERVER_INTERNAL_URL, secret: process.env.GAME_LINK_SECRET }
+const originalEnv = { nodeEnv: process.env.NODE_ENV, enabled: process.env.GAME_WALLET_TEST_ENABLED, base: process.env.GAME_SERVER_INTERNAL_URL, secret: process.env.GAME_LINK_SECRET }
 afterAll(() => {
     globalThis.fetch = originalFetch
-    for (const [key, value] of Object.entries({ GAME_WALLET_TEST_ENABLED: originalEnv.enabled, GAME_SERVER_INTERNAL_URL: originalEnv.base, GAME_LINK_SECRET: originalEnv.secret })) {
+    for (const [key, value] of Object.entries({ NODE_ENV: originalEnv.nodeEnv, GAME_WALLET_TEST_ENABLED: originalEnv.enabled, GAME_SERVER_INTERNAL_URL: originalEnv.base, GAME_LINK_SECRET: originalEnv.secret })) {
         if (value === undefined) delete process.env[key]; else process.env[key] = value
     }
 })
@@ -27,6 +27,12 @@ test('authenticated proxy derives identity and rejects invalid or unavailable ba
     process.env.GAME_WALLET_TEST_ENABLED = 'true'
     process.env.GAME_SERVER_INTERNAL_URL = 'http://game.internal'
     process.env.GAME_LINK_SECRET = 'server-secret'
+    const blockedFetch = mock(async () => Response.json({ status: 'linked', coins: 99 }))
+    globalThis.fetch = blockedFetch as typeof fetch
+    process.env.NODE_ENV = 'production'
+    expect((await GET(request)).status).toBe(503)
+    expect(blockedFetch).not.toHaveBeenCalled()
+    process.env.NODE_ENV = 'test'
     let body: unknown = { status: 'linked', coins: 42 }
     globalThis.fetch = mock(async (input, init) => {
         expect(String(input)).toBe('http://game.internal/wallet/account')
