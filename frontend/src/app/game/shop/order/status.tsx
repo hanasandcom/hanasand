@@ -42,5 +42,5 @@ export default function OrderStatus({ orderId }: { orderId: string }) {
 }
 
 export function PaymentMessage({ status }: { status: 'pending' | 'failed' }) {
-    return status === 'pending' ? <p>Your payment is processing. Gold will be added after payment is confirmed.</p> : <p>Your payment failed. Gold has not been added for this purchase.</p>
+    return status === 'pending' ? <p>Your payment is processing. Check again later for your purchase status.</p> : <p>Your payment failed. Gold has not been added for this purchase.</p>
 }
