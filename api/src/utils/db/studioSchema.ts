@@ -18,4 +18,15 @@ export default async function ensureStudioSchema() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`)
     await queryOnce('ALTER TABLE markdown_images ADD COLUMN IF NOT EXISTS studio_public BOOLEAN NOT NULL DEFAULT FALSE')
+    await queryOnce(`CREATE TABLE IF NOT EXISTS studio_buildings (
+        id TEXT PRIMARY KEY CHECK (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+        data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object'),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`)
+    await queryOnce(`CREATE TABLE IF NOT EXISTS studio_building_assets (
+        id UUID PRIMARY KEY,
+        media_type TEXT NOT NULL CHECK (media_type IN ('image/png', 'image/jpeg', 'image/webp', 'model/gltf-binary', 'application/json')),
+        data BYTEA NOT NULL CHECK (octet_length(data) BETWEEN 1 AND 52428800),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`)
 }

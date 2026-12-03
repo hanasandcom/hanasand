@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { isHanasandOrganizationMember } from '@/utils/organizations/hanasandMembership'
 import { loadStudio } from '@/utils/studio'
 import { buildingPath } from '@/utils/buildingPath'
-import buildingCatalog from '../../../../../public/buildings/catalog.json'
+import { loadStudioBuildings } from '@/utils/studioBuildings'
 import StudioClient from '../../studioClient'
 import GameChatBubble from '../../gameChatBubble'
 
@@ -13,7 +13,7 @@ type Props = { params: Promise<{ building: string }> }
 
 export async function generateMetadata({ params }: Props) {
     const { building } = await params
-    const entry = buildingCatalog.buildings.find(candidate => buildingPath(candidate.name) === `/studio/buildings/${building}`)
+    const entry = (await loadStudioBuildings()).find(candidate => buildingPath(candidate.name) === `/studio/buildings/${building}`)
     return { title: entry ? `${entry.name} | Buildings | Studio | Hanasand` : 'Buildings | Studio | Hanasand' }
 }
 
@@ -23,7 +23,7 @@ export default async function StudioBuildingPage({ params }: Props) {
     if (building === 'farm-and-garden') redirect('/studio/buildings/farm')
     if (building === 'alliance-keep') redirect('/studio/buildings/clan-castle')
     if (building === 'clan-castle-village' || building === 'clan-castle-stronghold') redirect('/studio/buildings/clan-castle')
-    const entry = buildingCatalog.buildings.find(candidate => buildingPath(candidate.name) === `/studio/buildings/${building}`)
+    const entry = (await loadStudioBuildings()).find(candidate => buildingPath(candidate.name) === `/studio/buildings/${building}`)
     if (!entry) notFound()
     const document = await loadStudio(4)
     if (!document) notFound()

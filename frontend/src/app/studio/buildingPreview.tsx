@@ -13,12 +13,14 @@ import { loadWithFallback } from './previewFallback'
 import { buildingPath } from '@/utils/buildingPath'
 import ArtworkPreview from './artworkPreview'
 import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
+import { loadStudioBuildings, studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
 
 type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
-type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
+type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] }, levels?: Record<string, BuildingLevelData> }
 type Catalog = 'buildings' | 'characters'
 export const levelLabel = (level: number) => level === 0 ? 'Ruins' : `Level ${level}`
 export const selectedModel = (entry: Entry, level: number) => entry.variants ? entry.variants.find(variant => variant.level === level) : level === 1 && entry.mesh ? entry : undefined
+const modelPath = (catalog: Catalog, mesh: string) => mesh.startsWith('/api/studio/building-assets/') ? studioAssetUrl(mesh) : `/${catalog}/${mesh}`
 
 const referenceIds: Record<string, string> = { 'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks', boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle', 'wheat-field': 'farm', firemites: 'firemites', 'gold-mine': 'goldmine', 'hidden-tesla': 'hiddentesla', inferno: 'inferno', lumberyard: 'lumbermill', marketplace: 'marketplace', 'scout-tower': 'scouttower', townhouse: 'townhouse', wall: 'wall', 'wizard-tower': 'wizardtower', 'x-bow': 'xbow' }
 
@@ -57,14 +59,15 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const singular = catalog === 'characters' ? 'character' : 'building'
     const title = catalog === 'characters' ? 'Characters' : 'Buildings'
     useEffect(() => { if (initialSelected) setSelected(initialSelected) }, [initialSelected])
-    useEffect(() => { fetch(`/${catalog}/catalog.json`).then(response => response.json()).then(data => setEntries(data[catalog])).catch(() => { setError(`${title} catalog could not be loaded.`); setProgress(null) }) }, [catalog, title])
+    useEffect(() => { (catalog === 'buildings' ? loadStudioBuildings() : fetch(`/${catalog}/catalog.json`).then(response => response.json()).then(data => data[catalog])).then(setEntries).catch(() => { setError(`${title} catalog could not be loaded.`); setProgress(null) }) }, [catalog, title])
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const entry = entries.find(item => item.id === selected)
     const level = entry && selectedLevel?.id === entry.id ? selectedLevel.level : entry?.id === 'clan-castle' ? 0 : 1
     useEffect(() => { if (entry && !entry.mesh) setShowArtwork(true) }, [entry])
     const reference = entry ? referenceIds[entry.id] : undefined
-    const artwork = entry?.id === 'clan-castle' && level === 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 1 ? '_2' : ''}-0.webp` : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined
-    const displayArtwork = entry?.id === 'townhouse' && artwork ? artwork.replace('.webp', '-transparent.webp') : artwork
+    const stats = entry?.levels?.[String(level)]
+    const artwork = stats?.artwork ? studioAssetUrl(stats.artwork) : (entry?.id === 'clan-castle' && level === 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 1 ? '_2' : ''}-0.webp` : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined)
+    const displayArtwork = entry?.id === 'townhouse' && artwork && !stats?.artwork ? artwork.replace('.webp', '-transparent.webp') : artwork
     const referenceKey = referenceKeyForArtwork(artwork)
     const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
     const model = reviewedModel ?? (entry && clanArtwork === 0 ? selectedModel(entry, level) : undefined)
@@ -89,11 +92,11 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         return pending
     }
     useEffect(() => {
-        if (!entry || !model || readyModel !== `/${catalog}/${model.mesh}`) return
+        if (!entry || !model || readyModel !== modelPath(catalog, model.mesh)) return
         let active = true
         for (const variant of entry.variants ?? []) {
             if (model && variant.mesh === model.mesh) continue
-            const path = `/${catalog}/${variant.mesh}`
+            const path = modelPath(catalog, variant.mesh)
             void loadModelAsset(path).then(data => {
                 if (!active || data instanceof ArrayBuffer) return
                 for (const part of data.parts) {
@@ -120,7 +123,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         setMoved(false)
         const startedAt = Date.now()
         setProgress({ phase: 'model', loaded: 0, total: model.triangles, startedAt })
-        const url = `/${catalog}/${model.mesh}`
+        const url = modelPath(catalog, model.mesh)
         const ready = (reset: () => void, dispose: () => void) => { resetView.current = reset; cleanup = dispose }
         const loadJson = (path: string, total: number) => loadModelAsset(path).then(data => {
             if (data instanceof ArrayBuffer) throw new Error('Invalid model data')
@@ -171,7 +174,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                     {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} title='Reset view' className='grid h-9 w-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' /></button>}
                     {catalog === 'buildings' && <button type='button' onClick={() => setShowMaterials(value => !value)} aria-label={showMaterials ? 'Hide surface materials' : 'Show surface materials'} aria-expanded={showMaterials} aria-controls='surface-materials' title='Surface materials' className='grid h-9 w-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800'><PieChart aria-hidden='true' className='h-4 w-4' /></button>}
                 </div>
-                {catalog === 'buildings' && entry && <div className='absolute bottom-3 right-3 top-3'><LevelSelector variants={entry.variants ?? (entry.mesh ? [{level: 1, mesh: entry.mesh, triangles: entry.triangles}] : [])} level={level} hasArtwork={!!reference} onSelect={level => { setSelectedLevel({ id: entry.id, level }); setClanArtwork(0) }} /></div>}
+                {catalog === 'buildings' && entry && <div className='absolute bottom-3 right-3 top-3'><LevelSelector variants={entry.variants ?? (entry.mesh ? [{level: 1, mesh: entry.mesh, triangles: entry.triangles}] : [])} level={level} hasArtwork={!!reference || !!entry.levels} onSelect={level => { setSelectedLevel({ id: entry.id, level }); setClanArtwork(0) }} /></div>}
                 {artwork && <div role='group' aria-label='Preview type' className='absolute bottom-3 left-3 flex gap-1 rounded-md border border-white/30 bg-slate-900/90 p-1 text-white'>
                     <button type='button' aria-label='Show 3D model' aria-pressed={!showArtwork} onClick={() => setShowArtwork(false)} className={`min-h-9 rounded px-3 text-sm font-semibold ${!showArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>3D</button>
                     <button type='button' aria-label='Show 2D artwork' aria-pressed={showArtwork} onClick={() => setShowArtwork(true)} className={`min-h-9 rounded px-3 text-sm font-semibold ${showArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>2D</button>
@@ -181,10 +184,10 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
             {entry && <>            {catalog === 'buildings' && <dl className='mt-4 grid grid-cols-2 gap-3 rounded-lg border border-ui-border bg-ui-canvas p-3 text-sm sm:grid-cols-3 lg:grid-cols-5'>
                 <div><dt className='text-ui-secondary'>Level</dt><dd className='mt-1 font-semibold'>{level}</dd></div>
-                <div><dt className='text-ui-secondary'>Hitpoints</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
-                <div><dt className='text-ui-secondary'>Resource production</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
-                <div><dt className='text-ui-secondary'>Upgrade cost</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
-                <div><dt className='text-ui-secondary'>Upgrade time</dt><dd className='mt-1 font-semibold'>Unavailable</dd></div>
+                <div><dt className='text-ui-secondary'>Hitpoints</dt><dd className='mt-1 font-semibold'>{stats?.hitpoints ?? 'Unavailable'}</dd></div>
+                <div><dt className='text-ui-secondary'>Resource production</dt><dd className='mt-1 font-semibold'>{stats?.production ?? 'Unavailable'}</dd></div>
+                <div><dt className='text-ui-secondary'>Upgrade cost</dt><dd className='mt-1 font-semibold'>{stats?.upgradeCost ?? 'Unavailable'}</dd></div>
+                <div><dt className='text-ui-secondary'>Upgrade time</dt><dd className='mt-1 font-semibold'>{stats?.upgradeTime ?? 'Unavailable'}</dd></div>
             </dl>}
             <section aria-label={`${entry.name} features`} className='mt-4'>
                 <h3 className='mb-2 font-semibold'>Features</h3>
