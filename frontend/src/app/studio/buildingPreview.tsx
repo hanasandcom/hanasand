@@ -17,7 +17,6 @@ import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } fr
 type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
 type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] } }
 type Catalog = 'buildings' | 'characters'
-
 export const levelLabel = (level: number) => level === 0 ? 'Ruins' : `Level ${level}`
 export const selectedModel = (entry: Entry, level: number) => entry.variants ? entry.variants.find(variant => variant.level === level) : level === 1 && entry.mesh ? entry : undefined
 
@@ -65,6 +64,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { if (entry && !entry.mesh) setShowArtwork(true) }, [entry])
     const reference = entry ? referenceIds[entry.id] : undefined
     const artwork = entry?.id === 'clan-castle' && level === 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 1 ? '_2' : ''}-0.webp` : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined
+    const displayArtwork = entry?.id === 'townhouse' && artwork ? artwork.replace('.webp', '-transparent.webp') : artwork
     const referenceKey = referenceKeyForArtwork(artwork)
     const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
     const model = reviewedModel ?? (entry && clanArtwork === 0 ? selectedModel(entry, level) : undefined)
@@ -73,7 +73,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         const images = Array.from({ length: 10 }, (_, index) => {
             const image = new Image()
             image.fetchPriority = 'low'
-            image.src = `/buildings/reference-sprites/${reference}-${index + 1}.webp`
+            image.src = `/buildings/reference-sprites/${reference}-${index + 1}${reference === 'townhouse' ? '-transparent' : ''}.webp`
             return image
         })
         return () => { images.forEach(image => { image.onload = null; image.onerror = null }) }
@@ -163,7 +163,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
                 <canvas key={model?.mesh ?? 'unavailable'} ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
                 {progress && model && !showArtwork && <PreviewLoading progress={progress} />}
-                {showArtwork && artwork && <ArtworkPreview key={artwork} src={artwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} />}
+                {showArtwork && displayArtwork && <ArtworkPreview key={displayArtwork} src={displayArtwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} />}
                 {!showArtwork && !model && <div className='absolute inset-0 grid place-items-center bg-slate-900 p-4 pr-20 text-center text-white'>3D model for this level is not available yet.</div>}
                 {!showArtwork && !error && model && reference && <span aria-label={reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'} className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'><span aria-hidden='true' className='md:hidden'>{reviewedModel ? 'Reviewed' : entry?.model_status ? 'Draft' : 'Existing'}</span><span aria-hidden='true' className='hidden md:inline'>{reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'}</span></span>}
                 <div className={`absolute top-3 flex items-center gap-1 ${catalog === 'buildings' ? 'right-16' : 'right-3'}`}>
