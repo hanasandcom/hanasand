@@ -8,8 +8,8 @@ import ScannerPauseNotice, { SCANNER_SERVICES_PAUSED } from './scannerPauseNotic
 import { createScannerClient, emptyUvmDashboard } from './scannerClient'
 
 const initialScannerDashboard = SCANNER_SERVICES_PAUSED
-    ? { ...emptyUvmDashboard, execution: { enabled: false, state: 'paused' as const, reason: 'pending_disk_expansion' } }
-    : emptyUvmDashboard
+    ? { ...emptyUvmDashboard, execution: { enabled: false, state: 'paused' as const, reason: 'operator_disabled' } }
+    : { ...emptyUvmDashboard, execution: { enabled: false, state: 'paused' as const, reason: 'api_unavailable' } }
 
 export default function ScannerWorkspace() {
     const { organizationId } = useWorkspace()
@@ -40,6 +40,7 @@ export default function ScannerWorkspace() {
         } catch (error) {
             setData(current => ({
                 ...current,
+                execution: { enabled: false, state: 'paused', reason: 'api_unavailable' },
                 scannerError: error instanceof Error ? error.message : 'Scanner service is unavailable.',
             }))
             throw error
@@ -51,7 +52,7 @@ export default function ScannerWorkspace() {
     }, [refresh])
 
     return <div className='grid gap-4'>
-        <ScannerPauseNotice paused={servicesPaused} reason={data.execution?.reason ?? null} />
+        <ScannerPauseNotice paused={servicesPaused} reason={SCANNER_SERVICES_PAUSED ? 'operator_disabled' : data.execution?.reason ?? 'api_unavailable'} />
         <UvmPanel
             key={organizationId || 'personal-workspace'}
             initialData={data}
