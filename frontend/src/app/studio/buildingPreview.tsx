@@ -35,7 +35,6 @@ export function LevelSelector({ variants, level, onSelect, hasArtwork = false }:
     </div>
 }
 
-
 export default function BuildingPreview({ catalog = 'buildings', initialSelected }: { catalog?: Catalog, initialSelected?: string }) {
     const router = useRouter()
     const [entries, setEntries] = useState<Entry[]>([])
