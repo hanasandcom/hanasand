@@ -11,7 +11,16 @@ test('scanner page states that configured services are stopped pending disk expa
     const html = renderToStaticMarkup(<ScannerPauseNotice paused reason='pending_disk_expansion' />)
 
     expect(html).toContain('Scanner services paused pending disk expansion.')
-    expect(html).toContain('Scanner API, database, Nmap/Naabu, Angry IP Scanner, Greenbone, ZAP runner/proxy, testssl.sh, Nuclei, Nikto, SSLyze, Wapiti, WhatWeb, HTTPX, tlsx, Katana, WAFW00F, and image worker are stopped pending disk expansion.')
+    expect(html).toContain('Scanner execution is paused until disk capacity is expanded.')
+})
+
+test('scanner pause notice distinguishes operator pause from unavailable API', () => {
+    const operatorPaused = renderToStaticMarkup(<ScannerPauseNotice paused reason='operator_disabled' />)
+    const apiUnavailable = renderToStaticMarkup(<ScannerPauseNotice paused reason='api_unavailable' />)
+
+    expect(operatorPaused).toContain('Scanner execution is paused by the operator.')
+    expect(operatorPaused).not.toContain('services are unavailable')
+    expect(apiUnavailable).toContain('Scanner API readiness is unavailable.')
 })
 
 test('paused Scanner shows one searchable catalog category at a time', () => {
