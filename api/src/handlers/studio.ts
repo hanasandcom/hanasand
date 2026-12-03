@@ -28,6 +28,24 @@ export async function getStudioPages(req: FastifyRequest, res: FastifyReply) {
     catch (error) { req.log.error(error); return res.status(500).send({ error: 'Studio pages could not be loaded.' }) }
 }
 
+export async function getStudioBuildings(req: FastifyRequest, res: FastifyReply) {
+    try {
+        const result = await queryOnce('SELECT id, data FROM studio_buildings ORDER BY id')
+        return res.header('Cache-Control', 'no-store').send({ buildings: result.rows })
+    } catch (error) { req.log.error(error); return res.status(500).send({ error: 'Buildings could not be loaded.' }) }
+}
+
+export async function getStudioBuildingAsset(req: FastifyRequest, res: FastifyReply) {
+    try {
+        const { id: raw } = req.params as { id: string }
+        const id = raw.replace(/\.(glb|json|png|webp|jpg)$/i, '')
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return res.status(404).send()
+        const result = await queryOnce('SELECT media_type, data FROM studio_building_assets WHERE id = $1', [id])
+        if (!result.rows[0]) return res.status(404).send()
+        return res.header('Content-Type', result.rows[0].media_type).header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'no-store').send(result.rows[0].data)
+    } catch (error) { req.log.error(error); return res.status(500).send() }
+}
+
 export async function postStudioPage(req: FastifyRequest, res: FastifyReply) {
     try {
         if (!await member(req, res)) return res
