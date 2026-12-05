@@ -62,7 +62,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { if (entry && !entry.mesh) setShowArtwork(true) }, [entry])
     const reference = entry ? referenceIds[entry.id] : undefined
     const stats = entry?.levels?.[String(level)]
-    const artwork = stats?.artwork ? studioAssetUrl(stats.artwork) : (entry?.id === 'clan-castle' && level === 0 ? '/buildings/reference-sprites/clancastle_demolished_2-0.webp' : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined)
+    const artwork = stats?.artwork ? studioAssetUrl(stats.artwork) : (entry?.id === 'clan-castle' && level === 0 ? '/buildings/reference-sprites/clancastle-ruins-2.webp' : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined)
     const displayArtwork = entry?.id === 'townhouse' && artwork && !stats?.artwork ? artwork.replace('.webp', '-transparent.webp') : artwork
     const referenceKey = referenceKeyForArtwork(artwork)
     const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
