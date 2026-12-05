@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { mock } from 'bun:test'
 let queries = 0
+// Keep this unit check independent of the public status feed.
+globalThis.fetch = (async() => { throw new Error('Public feed unavailable in this test') }) as typeof fetch
 mock.module('#db', () => ({ withTransaction: () => { throw new Error('Summary must not load history') }, default: async (sql: string) => {
     if (sql.startsWith('CREATE TABLE')) return { rows: [] }
     queries++

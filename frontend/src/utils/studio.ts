@@ -30,13 +30,20 @@ export function validStudio(value: unknown): value is StudioDocument {
         && Number.isSafeInteger(document.revision) && document.revision >= 0
 }
 
+// Keep the local Buildings preview usable if asset preloads exhaust the anonymous API quota.
+let localBuildingsDocument: { document: StudioDocument, fetchedAt: number } | undefined
+
 export async function loadStudio(page = 1): Promise<StudioDocument | null> {
+    const localBuildings = process.env.NODE_ENV === 'development' && page === 4
+    if (localBuildings && localBuildingsDocument && Date.now() - localBuildingsDocument.fetchedAt < 5000) return localBuildingsDocument.document
     const response = await fetch(`${config.url.api}/studio?page=${page}`, {
         cache: 'no-store', signal: AbortSignal.timeout(10000),
     })
     if (response.status === 404) return null
+    if (localBuildings && response.status === 429 && localBuildingsDocument) return localBuildingsDocument.document
     if (!response.ok) throw new Error('Studio could not be loaded.')
     const document = await response.json()
     if (!validStudio(document)) throw new Error('Invalid Studio document.')
+    if (localBuildings) localBuildingsDocument = { document, fetchedAt: Date.now() }
     return document
 }

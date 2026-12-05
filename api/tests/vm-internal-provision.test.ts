@@ -22,6 +22,7 @@ mock.module('../src/utils/db.ts', () => ({
 }))
 mock.module('../src/utils/vms/lxd.ts', () => ({
     canUseLocalLxd: async () => lxdAvailable,
+    updateLocalLxdConfig: async () => {},
     provisionLocalLxdInstance: async (name: string, options?: unknown) => {
         provisions.push({ name, options })
         if (holdProvisioning) await new Promise<void>(resolve => { releaseProvisioning = resolve })
@@ -30,6 +31,7 @@ mock.module('../src/utils/vms/lxd.ts', () => ({
 mock.module('../src/utils/vms/localProvisionState.ts', () => ({
     setLocalProvisionState: (_name: string, state: { status: string; status_reason: string }) => { provisionState = state },
     clearLocalProvisionState: () => { provisionState = undefined },
+    localProvisionFailureReason: () => 'VM provisioning failed',
 }))
 mock.module('../src/utils/vms/hostTransport.ts', () => ({
     supportedHost: (value: string) => ['inspur', 'ovhcloud'].includes(value),

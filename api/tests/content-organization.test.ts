@@ -31,7 +31,7 @@ mock.module('../src/utils/auth/tokenWrapper.ts', () => ({ default: async (req: {
 } }))
 mock.module('../src/utils/auth/organizationPageAccess.ts', () => ({ default: async () => ({ valid: legacyAdmin }) }))
 mock.module('../src/utils/auth/session.ts', () => ({ validateSession: async () => user ? { user: { id: user } } : null }))
-mock.module('../src/utils/git/git.ts', () => ({ ARTICLES_DIR: '/article-fixture', ensureRepo: async () => {} }))
+mock.module('../src/utils/git/git.ts', () => ({ ARTICLES_DIR: '/article-fixture', ensureRepo: async () => {}, articleTimestamps: async () => new Map() }))
 mock.module('../src/utils/git/ensureRepositoryUpToDate.ts', () => ({ default: async () => {} }))
 mock.module('../src/utils/git/fileExists.ts', () => ({ default: async () => true }))
 mock.module('../src/utils/git/createdAt.ts', () => ({ default: async () => { gitTimestampCalls++; return '2025-01-01' } }))

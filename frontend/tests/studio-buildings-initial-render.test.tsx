@@ -5,10 +5,11 @@ mock.module('next/navigation', () => ({ useRouter: () => ({ push() {}, replace()
 const { default: BuildingPreview } = await import('../src/app/studio/buildingPreview')
 const { default: StudioClient } = await import('../src/app/studio/studioClient')
 
-test('renders the bundled building list and artwork before the catalog request', () => {
+test('renders a loading state rather than stale artwork before the catalog request', () => {
     const html = renderToStaticMarkup(<BuildingPreview />)
     expect(html).toContain('Clan Castle')
-    expect(html).toContain('clancastle-ruins-2.webp')
+    expect(html).toContain('Loading preview')
+    expect(html).not.toContain('clancastle-ruins-2.webp')
     expect(html).not.toContain('aria-label="Variant 2"')
     expect(html).not.toContain('aria-label="Artwork 2"')
     expect(html).not.toContain('3D model for this level is not available yet.')

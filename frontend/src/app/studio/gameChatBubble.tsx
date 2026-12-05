@@ -30,6 +30,7 @@ export default function GameChatBubble() {
             }).catch(failure => setLinkStatus(failure instanceof Error ? failure.message : 'Could not link account.'))
     }, [])
     useEffect(() => {
+        if (!open && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) return
         let active = true
         async function load() {
             try {
@@ -48,7 +49,7 @@ export default function GameChatBubble() {
         void load()
         const timer = setInterval(() => { void load() }, 1500)
         return () => { active = false; clearInterval(timer) }
-    }, [])
+    }, [open])
     async function send() {
         const message = draft.trim()
         if (!message) return

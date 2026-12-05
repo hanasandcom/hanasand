@@ -1,0 +1,40 @@
+import type { BuildingLevelData } from '@/utils/studioBuildings'
+
+export function WagonStats({ trip }: { trip: NonNullable<BuildingLevelData['wagonTrip']> }) {
+    return <><div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Wagon rewards · each</dt><dd className='mt-1 inline-flex flex-wrap items-center gap-x-3 gap-y-1'><span className='inline-flex items-center gap-1'>{trip.wood.toLocaleString()} <ResourceIcon resource='wood' /></span><span className='inline-flex items-center gap-1'>{trip.wheat.toLocaleString()} <ResourceIcon resource='food' /></span><span className='inline-flex items-center gap-1'>{trip.gold.toLocaleString()} <ResourceIcon resource='gold' /></span></dd></div>
+        <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Wagons</dt><dd className='mt-1'>{trip.slots} slots · {Math.floor(trip.durationSeconds / 3600)}h {Math.floor(trip.durationSeconds % 3600 / 60)}m per trip</dd></div></>
+}
+export default function BuildingStats({ stats, level, buildingType }: { stats: BuildingLevelData | undefined; level: number; buildingType?: 'town' | 'defense' | 'resource' }) {
+    const production = stats && ['food', 'wood', 'gold', 'gem'].includes(stats.resource ?? '') && typeof stats.productionRate === 'number' && typeof stats.capacity === 'number'
+        ? { rate: stats.productionRate, capacity: stats.capacity, resource: stats.resource!, period: stats.productionPeriodSeconds } : undefined
+    return <dl className='mt-4 grid grid-cols-2 gap-3 rounded-lg border border-ui-border bg-ui-canvas p-3 text-sm sm:grid-cols-3 lg:grid-cols-5'>
+        <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Level</dt><dd className='mt-1'>{level}</dd></div>
+        <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Hitpoints</dt><dd className='mt-1'>{stats?.hitpoints?.toLocaleString() ?? 'Unavailable'}</dd></div>
+        {buildingType === 'defense' ? <>
+            <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Base damage / hit</dt><dd className='mt-1'>{stats?.attackDamage?.toLocaleString() ?? 'Unavailable'}</dd></div>
+            <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Attack type</dt><dd className='mt-1'>{stats?.attackStyle === 'single' ? 'Single target' : stats?.attackStyle === 'splash' ? 'Splash' : stats?.attackStyle === 'none' ? 'Does not attack' : 'Unavailable'}</dd></div>
+            <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Targets</dt><dd className='mt-1'>{stats?.attackTargets === 'both' ? 'Air and ground' : stats?.attackTargets === 'air' ? 'Air' : stats?.attackTargets === 'ground' ? 'Ground' : stats?.attackTargets === 'none' ? 'None' : 'Unavailable'}</dd></div>
+        </> : <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Production</dt><dd className='mt-1'>{production ? <span className='inline-flex items-center gap-1'>{production.rate} <ResourceIcon resource={production.resource} /> / {production.period === 3600 ? 'hr' : 'min'}</span> : 'Unavailable'}</dd></div>}
+        {production && <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Capacity</dt><dd className='mt-1 inline-flex items-center gap-1'>{production.capacity} <ResourceIcon resource={production.resource} /></dd></div>}
+        {stats?.wagonTrip && <WagonStats trip={stats.wagonTrip} />}
+        <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Cost to reach level</dt><dd className='mt-1'><UpgradeCost stats={stats} /></dd></div>
+        <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Upgrade time</dt><dd className='mt-1'>{stats?.upgradeTime ?? 'Unavailable'}</dd></div>
+    </dl>
+}
+
+function UpgradeCost({ stats }: { stats: BuildingLevelData | undefined }) {
+    const costs = stats?.upgradeCostResources
+    if (!costs) return <>{stats?.upgradeCost ?? 'Unavailable'}</>
+    const resources = Object.entries(costs)
+    if (resources.length === 0) return <>Free</>
+    return <span className='inline-flex flex-wrap items-center gap-x-3 gap-y-1'>
+        {resources.map(([resource, amount]) => <span key={resource} className='inline-flex items-center gap-1'>
+            {amount.toLocaleString()} {['food', 'wood', 'gold', 'gem'].includes(resource) ? <ResourceIcon resource={resource} /> : <span>{resource}</span>}
+        </span>)}
+    </span>
+}
+
+function ResourceIcon({ resource }: { resource: string }) {
+    const position = resource === 'wood' ? 'right top' : resource === 'gold' ? 'left top' : resource === 'gem' ? 'right bottom' : 'left bottom'
+    return <span role='img' aria-label={resource} className='inline-block h-5 w-5 shrink-0' style={{ backgroundImage: 'url(/buildings/ui/resource-icons-v1.png)', backgroundSize: '200% 200%', backgroundPosition: position }} />
+}

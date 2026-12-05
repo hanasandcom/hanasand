@@ -42,7 +42,7 @@ export async function getStudioBuildingAsset(req: FastifyRequest, res: FastifyRe
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return res.status(404).send()
         const result = await queryOnce('SELECT media_type, data FROM studio_building_assets WHERE id = $1', [id])
         if (!result.rows[0]) return res.status(404).send()
-        return res.header('Content-Type', result.rows[0].media_type).header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'no-store').send(result.rows[0].data)
+        return res.header('Content-Type', result.rows[0].media_type).header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'public, max-age=31536000, immutable').send(result.rows[0].data)
     } catch (error) { req.log.error(error); return res.status(500).send() }
 }
 

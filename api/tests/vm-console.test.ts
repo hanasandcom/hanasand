@@ -40,7 +40,11 @@ mock.module('../src/utils/auth/organizationPageAccess.ts', () => ({
 const query = async (sql: string, params: string[] = []) => ({ rows: /SELECT vm_user_(has_access|can_manage)/.test(sql) ? [{ allowed: !revoked && ['owner', 'creator', 'member'].includes(params[1]) }] : [{ primary_host: 'ovhcloud', deleted_at: deleted ? new Date() : null }] })
 mock.module('../src/utils/db.ts', () => ({ default: query, identityQueryOnce: query, isTransientDatabaseError: () => false, withReadDatabase: async (work: () => Promise<unknown>) => work() }))
 mock.module('../src/utils/recovery.ts', () => ({ recoveryReadOnly: () => false }))
-mock.module('../src/utils/vms/lxd.ts', () => ({ lxdRequest: async () => { throw new Error('Unexpected host access') } }))
+mock.module('../src/utils/vms/lxd.ts', () => ({ lxdRequest: async () => { throw new Error('Unexpected host access') }, updateLocalLxdConfig: async () => {} }))
+mock.module('../src/utils/vms/consoleWorkspaceTicket.ts', () => ({
+    verifyVmConsoleWorkspaceTicket: (ticket: unknown) => ticket === 'test-ticket' ? { organizationId: null, expiresAt: Math.floor(Date.now() / 1000) + 60 } : null,
+    consumeVmConsoleWorkspaceTicket: () => true,
+}))
 mock.module('../src/utils/vms/hostTransport.ts', () => ({
     supportedHost: (host: string) => ['inspur', 'ovhcloud'].includes(host),
     internalHostWebSocket: (host: string, path: string) => { remotePath = `${host}${path}`; return remoteSocket },
@@ -65,7 +69,7 @@ test('routes remote browser input, resize, and output through the VM primary hos
     registerVmConsole({ get: (_path: string, _options: unknown, handler: typeof route) => { route = handler } } as never)
     const browser = new FakeSocket(true)
     route?.(browser, { params: { name: 'cashflow' }, headers: { origin: 'https://hanasand.com' }, log: { info: () => {}, warn: () => {}, error: () => {} } })
-    browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session' })))
+    browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session', workspaceTicket: 'test-ticket' })))
     await Bun.sleep(5)
     expect(remotePath).toBe('ovhcloud/vms/internal/cashflow/console')
     remoteSocket?.open()
@@ -104,7 +108,7 @@ test('does not report a sign-in failure while an authenticated remote host conso
         registerVmConsole({ get: (_path: string, _options: unknown, handler: typeof route) => { route = handler } } as never)
         browser = new FakeSocket(true)
         route?.(browser, { params: { name: 'cashflow' }, headers: { origin: 'https://hanasand.com' }, log: { info: () => {}, warn: () => {}, error: () => {} } })
-        browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session' })))
+        browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session', workspaceTicket: 'test-ticket' })))
         await Bun.sleep(5)
 
         expect(authenticationDeadline).toBeDefined()
@@ -128,7 +132,7 @@ test('rejects remote resize input when the VM host websocket is backpressured', 
     registerVmConsole({ get: (_path: string, _options: unknown, handler: typeof route) => { route = handler } } as never)
     const browser = new FakeSocket(true)
     route?.(browser, { params: { name: 'cashflow' }, headers: { origin: 'https://hanasand.com' }, log: { info: () => {}, warn: () => {}, error: () => {} } })
-    browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session' })))
+    browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session', workspaceTicket: 'test-ticket' })))
     await Bun.sleep(5)
     remoteSocket?.open()
     await Bun.sleep(5)
@@ -147,8 +151,9 @@ test('closes a remote console after periodic access revalidation detects revocat
     remoteSocket = new FakeSocket()
     const originalSetInterval = globalThis.setInterval
     let recheck: (() => Promise<void>) | undefined
+    let consoleIntervals = 0
     globalThis.setInterval = ((handler: (...args: unknown[]) => void, delay?: number, ...args: unknown[]) => {
-        if (delay === 30000) {
+        if (delay === 10000 && ++consoleIntervals === 2) {
             recheck = handler as () => Promise<void>
             return originalSetInterval(() => {}, 60000)
         }
@@ -160,7 +165,7 @@ test('closes a remote console after periodic access revalidation detects revocat
         registerVmConsole({ get: (_path: string, _options: unknown, handler: typeof route) => { route = handler } } as never)
         browser = new FakeSocket(true)
         route?.(browser, { params: { name: 'cashflow' }, headers: { origin: 'https://hanasand.com' }, log: { info: () => {}, warn: () => {}, error: () => {} } })
-        browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session' })))
+        browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session', workspaceTicket: 'test-ticket' })))
         await Bun.sleep(5)
         remoteSocket?.open()
         await Bun.sleep(5)

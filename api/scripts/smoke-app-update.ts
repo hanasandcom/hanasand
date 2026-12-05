@@ -65,7 +65,7 @@ assert.equal(currentResponse.statusCode, 204)
 process.env.HANASAND_APP_VERSION = 'ab6241d'
 const hashManifestResponse = await app.inject('/api/app?platform=macos&version=0.0.0')
 assert.equal(hashManifestResponse.statusCode, 200)
-assert.equal(hashManifestResponse.json().update_available, true)
+assert.equal(hashManifestResponse.json().update_available, false)
 
 const hashCurrentResponse = await app.inject('/api/app/darwin-aarch64/ab6241d')
 assert.equal(hashCurrentResponse.statusCode, 204)

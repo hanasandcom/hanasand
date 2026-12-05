@@ -86,9 +86,9 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
         const image = cs2Cache
             ? { type: 'copy', source: 'original-cs2/clean', instance_only: true }
             : cachedImage
-            ? { type: 'image', alias: cachedAlias }
-            : selectedImage ? { type: 'image', mode: 'pull', server: selectedImage.server, protocol: 'simplestreams', alias: selectedImage.alias }
-                : undefined
+                ? { type: 'image', alias: cachedAlias }
+                : selectedImage ? { type: 'image', mode: 'pull', server: selectedImage.server, protocol: 'simplestreams', alias: selectedImage.alias }
+                    : undefined
         if (!image) throw new Error('The Kali VM image is not cached on this host. Import the verified Kali cloud image before creating VMs.')
         const response = await lxdRequest<unknown>('/1.0/instances', {
             method: 'POST',

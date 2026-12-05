@@ -1,4 +1,5 @@
 import { queryOnce } from '#db'
+import { seedDispatchPost } from './dispatchPostSeed.ts'
 
 export default async function ensureStudioSchema() {
     await queryOnce(`CREATE TABLE IF NOT EXISTS studio (
@@ -29,4 +30,5 @@ export default async function ensureStudioSchema() {
         data BYTEA NOT NULL CHECK (octet_length(data) BETWEEN 1 AND 52428800),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`)
+    await seedDispatchPost()
 }

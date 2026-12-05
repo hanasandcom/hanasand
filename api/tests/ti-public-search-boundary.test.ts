@@ -67,11 +67,9 @@ describe('public TI search boundary', () => {
             const assert = require('node:assert/strict')
             const { default: Fastify } = await import('fastify')
             const { default: apiRoutes } = await import('./src/routes.ts')
-            const { default: publicTiApi } = await import('./src/handlers/ti/publicApi.ts')
             const app = Fastify({ logger: false })
             try {
                 await app.register(apiRoutes, { prefix: '/api' })
-                await app.register(publicTiApi, { prefix: '/api/v1' })
                 await app.ready()
                 assert.equal(app.hasRoute({ method: 'POST', url: '/api/v1/ti/search/batch' }), true)
                 assert.equal(app.hasRoute({ method: 'POST', url: '/ti/search/batch' }), false)

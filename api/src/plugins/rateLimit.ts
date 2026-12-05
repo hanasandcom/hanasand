@@ -6,6 +6,7 @@ import { matchApiKeyScope } from '#utils/auth/apiKeys.ts'
 import { validateSession } from '#utils/auth/session.ts'
 import {
     consumeSharedRateLimitPair,
+    consumeSharedRateLimitBucket,
     getRateLimitSettings,
     registerRateLimitRoute,
     resetSharedRateLimitBuckets,
@@ -13,7 +14,7 @@ import {
 import hasInternalToken from '#utils/auth/internalToken.ts'
 import { isTransientDatabaseError } from '#db'
 import { normalizeRequestPath, resolveRateLimitActor, type RateLimitActor } from './rateLimitActor.ts'
-import { isInfrastructureWebSocketPath, isTrustedStatusIngest, internalTokenRoutes, matchesInternalTokenRoute, resolveRouteRule } from './rateLimitPolicy.ts'
+import { isInfrastructureWebSocketPath, isTrustedStatusIngest, internalTokenRoutes, matchesInternalTokenRoute, resolveRouteRule, studioAssetRule } from './rateLimitPolicy.ts'
 import { applyCredentialLimitHeaders, consumeCredentialPeriodBudgets, credentialPeriodLimits } from './credentialRateLimits.ts'
 import { applyRateLimitHeaders, sendBoundaryError, sendRateLimitExceeded } from './rateLimitResponses.ts'
 
@@ -154,6 +155,14 @@ async function enforceRateLimit(req: FastifyRequest, res: FastifyReply, database
             sendBoundaryError(req, res, 429, 'rate_limit_exceeded', 'Credential rate limit exceeded.')
             return false
         }
+    }
+
+    const assetRule = studioAssetRule(settings, req.method, path, actor.scope)
+    if (assetRule) {
+        const assetCheck = await consumeSharedRateLimitBucket({ key: `${actor.identifier}:studio-assets`, rule: assetRule })
+        applyRateLimitHeaders(res, assetCheck, assetRule, actor.scope, path)
+        if (!assetCheck.allowed) { sendRateLimitExceeded(req, res, assetCheck, actor.scope, path); return false }
+        return true
     }
 
     const scopeRule = settings.defaults[actor.scope]

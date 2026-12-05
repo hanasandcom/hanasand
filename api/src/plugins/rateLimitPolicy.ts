@@ -48,3 +48,10 @@ export function resolveRouteRule(settings: RateLimitSettings, method: string, ro
 
     return settings.defaults[scope]
 }
+
+// Public, immutable model and artwork downloads have their own bounded quota.
+export function studioAssetRule(settings: RateLimitSettings, method: string, route: string, scope: RateLimitScope) {
+    if (scope !== 'anonymous' || method.toUpperCase() !== 'GET' || route !== '/api/studio/building-assets/:id') return null
+    const configured = settings.overrides.find(entry => entry.enabled && entry.scope === scope && entry.method === 'GET' && entry.route === route)
+    return configured ? { windowMs: configured.windowMs, maxRequests: configured.maxRequests } : { windowMs: 60_000, maxRequests: 360 }
+}

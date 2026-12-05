@@ -63,7 +63,7 @@ const restoreRequest = setLxdRequestForTest(async <T>(path: string, options = {}
     }
 
     if (path.startsWith('/1.0/operations/') && path.includes('/wait')) {
-        return response({}) as T
+        return response({ status_code: 200, status: 'Success' }) as T
     }
 
     throw new Error(`Unexpected LXD request in test: ${method} ${path}`)
@@ -82,9 +82,9 @@ try {
             .filter(call => call.path.includes('/operations/') && call.path.includes('/wait'))
             .map(call => call.path),
         [
-            '/1.0/operations/create%2Fone/wait?timeout=120',
-            '/1.0/operations/create-two/wait?timeout=120',
-            '/1.0/operations/start%2Fone/wait?timeout=90',
+            '/1.0/operations/create%2Fone/wait?timeout=30',
+            '/1.0/operations/create-two/wait?timeout=30',
+            '/1.0/operations/start%2Fone/wait?timeout=30',
         ],
         'create/clone operations should be drained before retrying start'
     )

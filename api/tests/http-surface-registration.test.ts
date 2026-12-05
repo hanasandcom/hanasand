@@ -10,12 +10,12 @@ afterAll(() => {
     else process.env.API_HTTP_ONLY = originalApiHttpOnly
 })
 
-test('leaves TI routes to the standalone service and registers application routes', async () => {
+test('registers public TI and application routes without exposing internal TI routes', async () => {
     const app = Fastify({ logger: false })
     try {
         registerHttpSurface(app, { httpWorkerOnly: true })
         await app.ready()
-        expect(app.hasRoute({ method: 'POST', url: '/api/v1/ti/search/batch' })).toBe(false)
+        expect(app.hasRoute({ method: 'POST', url: '/api/v1/ti/search/batch' })).toBe(true)
         expect(app.hasRoute({ method: 'GET', url: '/api/internal/ti/organization-context/:id' })).toBe(false)
         expect(app.hasRoute({ method: 'GET', url: '/api/app' })).toBe(true)
         expect(app.hasRoute({ method: 'POST', url: '/mill' })).toBe(true)

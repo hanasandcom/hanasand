@@ -44,7 +44,7 @@ export function gameServerSetupScript(id: string, loginName: string) {
     // The upstream CS2 image runs LinuxGSM monitor in its health check. During
     // startup that can launch a second server before the first is ready.
     const dockerHealthCheck = id === 'game-cs2'
-        ? `--health-cmd='timeout 10 gamedig --type protocol-valve 127.0.0.1:27015 | grep -q "Counter-Strike 2"' --health-interval=30s --health-timeout=15s --health-start-period=120s --health-retries=3`
+        ? '--health-cmd=\'timeout 10 gamedig --type protocol-valve 127.0.0.1:27015 | grep -q "Counter-Strike 2"\' --health-interval=30s --health-timeout=15s --health-start-period=120s --health-retries=3'
         : ''
     const valheimSecret = id === 'game-valheim' ? valheimSecretSetupScript(loginName) : ''
     const failureDetail = id === 'game-valheim'

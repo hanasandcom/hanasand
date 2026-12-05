@@ -81,6 +81,7 @@ function isAllowedIncidentalSchedulerFile(file: string) {
         'api/src/handlers/hostConsole.ts',
         'api/src/handlers/metrics/systemStream.ts',
         'api/src/handlers/vms/console.ts',
+        'api/src/utils/vms/consoleActivity.ts', // Per-console activity heartbeat; stopped when the session closes.
         'api/src/utils/db/browse.ts', // Expires idle database-browser clients; it does not run business work.
         'api/src/utils/db/browseConnection.ts', // Expires cached idle browser connections; no business work is scheduled.
         'api/src/handlers/traffic/legacyLive.ts',

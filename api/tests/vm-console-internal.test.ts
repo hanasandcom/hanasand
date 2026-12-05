@@ -14,7 +14,7 @@ mock.module('../src/constants.ts', () => ({ default: { get vm_host_id() { return
 mock.module('../src/utils/auth/internalToken.ts', () => ({ default: () => authorized }))
 mock.module('../src/utils/db.ts', () => ({ default: async (sql: string) => { queries.push(sql); return { rows } } }))
 mock.module('../src/utils/recovery.ts', () => ({ recoveryReadOnly: () => false }))
-mock.module('../src/utils/vms/lxd.ts', () => ({ canUseLocalLxd: async () => lxdAvailable }))
+mock.module('../src/utils/vms/lxd.ts', () => ({ canUseLocalLxd: async () => lxdAvailable, updateLocalLxdConfig: async () => {} }))
 mock.module('../src/utils/vms/hostTransport.ts', () => ({ supportedHost: (value: string) => ['inspur', 'ovhcloud'].includes(value) }))
 mock.module('../src/utils/vms/consoleSession.ts', () => ({
     startConsoleSession: (name: string, send: (value: object) => void) => {

@@ -19,7 +19,7 @@ const referenceModels: Record<string, { mesh: string, triangles: number }> = {}
 const initialReferences: Record<string, string> = {
     'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks',
     boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle',
-    'wheat-field': 'farm', 'gold-mine': 'goldmine', lumberyard: 'lumbermill',
+    farm: 'farm', 'gold-mine': 'goldmine', lumberyard: 'lumbermill',
     'scout-tower': 'scouttower', wall: 'wall', 'wizard-tower': 'wizardtower',
 }
 

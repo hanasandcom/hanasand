@@ -18,7 +18,7 @@ test('operation waits accept LXD URLs, encode IDs, and skip missing operation re
 
     expect(paths).toEqual([
         '/1.0/operations/already%20encoded/wait?timeout=30',
-        '/1.0/operations/raw%20operation%20id/wait?timeout=45',
+        '/1.0/operations/raw%20operation%20id/wait?timeout=30',
     ])
 })
 

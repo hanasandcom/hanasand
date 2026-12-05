@@ -5,6 +5,10 @@ type UnitTestCategory = 'unit' | 'database' | 'postgresFilter'
 // default suite. The optional local PGlite suite stays a unit task because it
 // skips itself unless PUSH_TEST_PGLITE_MODULE is configured.
 const unitTestFiles = [
+    'dispatch-post-catalog.test.ts', 'studio-asset-rate-policy.test.ts', 'studio-building-publisher.test.ts',
+    'game-server-runtime.test.ts', 'host-ssh-keys.test.ts', 'local-provision-state.test.ts', 'protected-runtime.test.ts',
+    'routes-public-ti-registration.test.ts', 'studio.test.mjs', 'vm-action-internal.test.ts', 'vm-console-activity.test.ts',
+    'vm-minecraft-addons.test.ts', 'vm-provision-on-host.test.ts',
     'update-then-insert.test.ts',
     'refresh-plugin-startup.test.ts',
     'organization-privacy-log-count.test.ts', 'organization-privacy-staging-runner.test.ts', 'log-error-summary.test.ts', 'log-skipped-count.test.ts', 'log-skipped-count-postgres.test.ts',
@@ -14,6 +18,7 @@ const unitTestFiles = [
 ]
 
 const databaseTestFiles = [
+    'dispatch-post-catalog-postgres.test.mjs',
     'identity-proxy-postgres.test.ts',
     'account-deletion-postgres.test.ts', 'automation-history.test.mjs', 'case-development-postgres.test.ts', 'monitoring-case-workflow-postgres.test.ts', 'monitoring-correlation-postgres.test.ts', 'log-phrase-search-postgres.test.ts', 'monitoring-issues-postgres.test.ts', 'monitoring-message-history-postgres.test.ts', 'monitoring-vm-access-postgres.test.ts', 'personal-automations-postgres.test.ts', 'schema-lock-timeout-postgres.test.ts', 'signup-verification-postgres.test.ts', 'vm-host-backfill-postgres.test.ts'
 
