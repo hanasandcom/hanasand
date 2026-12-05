@@ -18,6 +18,8 @@ test('building pages hide the document editor while other Studio pages retain it
     const buildings = renderToStaticMarkup(<StudioClient initialDocument={document} canEdit />)
     expect(buildings).not.toContain('Click to write text')
     expect(buildings).not.toContain('Timeline')
+    expect(buildings).not.toContain('Saved')
     const other = renderToStaticMarkup(<StudioClient initialDocument={{ ...document, id: 2 }} canEdit />)
     expect(other).toContain('Click to write text')
+    expect(other).toContain('Saved')
 })
