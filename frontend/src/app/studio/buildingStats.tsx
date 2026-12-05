@@ -14,6 +14,11 @@ export default function BuildingStats({ stats, level, buildingType }: { stats: B
             <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Base damage / hit</dt><dd className='mt-1'>{stats?.attackDamage?.toLocaleString() ?? 'Unavailable'}</dd></div>
             <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Attack type</dt><dd className='mt-1'>{stats?.attackStyle === 'single' ? 'Single target' : stats?.attackStyle === 'splash' ? 'Splash' : stats?.attackStyle === 'none' ? 'Does not attack' : 'Unavailable'}</dd></div>
             <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Targets</dt><dd className='mt-1'>{stats?.attackTargets === 'both' ? 'Air and ground' : stats?.attackTargets === 'air' ? 'Air' : stats?.attackTargets === 'ground' ? 'Ground' : stats?.attackTargets === 'none' ? 'None' : 'Unavailable'}</dd></div>
+            {stats?.attackStyle !== 'none' && <>
+                <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Attack range</dt><dd className='mt-1'>{stats?.attackRange != null ? `${stats.attackRange.toLocaleString()} m` : 'Unavailable'}</dd></div>
+                <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Attack cooldown</dt><dd className='mt-1'>{stats?.attackCooldownSeconds != null ? `${stats.attackCooldownSeconds.toLocaleString()} s` : 'Unavailable'}</dd></div>
+                <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Splash radius</dt><dd className='mt-1'>{stats?.splashRadius != null ? `${stats.splashRadius.toLocaleString()} m` : 'Unavailable'}</dd></div>
+            </>}
         </> : <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Production</dt><dd className='mt-1'>{production ? <span className='inline-flex items-center gap-1'>{production.rate} <ResourceIcon resource={production.resource} /> / {production.period === 3600 ? 'hr' : 'min'}</span> : 'Unavailable'}</dd></div>}
         {production && <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Capacity</dt><dd className='mt-1 inline-flex items-center gap-1'>{production.capacity} <ResourceIcon resource={production.resource} /></dd></div>}
         {stats?.wagonTrip && <WagonStats trip={stats.wagonTrip} />}
