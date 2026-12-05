@@ -19,8 +19,10 @@ export function mergeStudioBuildings(entries: StudioBuilding[], rows: { id: stri
     return [...merged.values()]
 }
 
+export const bundledStudioBuildings: StudioBuilding[] = fallback.buildings
+
 export async function loadStudioBuildings(): Promise<StudioBuilding[]> {
-    const entries: StudioBuilding[] = fallback.buildings
+    const entries = bundledStudioBuildings
     try {
         const response = await fetch(`${config.url.api}/studio/buildings`, { cache: 'no-store', signal: AbortSignal.timeout(10000) })
         if (!response.ok) return entries

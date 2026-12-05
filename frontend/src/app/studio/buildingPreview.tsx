@@ -12,7 +12,7 @@ import { loadWithFallback } from './previewFallback'
 import { buildingPath } from '@/utils/buildingPath'
 import ArtworkPreview from './artworkPreview'
 import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
-import { loadStudioBuildings, studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
+import { bundledStudioBuildings, loadStudioBuildings, studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
 type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
 type Entry = { id: string, name: string, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] }, levels?: Record<string, BuildingLevelData> }
 type Catalog = 'buildings' | 'characters'
@@ -34,7 +34,7 @@ export function LevelSelector({ variants, level, onSelect, hasArtwork = false }:
 
 export default function BuildingPreview({ catalog = 'buildings', initialSelected }: { catalog?: Catalog, initialSelected?: string }) {
     const router = useRouter()
-    const [entries, setEntries] = useState<Entry[]>([])
+    const [entries, setEntries] = useState<Entry[]>(() => catalog === 'buildings' ? bundledStudioBuildings : [])
     const [selected, setSelected] = useState(initialSelected ?? (catalog === 'characters' ? 'ranger' : 'clan-castle'))
     const [selectedLevel, setSelectedLevel] = useState<{ id: string, level: number } | null>(null)
     const [moved, setMoved] = useState(false)
@@ -161,9 +161,9 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         <div>
             <div className='relative overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
                 <canvas key={model?.mesh ?? 'unavailable'} ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
-                {progress && model && !showArtwork && <PreviewLoading progress={progress} />}
+                {progress && model && !showArtwork && (displayArtwork ? <ArtworkPreview key={displayArtwork} src={displayArtwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} /> : <PreviewLoading progress={progress} />)}
                 {showArtwork && displayArtwork && <ArtworkPreview key={displayArtwork} src={displayArtwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} />}
-                {!showArtwork && !model && <div className='absolute inset-0 grid place-items-center bg-slate-900 p-4 pr-20 text-center text-white'>3D model for this level is not available yet.</div>}
+                {!showArtwork && entry && !model && <div className='absolute inset-0 grid place-items-center bg-slate-900 p-4 pr-20 text-center text-white'>3D model for this level is not available yet.</div>}
                 {!showArtwork && !error && model && reference && <span aria-label={reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'} className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'><span aria-hidden='true' className='md:hidden'>{reviewedModel ? 'Reviewed' : entry?.model_status ? 'Draft' : 'Existing'}</span><span aria-hidden='true' className='hidden md:inline'>{reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'}</span></span>}
                 <div className={`absolute top-3 flex items-center gap-1 ${catalog === 'buildings' ? 'right-16' : 'right-3'}`}>
                     {entry && model && <><Link href={modelPath(catalog, model.mesh)} prefetch={false} aria-label={`Open ${entry.name} model file`} className='grid h-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 px-2 text-xs font-semibold text-white hover:bg-slate-800'>{model.mesh.toLowerCase().endsWith('.glb') ? 'GLB' : 'JSON'}</Link><Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} className='grid h-9 place-items-center rounded-md border border-white/30 bg-slate-900/85 px-2 text-xs font-semibold text-white hover:bg-slate-800'>Catalog</Link></>}
