@@ -154,7 +154,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             {searchOpen && <input ref={searchInput} id={`${singular}-search`} type='search' value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearch('') } }} placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} className='mb-3 w-full rounded-md border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-primary outline-none focus:border-ui-primary' />}
             <div tabIndex={0} aria-label={`${title} list`} className='grid max-h-48 content-start gap-2 overflow-y-auto pr-1 md:max-h-[32rem]'>{visibleEntries.map(item =>
                 <button key={item.id} type='button' onClick={() => { setSelected(item.id); setShowArtwork(current => !item.mesh || (current && !!referenceIds[item.id])); setClanArtwork(0); if (catalog === 'buildings' && item.id !== selected) router.push(buildingPath(item.name), { scroll: false }) }} aria-pressed={selected === item.id} className={`rounded-lg border px-3 py-3 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
-                    <span className='block font-medium'>{item.name}</span>{item.mesh && item.triangles > 0 && <span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>}
+                    <span className='block font-medium'>{item.name}</span>{catalog === 'characters' && item.mesh && item.triangles > 0 && <span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>}
                 </button>)}</div>
             {query && visibleEntries.length === 0 && <p className='py-3 text-sm text-ui-secondary'>No {title.toLowerCase()} found.</p>}
         </div>
@@ -185,12 +185,12 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                 <div><dt className='text-ui-secondary'>Upgrade cost</dt><dd className='mt-1 font-semibold'>{stats?.upgradeCost ?? 'Unavailable'}</dd></div>
                 <div><dt className='text-ui-secondary'>Upgrade time</dt><dd className='mt-1 font-semibold'>{stats?.upgradeTime ?? 'Unavailable'}</dd></div>
             </dl>}
-            <section aria-label={`${entry.name} features`} className='mt-4'>
+            {catalog === 'characters' && <section aria-label={`${entry.name} features`} className='mt-4'>
                 <h3 className='mb-2 font-semibold'>Features</h3>
                 <ul className='grid gap-2 text-sm sm:grid-cols-2'>{entry.features.map(feature => <li key={feature} className='flex items-start gap-2 rounded-md bg-ui-canvas px-3 py-2'>
                     <span aria-hidden='true' className='mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ui-primary' />{feature}
                 </li>)}</ul>
-            </section>
+            </section>}
             {catalog === 'buildings' && showMaterials && <div id='surface-materials'>{areas ? <MaterialAreaChart areas={areas} /> : <p className='mt-4 text-sm text-ui-secondary'>Surface materials are unavailable while the model loads.</p>}</div>}
             {entry.joint_count && <p className='mt-1 text-sm text-ui-secondary'>{entry.joint_count} animation joints · {entry.materials.join(' · ')}</p>}</>}
         </div>
