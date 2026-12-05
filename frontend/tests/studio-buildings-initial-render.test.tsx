@@ -10,6 +10,7 @@ test('renders the bundled building list and artwork before the catalog request',
     expect(html).toContain('Clan Castle')
     expect(html).toContain('clancastle_demolished-0.webp')
     expect(html).not.toContain('3D model for this level is not available yet.')
+    expect(html).not.toContain('Work in progress')
 })
 
 test('building pages hide the document editor while other Studio pages retain it', () => {
