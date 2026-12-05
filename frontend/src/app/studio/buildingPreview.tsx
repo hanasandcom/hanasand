@@ -62,7 +62,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { if (entry && !entry.mesh) setShowArtwork(true) }, [entry])
     const reference = entry ? referenceIds[entry.id] : undefined
     const stats = entry?.levels?.[String(level)]
-    const artwork = stats?.artwork ? studioAssetUrl(stats.artwork) : (entry?.id === 'clan-castle' && level === 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 1 ? '_2' : ''}-0.webp` : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined)
+    const artwork = stats?.artwork ? studioAssetUrl(stats.artwork) : (entry?.id === 'clan-castle' && level === 0 ? '/buildings/reference-sprites/clancastle_demolished_2-0.webp' : entry?.id === 'clan-castle' && level === 1 && clanArtwork > 0 ? `/buildings/reference-sprites/clancastle_demolished${clanArtwork === 2 ? '_2' : ''}-1.webp` : reference && level >= 1 ? `/buildings/reference-sprites/${reference}-${level}.webp` : undefined)
     const displayArtwork = entry?.id === 'townhouse' && artwork && !stats?.artwork ? artwork.replace('.webp', '-transparent.webp') : artwork
     const referenceKey = referenceKeyForArtwork(artwork)
     const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
@@ -174,7 +174,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                 {artwork && <div role='group' aria-label='Preview type' className='absolute bottom-3 left-3 flex gap-1 rounded-md border border-white/30 bg-slate-900/90 p-1 text-white'>
                     <button type='button' aria-label='Show 3D model' aria-pressed={!showArtwork} onClick={() => setShowArtwork(false)} className={`min-h-9 rounded px-3 text-sm font-semibold ${!showArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>3D</button>
                     <button type='button' aria-label='Show 2D artwork' aria-pressed={showArtwork} onClick={() => setShowArtwork(true)} className={`min-h-9 rounded px-3 text-sm font-semibold ${showArtwork ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>2D</button>
-                    {entry?.id === 'clan-castle' && level <= 1 && (level === 0 ? [0, 1] : [0, 1, 2]).map(value => <button key={value} type='button' aria-label={`${showArtwork ? 'Artwork' : 'Variant'} ${value + 1}`} aria-pressed={clanArtwork === value} onClick={() => setClanArtwork(value)} className={`min-h-9 rounded px-2 text-sm ${clanArtwork === value ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>{value + 1}</button>)}
+                    {entry?.id === 'clan-castle' && level === 1 && [0, 1, 2].map(value => <button key={value} type='button' aria-label={`${showArtwork ? 'Artwork' : 'Variant'} ${value + 1}`} aria-pressed={clanArtwork === value} onClick={() => setClanArtwork(value)} className={`min-h-9 rounded px-2 text-sm ${clanArtwork === value ? 'bg-white text-slate-900' : 'hover:bg-white/15'}`}>{value + 1}</button>)}
                 </div>}
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
