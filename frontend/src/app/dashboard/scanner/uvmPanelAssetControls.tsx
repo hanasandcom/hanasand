@@ -32,7 +32,7 @@ export function DnsRecord({ asset }: { asset: UvmAsset }) {
 }
 
 export function TenableScanControl({ asset, props }: { asset: UvmAsset, props: AssetViewProps }) {
-    const { data, busy, authorization, tenableScanIds, setTenableScanIds } = props
+    const { data, busy, tenableScanIds, setTenableScanIds } = props
     const selected = tenableScanIds[asset.id] || data.tenableScans[0]?.id || ''
     const enabled = data.tenableScans.some(scan => scan.id === selected && scan.enabled)
     return <>
@@ -41,7 +41,7 @@ export function TenableScanControl({ asset, props }: { asset: UvmAsset, props: A
                 {data.tenableScans.map(scan => <option key={scan.id} value={scan.id}>{scan.name}{scan.enabled ? '' : ' (disabled)'}</option>)}
             </select>
         </label>
-        <button type='button' onClick={() => props.onScanWithTenable(asset)} disabled={props.servicesPaused === true || busy === `${asset.id}:tenable` || !enabled || (!asset.scanAuthorizedAt && authorization[asset.id] !== true)} className='rounded-md bg-ui-text px-3 py-2 text-xs font-semibold text-ui-canvas disabled:opacity-50'>{props.servicesPaused ? 'Nessus · stopped' : 'Run Nessus scan via Tenable VM'}</button>
+        <button type='button' onClick={() => props.onScanWithTenable(asset)} disabled={props.servicesPaused === true || busy === `${asset.id}:tenable` || !enabled} className='rounded-md bg-ui-text px-3 py-2 text-xs font-semibold text-ui-canvas disabled:opacity-50'>{props.servicesPaused ? 'Nessus · stopped' : 'Run Nessus scan via Tenable VM'}</button>
     </>
 }
 
@@ -53,7 +53,7 @@ export function ScheduleControl({ asset, props, canSchedule, schedulePlan, sched
     scheduleScanId: string
     mode: UvmAssessmentMode
 }) {
-    const { data, busy, authorization } = props
+    const { data, busy } = props
     const engineOptions: Array<{ id: UvmEngineSelection['engine'], label: string }> = [
         { id: 'nmap', label: 'Nmap inventory' }, { id: 'naabu', label: 'Naabu · top 100 TCP' }, { id: 'masscan', label: 'Masscan · bounded SYN inventory' }, { id: 'angry-ip-scanner', label: 'Angry IP · reachability' }, { id: 'tenable-vm', label: 'Nessus via Tenable VM' },
         { id: 'gvm', label: 'Greenbone' }, { id: 'zap', label: 'OWASP ZAP' }, { id: 'testssl', label: 'testssl.sh TLS checks' }, { id: 'sslyze', label: 'SSLyze TLS checks' }, { id: 'nuclei', label: 'Nuclei safe HTTP checks' }, { id: 'nikto', label: 'Nikto safe web checks' }, { id: 'wapiti', label: 'Wapiti passive web checks' }, { id: 'whatweb', label: 'WhatWeb technology fingerprint' }, { id: 'httpx', label: 'ProjectDiscovery httpx · root probe' }, { id: 'tlsx', label: 'ProjectDiscovery tlsx · TLS metadata' }, { id: 'katana', label: 'Katana same-origin crawl' }, { id: 'wafw00f', label: 'WAFW00F origin detection' },
@@ -110,7 +110,7 @@ export function ScheduleControl({ asset, props, canSchedule, schedulePlan, sched
                 </label>}
                 {choice.engine === 'naabu' && <span className='pb-2 text-xs text-ui-muted'>Top 100 TCP ports · 25 probes/second</span>}
                 {choice.engine === 'masscan' && <span className='pb-2 text-xs text-ui-muted'>Fixed 22-port SYN inventory · maximum 10 packets/second</span>}
-                {choice.engine === 'angry-ip-scanner' && <span className='pb-2 text-xs text-ui-muted'>Reachability only · up to five authorized IPv4 addresses</span>}
+                {choice.engine === 'angry-ip-scanner' && <span className='pb-2 text-xs text-ui-muted'>Reachability only · up to five public IPv4 addresses</span>}
                 {choice.engine === 'nikto' && <span className='pb-2 text-xs text-ui-muted'>Safe web checks · nikto-safe-web-v1</span>}
                 {choice.engine === 'wapiti' && <span className='pb-2 text-xs text-ui-muted'>Passive web checks · wapiti-passive-web-v1</span>}
                 {choice.engine === 'whatweb' && <span className='pb-2 text-xs text-ui-muted'>Single-request fingerprint · whatweb-stealthy-host-v1</span>}
@@ -125,7 +125,7 @@ export function ScheduleControl({ asset, props, canSchedule, schedulePlan, sched
                 </label>}
             </div>)}
         </fieldset>
-        <button type='button' onClick={() => props.onSchedule(asset, true)} disabled={busy === asset.id || !canSchedule || (!asset.scanAuthorizedAt && authorization[asset.id] !== true)} className='rounded-md border border-ui-border px-3 py-2 text-xs font-semibold disabled:opacity-50'>Enable schedule</button>
+        <button type='button' onClick={() => props.onSchedule(asset, true)} disabled={busy === asset.id || !canSchedule} className='rounded-md border border-ui-border px-3 py-2 text-xs font-semibold disabled:opacity-50'>Enable schedule</button>
         {asset.scheduleEnabled && <button type='button' onClick={() => props.onSchedule(asset, false)} disabled={busy === asset.id} className='rounded-md border border-ui-border px-3 py-2 text-xs font-semibold'>Pause schedule</button>}
         {asset.scheduleEnabled && props.servicesPaused && <span className='text-xs text-ui-warning'>Saved schedule · paused while Scanner is stopped</span>}
         {asset.scheduleEnabled && props.servicesPaused !== true && asset.nextRunAt && <span className='text-xs text-ui-muted'>Next run {formatDate(asset.nextRunAt)}</span>}

@@ -4,7 +4,7 @@ import { buildUvmAssessmentEnginePlan } from './uvmPanelEnginePlans'
 
 export function createUvmPanelAssessmentActions({ cancelAssessmentAction, startAssessmentAction, assetIds, engines, mode, scanId, nmapProfile, setAssetIds, setBusy, setMessage, refresh }: {
     cancelAssessmentAction: (assessmentId: string) => Promise<{ assessment: UvmAssessment }>
-    startAssessmentAction: (input: { requestId: string, assetIds: string[], engines: UvmEngineSelection[], mode: UvmAssessmentMode, authorized: boolean }) => Promise<{ assessment: UvmAssessment }>
+    startAssessmentAction: (input: { requestId: string, assetIds: string[], engines: UvmEngineSelection[], mode: UvmAssessmentMode }) => Promise<{ assessment: UvmAssessment }>
     assetIds: string[]
     engines: UvmEngineSelection['engine'][]
     mode: UvmAssessmentMode
@@ -28,8 +28,8 @@ export function createUvmPanelAssessmentActions({ cancelAssessmentAction, startA
             if (engines.includes('tenable-vm') && !scanId) { setMessage('Choose an enabled Tenable scan configuration.'); setBusy(''); return }
             try {
                 const enginePlan = buildUvmAssessmentEnginePlan(engines, scanId, nmapProfile, mode)
-                await startAssessmentAction({ requestId: crypto.randomUUID(), assetIds, engines: enginePlan, mode, authorized: true })
-                setAssetIds([]); await refresh(); setMessage('Authorized assessment queued. Scanner results will update as each job completes.')
+                await startAssessmentAction({ requestId: crypto.randomUUID(), assetIds, engines: enginePlan, mode })
+                setAssetIds([]); await refresh(); setMessage('Assessment queued. Scanner results will update as each job completes.')
             } catch (error) { setMessage(error instanceof Error ? error.message : 'The assessment could not start.') }
             finally { setBusy('') }
         },
