@@ -23,7 +23,6 @@ export default function UvmOfflinePreparation({ storageScope, apiAvailable, serv
     const storageKey = `scanner-offline-preparation-v1:${encodeURIComponent(storageScope || 'no-organization')}`
     const [draft, setDraft] = useState(emptyDraft)
     const [hydrated, setHydrated] = useState(false)
-    const [authorized, setAuthorized] = useState(false)
     const [busy, setBusy] = useState(false)
     const [message, setMessage] = useState('')
     const draftChangeRef = useRef(onDraftChange)
@@ -80,14 +79,13 @@ export default function UvmOfflinePreparation({ storageScope, apiAvailable, serv
                 targets: targets.join('\n'), mode: payload.mode === 'manual' ? 'manual' : 'automatic', engines,
                 nmapProfile: typeof profile === 'string' && ['tcp-top-100', 'tcp-top-1000', 'tcp-top-1000-safe-vuln', 'tcp-all', 'udp-top-100'].includes(profile) ? profile as NetworkScanProfile : 'tcp-top-1000',
             })
-            setAuthorized(false)
-            setMessage('Preparation restored. Confirm authorization again before exporting or registering targets.')
+            setMessage('Preparation restored.')
         } catch (error) { setMessage(error instanceof Error ? error.message : 'Draft could not be loaded.') }
     }
 
     async function registerTargets() {
         const targets = [...new Map(targetNames.map(target => [target.toLowerCase(), target])).values()]
-        if (!apiAvailable || !authorized || !targets.length || targets.length > 25 || busy) return
+        if (!apiAvailable || !targets.length || targets.length > 25 || busy) return
         setBusy(true); setMessage('')
         let created = 0
         const errors: string[] = []
@@ -109,11 +107,10 @@ export default function UvmOfflinePreparation({ storageScope, apiAvailable, serv
             createdAt: new Date().toISOString(),
             organizationScope: storageScope || null,
             execution: 'not-started',
-            authorizationConfirmed: authorized,
             targets: targetNames,
             mode: draft.mode,
             engines: plan,
-            note: 'Preparation draft only. Re-verify asset ownership, DNS scope, engine readiness, and authorization before creating a live assessment.',
+            note: 'Preparation draft only. Re-verify DNS ownership, public IP scope, and engine readiness before creating a live assessment.',
         }
         const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }))
         const link = document.createElement('a')
@@ -154,11 +151,10 @@ export default function UvmOfflinePreparation({ storageScope, apiAvailable, serv
                 <ol className='mt-2 grid gap-1 text-xs text-ui-muted'>{plan.map((step, index) => <li key={`${step.engine}-${index}`}>Stage {index + 1} · {step.engine}{step.profile ? ` · ${step.profile}` : ''}{step.engine === 'tenable-vm' ? ' · choose a Tenable scan configuration when connected' : ''}</li>)}</ol>
                 {draft.mode === 'automatic' && !automaticVulnerabilityEngine && <p className='mt-2 text-xs text-ui-warning'>Add Nessus via Tenable VM or Greenbone for vulnerability assessment coverage.</p>}
             </div>
-            <label className='flex items-start gap-2 text-xs text-ui-muted'><input type='checkbox' checked={authorized} onChange={event => setAuthorized(event.target.checked)} className='mt-0.5 accent-ui-primary' /><span>I confirm I’m authorized to assess every listed target.</span></label>
             <div className='flex flex-wrap items-center gap-3'>
-                <button type='button' onClick={exportDraft} disabled={!targetNames.length || targetNames.length > 25 || !authorized} className='rounded-md bg-ui-text px-4 py-2 text-sm font-semibold text-ui-canvas disabled:opacity-50'>Download draft</button>
+                <button type='button' onClick={exportDraft} disabled={!targetNames.length || targetNames.length > 25} className='rounded-md bg-ui-text px-4 py-2 text-sm font-semibold text-ui-canvas disabled:opacity-50'>Download draft</button>
                 <label className='cursor-pointer rounded-md border border-ui-border px-4 py-2 text-sm font-semibold'>Load draft<input type='file' accept='application/json,.json' onChange={event => void importDraft(event)} className='sr-only' /></label>
-                {apiAvailable && <button type='button' onClick={() => void registerTargets()} disabled={busy || !authorized || !targetNames.length || targetNames.length > 25} className='rounded-md border border-ui-border px-4 py-2 text-sm font-semibold disabled:opacity-50'>{busy ? 'Registering…' : 'Register pending assets'}</button>}
+                {apiAvailable && <button type='button' onClick={() => void registerTargets()} disabled={busy || !targetNames.length || targetNames.length > 25} className='rounded-md border border-ui-border px-4 py-2 text-sm font-semibold disabled:opacity-50'>{busy ? 'Registering…' : 'Register pending assets'}</button>}
                 <span className='text-xs text-ui-warning'>{apiAvailable ? 'Registering creates pending assets only; DNS verification is still required.' : 'Import and export only · live setup requires the Scanner API and database.'}</span>
             </div>
             {message && <p role='status' className='text-xs text-ui-muted'>{message}</p>}

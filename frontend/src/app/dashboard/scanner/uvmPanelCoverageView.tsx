@@ -60,7 +60,7 @@ export function UvmAssetEngineCoverageView({ data }: { data: UvmDashboard }) {
                                     </div>
                                     <p className='mt-1 text-ui-muted'>{coverage ? `${coverage.freshness} · ${coverage.profile || 'profile unknown'} · ${engineCoverage(coverage)}` : 'No coverage record'}</p>
                                     <p className='mt-1 text-ui-muted'>{coverage?.lastRunAt ? `Last run ${formatDate(coverage.lastRunAt)}` : 'No run recorded'}</p>
-                                    {coverage?.scopeMatchesAuthorizedSnapshot === false && <p className='mt-1 text-ui-warning'>Last run used a different authorized IP scope.</p>}
+                                    {coverage?.scopeMatchesAuthorizedSnapshot === false && <p className='mt-1 text-ui-warning'>Last run used a different public IP scope.</p>}
                                     {coverage?.missingAddresses?.length ? <p className='mt-1 break-all text-ui-warning'>Missing: {coverage.missingAddresses.join(', ')}</p> : null}
                                     {coverage?.lastCompleteRun && <p className='mt-1 text-ui-muted'>Last complete: {coverage.lastCompleteRun.completedAddresses ?? 'unknown'}/{coverage.lastCompleteRun.requestedAddresses.length} addresses{coverage.lastCompleteRun.at ? ` · ${formatDate(coverage.lastCompleteRun.at)}` : ''}</p>}
                                 </div>)}

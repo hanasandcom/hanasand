@@ -142,7 +142,7 @@ test('asset controls expose standard Nmap coverage and recurring Greenbone scans
     const noopSetter = (() => undefined) as never
     const html = renderToStaticMarkup(<UvmAssetsView
         data={{ ...data, engines: [...data.engines, { id: 'gvm', name: 'Greenbone', status: 'available', version: null, reason: null, profiles: [], coverage: [], notCovered: [] }] }}
-        busy='' message='' hostname='' setHostname={noopSetter} authorization={{ 'asset-1': true }} setAuthorization={noopSetter}
+        busy='' message='' hostname='' setHostname={noopSetter}
         intervals={{}} setIntervals={noopSetter} schedulePlans={{}} setSchedulePlans={noopSetter} scheduleModes={{}} setScheduleModes={noopSetter} scheduleProfiles={{}} setScheduleProfiles={noopSetter}
         assetNmapProfiles={{}} setAssetNmapProfiles={noopSetter} zapApiDefinitionPaths={{}} setZapApiDefinitionPaths={noopSetter}
         zapAuthenticationProfiles={{}} setZapAuthenticationProfiles={noopSetter}
@@ -155,6 +155,8 @@ test('asset controls expose standard Nmap coverage and recurring Greenbone scans
     expect(html).toContain('Run Greenbone scan')
     expect(html).toContain('Quick · top 100')
     expect(html).toContain('UDP · top 100')
+    expect(html).not.toContain('I authorize scans of this asset')
+    expect(html).not.toContain('Scan authorization')
     expect(html).toContain('<input type="checkbox" disabled="" class="accent-ui-primary"/>Naabu · top 100 TCP')
     expect(html).toContain('Naabu · top 100 TCP<span class="text-ui-warning"> · Unavailable</span>')
 })
