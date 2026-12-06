@@ -3,7 +3,7 @@ import type { queryOnce } from '#db'
 
 type Query = typeof queryOnce
 type Asset = { bytes: Buffer; extension: '.json' | '.glb' | '.png' | '.jpg' | '.webp' }
-type StudioInput = { id: string; metadata: Record<string, unknown>; model: Asset; artwork: Asset }
+type StudioInput = { id: string; metadata: Record<string, unknown>; model: Asset; artwork: Asset; additionalAssets?: Record<string, Asset> }
 const mediaTypes: Record<Asset['extension'], string> = { '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' }
 
 function identifyAsset(id: string, asset: Asset) {
@@ -45,24 +45,40 @@ export function prepareStudioBuilding(input: StudioInput) {
     const bounds = input.metadata.bounds as { min?: unknown; max?: unknown } | undefined
     if (!bounds || ![bounds.min, bounds.max].every(axis => Array.isArray(axis) && axis.length === 3 && axis.every(value => typeof value === 'number' && Number.isFinite(value)))) throw new Error('Building bounds are required')
     if (!['.json', '.glb'].includes(input.model.extension) || !['.png', '.jpg', '.webp'].includes(input.artwork.extension)) throw new Error('Invalid model or artwork type')
-    const model = identifyAsset(input.id, input.model)
-    const artwork = identifyAsset(input.id, input.artwork)
+    const identified = new Map<string, ReturnType<typeof identifyAsset>>([
+        ['model_url', identifyAsset(input.id, input.model)],
+        ['artwork_url', identifyAsset(input.id, input.artwork)],
+    ])
+    for (const [key, asset] of Object.entries(input.additionalAssets ?? {})) {
+        if (!/^(?:model|artwork)_url_(?:[2-9]|10)$/.test(key)) throw new Error(`Invalid Studio asset key: ${key}`)
+        identified.set(key, identifyAsset(input.id, asset))
+    }
     const raw = JSON.stringify(input.metadata)
-    const metadata = JSON.parse(raw.replaceAll('{model_url}', model.url).replaceAll('{artwork_url}', artwork.url)) as Record<string, unknown>
-    if (metadata.mesh !== model.url) throw new Error('Metadata mesh must use {model_url}')
-    return { id: input.id, metadata, assets: [model, artwork] }
+    const resolved = raw.replace(/\{((?:model|artwork)_url(?:_(?:[2-9]|10))?)\}/g, (placeholder, key: string) => {
+        const asset = identified.get(key)
+        if (!asset) throw new Error(`Missing Studio asset for {${key}}`)
+        return asset.url
+    })
+    const metadata = JSON.parse(resolved) as Record<string, unknown>
+    if (metadata.mesh !== identified.get('model_url')?.url) throw new Error('Metadata mesh must use {model_url}')
+    return { id: input.id, metadata, assets: [...identified.values()] }
 }
 
-// Caller supplies a single transaction; a curated catalog entry is never overwritten.
-export async function insertStudioBuilding(query: Query, prepared: ReturnType<typeof prepareStudioBuilding>) {
+// Caller supplies a single transaction. Only explicitly maintained decoration
+// seeds opt into replacing their catalog record when source assets change.
+export async function insertStudioBuilding(query: Query, prepared: ReturnType<typeof prepareStudioBuilding>, replaceExisting = false) {
     await query('SELECT pg_advisory_xact_lock(hashtext($1))', [`studio:${prepared.id}`])
     const existing = await query('SELECT id FROM studio_buildings WHERE id=$1', [prepared.id])
-    if (existing.rows.length) return false
+    if (existing.rows.length && !replaceExisting) return false
     for (const asset of prepared.assets) {
         const insertedAsset = await query('INSERT INTO studio_building_assets(id,media_type,data) VALUES($1,$2,decode($3,\'base64\')) ON CONFLICT(id) DO NOTHING RETURNING id', [asset.uuid, asset.mediaType, asset.bytes.toString('base64')])
         if (insertedAsset.rows.length) continue
         const existingAsset = await query('SELECT media_type, encode(sha256(data),\'hex\') AS sha256 FROM studio_building_assets WHERE id=$1', [asset.uuid])
         if (!existingAsset.rows.length || existingAsset.rows[0].media_type !== asset.mediaType || existingAsset.rows[0].sha256 !== asset.sha256) throw new Error(`Studio asset collision: ${asset.uuid}`)
+    }
+    if (existing.rows.length) {
+        await query('UPDATE studio_buildings SET data=$2::jsonb, updated_at=NOW() WHERE id=$1', [prepared.id, JSON.stringify(prepared.metadata)])
+        return true
     }
     const inserted = await query('INSERT INTO studio_buildings(id,data) VALUES($1,$2::jsonb) ON CONFLICT(id) DO NOTHING RETURNING id', [prepared.id, JSON.stringify(prepared.metadata)])
     return inserted.rows.length > 0
