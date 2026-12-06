@@ -79,12 +79,12 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { if (catalogReady && entry && !entry.mesh) setShowArtwork(true) }, [catalogReady, entry])
     const reference = entry ? referenceIds[entry.id] : undefined
     const stats = entry?.levels?.[String(level)]
-    const artwork = artworkForLevel(catalog, entry, level, reference, referenceIds)
+    const artwork = artworkForLevel(catalog, entry, level, reference)
     const displayArtwork = artwork
     const referenceKey = referenceKeyForArtwork(artwork)
     const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
     const model = catalogReady ? reviewedModel ?? (entry ? selectedModel(entry, level) : undefined) : undefined
-    const cachedArtwork = useCachedArtwork(entry, catalog === 'buildings' && catalogReady, displayArtwork, value => artworkForLevel(catalog, entry, value, reference, referenceIds))
+    const cachedArtwork = useCachedArtwork(entry, catalog === 'buildings' && catalogReady, displayArtwork, value => artworkForLevel(catalog, entry, value, reference))
     const artworkReady = !displayArtwork || !!cachedArtwork[displayArtwork]
     const loadModelAsset = (path: string): Promise<Building | ArrayBuffer> => {
         const cached = modelAssets.current.get(path)

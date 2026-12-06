@@ -98,9 +98,9 @@ export async function drawGlb(canvas: HTMLCanvasElement, url: string, cancelled:
     const isCharacter = url.includes('/characters/')
     const direction = isStructure
         ? new THREE.Vector3(Math.sin(0.45), 0.48, Math.cos(0.45)).normalize()
-        : isCharacter
-        ? new THREE.Vector3(Math.sin(0.35), 0.28, Math.cos(0.35)).normalize()
-        : new THREE.Vector3(Math.sin(0.55), 0.65, -Math.cos(0.55)).normalize()
+            : isCharacter
+                ? new THREE.Vector3(Math.sin(0.35), 0.28, Math.cos(0.35)).normalize()
+                : new THREE.Vector3(Math.sin(0.55), 0.65, -Math.cos(0.55)).normalize()
     const camera = new THREE.PerspectiveCamera(39, canvas.width / canvas.height, 0.01, 10000)
     const distance = fitDistance(bounds, direction, camera.fov, camera.aspect) * (isCharacter ? 1.0 : isStructure ? 1.05 : 1.2)
     camera.near = Math.max(distance / 1000, 0.001)

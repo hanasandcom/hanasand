@@ -1,7 +1,7 @@
 import { studioAssetUrl } from '@/utils/studioBuildings'
 import type { Catalog, Entry } from './buildingPreviewModels'
 
-export function artworkForLevel(catalog: Catalog, entry: Entry | undefined, level: number, reference: string | undefined, referenceIds: Record<string, string>) {
+export function artworkForLevel(catalog: Catalog, entry: Entry | undefined, level: number, reference: string | undefined) {
     if (catalog === 'characters' || catalog === 'structures') return level === 1 ? entry?.artwork : undefined
     const custom = entry?.levels?.[String(level)]?.artwork
     if (custom) return studioAssetUrl(custom)
