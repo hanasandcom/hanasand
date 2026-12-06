@@ -19,6 +19,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function StudioCategoryRoute({ params }: Props) {
     const { slug, topic } = await params
     if (slug === 'enemies' && topic === 'buildings') redirect('/studio/enemies/structures')
+    if (slug === 'villages') redirect(`/studio/towns/${topic}`)
     if (!isCategory(slug, topic)) notFound()
     return <StudioCategoryPage section={slug} topic={topic} />
 }

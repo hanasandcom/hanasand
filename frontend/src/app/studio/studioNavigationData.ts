@@ -2,13 +2,13 @@ import enemyStructureCatalog from '../../../public/enemy-structures/catalog.json
 import enemyCharacterCatalog from '../../../public/characters/catalog.json'
 import { villageCatalog } from './villageAssets'
 import { studioBiomes } from './studioBiomeData'
-export { studioBiomes } from './studioBiomeData'
+import { settlementCatalog } from './settlementAssets'
 
 export const enemyStructureEntries = enemyStructureCatalog.structures
 
 export const studioCategories = {
     base: ['decorations', 'pets'],
-    villages: ['buildings', 'pets', 'animals', 'decorations', 'plants'],
+    towns: ['villages', 'buildings', 'pets', 'animals', 'decorations', 'plants'],
     enemies: ['structures', 'characters', 'minions'],
     terrain: ['biomes', 'minerals', 'plants'],
     weather: ['clouds', 'precipitation', 'thunderstorms', 'tropical-cyclones', 'severe-storms'],
@@ -23,6 +23,9 @@ const items = (names: string[], description: string): StudioCatalogItem[] => nam
     label: name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
     description,
 }))
+
+const isEnemyMinion = (character: (typeof enemyCharacterCatalog.characters)[number]) =>
+    (character as { encounter_category?: string }).encounter_category === 'minion'
 
 const enemyCharacterItem = (character: (typeof enemyCharacterCatalog.characters)[number]) => ({
     slug: character.id,
@@ -44,19 +47,20 @@ export const studioCatalogItems: Record<string, StudioCatalogItem[]> = {
         { slug: 'stone-statue', label: 'Stone Statue', description: 'A small stone monument.' },
     ],
     'base/pets': [],
-    'villages/buildings': villageCatalog.map(asset => ({ slug: asset.slug, label: asset.label, description: asset.description, biome: asset.biome[0], role: `${asset.kind} · ${asset.acquisition}` })),
-    'villages/pets': [],
-    'villages/animals': [],
-    'villages/decorations': [],
-    'villages/plants': [],
+    'towns/villages': settlementCatalog.map(item => ({ slug: item.slug, label: item.label, description: item.description, biome: item.biome, role: `${item.size} · ${item.buildingCount} buildings`, preview: item.preview })),
+    'towns/buildings': villageCatalog.map(asset => ({ slug: asset.slug, label: asset.label, description: asset.description, biome: asset.biome[0], role: asset.resource ?? asset.kind })),
+    'towns/pets': [],
+    'towns/animals': [],
+    'towns/decorations': [],
+    'towns/plants': [],
     'enemies/structures': enemyStructureCatalog.structures.map(structure => ({
         slug: structure.slug, label: structure.name, description: structure.description, biome: structure.biome,
         role: structure.role, mesh: structure.mesh, preview: structure.preview,
-        concept: structure.slug === 'reef-bastion' ? '/enemy-structures/concepts/reef-bastion.webp' : undefined,
+        concept: structure.slug === 'reef-bastion' ? '/enemy-structures/concepts/reef-bastion.png' : undefined,
         triangles: structure.triangles, materials: structure.materials, textureMaps: structure.texture_maps,
     })),
-    'enemies/characters': enemyCharacterCatalog.characters.filter(character => character.encounter_category !== 'minion').map(enemyCharacterItem),
-    'enemies/minions': enemyCharacterCatalog.characters.filter(character => character.encounter_category === 'minion').map(enemyCharacterItem),
+    'enemies/characters': enemyCharacterCatalog.characters.filter(character => !isEnemyMinion(character)).map(enemyCharacterItem),
+    'enemies/minions': enemyCharacterCatalog.characters.filter(isEnemyMinion).map(enemyCharacterItem),
     'enemies/plants': [],
     'terrain/biomes': studioBiomes.map(biome => ({ ...biome, description: 'Biome used by the game world generator.' })),
     'terrain/minerals': items([
