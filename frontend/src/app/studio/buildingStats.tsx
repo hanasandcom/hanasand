@@ -28,6 +28,13 @@ export default function BuildingStats({ stats, level, buildingType }: { stats: B
 }
 
 function UpgradeCost({ stats }: { stats: BuildingLevelData | undefined }) {
+    const options = stats?.upgradeCostOptions
+    if (options?.length) return <span className='inline-flex flex-wrap items-center gap-x-2 gap-y-1'>
+        {options.map((cost, index) => <span key={Object.keys(cost).join(':')} className='inline-flex items-center gap-1'>
+            {index > 0 && <span>or</span>}
+            {Object.entries(cost).map(([resource, amount]) => <span key={resource} className='inline-flex items-center gap-1'>{amount.toLocaleString()} {['food', 'wood', 'gold', 'gem'].includes(resource) ? <ResourceIcon resource={resource} /> : <span>{resource}</span>}</span>)}
+        </span>)}
+    </span>
     const costs = stats?.upgradeCostResources
     if (!costs) return <>{stats?.upgradeCost ?? 'Unavailable'}</>
     const resources = Object.entries(costs)
