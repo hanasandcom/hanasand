@@ -1,4 +1,5 @@
 const appRoutes = require('./src/utils/routes/appRoutes.json')
+const path = require('node:path')
 
 const nextConfig = {
     distDir: process.env.NEXT_DIST_DIR || '.next',
@@ -100,7 +101,9 @@ const nextConfig = {
         ]
     },
     turbopack: {
-        root: __dirname,
+        // The proxy shares the recovery flag helper with the API package one
+        // directory above the frontend, so Turbopack must include that source.
+        root: path.resolve(__dirname, '..'),
     },
     images: {
         qualities: [75, 100],

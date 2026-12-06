@@ -4,11 +4,7 @@ import Link from 'next/link'
 import NextImage from 'next/image'
 import { useRouter } from 'next/navigation'
 import { PieChart, RotateCcw, Search, X } from 'lucide-react'
-import PreviewLoading, { type PreviewProgress } from './previewLoading'
-import { materialAreas } from './materialAreas'
-import { drawGlb } from './glbPreview'
-import { draw, type Building } from './jsonPreview'
-import { loadWithFallback } from './previewFallback'
+import PreviewLoading from './previewLoading'
 import { buildingPath } from '@/utils/buildingPath'
 import ArtworkPreview from './artworkPreview'
 import useCachedArtwork from './useCachedArtwork'
@@ -20,8 +16,8 @@ import { groupBuildings, type BuildingSort } from './buildingSort'
 export { default as LevelSelector } from './levelSelector'
 import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
 import { artworkForLevel } from './buildingArtwork'
-import { bundledStudioBuildings, getCachedStudioBuildings, loadStudioBuildings } from '@/utils/studioBuildings'
 import { buildingThumbnail, catalogLabels, levelLabel, modelPath, referenceIds, selectedModel, type Catalog, type Entry } from './buildingPreviewModels'
+import useBuildingPreviewModel from './useBuildingPreviewModel'
 export { levelLabel, modelPath, selectedModel } from './buildingPreviewModels'
 
 type StructureCatalogItem = {
@@ -58,24 +54,17 @@ function mapStructureItem(item: StructureCatalogItem): Entry {
 
 export default function BuildingPreview({ catalog = 'buildings', titleOverride, initialSelected, onlyIds, showList = true, initialStructureData }: { catalog?: Catalog, titleOverride?: string, initialSelected?: string, onlyIds?: string[], showList?: boolean, initialStructureData?: StructureCatalogItem[] }) {
     const router = useRouter()
-    const [entries, setEntries] = useState<Entry[]>(() => catalog === 'buildings' ? bundledStudioBuildings : catalog === 'structures' && initialStructureData ? initialStructureData.map(mapStructureItem) : [])
+    const [entries, setEntries] = useState<Entry[]>(() => catalog === 'structures' && initialStructureData ? initialStructureData.map(mapStructureItem) : [])
     const [catalogReady, setCatalogReady] = useState(catalog === 'structures' && !!initialStructureData?.length)
     const [selected, setSelected] = useState(initialSelected ?? (catalog === 'characters' ? 'ranger' : catalog === 'structures' ? 'reef-bastion' : 'clan-castle'))
     const [selectedLevel, setSelectedLevel] = useState<{ id: string, level: number } | null>(null)
-    const [moved, setMoved] = useState(false)
     const [showMaterials, setShowMaterials] = useState(false)
     const [showArtwork, setShowArtwork] = useState(false)
-    const [areas, setAreas] = useState<Record<string, number> | null>(null)
     const [searchOpen, setSearchOpen] = useState(false)
     const [sort, setSort] = useState<BuildingSort>('alphabetical')
     const [search, setSearch] = useState('')
-    const [error, setError] = useState('')
-    const [progress, setProgress] = useState<PreviewProgress | null>(() => catalog === 'structures' && !!initialStructureData?.length ? null : { phase: 'catalog', loaded: 0, total: 0, startedAt: Date.now() })
     const { previewRef, size: controlSize } = usePreviewControlSize()
-    const canvas = useRef<HTMLCanvasElement>(null)
     const searchInput = useRef<HTMLInputElement>(null)
-    const resetView = useRef<(() => void) | null>(null)
-    const modelAssets = useRef(new Map<string, Promise<Building | ArrayBuffer>>())
     const { singular, title: catalogTitle } = catalogLabels(catalog)
     const title = titleOverride ?? catalogTitle
     useEffect(() => { if (initialSelected) setSelected(initialSelected) }, [initialSelected])
@@ -83,10 +72,17 @@ export default function BuildingPreview({ catalog = 'buildings', titleOverride, 
         let active = true
         setError('')
         if (catalog === 'buildings') {
-            const cached = getCachedStudioBuildings()
-            if (cached?.length) { setEntries(cached); setCatalogReady(true) }
-            void loadStudioBuildings().then(data => {
-                if (active) { setEntries(data); setCatalogReady(true) }
+            void import('@/utils/studioBuildings').then(({ bundledStudioBuildings, getCachedStudioBuildings, loadStudioBuildings }) => {
+                if (!active) return
+                const cached = getCachedStudioBuildings()
+                const fallback = cached?.length ? cached : bundledStudioBuildings
+                setEntries(fallback)
+                setCatalogReady(true)
+                void loadStudioBuildings().then(data => {
+                    if (active) { setEntries(data); setCatalogReady(true) }
+                }).catch(() => {
+                    if (active) { setError(`${title} catalog could not be loaded.`); setProgress(null) }
+                })
             }).catch(() => {
                 if (active) { setError(`${title} catalog could not be loaded.`); setProgress(null) }
             })
@@ -120,75 +116,11 @@ export default function BuildingPreview({ catalog = 'buildings', titleOverride, 
     const model = catalogReady ? reviewedModel ?? (entry ? selectedModel(entry, level) : undefined) : undefined
     const cachedArtwork = useCachedArtwork(entry, catalog === 'buildings' && catalogReady, displayArtwork, value => artworkForLevel(catalog, entry, value, reference))
     const artworkReady = !displayArtwork || !!cachedArtwork[displayArtwork]
-    const loadModelAsset = (path: string, onDownload?: (loaded: number, total: number) => void): Promise<Building | ArrayBuffer> => {
-        const cached = modelAssets.current.get(path)
-        if (cached) return cached
-        const pending = fetch(path, { priority: 'high' }).then(async response => {
-            if (!response.ok) throw new Error('Model unavailable')
-            if (!path.toLowerCase().endsWith('.glb')) return response.json()
-            if (!response.body) return response.arrayBuffer()
-            const total = Number(response.headers.get('content-length')) || 0
-            const reader = response.body.getReader()
-            const chunks: Uint8Array[] = []
-            let loaded = 0
-            while (true) {
-                const { done, value } = await reader.read()
-                if (done) break
-                if (value) { chunks.push(value); loaded += value.byteLength; onDownload?.(loaded, total) }
-            }
-            const data = new Uint8Array(loaded)
-            let offset = 0
-            for (const chunk of chunks) { data.set(chunk, offset); offset += chunk.byteLength }
-            return data.buffer
-        }).catch(error => { if (modelAssets.current.get(path) === pending) modelAssets.current.delete(path); throw error })
-        modelAssets.current.set(path, pending)
-        return pending
-    }
-    useEffect(() => () => { modelAssets.current.clear() }, [catalog, selected])
+    const { canvas, moved, areas, error, progress, resetView, setError, setProgress } = useBuildingPreviewModel({ catalog, title, catalogReady, artworkReady, model, selectionKey: selected, hasInitialStructureData: !!initialStructureData?.length })
     const query = search.trim().toLowerCase()
     const visibleEntries = query ? catalogEntries.filter(item => `${item.name} ${item.features.join(' ')}`.toLowerCase().includes(query)) : catalogEntries
     const buildingGroups = catalog === 'buildings' ? groupBuildings(visibleEntries, sort) : [{ label: '', entries: visibleEntries }]
     const thumbnailOrder = new Map(buildingGroups.flatMap(group => group.entries).map((item, index) => [item.id, index]))
-    useEffect(() => {
-        if (!catalogReady || (catalog === 'buildings' && !artworkReady)) return
-        if (!model || !canvas.current) { setError(''); setAreas(null); setProgress(null); return }
-        let disposed = false
-        let cleanup = () => {}
-        setError('')
-        setAreas(null)
-        setMoved(false)
-        const startedAt = Date.now()
-        setProgress({ phase: 'model', loaded: 0, total: 0, startedAt })
-        const url = modelPath(catalog, model.mesh)
-        const ready = (reset: () => void, dispose: () => void) => { resetView.current = reset; cleanup = dispose }
-        const loadJson = (path: string, total: number) => loadModelAsset(path).then(data => {
-            if (data instanceof ArrayBuffer) throw new Error('Invalid model data')
-            if (!disposed) setAreas(materialAreas(data.parts))
-            if (!disposed && canvas.current) return draw(canvas.current, data, catalog, () => disposed, setMoved, (loaded, phase) => {
-                if (!disposed) setProgress({ phase, loaded, total, startedAt })
-            }, ready)
-        })
-        const startGlb = () => loadWithFallback(
-            async () => {
-                const cached = await loadModelAsset(url, (loaded, total) => {
-                    if (!disposed) setProgress({ phase: 'model', loaded, total, startedAt })
-                })
-                if (!(cached instanceof ArrayBuffer)) throw new Error('Invalid model data')
-                if (!disposed) setProgress({ phase: 'geometry', loaded: 0, total: model.triangles, startedAt })
-                if (!disposed) await drawGlb(canvas.current!, url, () => disposed, setMoved, setAreas, ready, cached, true)
-            },
-            'fallback_mesh' in model && model.fallback_mesh ? () => loadJson('/' + catalog + '/' + model.fallback_mesh, 0) : undefined,
-            () => disposed,
-            () => setError('The selected model is unavailable. Showing the older preview instead.'),
-        )
-        const loading = model.mesh.toLowerCase().endsWith('.glb')
-            ? catalog === 'buildings'
-                ? new Promise<void>(resolve => window.setTimeout(resolve, 1500)).then(() => disposed ? undefined : startGlb())
-                : startGlb()
-            : loadJson(url, model.triangles)
-        loading.then(() => { if (!disposed) { setProgress(null) } }).catch(() => { if (!disposed) { setError(title + ' preview could not be rendered.'); setProgress(null) } })
-        return () => { disposed = true; cleanup(); resetView.current = null }
-    }, [model, catalog, title, catalogReady, artworkReady])
     return <section aria-label={`${title} models`} className={`grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 ${showList ? 'md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]' : 'md:grid-cols-1'}`}>
         {showList && <>
             <div>

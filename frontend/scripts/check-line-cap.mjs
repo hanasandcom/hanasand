@@ -21,6 +21,8 @@ const generatedFiles = new Set([
     'bun.lock',
     'package-lock.json',
     'src/utils/articles/staticArticles.json',
+    'public/characters/catalog.json',
+    'public/enemy-structures/catalog.json',
 ])
 
 const changedOnly = process.argv.includes('--changed')

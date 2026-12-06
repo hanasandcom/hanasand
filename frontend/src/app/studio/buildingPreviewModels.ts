@@ -1,4 +1,4 @@
-import { studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
+import type { BuildingLevelData } from '@/utils/studioBuildings'
 import { type BuildingType } from './buildingSort'
 import thumbnailManifest from '../../../public/buildings/thumbnails/manifest.json'
 export type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
@@ -8,7 +8,7 @@ export type Catalog = 'buildings' | 'characters' | 'structures'
 export const referenceIds: Record<string, string> = { 'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks', boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle', farm: 'farm', firemites: 'firemites', 'gold-mine': 'goldmine', 'hidden-tesla': 'hiddentesla', inferno: 'inferno', lumberyard: 'lumbermill', marketplace: 'marketplace', 'scout-tower': 'scouttower', townhouse: 'townhouse', wall: 'wall', 'wizard-tower': 'wizardtower', 'x-bow': 'xbow' }
 export const levelLabel = (level: number) => level === 0 ? 'Ruins' : `Level ${level}`
 export const selectedModel = (entry: Entry, level: number) => entry.variants ? entry.variants.find(variant => variant.level === level) : level === 1 && entry.mesh ? entry : undefined
-export const modelPath = (catalog: Catalog, mesh: string) => mesh.startsWith('/api/studio/building-assets/') ? studioAssetUrl(mesh) : `/${catalog === 'structures' ? 'enemy-structures' : catalog}/${mesh}`
+export const modelPath = (catalog: Catalog, mesh: string) => mesh.startsWith('/api/studio/building-assets/') ? mesh : `/${catalog === 'structures' ? 'enemy-structures' : catalog}/${mesh}`
 export const catalogLabels = (catalog: Catalog) => ({ singular: catalog === 'characters' ? 'character' : catalog === 'structures' ? 'structure' : 'building', title: catalog === 'characters' ? 'Characters' : catalog === 'structures' ? 'Structures' : 'Buildings' })
 const thumbnails: Record<string, string> = thumbnailManifest
 export function buildingThumbnail(entry: Entry): string | undefined {

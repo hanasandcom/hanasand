@@ -30,10 +30,6 @@ function writeClientCache(value: ClientCatalogCache) {
     try { window.sessionStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify(value)) } catch { /* Cache is optional. */ }
 }
 
-export function studioAssetUrl(path: string): string {
-    return path
-}
-
 export function mergeStudioBuildings(entries: StudioBuilding[], rows: { id: string, data: Partial<StudioBuilding> }[]): StudioBuilding[] {
     const merged = new Map(entries.filter(entry => !hiddenBuildingIds.has(entry.id)).map(entry => [entry.id, entry]))
     for (const row of rows) {

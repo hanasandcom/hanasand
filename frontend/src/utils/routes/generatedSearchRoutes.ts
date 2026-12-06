@@ -108,6 +108,8 @@ export const generatedSearchRoutes = [
     { id: 'route:/status', title: 'Status', detail: 'Page · /status', href: '/status' },
     { id: 'route:/status/incidents', title: 'Status · Incidents', detail: 'Page · /status/incidents', href: '/status/incidents' },
     { id: 'route:/studio', title: 'Studio', detail: 'Page · /studio', href: '/studio' },
+    { id: 'route:/studio/base/decorations', title: 'Studio · Base · Decorations', detail: 'Page · /studio/base/decorations', href: '/studio/base/decorations' },
+    { id: 'route:/studio/terrain/villages', title: 'Studio · Terrain · Villages', detail: 'Page · /studio/terrain/villages', href: '/studio/terrain/villages' },
     { id: 'route:/support', title: 'Support', detail: 'Page · /support', href: '/support' },
     { id: 'route:/switch-account', title: 'Switch Account', detail: 'Page · /switch-account', href: '/switch-account' },
     { id: 'route:/terms', title: 'Terms', detail: 'Page · /terms', href: '/terms' },
