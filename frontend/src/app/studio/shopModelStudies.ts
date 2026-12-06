@@ -42,42 +42,42 @@ export const shopModelStudies: Record<string, { mesh: string, triangles: number 
     },
     "firemites-1": {
         "mesh": "authored/firemites-level-01.glb",
-        "triangles": 45320
+        "triangles": 44712
     },
     "firemites-2": {
         "mesh": "authored/firemites-level-02.glb",
-        "triangles": 46664
+        "triangles": 46056
     },
     "firemites-3": {
         "mesh": "authored/firemites-level-03.glb",
-        "triangles": 52808
+        "triangles": 52200
     },
     "firemites-4": {
         "mesh": "authored/firemites-level-04.glb",
-        "triangles": 54152
+        "triangles": 53544
     },
     "firemites-5": {
         "mesh": "authored/firemites-level-05.glb",
-        "triangles": 57752
+        "triangles": 57144
     },
     "firemites-6": {
         "mesh": "authored/firemites-level-06.glb",
-        "triangles": 57752
+        "triangles": 57144
     },
     "firemites-7": {
         "mesh": "authored/firemites-level-07.glb",
-        "triangles": 57752
+        "triangles": 57144
     },
     "firemites-8": {
         "mesh": "authored/firemites-level-08.glb",
-        "triangles": 62552
+        "triangles": 61944
     },
     "firemites-9": {
         "mesh": "authored/firemites-level-09.glb",
-        "triangles": 62648
+        "triangles": 62040
     },
     "firemites-10": {
         "mesh": "authored/firemites-level-10.glb",
-        "triangles": 66328
+        "triangles": 65720
     }
 }
