@@ -1,7 +1,7 @@
-import VillageCatalog from '../../VillageCatalog'
+import { redirect } from 'next/navigation'
 
-export const metadata = { title: 'Villages | Terrain | Studio | Hanasand' }
+export const metadata = { title: 'Villages | Studio | Hanasand' }
 
 export default function VillagesPage() {
-    return <VillageCatalog />
+    redirect('/studio/villages/buildings')
 }

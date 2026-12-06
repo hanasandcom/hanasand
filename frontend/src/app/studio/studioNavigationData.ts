@@ -23,8 +23,9 @@ export const studioBiomes = biomeNames.map(name => ({
 
 export const studioCategories = {
     base: ['decorations', 'pets'],
+    villages: ['buildings', 'pets', 'animals', 'decorations', 'plants'],
     enemies: ['structures', 'characters', 'minions'],
-    terrain: ['biomes', 'minerals', 'plants', 'villages'],
+    terrain: ['biomes', 'minerals', 'plants'],
     weather: ['clouds', 'precipitation', 'thunderstorms', 'tropical-cyclones', 'severe-storms'],
     // Keep the older world routes available while the Studio navigation moves to Terrain.
     world: ['biomes', 'terrain', 'plants', 'animals'],
@@ -46,6 +47,11 @@ export const studioCatalogItems: Record<string, StudioCatalogItem[]> = {
         { slug: 'stone-statue', label: 'Stone Statue', description: 'A small stone monument.' },
     ],
     'base/pets': [],
+    'villages/buildings': villageCatalog.map(asset => ({ slug: asset.slug, label: asset.label, description: asset.description, biome: asset.biome[0], role: `${asset.kind} · ${asset.acquisition}` })),
+    'villages/pets': [],
+    'villages/animals': [],
+    'villages/decorations': [],
+    'villages/plants': [],
     'enemies/structures': enemyStructureCatalog.structures.map(structure => ({
         slug: structure.slug, label: structure.name, description: structure.description, biome: structure.biome,
         role: structure.role, mesh: structure.mesh, preview: structure.preview,
@@ -73,7 +79,6 @@ export const studioCatalogItems: Record<string, StudioCatalogItem[]> = {
         'OakTree', 'SpruceTree', 'BirchTree', 'Mangrove', 'CloudForestTree', 'Bamboo', 'GiantThornwood',
         'RainforestTree', 'TropicalTree', 'SwampTree', 'DesertShrub',
     ], 'Plant family used in world scenery.'),
-    'terrain/villages': villageCatalog.map(asset => ({ slug: asset.slug, label: asset.label, description: asset.description, biome: asset.biome[0], role: `${asset.kind} · ${asset.acquisition}` })),
     'weather/clouds': items([
         'Altocumulus', 'Altostratus', 'Cirrocumulus', 'Cirrostratus', 'Cirrus', 'Cumulonimbus', 'Cumulus',
         'LenticularCloud', 'MammatusCloud', 'RollCloud', 'ShelfCloud', 'Stratocumulus', 'Stratus', 'WallCloud',

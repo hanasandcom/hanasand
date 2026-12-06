@@ -26,6 +26,16 @@ export default function StudioNavigation({ pages, pathname, selectedPage }: Prop
             items: [pageLink('Buildings', '/studio/buildings'), pageLink('Characters', '/studio/characters'), { label: 'Decorations', href: '/studio/base/decorations' }, { label: 'Pets', href: '/studio/base/pets' }],
         },
         {
+            label: 'Villages',
+            items: [
+                { label: 'Buildings', href: '/studio/villages/buildings' },
+                { label: 'Pets', href: '/studio/villages/pets' },
+                { label: 'Animals', href: '/studio/villages/animals' },
+                { label: 'Decorations', href: '/studio/villages/decorations' },
+                { label: 'Plants', href: '/studio/villages/plants' },
+            ],
+        },
+        {
             label: 'Enemy',
             items: [
                 { label: 'Structures', href: '/studio/enemies/structures' },
@@ -39,7 +49,6 @@ export default function StudioNavigation({ pages, pathname, selectedPage }: Prop
                 { label: 'Biomes', href: '/studio/terrain/biomes' },
                 { label: 'Minerals', href: '/studio/terrain/minerals' },
                 { label: 'Plants', href: '/studio/terrain/plants' },
-                { label: 'Villages', href: '/studio/terrain/villages' },
             ],
         },
         {
