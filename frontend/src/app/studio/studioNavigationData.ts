@@ -1,25 +1,10 @@
 import enemyStructureCatalog from '../../../public/enemy-structures/catalog.json'
 import enemyCharacterCatalog from '../../../public/characters/catalog.json'
 import { villageCatalog } from './villageAssets'
-
-const biomeNames = [
-    'DeepOcean', 'Ocean', 'AbyssalTrench', 'CoralReef', 'KelpForest', 'GlacialIceShelf', 'Beach', 'MangroveForest',
-    'SnowyMountain', 'Alpine', 'CloudForest', 'Tundra', 'SnowySavanna', 'Desert', 'Rainforest', 'TropicalForest',
-    'BambooForest', 'GiantThornwood', 'Savanna', 'Chaparral', 'Steppe', 'WheatField', 'SmallRiver', 'LargeRiver',
-    'SmallLake', 'LakeEdge', 'XericBasin', 'BorealForest', 'Shrubland', 'RedwoodForest', 'PetrifiedForest',
-    'BadlandsHoodoos', 'WhiteSandDesert', 'SaltPan', 'LimestoneKarst', 'AlpineWildflowerMeadow', 'PeatMoor',
-    'VolcanicAshFields', 'TemperateRainforest', 'TidalMudflat', 'Grassland', 'SpruceForest', 'BirchForest',
-    'OakForest', 'TropicalArchipelago', 'SnowyIsland', 'MountainIsland', 'AlpineIsland', 'Volcano',
-    'GeothermalGeyserBasin', 'Canyon', 'Fjord', 'Valley', 'FloodedGrassland', 'Marsh', 'Swamp', 'Bog', 'Fen',
-    'Estuary', 'PolarIceCap',
-]
+import { studioBiomes } from './studioBiomeData'
+export { studioBiomes } from './studioBiomeData'
 
 export const enemyStructureEntries = enemyStructureCatalog.structures
-
-export const studioBiomes = biomeNames.map(name => ({
-    slug: name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase(),
-    label: name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
-}))
 
 export const studioCategories = {
     base: ['decorations', 'pets'],
