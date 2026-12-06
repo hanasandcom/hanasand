@@ -16,17 +16,13 @@ import usePreviewControlSize from './usePreviewControlSize'
 import LevelSelector from './levelSelector'
 import BuildingSortMenu from './buildingSortMenu'
 import BuildingStats from './buildingStats'
-import { groupBuildings, type BuildingSort, type BuildingType } from './buildingSort'
+import { groupBuildings, type BuildingSort } from './buildingSort'
 export { default as LevelSelector } from './levelSelector'
 import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
 import { shopModelStudies } from './shopModelStudies'
-import { bundledStudioBuildings, loadStudioBuildings, studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
-type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
-type Entry = { id: string, name: string, buildingType?: BuildingType, unlockCastleLevel?: number, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] }, levels?: Record<string, BuildingLevelData> }
-type Catalog = 'buildings' | 'characters'
-export const levelLabel = (level: number) => level === 0 ? 'Ruins' : `Level ${level}`
-export const selectedModel = (entry: Entry, level: number) => entry.variants ? entry.variants.find(variant => variant.level === level) : level === 1 && entry.mesh ? entry : undefined
-export const modelPath = (catalog: Catalog, mesh: string) => mesh.startsWith('/api/studio/building-assets/') ? studioAssetUrl(mesh) : `/${catalog}/${mesh}`
+import { bundledStudioBuildings, loadStudioBuildings, studioAssetUrl } from '@/utils/studioBuildings'
+import { levelLabel, modelPath, selectedModel, type Entry, type Catalog } from './buildingPreviewModels'
+export { levelLabel, modelPath, selectedModel } from './buildingPreviewModels'
 const referenceIds: Record<string, string> = { 'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks', boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle', farm: 'farm', firemites: 'firemites', 'gold-mine': 'goldmine', 'hidden-tesla': 'hiddentesla', inferno: 'inferno', lumberyard: 'lumbermill', marketplace: 'marketplace', 'scout-tower': 'scouttower', townhouse: 'townhouse', wall: 'wall', 'wizard-tower': 'wizardtower', 'x-bow': 'xbow' }
 export default function BuildingPreview({ catalog = 'buildings', initialSelected }: { catalog?: Catalog, initialSelected?: string }) {
     const router = useRouter()
