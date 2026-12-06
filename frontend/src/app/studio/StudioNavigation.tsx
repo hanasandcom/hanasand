@@ -13,18 +13,45 @@ export default function StudioNavigation({ pages, pathname, selectedPage }: Prop
     }
     const groups: { label: string; items: StudioLink[] }[] = [
         {
-            label: 'Studio',
+            label: 'Overview',
             items: [
-                pageLink('Studio', '/studio'),
+                pageLink('Studio', '/studio', 'Timeline'),
                 pageLink('Ideas', '/studio/ideas'),
                 pageLink('Features', '/studio/features'),
+                { label: 'Music', href: '/studio/music' },
             ],
         },
         {
             label: 'Base',
-            items: [pageLink('Buildings', '/studio/buildings'), pageLink('Characters', '/studio/characters'), { label: 'Decorations', href: '/studio/base/decorations' }],
+            items: [pageLink('Buildings', '/studio/buildings'), pageLink('Characters', '/studio/characters'), { label: 'Decorations', href: '/studio/base/decorations' }, { label: 'Pets', href: '/studio/base/pets' }],
         },
-        { label: 'World', items: [{ label: 'Villages', href: '/studio/terrain/villages' }] },
+        {
+            label: 'Enemy',
+            items: [
+                { label: 'Structures', href: '/studio/enemies/structures' },
+                { label: 'Characters', href: '/studio/enemies/characters' },
+                { label: 'Minions', href: '/studio/enemies/minions' },
+            ],
+        },
+        {
+            label: 'Terrain',
+            items: [
+                { label: 'Biomes', href: '/studio/terrain/biomes' },
+                { label: 'Minerals', href: '/studio/terrain/minerals' },
+                { label: 'Plants', href: '/studio/terrain/plants' },
+                { label: 'Villages', href: '/studio/terrain/villages' },
+            ],
+        },
+        {
+            label: 'Weather',
+            items: [
+                { label: 'Clouds', href: '/studio/weather/clouds' },
+                { label: 'Precipitation', href: '/studio/weather/precipitation' },
+                { label: 'Thunderstorms', href: '/studio/weather/thunderstorms' },
+                { label: 'Tropical Cyclones', href: '/studio/weather/tropical-cyclones' },
+                { label: 'Severe Storms', href: '/studio/weather/severe-storms' },
+            ],
+        },
     ]
 
     const linkClass = (href: string, id?: number) => {

@@ -21,3 +21,14 @@ test('shows alternative wall costs as a choice', () => {
     expect(html).toContain('aria-label="food"')
     expect((html.match(/>12 /g) ?? []).length).toBe(2)
 })
+
+
+test('ruined buildings show repair details without hitpoints', () => {
+    const html = renderToStaticMarkup(<BuildingStats level={0} buildingType='town' stats={{ xpReward: 5000, upgradeCostResources: { wood: 100000, food: 100000, gold: 100000 }, upgradeTime: 'Instant' }} />)
+    expect(html).toContain('Repair cost')
+    expect(html).toContain('Repair time')
+    expect(html).toContain('aria-label="gold"')
+    expect(html).toContain('Instant')
+    expect(html).toContain('5,000')
+    expect(html).not.toContain('Hitpoints')
+})

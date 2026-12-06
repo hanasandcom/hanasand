@@ -23,10 +23,43 @@ import { artworkForLevel } from './buildingArtwork'
 import { bundledStudioBuildings, getCachedStudioBuildings, loadStudioBuildings } from '@/utils/studioBuildings'
 import { buildingThumbnail, catalogLabels, levelLabel, modelPath, referenceIds, selectedModel, type Catalog, type Entry } from './buildingPreviewModels'
 export { levelLabel, modelPath, selectedModel } from './buildingPreviewModels'
-export default function BuildingPreview({ catalog = 'buildings', initialSelected, onlyIds, showList = true }: { catalog?: Catalog, initialSelected?: string, onlyIds?: string[], showList?: boolean }) {
+
+type StructureCatalogItem = {
+    slug: string
+    name: string
+    mesh: string
+    triangles: number
+    materials?: string[]
+    biome?: string
+    spawn_biomes?: string[]
+    rarity?: string
+    max_level?: number
+    mega_structure?: boolean
+    economy?: Entry['economy']
+    role?: string
+    concept?: string
+    preview?: string
+    preview_webp?: string
+    texture_maps?: string[]
+}
+
+function mapStructureItem(item: StructureCatalogItem): Entry {
+    const rarities = ['Common', 'Rare', 'Epic', 'Mythic', 'Legendary']
+    const rarity = rarities.includes(item.rarity ?? '') ? item.rarity as Entry['rarity'] : 'Rare'
+    return {
+        id: item.slug, name: item.name, mesh: item.mesh, triangles: item.triangles,
+        materials: item.materials ?? [], features: [item.biome, item.role].filter((value): value is string => !!value), biome: item.biome,
+        spawn_biomes: item.spawn_biomes ?? (item.biome ? [item.biome] : []), rarity, max_level: item.max_level ?? 10, mega_structure: item.mega_structure ?? false, economy: item.economy,
+        artwork: item.concept, thumbnail: item.preview_webp ?? item.preview, textureMaps: item.texture_maps,
+        variants: Array.from({ length: item.max_level ?? 10 }, (_, index) => ({ level: index + 1, mesh: item.mesh, triangles: item.triangles })),
+        bounds: { min: [-8, 0, -8], max: [8, 12, 8] },
+    }
+}
+
+export default function BuildingPreview({ catalog = 'buildings', initialSelected, onlyIds, showList = true, initialStructureData }: { catalog?: Catalog, initialSelected?: string, onlyIds?: string[], showList?: boolean, initialStructureData?: StructureCatalogItem[] }) {
     const router = useRouter()
-    const [entries, setEntries] = useState<Entry[]>(() => catalog === 'buildings' ? bundledStudioBuildings : [])
-    const [catalogReady, setCatalogReady] = useState(false)
+    const [entries, setEntries] = useState<Entry[]>(() => catalog === 'buildings' ? bundledStudioBuildings : catalog === 'structures' && initialStructureData ? initialStructureData.map(mapStructureItem) : [])
+    const [catalogReady, setCatalogReady] = useState(catalog === 'structures' && !!initialStructureData?.length)
     const [selected, setSelected] = useState(initialSelected ?? (catalog === 'characters' ? 'ranger' : catalog === 'structures' ? 'reef-bastion' : 'clan-castle'))
     const [selectedLevel, setSelectedLevel] = useState<{ id: string, level: number } | null>(null)
     const [moved, setMoved] = useState(false)
@@ -37,7 +70,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const [sort, setSort] = useState<BuildingSort>('alphabetical')
     const [search, setSearch] = useState('')
     const [error, setError] = useState('')
-    const [progress, setProgress] = useState<PreviewProgress | null>({ phase: 'catalog', loaded: 0, total: 0, startedAt: Date.now() })
+    const [progress, setProgress] = useState<PreviewProgress | null>(() => catalog === 'structures' && !!initialStructureData?.length ? null : { phase: 'catalog', loaded: 0, total: 0, startedAt: Date.now() })
     const { previewRef, size: controlSize } = usePreviewControlSize()
     const canvas = useRef<HTMLCanvasElement>(null)
     const searchInput = useRef<HTMLInputElement>(null)
@@ -56,22 +89,22 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             }).catch(() => {
                 if (active) { setError(`${title} catalog could not be loaded.`); setProgress(null) }
             })
+        } else if (catalog === 'structures' && initialStructureData?.length) {
+            setEntries(initialStructureData.map(mapStructureItem))
+            setCatalogReady(true)
+            setProgress(null)
         } else {
             const path = catalog === 'structures' ? '/enemy-structures/catalog.json' : `/${catalog}/catalog.json`
             void fetch(path).then(response => response.json()).then(data => {
                 const source = catalog === 'structures' ? data.structures : data[catalog]
-                const mapped = catalog === 'structures' ? source.map((item: { slug: string, name: string, mesh: string, triangles: number, materials?: string[], biome?: string, role?: string, concept?: string, preview?: string, preview_webp?: string, texture_maps?: string[] }) => ({
-                    id: item.slug, name: item.name, mesh: item.mesh, triangles: item.triangles,
-                    materials: item.materials ?? [], features: [item.biome, item.role].filter((value): value is string => !!value), biome: item.biome,
-                    artwork: item.concept, thumbnail: item.preview_webp ?? item.preview, textureMaps: item.texture_maps, bounds: { min: [-8, 0, -8], max: [8, 12, 8] },
-                })) : source
+                const mapped = catalog === 'structures' ? source.map(mapStructureItem) : source
                 if (active) { setEntries(mapped); setCatalogReady(true) }
             }).catch(() => {
                 if (active) { setError(`${title} catalog could not be loaded.`); setProgress(null) }
             })
         }
         return () => { active = false }
-    }, [catalog, title])
+    }, [catalog, title, initialStructureData])
     useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
     const catalogEntries = onlyIds?.length ? entries.filter(item => onlyIds.includes(item.id)) : catalog === 'buildings' ? entries.filter(item => item.buildingType !== 'decoration') : entries
     const entry = catalogEntries.find(item => item.id === selected)
@@ -86,12 +119,26 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const model = catalogReady ? reviewedModel ?? (entry ? selectedModel(entry, level) : undefined) : undefined
     const cachedArtwork = useCachedArtwork(entry, catalog === 'buildings' && catalogReady, displayArtwork, value => artworkForLevel(catalog, entry, value, reference))
     const artworkReady = !displayArtwork || !!cachedArtwork[displayArtwork]
-    const loadModelAsset = (path: string): Promise<Building | ArrayBuffer> => {
+    const loadModelAsset = (path: string, onDownload?: (loaded: number, total: number) => void): Promise<Building | ArrayBuffer> => {
         const cached = modelAssets.current.get(path)
         if (cached) return cached
-        const pending = fetch(path, { priority: 'low' }).then(response => {
+        const pending = fetch(path, { priority: 'low' }).then(async response => {
             if (!response.ok) throw new Error('Model unavailable')
-            return path.toLowerCase().endsWith('.glb') ? response.arrayBuffer() : response.json()
+            if (!path.toLowerCase().endsWith('.glb')) return response.json()
+            if (!response.body) return response.arrayBuffer()
+            const total = Number(response.headers.get('content-length')) || 0
+            const reader = response.body.getReader()
+            const chunks: Uint8Array[] = []
+            let loaded = 0
+            while (true) {
+                const { done, value } = await reader.read()
+                if (done) break
+                if (value) { chunks.push(value); loaded += value.byteLength; onDownload?.(loaded, total) }
+            }
+            const data = new Uint8Array(loaded)
+            let offset = 0
+            for (const chunk of chunks) { data.set(chunk, offset); offset += chunk.byteLength }
+            return data.buffer
         }).catch(error => { if (modelAssets.current.get(path) === pending) modelAssets.current.delete(path); throw error })
         modelAssets.current.set(path, pending)
         return pending
@@ -110,7 +157,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         setAreas(null)
         setMoved(false)
         const startedAt = Date.now()
-        setProgress({ phase: 'model', loaded: 0, total: model.triangles, startedAt })
+        setProgress({ phase: 'model', loaded: 0, total: 0, startedAt })
         const url = modelPath(catalog, model.mesh)
         const ready = (reset: () => void, dispose: () => void) => { resetView.current = reset; cleanup = dispose }
         const loadJson = (path: string, total: number) => loadModelAsset(path).then(data => {
@@ -122,13 +169,16 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
         })
         const startGlb = () => loadWithFallback(
             async () => {
-                const cached = await loadModelAsset(url)
+                const cached = await loadModelAsset(url, (loaded, total) => {
+                    if (!disposed) setProgress({ phase: 'model', loaded, total, startedAt })
+                })
                 if (!(cached instanceof ArrayBuffer)) throw new Error('Invalid model data')
                 await new Promise<void>(resolve => {
                     const requestIdle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback
                     if (requestIdle) requestIdle(() => resolve(), { timeout: 5000 })
                     else window.setTimeout(resolve, 1000)
                 })
+                if (!disposed) setProgress({ phase: 'geometry', loaded: 0, total: model.triangles, startedAt })
                 if (!disposed) await drawGlb(canvas.current!, url, () => disposed, setMoved, setAreas, ready, cached, catalog === 'buildings' || catalog === 'structures')
             },
             'fallback_mesh' in model && model.fallback_mesh ? () => loadJson('/' + catalog + '/' + model.fallback_mesh, 0) : undefined,
@@ -181,7 +231,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                     {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} title='Reset view' className='grid h-(--preview-control-size) w-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-black/30 backdrop-blur-sm text-white hover:bg-white/10'><RotateCcw aria-hidden='true' className='h-4 w-4' /></button>}
                     {(catalog === 'buildings' || catalog === 'structures') && <button type='button' onClick={() => setShowMaterials(value => !value)} aria-label={showMaterials ? 'Hide surface materials' : 'Show surface materials'} aria-expanded={showMaterials} aria-controls='surface-materials' title='Surface materials' className='grid h-(--preview-control-size) w-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-black/30 backdrop-blur-sm text-white hover:bg-white/10'><PieChart aria-hidden='true' className='h-4 w-4' /></button>}
                 </div>
-                {catalog === 'buildings' && entry && !(entry.buildingType === 'decoration' && (entry.variants?.length ?? 0) < 2) && <div style={{ top: `calc(16px + ${controlSize}px)` }} className='absolute bottom-3 right-3'><LevelSelector variants={entry.variants ?? (entry.mesh ? [{level: 1, mesh: entry.mesh, triangles: entry.triangles}] : [])} level={level} hasArtwork={!!reference || Object.keys(entry.levels ?? {}).some(value => Number(value) > 1)} onSelect={level => { setSelectedLevel({ id: entry.id, level }) }} /></div>}
+                {(catalog === 'buildings' && entry && !(entry.buildingType === 'decoration' && (entry.variants?.length ?? 0) < 2) || catalog === 'structures' && entry && (entry.max_level ?? 1) > 1) && <div style={{ top: `calc(16px + ${controlSize}px)` }} className='absolute bottom-3 right-3'><LevelSelector variants={entry.variants ?? (entry.mesh ? [{level: 1, mesh: entry.mesh, triangles: entry.triangles}] : [])} level={level} hasArtwork={catalog === 'structures' || !!reference || Object.keys(entry.levels ?? {}).some(value => Number(value) > 1)} label={catalog === 'structures' ? 'Structure level' : 'Building level'} onSelect={level => { setSelectedLevel({ id: entry.id, level }) }} /></div>}
                 {catalogReady && artwork && <div role='group' aria-label='Preview type' className='absolute bottom-3 left-3 flex gap-1 rounded-md border border-white/30 bg-black/30 backdrop-blur-sm p-1 text-white'>
                     <button type='button' aria-label='Show 3D model' aria-pressed={!showArtwork} onClick={() => setShowArtwork(false)} className={`h-(--preview-control-size) w-(--preview-control-size) rounded text-sm font-semibold ${!showArtwork ? 'bg-white text-neutral-900' : 'hover:bg-white/15'}`}>3D</button>
                     <button type='button' aria-label='Show 2D artwork' aria-pressed={showArtwork} onClick={() => setShowArtwork(true)} className={`h-(--preview-control-size) w-(--preview-control-size) rounded text-sm font-semibold ${showArtwork ? 'bg-white text-neutral-900' : 'hover:bg-white/15'}`}>2D</button>
