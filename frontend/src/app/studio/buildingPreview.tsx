@@ -19,6 +19,7 @@ import BuildingStats from './buildingStats'
 import { groupBuildings, type BuildingSort, type BuildingType } from './buildingSort'
 export { default as LevelSelector } from './levelSelector'
 import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
+import { shopModelStudies } from './shopModelStudies'
 import { bundledStudioBuildings, loadStudioBuildings, studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
 type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
 type Entry = { id: string, name: string, buildingType?: BuildingType, unlockCastleLevel?: number, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] }, levels?: Record<string, BuildingLevelData> }
@@ -69,7 +70,8 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const displayArtwork = artwork
     const referenceKey = referenceKeyForArtwork(artwork)
     const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
-    const model = catalogReady ? reviewedModel ?? (entry ? selectedModel(entry, level) : undefined) : undefined
+    const studyModel = catalog === 'buildings' && entry ? shopModelStudies[`${entry.id}-${level}`] : undefined
+    const model = catalogReady ? reviewedModel ?? studyModel ?? (entry ? selectedModel(entry, level) : undefined) : undefined
     const cachedArtwork = useCachedArtwork(entry, catalog === 'buildings' && catalogReady, displayArtwork, artworkForLevel)
     const loadModelAsset = (path: string): Promise<Building | ArrayBuffer> => {
         const cached = modelAssets.current.get(path)
@@ -171,7 +173,8 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                 {progress && !showArtwork && <PreviewLoading progress={progress} />}
                 {catalogReady && showArtwork && displayArtwork && <ArtworkPreview key={displayArtwork} src={cachedArtwork[displayArtwork] ?? displayArtwork} alt={`${entry?.name}, ${levelLabel(level)} artwork`} />}
                 {catalogReady && !showArtwork && entry && !model && <div className='absolute inset-0 grid place-items-center bg-slate-900 p-4 pr-20 text-center text-white'>3D model for this level is not available yet.</div>}
-                {!showArtwork && !error && model && reference && (!entry?.model_status || reviewedModel) && <span aria-label={reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'} className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'><span aria-hidden='true' className='md:hidden'>{reviewedModel ? 'Reviewed' : entry?.model_status ? 'Draft' : 'Existing'}</span><span aria-hidden='true' className='hidden md:inline'>{reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'}</span></span>}
+                {!showArtwork && !error && model && reference && (!studyModel || reviewedModel) && (!entry?.model_status || reviewedModel) && <span aria-label={reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'} className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'><span aria-hidden='true' className='md:hidden'>{reviewedModel ? 'Reviewed' : entry?.model_status ? 'Draft' : 'Existing'}</span><span aria-hidden='true' className='hidden md:inline'>{reviewedModel ? 'Reviewed 3D model' : entry?.model_status || 'Existing 3D model'}</span></span>}
+                {!showArtwork && !error && studyModel && !reviewedModel && <span className='absolute left-3 top-3 rounded bg-slate-900/85 px-2 py-1 text-xs text-white'>3D model in progress</span>}
                 <div className='absolute right-3 top-3 flex items-center gap-1'>
                     {entry && model && <><Link href={modelPath(catalog, model.mesh)} prefetch={false} aria-label={`Open ${entry.name} model file`} style={{ width: Math.round(controlSize * 1.25) }} className='grid h-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-slate-900/85 text-xs font-semibold text-white hover:bg-slate-800'>{model.mesh.toLowerCase().endsWith('.glb') ? 'GLB' : 'JSON'}</Link><Link href={`/${catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} style={{ width: Math.round(controlSize * 1.5) }} className='grid h-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-slate-900/85 text-xs font-semibold text-white hover:bg-slate-800'>Catalog</Link></>}
                     {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} title='Reset view' className='grid h-(--preview-control-size) w-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-slate-900/85 text-white hover:bg-slate-800'><RotateCcw aria-hidden='true' className='h-4 w-4' /></button>}

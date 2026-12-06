@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import ReferenceModelPreview from './ReferenceModelPreview'
+import { shopModelStudies } from './shopModelStudies'
 
 const references = [
     ['airdefense', 'Air defense'], ['archertower', 'Archer tower'],
@@ -56,7 +57,7 @@ export default function BuildingReferences({ initialSelected }: { initialSelecte
                     <img src={`/buildings/reference-sprites/${image}.png`} alt={description} className='mx-auto block max-h-[32rem] max-w-full rounded-lg' />
                     <figcaption className='mt-2 text-sm text-ui-secondary'>{description}</figcaption>
                 </figure>
-                <div><h3 className='mb-2 font-medium'>3D model</h3><ReferenceModelPreview model={referenceModels[image]} description={description} /></div>
+                <div><h3 className='mb-2 font-medium'>3D model{!referenceModels[image] && shopModelStudies[image] ? ' (work in progress)' : ''}</h3><ReferenceModelPreview model={referenceModels[image] ?? shopModelStudies[image]} description={description} /></div>
             </div>
         </div>
     </section>
