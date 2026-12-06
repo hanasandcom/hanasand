@@ -20,6 +20,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function StudioCatalogItemRoute({ params }: Props) {
     const { slug, topic, item } = await params
     if (slug === 'enemies' && topic === 'buildings') redirect(`/studio/enemies/structures/${item}`)
+    if (slug === 'villages' && topic === 'buildings') redirect(`/studio/towns/buildings/${item}`)
     if (!findItem(slug, topic, item)) notFound()
     return <StudioCategoryPage section={slug} topic={topic} selectedSlug={item} />
 }

@@ -3,10 +3,12 @@ import Image from 'next/image'
 import BuildingPreview from './buildingPreview'
 import DecorationList from './DecorationList'
 import VillageCatalog from './VillageCatalog'
+import SettlementCatalog from './SettlementCatalog'
 import { enemyStructureEntries, studioCatalogItems, studioCategoryTitle } from './studioNavigationData'
 
 export default function StudioCategoryPage({ section, topic, selectedSlug }: { section: string; topic: string; selectedSlug?: string }) {
-    if (section === 'villages' && topic === 'buildings') return <VillageCatalog selectedSlug={selectedSlug} />
+    if (section === 'towns' && topic === 'buildings') return <VillageCatalog selectedSlug={selectedSlug} />
+    if (section === 'towns' && topic === 'villages') return <SettlementCatalog selectedSlug={selectedSlug} />
     const key = `${section}/${topic}`
     const entries = studioCatalogItems[key] ?? []
     const selected = entries.find(entry => entry.slug === selectedSlug)
