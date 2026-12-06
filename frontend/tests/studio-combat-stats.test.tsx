@@ -36,3 +36,10 @@ test('town buildings do not display a production field', () => {
     expect(html).not.toContain('Production')
     expect(html).not.toContain('Capacity')
 })
+
+test('building levels show their XP reward', () => {
+    const html = renderToStaticMarkup(<BuildingStats level={10} buildingType='town' stats={{ xpReward: 6000 }} />)
+    expect(html).toContain('>XP</dt>')
+    expect(html).toContain('aria-label="experience"')
+    expect(html).toContain('6,000')
+})
