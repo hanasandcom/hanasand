@@ -1,4 +1,5 @@
 import { queryOnce } from '#db'
+import { seedDecorations } from './decorationSeed.ts'
 import { seedDispatchPost } from './dispatchPostSeed.ts'
 
 export default async function ensureStudioSchema() {
@@ -31,4 +32,5 @@ export default async function ensureStudioSchema() {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`)
     await seedDispatchPost()
+    await seedDecorations()
 }

@@ -188,7 +188,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
             {entry && <>
-                {catalog === 'buildings' && <BuildingStats stats={stats} level={level} buildingType={entry.buildingType} />}
+                {catalog === 'buildings' && <BuildingStats stats={stats} level={level} buildingType={entry.buildingType} buildingId={entry.id} />}
                 {catalog === 'characters' && <section aria-label={`${entry.name} features`} className='mt-4'>
                     <h3 className='mb-2 font-semibold'>Features</h3>
                     <ul className='grid gap-2 text-sm sm:grid-cols-2'>{entry.features.map(feature => <li key={feature} className='flex items-start gap-2 rounded-md bg-ui-canvas px-3 py-2'>

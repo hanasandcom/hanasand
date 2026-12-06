@@ -23,6 +23,9 @@ describe('building sorting', () => {
         expect(groups.map(group => group.label)).toEqual(['Castle level 1', 'Castle level 2', 'Castle level 10', 'Unlock level unspecified'])
         expect(groups[3].entries.map(entry => entry.name)).toEqual(['Gold mine', 'Unknown'])
     })
+    test('groups decorations separately', () => {
+        expect(groupBuildings([{ id: 'small-tree', name: 'Small tree', buildingType: 'decoration' }], 'type')[0].label).toBe('Decorations')
+    })
     test('uses explicit type metadata when available', () => {
         expect(groupBuildings([{ id: 'new-building', name: 'New', buildingType: 'resource' }], 'type')[0].label).toBe('Resource')
     })

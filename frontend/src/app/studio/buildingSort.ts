@@ -1,9 +1,9 @@
-export type BuildingType = 'town' | 'defense' | 'resource'
+export type BuildingType = 'town' | 'defense' | 'resource' | 'decoration'
 export type BuildingSort = 'alphabetical' | 'castle' | 'type'
 type SortableBuilding = { id: string, name: string, buildingType?: BuildingType, unlockCastleLevel?: number }
 
-const typeOrder = ['town', 'defense', 'resource', 'other'] as const
-const typeNames = { town: 'Town', defense: 'Defense', resource: 'Resource', other: 'Other' }
+const typeOrder = ['town', 'defense', 'resource', 'decoration', 'other'] as const
+const typeNames = { town: 'Town', defense: 'Defense', resource: 'Resource', decoration: 'Decorations', other: 'Other' }
 
 export function groupBuildings<T extends SortableBuilding>(entries: T[], sort: BuildingSort): { label: string, entries: T[] }[] {
     const alphabetical = [...entries].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id))
