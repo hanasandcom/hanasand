@@ -18,7 +18,7 @@ export default function useCachedArtwork(entry: object | undefined, enabled: boo
             while (!controller.signal.aborted && index < urls.length) {
                 const url = urls[index++]
                 try {
-                    const response = await fetch(url, { signal: controller.signal })
+                    const response = await fetch(url, { signal: controller.signal, priority: url === currentUrl ? 'high' : 'low' })
                     if (!response.ok) throw new Error('Artwork unavailable')
                     const blob = await response.blob()
                     if (controller.signal.aborted) return
@@ -30,7 +30,7 @@ export default function useCachedArtwork(entry: object | undefined, enabled: boo
                 }
             }
         }
-        for (let workerIndex = 0; workerIndex < 3; workerIndex++) void worker()
+        void worker()
         return () => { controller.abort(); objectUrls.forEach(url => URL.revokeObjectURL(url)) }
     }, [entry, enabled])
     return cachedArtwork

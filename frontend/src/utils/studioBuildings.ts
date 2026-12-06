@@ -5,8 +5,30 @@ export type BuildingLevelData = { xpReward?: number, artwork?: string, hitpoints
 export type StudioBuilding = { id: string, name: string, buildingType?: 'town' | 'defense' | 'resource' | 'decoration', unlockCastleLevel?: number, mesh: string, triangles: number, materials: string[], features: string[], bounds: { min: number[], max: number[] }, variants?: { level: number, mesh: string, triangles: number, fallback_mesh?: string }[], levels?: Record<string, BuildingLevelData> }
 
 const hiddenBuildingIds = new Set(['launcher', 'wheat-field'])
+const CLIENT_CACHE_KEY = 'studio-buildings-cache:v1'
+const CLIENT_REQUEST_WINDOW_MS = 5000
+const CLIENT_ALLOWED_REQUESTS = 3
+const CACHE_TTL_MS = 5000
+type ClientCatalogCache = { entries: StudioBuilding[]; fetchedAt: number; windowStartedAt: number; requestsInWindow: number }
+let serverCache: { entries: StudioBuilding[]; fetchedAt: number } | undefined
+let serverRequest: Promise<StudioBuilding[]> | undefined
 
-const localBrowser = () => typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+function readClientCache(): ClientCatalogCache | undefined {
+    if (typeof window === 'undefined') return undefined
+    try {
+        const value = JSON.parse(window.sessionStorage.getItem(CLIENT_CACHE_KEY) || 'null') as ClientCatalogCache | null
+        return value && Array.isArray(value.entries) && Number.isFinite(value.fetchedAt)
+            && Number.isFinite(value.windowStartedAt) && Number.isSafeInteger(value.requestsInWindow) ? value : undefined
+    } catch { return undefined }
+}
+
+export function getCachedStudioBuildings(): StudioBuilding[] | undefined {
+    return readClientCache()?.entries
+}
+
+function writeClientCache(value: ClientCatalogCache) {
+    try { window.sessionStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify(value)) } catch { /* Cache is optional. */ }
+}
 
 export function studioAssetUrl(path: string): string {
     return path
@@ -39,22 +61,46 @@ export function mergeGameBuildingStats(entries: StudioBuilding[], stats: GameBui
     })
 }
 
-export async function loadStudioBuildings(): Promise<StudioBuilding[]> {
+async function fetchStudioBuildings(browser: boolean): Promise<StudioBuilding[]> {
     const entries = bundledStudioBuildings
     try {
         const [response, statsResponse] = await Promise.all([
-            fetch(localBrowser() ? '/api/studio/buildings' : `${config.url.api}/studio/buildings`, { cache: 'no-store', signal: AbortSignal.timeout(10000) }),
-            fetch('/api/game-building-stats', { cache: 'no-store', signal: AbortSignal.timeout(10000) }).catch(() => null),
+            fetch(browser ? '/api/studio/buildings' : `${config.url.api}/studio/buildings`, { cache: 'no-store', signal: AbortSignal.timeout(10000) }),
+            browser ? fetch('/api/game-building-stats', { cache: 'no-store', signal: AbortSignal.timeout(10000) }).catch(() => null) : Promise.resolve(null),
         ])
         if (!response.ok) {
-            if (typeof window !== 'undefined') throw new Error('Buildings catalog could not be loaded.')
+            if (browser) throw new Error('Buildings catalog could not be loaded.')
             return entries
         }
         const body: { buildings: { id: string, data: Partial<StudioBuilding> }[] } = await response.json()
         const stats: GameBuildingStats[] = statsResponse?.ok ? await statsResponse.json() : []
         return mergeGameBuildingStats(mergeStudioBuildings(entries, body.buildings), stats)
-    } catch (error) {
-        if (typeof window !== 'undefined') throw error
-        return entries
+    } catch (error) { if (browser) throw error; return entries }
+}
+
+export async function loadStudioBuildings(): Promise<StudioBuilding[]> {
+    if (typeof window !== 'undefined') {
+        const now = Date.now()
+        const previous = readClientCache()
+        const sameWindow = previous && now - previous.windowStartedAt < CLIENT_REQUEST_WINDOW_MS
+        const windowStartedAt = sameWindow ? previous.windowStartedAt : now
+        const requestsInWindow = sameWindow ? previous.requestsInWindow : 0
+        if (previous?.entries.length && requestsInWindow >= CLIENT_ALLOWED_REQUESTS && now - previous.fetchedAt < CACHE_TTL_MS) return previous.entries
+        writeClientCache({ entries: previous?.entries ?? [], fetchedAt: previous?.fetchedAt ?? 0, windowStartedAt, requestsInWindow: requestsInWindow + 1 })
+        try {
+            const entries = await fetchStudioBuildings(true)
+            writeClientCache({ entries, fetchedAt: Date.now(), windowStartedAt, requestsInWindow: requestsInWindow + 1 })
+            return entries
+        } catch (error) {
+            if (previous?.entries.length) return previous.entries
+            throw error
+        }
     }
+
+    if (serverCache && Date.now() - serverCache.fetchedAt < CACHE_TTL_MS) return serverCache.entries
+    if (!serverRequest) serverRequest = fetchStudioBuildings(false).then(entries => {
+        serverCache = { entries, fetchedAt: Date.now() }
+        return entries
+    }).finally(() => { serverRequest = undefined })
+    return serverRequest
 }

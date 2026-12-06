@@ -2,11 +2,9 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import NextImage from 'next/image'
-import thumbnailManifest from '../../../public/buildings/thumbnails/manifest.json'
 import { useRouter } from 'next/navigation'
-import { Heart, MapPin, PieChart, RotateCcw, Search, Sparkles, Swords, Target, X } from 'lucide-react'
+import { PieChart, RotateCcw, Search, X } from 'lucide-react'
 import PreviewLoading, { type PreviewProgress } from './previewLoading'
-import MaterialAreaChart from './materialAreaChart'
 import { materialAreas } from './materialAreas'
 import { drawGlb } from './glbPreview'
 import { draw, type Building } from './jsonPreview'
@@ -17,27 +15,14 @@ import useCachedArtwork from './useCachedArtwork'
 import usePreviewControlSize from './usePreviewControlSize'
 import LevelSelector from './levelSelector'
 import BuildingSortMenu from './buildingSortMenu'
-import BuildingStats from './buildingStats'
-import { groupBuildings, type BuildingSort, type BuildingType } from './buildingSort'
+import BuildingPreviewDetails from './buildingPreviewDetails'
+import { groupBuildings, type BuildingSort } from './buildingSort'
 export { default as LevelSelector } from './levelSelector'
 import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
-import { bundledStudioBuildings, getCachedStudioBuildings, loadStudioBuildings, studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
-type Variant = { level: number, mesh: string, triangles: number, fallback_mesh?: string }
-type Entry = { id: string, name: string, buildingType?: BuildingType, unlockCastleLevel?: number, mesh: string, triangles: number, variants?: Variant[], model_status?: string, materials: string[], features: string[], biome?: string, artwork?: string, thumbnail?: string, textureMaps?: string[], combat?: { hitpoints: number | null, damage_per_round: number | null, damage_type: 'single' | 'splash' | null }, material_area_m2?: Record<string, number>, joint_count?: number, bounds: { min: number[], max: number[] }, levels?: Record<string, BuildingLevelData> }
-type Catalog = 'buildings' | 'characters' | 'structures'
-export const levelLabel = (level: number) => level === 0 ? 'Ruins' : `Level ${level}`
-export const selectedModel = (entry: Entry, level: number) => entry.variants ? entry.variants.find(variant => variant.level === level) : level === 1 && entry.mesh ? entry : undefined
-export const modelPath = (catalog: Catalog, mesh: string) => mesh.startsWith('/api/studio/building-assets/') ? studioAssetUrl(mesh) : `/${catalog === 'structures' ? 'enemy-structures' : catalog}/${mesh}`
-const referenceIds: Record<string, string> = { 'air-defense': 'airdefense', 'archer-tower': 'archertower', barracks: 'barracks', boat: 'boat', 'main-castle': 'castle', 'clan-castle': 'clancastle', farm: 'farm', firemites: 'firemites', 'gold-mine': 'goldmine', 'hidden-tesla': 'hiddentesla', inferno: 'inferno', lumberyard: 'lumbermill', marketplace: 'marketplace', 'scout-tower': 'scouttower', townhouse: 'townhouse', wall: 'wall', 'wizard-tower': 'wizardtower', 'x-bow': 'xbow' }
-const thumbnails: Record<string, string> = thumbnailManifest
-function buildingThumbnail(entry: Entry): string | undefined {
-    const artwork = entry.levels?.['10']?.artwork ?? entry.levels?.['1']?.artwork
-    if (!artwork) return undefined
-    const cached = thumbnails[artwork]
-    if (cached) return cached
-    const id = artwork.match(/^\/api\/studio\/building-assets\/([0-9a-f-]+\.(?:png|webp|jpg))$/i)?.[1]
-    return id ? `/api/studio/building-thumbnails/${id}` : undefined
-}
+import { artworkForLevel } from './buildingArtwork'
+import { bundledStudioBuildings, getCachedStudioBuildings, loadStudioBuildings } from '@/utils/studioBuildings'
+import { buildingThumbnail, catalogLabels, levelLabel, modelPath, referenceIds, selectedModel, type Catalog, type Entry } from './buildingPreviewModels'
+export { levelLabel, modelPath, selectedModel } from './buildingPreviewModels'
 export default function BuildingPreview({ catalog = 'buildings', initialSelected, onlyIds, showList = true }: { catalog?: Catalog, initialSelected?: string, onlyIds?: string[], showList?: boolean }) {
     const router = useRouter()
     const [entries, setEntries] = useState<Entry[]>(() => catalog === 'buildings' ? bundledStudioBuildings : [])
@@ -58,8 +43,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const searchInput = useRef<HTMLInputElement>(null)
     const resetView = useRef<(() => void) | null>(null)
     const modelAssets = useRef(new Map<string, Promise<Building | ArrayBuffer>>())
-    const singular = catalog === 'characters' ? 'character' : catalog === 'structures' ? 'structure' : 'building'
-    const title = catalog === 'characters' ? 'Characters' : catalog === 'structures' ? 'Structures' : 'Buildings'
+    const { singular, title } = catalogLabels(catalog)
     useEffect(() => { if (initialSelected) setSelected(initialSelected) }, [initialSelected])
     useEffect(() => {
         let active = true
@@ -95,20 +79,12 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     useEffect(() => { if (catalogReady && entry && !entry.mesh) setShowArtwork(true) }, [catalogReady, entry])
     const reference = entry ? referenceIds[entry.id] : undefined
     const stats = entry?.levels?.[String(level)]
-    const artworkForLevel = (value: number) => {
-        if (catalog === 'characters' || catalog === 'structures') return value === 1 ? entry?.artwork : undefined
-        const custom = entry?.levels?.[String(value)]?.artwork
-        if (custom) return studioAssetUrl(custom)
-        if (entry?.id === 'clan-castle' && value === 0) return '/buildings/reference-sprites/clancastle-ruins-2.webp'
-        if (!reference || value < 1) return undefined
-        return `/buildings/reference-sprites/${reference}-${value}${entry?.id === 'townhouse' ? '-transparent' : ''}.webp`
-    }
-    const artwork = artworkForLevel(level)
+    const artwork = artworkForLevel(catalog, entry, level, reference, referenceIds)
     const displayArtwork = artwork
     const referenceKey = referenceKeyForArtwork(artwork)
     const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
     const model = catalogReady ? reviewedModel ?? (entry ? selectedModel(entry, level) : undefined) : undefined
-    const cachedArtwork = useCachedArtwork(entry, catalog === 'buildings' && catalogReady, displayArtwork, artworkForLevel)
+    const cachedArtwork = useCachedArtwork(entry, catalog === 'buildings' && catalogReady, displayArtwork, value => artworkForLevel(catalog, entry, value, reference, referenceIds))
     const artworkReady = !displayArtwork || !!cachedArtwork[displayArtwork]
     const loadModelAsset = (path: string): Promise<Building | ArrayBuffer> => {
         const cached = modelAssets.current.get(path)
@@ -213,28 +189,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             </div>
             {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
             {entry && <>
-                {catalog === 'buildings' && <BuildingStats stats={stats} loading={!catalogReady || (!!model && progress !== null)} level={level} buildingType={entry.buildingType} buildingId={entry.id} />}
-                {catalog === 'structures' && <p className='mt-4 text-sm text-ui-secondary'>{entry.triangles.toLocaleString()} triangles · {entry.materials.length} PBR {entry.materials.length === 1 ? 'material' : 'materials'} · {(entry.textureMaps?.length ? entry.textureMaps : ['base color', 'roughness', 'normal', 'ambient occlusion']).join(', ')} maps</p>}
-                {catalog === 'characters' && entry.biome && <section aria-label={`${entry.name} combat details`} className='mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4'>
-                    <div className='flex min-w-0 items-center gap-2 rounded-md bg-ui-canvas px-3 py-2'>
-                        <MapPin aria-hidden='true' className='h-4 w-4 shrink-0 text-ui-secondary' />
-                        <span className='min-w-0'><span className='block text-xs text-ui-secondary'>Biome</span><span className='block truncate text-sm text-ui-primary'>{entry.biome}</span></span>
-                    </div>
-                    <div className='flex min-w-0 items-center gap-2 rounded-md bg-ui-canvas px-3 py-2'>
-                        <Heart aria-hidden='true' className='h-4 w-4 shrink-0 text-ui-secondary' />
-                        <span className='min-w-0'><span className='block text-xs text-ui-secondary'>HP</span><span className='block text-sm text-ui-primary'>{entry.combat?.hitpoints ?? 'Not specified'}</span></span>
-                    </div>
-                    <div className='flex min-w-0 items-center gap-2 rounded-md bg-ui-canvas px-3 py-2'>
-                        <Swords aria-hidden='true' className='h-4 w-4 shrink-0 text-ui-secondary' />
-                        <span className='min-w-0'><span className='block text-xs text-ui-secondary'>Damage / round</span><span className='block text-sm text-ui-primary'>{entry.combat?.damage_per_round ?? 'Not specified'}</span></span>
-                    </div>
-                    <div className='flex min-w-0 items-center gap-2 rounded-md bg-ui-canvas px-3 py-2'>
-                        {entry.combat?.damage_type === 'splash' ? <Sparkles aria-hidden='true' className='h-4 w-4 shrink-0 text-ui-secondary' /> : <Target aria-hidden='true' className='h-4 w-4 shrink-0 text-ui-secondary' />}
-                        <span className='min-w-0'><span className='block text-xs text-ui-secondary'>Damage type</span><span className='block text-sm text-ui-primary'>{entry.combat?.damage_type === 'splash' ? 'Splash' : entry.combat?.damage_type === 'single' ? 'Single target' : 'Not specified'}</span></span>
-                    </div>
-                </section>}
-                {(catalog === 'buildings' || catalog === 'structures') && showMaterials && <div id='surface-materials'>{areas ? <MaterialAreaChart areas={areas} /> : <p className='mt-4 text-sm text-ui-secondary'>Surface materials are unavailable while the model loads.</p>}</div>}
-                {entry.joint_count ? <p className='mt-1 text-sm text-ui-secondary'>{entry.joint_count} animation joints · {entry.materials.join(' · ')}</p> : null}
+                <BuildingPreviewDetails entry={entry} catalog={catalog} level={level} stats={stats} loading={!catalogReady || (!!model && progress !== null)} showMaterials={showMaterials} areas={areas} />
             </>}
         </div>
     </section>

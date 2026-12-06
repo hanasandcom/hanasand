@@ -4,13 +4,13 @@ import type { PreviewProgress } from './previewLoading'
 
 type Part = { material: string, texture: string | null, base_color?: number[], metallic?: number, roughness?: number, double_sided?: boolean, vertices: number[][], indices: number[] }
 export type Building = { parts: Part[], bounds: { min: number[], max: number[] } }
-type Catalog = 'buildings' | 'characters'
+type Catalog = 'buildings' | 'characters' | 'structures'
 const DEFAULT_YAW = 0.55
 
 export async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Catalog, cancelled: () => boolean, onMoved: (moved: boolean) => void, onProgress: (loaded: number, phase: PreviewProgress['phase']) => void, onReady: (reset: () => void, dispose: () => void) => void) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: catalog === 'buildings' })
     renderer.setSize(canvas.width, canvas.height, false)
-    renderer.setClearColor(0x202b39)
+    renderer.setClearColor(catalog === 'buildings' ? 0x000000 : 0x202b39, catalog === 'buildings' ? 0 : 1)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     const scene = new THREE.Scene()
     scene.add(new THREE.AmbientLight(0xffffff, 2.1))
@@ -27,16 +27,16 @@ export async function draw(canvas: HTMLCanvasElement, building: Building, catalo
     const defaultPosition = camera.position.clone()
     const controls = new OrbitControls(camera, canvas)
     controls.target.copy(center)
-    controls.enablePan = false
-    controls.minDistance = radius * 0.55
-    controls.maxDistance = radius * 2.5
+    controls.enablePan = catalog === 'buildings'
+    controls.minDistance = radius * (catalog === 'buildings' ? 0.06 : 0.55)
+    controls.maxDistance = radius * (catalog === 'buildings' ? 1.9 : 2.5)
     controls.maxPolarAngle = Math.PI - 0.08
     controls.update()
     controls.saveState()
     const render = () => {
         if (cancelled()) return
         renderer.render(scene, camera)
-        onMoved(camera.position.distanceToSquared(defaultPosition) > 0.0001)
+        onMoved(camera.position.distanceToSquared(defaultPosition) > 0.0001 || controls.target.distanceToSquared(center) > 0.0001)
     }
     controls.addEventListener('change', render)
     const loader = new THREE.TextureLoader()

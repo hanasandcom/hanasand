@@ -17,8 +17,9 @@ import { useDashboardSidebarPreview, DashboardSidebarPreviewPanel } from './dash
 import { DashboardSidebarGroup, DashboardSidebarLink, PendingBadge, sectionIcons } from './dashboardSidebarMenu'
 import { DashboardSidebarHeader } from './dashboardSidebarHeader'
 import { Sidebar } from 'hanasand'
-import { studioPagePath, type StudioPage } from '@/utils/studio'
+import { type StudioPage } from '@/utils/studio'
 import { isStudioPath } from '@/utils/routes/appRoutes'
+import StudioNavigation from '@/app/studio/StudioNavigation'
 
 const emptyThesisNavigation: ReturnType<typeof getThesisNavigation> = []
 
@@ -105,13 +106,7 @@ export default function DashboardSidebar({ initialPreferences = { expanded: {}, 
             <button type='button' role='tab' aria-selected={studioTab === 'site'} onClick={() => setStudioTab('site')} className={`rounded-full text-xs leading-none transition-colors ${studioTab === 'site' ? 'bg-ui-border/70 font-medium text-ui-text' : 'text-ui-muted hover:text-ui-text'}`}>Site</button>
             <button type='button' role='tab' aria-selected={studioTab === 'pages'} onClick={() => setStudioTab('pages')} className={`rounded-full text-xs leading-none transition-colors ${studioTab === 'pages' ? 'bg-ui-border/70 font-medium text-ui-text' : 'text-ui-muted hover:text-ui-text'}`}>Studio</button>
         </div>}
-        {studio && studioTab === 'pages' ? <nav aria-label='Studio pages' className='grid gap-1'>
-            {studioPages.map(page => {
-                const pagePath = studioPagePath(page, studioPages)
-                const selected = pathname === pagePath || (pagePath !== '/studio' && pathname.startsWith(`${pagePath}/`)) || (pathname === '/studio' && selectedPage === page.id)
-                return <Link key={page.id} href={pagePath} aria-current={selected ? 'page' : undefined} className={`rounded-md px-3 py-2 text-sm ${selected ? 'bg-ui-primary/10 font-semibold text-ui-primary' : 'text-ui-muted hover:bg-ui-canvas hover:text-ui-text'}`}>{page.title}</Link>
-            })}
-        </nav> : <>
+        {studio && studioTab === 'pages' ? <StudioNavigation pages={studioPages} pathname={pathname} selectedPage={selectedPage} /> : <>
             <DashboardSidebarHeader domId={domId} route={pathname} compact={compact} hasExpandedMenu={hasExpandedMenu} searchOpen={searchOpen} setSearchOpen={setSearchOpen} query={query} setQuery={setQuery} searchButton={searchButton} onCollapseAll={() => { collapseAll(); setQuery('') }} />
             <nav aria-label='Main navigation' onMouseLeave={deferPreviewClose} className='grid gap-1'>
                 {compact ? sections.map(section => {

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 export function sceneMaterialAreas(root: THREE.Object3D): Record<string, number> {
     const areas: Record<string, number> = {}
@@ -62,27 +63,46 @@ export function fitDistance(bounds: THREE.Box3, direction: THREE.Vector3, fov: n
     return Math.max(distance, 0.01)
 }
 
-export async function drawGlb(canvas: HTMLCanvasElement, url: string, cancelled: () => boolean, onMoved: (moved: boolean) => void, onAreas: (areas: Record<string, number>) => void, onReady: (reset: () => void, dispose: () => void) => void, cachedData?: ArrayBuffer) {
+export async function drawGlb(canvas: HTMLCanvasElement, url: string, cancelled: () => boolean, onMoved: (moved: boolean) => void, onAreas: (areas: Record<string, number>) => void, onReady: (reset: () => void, dispose: () => void) => void, cachedData?: ArrayBuffer, transparentBackground = false) {
     const loader = new GLTFLoader()
+    loader.setMeshoptDecoder(MeshoptDecoder)
     const gltf = cachedData ? await loader.parseAsync(cachedData.slice(0), url.slice(0, url.lastIndexOf('/') + 1)) : await loader.loadAsync(url)
     const root = gltf.scene
     if (cancelled()) { disposeModel(root); return }
+    const isStructure = url.includes('/enemy-structures/')
+    // These Blender sources are authored Y-up; the legacy export applied the
+    // Z-up conversion a second time. Correct the root for all structure GLBs.
+    if (isStructure) { root.rotation.x = Math.PI / 2; root.updateMatrixWorld(true) }
     const bounds = new THREE.Box3().setFromObject(root)
     if (bounds.isEmpty()) { disposeModel(root); throw new Error('Model has no geometry') }
-    onAreas(sceneMaterialAreas(root))
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
+    const calculateAreas = () => onAreas(sceneMaterialAreas(root))
+    const requestIdle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback
+    if (requestIdle) requestIdle(calculateAreas, { timeout: 5000 })
+    else window.setTimeout(calculateAreas, 1000)
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: transparentBackground })
     renderer.setSize(canvas.width, canvas.height, false)
-    renderer.setClearColor(0x202b39)
+    renderer.setClearColor(transparentBackground ? 0x000000 : 0x202b39, transparentBackground ? 0 : 1)
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.2
     const scene = new THREE.Scene()
-    scene.add(root, new THREE.AmbientLight(0xffffff, 2.1))
-    const sun = new THREE.DirectionalLight(0xffffff, 2.7)
+    scene.add(root, new THREE.AmbientLight(0xffffff, 2.5))
+    const skyFill = new THREE.HemisphereLight(0xf0f4ff, 0x73695d, 2.0)
+    scene.add(skyFill)
+    const sun = new THREE.DirectionalLight(0xfff5e6, 3.4)
     sun.position.set(-5, 10, 7)
-    scene.add(sun)
+    const frontFill = new THREE.DirectionalLight(0xcbdcff, 1.8)
+    frontFill.position.set(6, 4, 8)
+    scene.add(sun, frontFill)
     const center = bounds.getCenter(new THREE.Vector3())
-    const direction = new THREE.Vector3(Math.sin(0.55), 0.65, -Math.cos(0.55)).normalize()
+    const isCharacter = url.includes('/characters/')
+    const direction = isStructure
+        ? new THREE.Vector3(Math.sin(0.45), 0.48, Math.cos(0.45)).normalize()
+        : isCharacter
+        ? new THREE.Vector3(Math.sin(0.35), 0.28, Math.cos(0.35)).normalize()
+        : new THREE.Vector3(Math.sin(0.55), 0.65, -Math.cos(0.55)).normalize()
     const camera = new THREE.PerspectiveCamera(39, canvas.width / canvas.height, 0.01, 10000)
-    const distance = fitDistance(bounds, direction, camera.fov, camera.aspect) * 1.2
+    const distance = fitDistance(bounds, direction, camera.fov, camera.aspect) * (isCharacter ? 1.0 : isStructure ? 1.05 : 1.2)
     camera.near = Math.max(distance / 1000, 0.001)
     camera.far = Math.max(distance * 20, 200)
     camera.updateProjectionMatrix()
@@ -91,19 +111,16 @@ export async function drawGlb(canvas: HTMLCanvasElement, url: string, cancelled:
     const initial = camera.position.clone()
     const controls = new OrbitControls(camera, canvas)
     controls.target.copy(center)
-    controls.enablePan = false
-    controls.minDistance = 0.001
-    controls.maxDistance = distance * 2.5
+    controls.enablePan = true
+    controls.minDistance = Math.max(distance * 0.06, camera.near * 2)
+    controls.maxDistance = distance * 1.5
     controls.maxPolarAngle = Math.PI - 0.08
     controls.update()
     controls.saveState()
     const render = () => {
         if (cancelled()) return
-        const offset = camera.position.clone().sub(center)
-        const minimum = fitDistance(bounds, offset, camera.fov, camera.aspect) * 1.02
-        if (offset.length() < minimum) camera.position.copy(center).addScaledVector(offset.normalize(), minimum)
         renderer.render(scene, camera)
-        onMoved(camera.position.distanceToSquared(initial) > 0.0001)
+        onMoved(camera.position.distanceToSquared(initial) > 0.0001 || controls.target.distanceToSquared(center) > 0.0001)
     }
     controls.addEventListener('change', render)
     onReady(() => controls.reset(), () => { controls.removeEventListener('change', render); controls.dispose(); disposeModel(root); renderer.dispose() })

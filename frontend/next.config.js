@@ -11,6 +11,7 @@ const nextConfig = {
     output: 'standalone',
     async headers() {
         return [
+            { source: '/buildings/thumbnails/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
             {
                 source: '/security.txt',
                 headers: [
