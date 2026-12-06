@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Next.js loads this config as CommonJS. */
 const appRoutes = require('./src/utils/routes/appRoutes.json')
 const path = require('node:path')
 

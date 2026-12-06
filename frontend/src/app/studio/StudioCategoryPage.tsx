@@ -51,9 +51,9 @@ export default function StudioCategoryPage({ section, topic, selectedSlug }: { s
             {isCharacterGroup && selected
                 ? <BuildingPreview catalog='characters' titleOverride={topic === 'minions' ? 'Minions' : undefined} initialSelected={selected.slug} onlyIds={entries.map(entry => entry.slug)} showList={false} />
                 : <article className='flex min-h-56 flex-col justify-center rounded-lg border border-ui-border bg-ui-canvas p-6'>
-                        <h2 className='text-xl font-semibold text-ui-text'>{selected?.label ?? (entries.length ? `Select a ${topic.slice(0, -1)} entry` : title)}</h2>
-                        <p className='mt-2 max-w-xl text-sm text-ui-secondary'>{selected?.description ?? (entries.length ? `Choose an entry from the ${topic.toLowerCase()} list.` : `The ${topic.toLowerCase()} catalog is ready for its entries.`)}</p>
-                    </article>}
+                    <h2 className='text-xl font-semibold text-ui-text'>{selected?.label ?? (entries.length ? `Select a ${topic.slice(0, -1)} entry` : title)}</h2>
+                    <p className='mt-2 max-w-xl text-sm text-ui-secondary'>{selected?.description ?? (entries.length ? `Choose an entry from the ${topic.toLowerCase()} list.` : `The ${topic.toLowerCase()} catalog is ready for its entries.`)}</p>
+                </article>}
         </section>
     </main>
 }

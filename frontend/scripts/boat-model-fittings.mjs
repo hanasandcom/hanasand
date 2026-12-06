@@ -20,8 +20,8 @@ export function addBoatFittings({THREE,mats,linen,root,level,rich,box,sphere,tub
     {const pts=[];for(let i=0;i<=24;i++){const u=i/24;pts.push([(u-.5)*2.17,1.11-.10*Math.sin(Math.PI*u),-.10-.44*Math.sin(Math.PI*u)*Math.sin(Math.PI*.88)])}tube('Canvas bottom hem',pts,.018,'sail',30)}
     // Short contrasting stitches sit on top of the canvas seams.
     for(const u of [.30,.68])for(let j=0;j<24;j++){
-      const points=[];for(const t of [j/24+.006,j/24+.021])points.push([(u-.5)*(2.52-.35*t),2.77-1.66*t+.06*Math.sin(Math.PI*u)-.16*t*Math.sin(Math.PI*u),-.115-.44*Math.sin(Math.PI*u)*Math.sin(Math.PI*t*.88)])
-      rod('Canvas stitching',points[0],points[1],.006,'ropeDark')
+        const points=[];for(const t of [j/24+.006,j/24+.021])points.push([(u-.5)*(2.52-.35*t),2.77-1.66*t+.06*Math.sin(Math.PI*u)-.16*t*Math.sin(Math.PI*u),-.115-.44*Math.sin(Math.PI*u)*Math.sin(Math.PI*t*.88)])
+        rod('Canvas stitching',points[0],points[1],.006,'ropeDark')
     }
     const flagShape=new THREE.Shape();flagShape.moveTo(0,0);flagShape.lineTo(.55,.02);flagShape.lineTo(.91,-.12);flagShape.lineTo(.69,-.20);flagShape.lineTo(.92,-.33);flagShape.lineTo(.43,-.25);flagShape.lineTo(0,-.24);flagShape.closePath();const flag=new THREE.Mesh(new THREE.ShapeGeometry(flagShape,12),new THREE.MeshStandardMaterial({name:'Red pennant',color:0xb51f27,roughness:.85,side:THREE.DoubleSide}));flag.position.set(.08,3.08,.07);root.add(flag)
     // Gold rope rigging and several thick wraps around mast and yard.
@@ -30,14 +30,14 @@ export function addBoatFittings({THREE,mats,linen,root,level,rich,box,sphere,tub
     for(let i=0;i<4;i++){const m=new THREE.Mesh(new THREE.TorusGeometry(.126,.026,7,18),mats.rope);m.rotation.x=Math.PI/2;m.position.set(0,2.70+i*.065,.03);m.name='Rope wraps';root.add(m)}
     // Rings around the yard and brass fasteners provide the rope and timber detail.
     for(const x of [-1.15,-.65,.65,1.15])for(let j=0;j<3;j++){
-      const wrap=new THREE.Mesh(new THREE.TorusGeometry(.085,.017,7,16),mats.rope);wrap.rotation.y=Math.PI/2;wrap.position.set(x+j*.045,2.83,-.10);wrap.name='Yard rope lashing';root.add(wrap)
+        const wrap=new THREE.Mesh(new THREE.TorusGeometry(.085,.017,7,16),mats.rope);wrap.rotation.y=Math.PI/2;wrap.position.set(x+j*.045,2.83,-.10);wrap.name='Yard rope lashing';root.add(wrap)
     }
     for(const x of [-.84,.84])for(const z of [.78,1.84]){
-      for(const y of [1.12,1.40])sphere('Stern post brass bolt',[x+(x<0?-.12:.12),y,z-.02],.025,'gold')
+        for(const y of [1.12,1.40])sphere('Stern post brass bolt',[x+(x<0?-.12:.12),y,z-.02],.025,'gold')
     }
     for(let i=0;i<5;i++){const z=.90+i*.22;for(const x of [-.67,.67])sphere('Stern plank nail',[x,1.344,z],.014,'gold')}
     // Bow stem, brass mooring ring, square hatch and rope coil.
-    box('Bow stem',[0,.76,-2.15],[.31,.85,.34],'trim');rod('Bow keel',[0,.45,-2.10],[0,.02,-2.55],.12,'trimDark');
+    box('Bow stem',[0,.76,-2.15],[.31,.85,.34],'trim');rod('Bow keel',[0,.45,-2.10],[0,.02,-2.55],.12,'trimDark')
     const ring=new THREE.Mesh(new THREE.TorusGeometry(.16,.035,9,24),mats[level===4||level===7?'iron':'gold']);ring.name='Bow mooring ring';ring.position.set(0,.85,-2.34);root.add(ring)
     box('Hatch dark frame',[-.49,1.035,-1.05],[.72,.10,.67],'hullDark');box('Hatch red base',[-.49,1.10,-1.05],[.57,.04,.53],'red')
     for(let i=0;i<4;i++){let k=-.72+i*.15;box('Hatch lattice',[k,1.13,-1.05],[.035,.045,.54],'iron');box('Hatch lattice',[-.49,1.13,-1.28+i*.15],[.57,.045,.035],'iron')}
@@ -45,27 +45,27 @@ export function addBoatFittings({THREE,mats,linen,root,level,rich,box,sphere,tub
     for(const side of [-1,1])for(const z of [-1.5,.15])sphere('Gunwale peg',[side*width((z+2.30)/4.95),1.11,z],.09,rich?'gold':'trim')
     // The fittings follow the individual reference illustrations.
     if(level>=2)for(const x of [-1.19,1.19]){
-      const collar=new THREE.Mesh(new THREE.TorusGeometry(.083,.022,8,20),mats.iron);collar.rotation.y=Math.PI/2;collar.position.set(x,2.83,-.10);collar.name='Iron yard collar';root.add(collar)
+        const collar=new THREE.Mesh(new THREE.TorusGeometry(.083,.022,8,20),mats.iron);collar.rotation.y=Math.PI/2;collar.position.set(x,2.83,-.10);collar.name='Iron yard collar';root.add(collar)
     }
     if(level>=3)for(const x of [-.84,.84])box('Iron forward post footing',[x,1.02,.78],[.27,.12,.27],'iron')
     if(level>=4)for(const side of [-1,1])for(const z of [-1.1,.15]){
-      const w=width((z+2.30)/4.95)*1.03
-      box('Gunwale iron bracket',[side*w,1.045,z],[.16,.18,.23],level>=9?'gold':'iron')
-      sphere('Bracket rivet',[side*(w+.08),1.05,z],.025,'iron')
+        const w=width((z+2.30)/4.95)*1.03
+        box('Gunwale iron bracket',[side*w,1.045,z],[.16,.18,.23],level>=9?'gold':'iron')
+        sphere('Bracket rivet',[side*(w+.08),1.05,z],.025,'iron')
     }
     if(level>=6){
-      const base=new THREE.Mesh(new THREE.CylinderGeometry(.23,.27,.08,24),mats.iron);base.position.set(0,1.05,.03);base.name='Iron mast footing';root.add(base)
-      for(let n=0;n<4;n++)sphere('Mast footing rivet',[.2*Math.cos(n*Math.PI/2),1.095,.03+.2*Math.sin(n*Math.PI/2)],.025,'gold')
+        const base=new THREE.Mesh(new THREE.CylinderGeometry(.23,.27,.08,24),mats.iron);base.position.set(0,1.05,.03);base.name='Iron mast footing';root.add(base)
+        for(let n=0;n<4;n++)sphere('Mast footing rivet',[.2*Math.cos(n*Math.PI/2),1.095,.03+.2*Math.sin(n*Math.PI/2)],.025,'gold')
     }
     if(level>=7)for(const x of [-.84,.84])box('Iron stern upright band',[x,1.45,1.84],[.25,.22,.25],'iron')
     if(level>=9){
-      for(const x of [-.84,.84])box('Gilded forward post trim',[x,1.68,.78],[.19,.04,.19],'gold')
-      const collar=new THREE.Mesh(new THREE.TorusGeometry(.14,.035,8,20),mats.gold);collar.rotation.x=Math.PI/2;collar.position.set(0,1.12,.03);collar.name='Gold mast collar';root.add(collar)
+        for(const x of [-.84,.84])box('Gilded forward post trim',[x,1.68,.78],[.19,.04,.19],'gold')
+        const collar=new THREE.Mesh(new THREE.TorusGeometry(.14,.035,8,20),mats.gold);collar.rotation.x=Math.PI/2;collar.position.set(0,1.12,.03);collar.name='Gold mast collar';root.add(collar)
     }
     if(level>=10){
-      box('Gilded bow plate',[0,.86,-2.32],[.31,.30,.075],'gold')
-      for(const x of [-1.46,1.46]){const tip=new THREE.Mesh(new THREE.SphereGeometry(.079,12,8),mats.gold);tip.position.set(x,2.83,-.10);tip.name='Gold yard tip';root.add(tip)}
-      for(const x of [-.84,.84])box('Golden forward post cap',[x,1.66,.78],[.28,.13,.28],'gold')
+        box('Gilded bow plate',[0,.86,-2.32],[.31,.30,.075],'gold')
+        for(const x of [-1.46,1.46]){const tip=new THREE.Mesh(new THREE.SphereGeometry(.079,12,8),mats.gold);tip.position.set(x,2.83,-.10);tip.name='Gold yard tip';root.add(tip)}
+        for(const x of [-.84,.84])box('Golden forward post cap',[x,1.66,.78],[.28,.13,.28],'gold')
     }
     return root
 }
