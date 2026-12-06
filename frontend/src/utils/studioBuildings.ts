@@ -2,7 +2,7 @@ import config from '@/config'
 import fallback from '../../public/buildings/catalog.json'
 
 export type BuildingLevelData = { xpReward?: number, artwork?: string, hitpoints?: number, attackDamage?: number, attackRange?: number, attackCooldownSeconds?: number, splashRadius?: number, attackStyle?: 'single' | 'splash' | 'none', attackTargets?: 'ground' | 'air' | 'both' | 'none', production?: string, productionRate?: number, productionPeriodSeconds?: number, capacity?: number, resource?: string, upgradeCost?: string, upgradeCostResources?: Record<string, number>, upgradeCostOptions?: Array<Record<string, number>>, upgradeTime?: string, wagonTrip?: { durationSeconds: number, slots: number, wood: number, wheat: number, gold: number } }
-export type StudioBuilding = { id: string, name: string, buildingType?: 'town' | 'defense' | 'resource', unlockCastleLevel?: number, mesh: string, triangles: number, materials: string[], features: string[], bounds: { min: number[], max: number[] }, variants?: { level: number, mesh: string, triangles: number, fallback_mesh?: string }[], levels?: Record<string, BuildingLevelData> }
+export type StudioBuilding = { id: string, name: string, buildingType?: 'town' | 'defense' | 'resource' | 'decoration', unlockCastleLevel?: number, mesh: string, triangles: number, materials: string[], features: string[], bounds: { min: number[], max: number[] }, variants?: { level: number, mesh: string, triangles: number, fallback_mesh?: string }[], levels?: Record<string, BuildingLevelData> }
 
 const hiddenBuildingIds = new Set(['launcher', 'wheat-field'])
 
@@ -35,7 +35,7 @@ export function mergeGameBuildingStats(entries: StudioBuilding[], stats: GameBui
         const shared = byId.get(entry.id)
         const levels = Object.fromEntries(Object.entries(entry.levels ?? {}).map(([level, data]) => [level, { artwork: data.artwork }]))
         for (const [level, data] of Object.entries(shared?.levels ?? {})) levels[level] = { ...levels[level], ...data, artwork: levels[level]?.artwork }
-        return { ...entry, buildingType: shared?.buildingType, unlockCastleLevel: shared?.unlockCastleLevel, levels }
+        return { ...entry, buildingType: shared?.buildingType ?? entry.buildingType, unlockCastleLevel: shared?.unlockCastleLevel, levels }
     })
 }
 
