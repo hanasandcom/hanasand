@@ -1,5 +1,45 @@
 // In-progress models, shown separately from reviewed reference models.
 export const shopModelStudies: Record<string, { mesh: string, triangles: number }> = {
+    'townhouse-1': {
+        'mesh': 'authored/townhouse-level-01.glb',
+        'triangles': 3744
+    },
+    'townhouse-2': {
+        'mesh': 'authored/townhouse-level-02.glb',
+        'triangles': 15480
+    },
+    'townhouse-3': {
+        'mesh': 'authored/townhouse-level-03.glb',
+        'triangles': 15696
+    },
+    'townhouse-4': {
+        'mesh': 'authored/townhouse-level-04.glb',
+        'triangles': 15912
+    },
+    'townhouse-5': {
+        'mesh': 'authored/townhouse-level-05.glb',
+        'triangles': 16128
+    },
+    'townhouse-6': {
+        'mesh': 'authored/townhouse-level-06.glb',
+        'triangles': 16452
+    },
+    'townhouse-7': {
+        'mesh': 'authored/townhouse-level-07.glb',
+        'triangles': 16668
+    },
+    'townhouse-8': {
+        'mesh': 'authored/townhouse-level-08.glb',
+        'triangles': 16884
+    },
+    'townhouse-9': {
+        'mesh': 'authored/townhouse-level-09.glb',
+        'triangles': 17100
+    },
+    'townhouse-10': {
+        'mesh': 'authored/townhouse-level-10.glb',
+        'triangles': 17424
+    },
     'marketplace-1': {
         'mesh': 'authored/marketplace-level-01.glb',
         'triangles': 39448

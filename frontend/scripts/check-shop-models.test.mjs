@@ -6,7 +6,7 @@ import { shopModelStudies } from '../src/app/studio/shopModelStudies.ts'
 
 test('each building level points to its own GLB', () => {
     const seen = new Set()
-    for (const building of ['marketplace', 'firemites']) for (let level = 1; level <= 10; level++) {
+    for (const building of ['townhouse', 'marketplace', 'firemites']) for (let level = 1; level <= 10; level++) {
         const model = shopModelStudies[`${building}-${level}`]
         assert.ok(model.triangles > 0)
         assert.ok(!seen.has(model.mesh))
