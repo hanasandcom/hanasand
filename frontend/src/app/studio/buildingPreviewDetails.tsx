@@ -10,9 +10,9 @@ export default function BuildingPreviewDetails({ entry, catalog, level, stats, l
     return <>
         {catalog === 'buildings' && <BuildingStats stats={stats} loading={loading} level={level} buildingType={entry.buildingType} buildingId={entry.id} />}
         {catalog === 'structures' && <StructureStats entry={entry} level={level} />}
-        {catalog === 'characters' && entry.biome && <section aria-label={`${entry.name} combat details`} className='mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4'>
-            <Detail icon={<MapPin />} label='Biome' value={entry.biome} />
-            <Detail icon={<Heart />} label='HP' value={entry.combat?.hitpoints ?? 'Not specified'} />
+        {catalog === 'characters' && entry.biome && <section aria-label={`${entry.name} combat details`} className='mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2'>
+            <Detail icon={<MapPin />} label='Biome' value={entry.biome} tone={biomeTone(entry.biome)} />
+            <Detail icon={<Heart className='fill-rose-600 text-rose-500' />} label='HP' value={entry.combat?.hitpoints ?? 'Not specified'} />
             <Detail icon={<Swords />} label='Damage / round' value={entry.combat?.damage_per_round ?? 'Not specified'} />
             <Detail icon={entry.combat?.damage_type === 'splash' ? <Sparkles /> : <Target />} label='Damage type' value={entry.combat?.damage_type === 'splash' ? 'Splash' : entry.combat?.damage_type === 'single' ? 'Single target' : 'Not specified'} />
         </section>}
@@ -58,9 +58,18 @@ function Stat({ label, value, wide = false, rarity }: { label: string; value: st
     return <div className={`min-w-0 ${wide ? 'col-span-2 sm:col-span-2 lg:col-span-2' : ''}`}><dt className='text-xs text-[#676770] dark:text-[#95959e]'>{label}</dt><dd className={`mt-1 leading-snug ${rarity ? tone : 'text-ui-primary'}`}>{value}</dd></div>
 }
 
-function Detail({ icon, label, value }: { icon: React.ReactElement; label: string; value: string | number }) {
-    return <div className='flex min-w-0 items-center gap-2 rounded-md bg-ui-canvas px-3 py-2'>
-        <span aria-hidden='true' className='h-4 w-4 shrink-0 text-ui-secondary [&>svg]:h-4 [&>svg]:w-4'>{icon}</span>
-        <span className='min-w-0'><span className='block text-xs text-ui-secondary'>{label}</span><span className='block truncate text-sm text-ui-primary'>{value}</span></span>
+function biomeTone(biome: string) {
+    const name = biome.toLowerCase()
+    if (/glacial|ice|snow|frost|alpine|tundra|arctic/.test(name)) return 'border-sky-300/25 bg-sky-400/10 text-sky-200'
+    if (/reef|ocean|sea|coast|river|lake|aquatic|water/.test(name)) return 'border-blue-300/25 bg-blue-400/10 text-blue-200'
+    if (/desert|dune|sand|salt pan|canyon/.test(name)) return 'border-amber-300/25 bg-amber-400/10 text-amber-200'
+    if (/volcan|ember|ash|lava|kiln/.test(name)) return 'border-orange-300/25 bg-orange-400/10 text-orange-200'
+    return 'border-emerald-300/25 bg-emerald-400/10 text-emerald-200'
+}
+
+function Detail({ icon, label, value, tone }: { icon: React.ReactElement; label: string; value: string | number; tone?: string }) {
+    return <div className={`flex min-w-0 items-center gap-3 rounded-md border px-4 py-3 ${tone ?? 'border-ui-border bg-ui-canvas'}`}>
+        <span aria-hidden='true' className='h-5 w-5 shrink-0 text-ui-secondary [&>svg]:h-5 [&>svg]:w-5'>{icon}</span>
+        <span className='min-w-0'><span className={`block text-xs ${tone ?? 'text-ui-secondary'}`}>{label}</span><span className='block truncate text-base font-medium text-ui-primary'>{value}</span></span>
     </div>
 }

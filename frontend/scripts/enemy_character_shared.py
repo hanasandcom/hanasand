@@ -438,8 +438,9 @@ def build_one(slug,name,builder,features):
     bpy.context.view_layer.objects.active=meshes[0]
     blend_path=os.path.join(SOURCE,slug,slug+'.blend'); os.makedirs(os.path.dirname(blend_path),exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0,-.025,0))
-    floor=bpy.context.object; floor.name='Preview-only floor'; floor.data.materials.append(MATS['Woven hide'])
+    # Keep list/catalog thumbnails transparent, like the building thumbnails.
+    # A giant floor plane made otherwise transparent renders look like opaque
+    # gray tiles and hid the shared studio background in the site UI.
     for o in bpy.context.scene.objects: o.select_set(False)
     for o in bpy.context.scene.objects:
         if o.type in {'MESH','CAMERA','LIGHT'}: o.select_set(True)

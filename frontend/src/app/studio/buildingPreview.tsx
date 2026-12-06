@@ -56,7 +56,7 @@ function mapStructureItem(item: StructureCatalogItem): Entry {
     }
 }
 
-export default function BuildingPreview({ catalog = 'buildings', initialSelected, onlyIds, showList = true, initialStructureData }: { catalog?: Catalog, initialSelected?: string, onlyIds?: string[], showList?: boolean, initialStructureData?: StructureCatalogItem[] }) {
+export default function BuildingPreview({ catalog = 'buildings', titleOverride, initialSelected, onlyIds, showList = true, initialStructureData }: { catalog?: Catalog, titleOverride?: string, initialSelected?: string, onlyIds?: string[], showList?: boolean, initialStructureData?: StructureCatalogItem[] }) {
     const router = useRouter()
     const [entries, setEntries] = useState<Entry[]>(() => catalog === 'buildings' ? bundledStudioBuildings : catalog === 'structures' && initialStructureData ? initialStructureData.map(mapStructureItem) : [])
     const [catalogReady, setCatalogReady] = useState(catalog === 'structures' && !!initialStructureData?.length)
@@ -76,7 +76,8 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const searchInput = useRef<HTMLInputElement>(null)
     const resetView = useRef<(() => void) | null>(null)
     const modelAssets = useRef(new Map<string, Promise<Building | ArrayBuffer>>())
-    const { singular, title } = catalogLabels(catalog)
+    const { singular, title: catalogTitle } = catalogLabels(catalog)
+    const title = titleOverride ?? catalogTitle
     useEffect(() => { if (initialSelected) setSelected(initialSelected) }, [initialSelected])
     useEffect(() => {
         let active = true
@@ -122,7 +123,7 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
     const loadModelAsset = (path: string, onDownload?: (loaded: number, total: number) => void): Promise<Building | ArrayBuffer> => {
         const cached = modelAssets.current.get(path)
         if (cached) return cached
-        const pending = fetch(path, { priority: 'low' }).then(async response => {
+        const pending = fetch(path, { priority: 'high' }).then(async response => {
             if (!response.ok) throw new Error('Model unavailable')
             if (!path.toLowerCase().endsWith('.glb')) return response.json()
             if (!response.body) return response.arrayBuffer()
@@ -173,13 +174,8 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                     if (!disposed) setProgress({ phase: 'model', loaded, total, startedAt })
                 })
                 if (!(cached instanceof ArrayBuffer)) throw new Error('Invalid model data')
-                await new Promise<void>(resolve => {
-                    const requestIdle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback
-                    if (requestIdle) requestIdle(() => resolve(), { timeout: 5000 })
-                    else window.setTimeout(resolve, 1000)
-                })
                 if (!disposed) setProgress({ phase: 'geometry', loaded: 0, total: model.triangles, startedAt })
-                if (!disposed) await drawGlb(canvas.current!, url, () => disposed, setMoved, setAreas, ready, cached, catalog === 'buildings' || catalog === 'structures')
+                if (!disposed) await drawGlb(canvas.current!, url, () => disposed, setMoved, setAreas, ready, cached, true)
             },
             'fallback_mesh' in model && model.fallback_mesh ? () => loadJson('/' + catalog + '/' + model.fallback_mesh, 0) : undefined,
             () => disposed,
@@ -209,10 +205,10 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
                 <div tabIndex={0} aria-label={`${title} list`} className='grid max-h-48 content-start gap-2 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:max-h-[32rem]'>{buildingGroups.map(group => <div key={group.label || 'all'} className='grid content-start gap-2'>
                     {group.label && <p className='px-1 pt-2 text-xs font-semibold text-ui-secondary'>{group.label}</p>}
                     {group.entries.map(item => {
-                        const thumbnail = catalog === 'buildings' && catalogReady ? buildingThumbnail(item) : catalog === 'structures' ? item.thumbnail ?? item.artwork : undefined
+                        const thumbnail = catalog === 'buildings' && catalogReady ? buildingThumbnail(item) : catalog === 'characters' ? item.thumbnail ?? `/characters/thumbnails/${item.id}.webp` : catalog === 'structures' ? item.thumbnail ?? item.artwork : undefined
                         const order = thumbnailOrder.get(item.id) ?? Number.MAX_SAFE_INTEGER
                         return <button key={item.id} type='button' onClick={() => { setSelected(item.id); setShowArtwork(current => !item.mesh || (current && !!referenceIds[item.id])); if (catalog === 'buildings' && item.id !== selected) router.push(buildingPath(item.name), { scroll: false }); if (catalog === 'structures' && item.id !== selected) router.push(`/studio/enemies/structures/${item.id}`, { scroll: false }) }} aria-pressed={selected === item.id} className={`rounded-lg border px-2.5 py-1.5 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
-                            <span className='flex items-center justify-between gap-2'><span><span className='block font-medium'>{item.name}</span>{catalog === 'characters' && item.mesh && item.triangles > 0 && <span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>}</span>{thumbnail && <NextImage src={thumbnail} alt='' aria-hidden='true' width={48} height={48} unoptimized loading={order < 4 ? 'eager' : 'lazy'} fetchPriority={order < 2 ? 'high' : order < 4 ? 'auto' : 'low'} className='h-12 w-12 shrink-0 object-contain' />}</span>
+                            <span className='flex items-center justify-between gap-2'><span><span className='block font-medium'>{item.name}</span>{catalog === 'characters' && item.mesh && item.triangles > 0 && <span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>}</span>{thumbnail && <NextImage src={thumbnail} alt='' aria-hidden='true' width={48} height={48} unoptimized loading={order < 4 ? 'eager' : 'lazy'} fetchPriority={order < 2 ? 'high' : order < 4 ? 'auto' : 'low'} className='h-12 w-12 shrink-0 rounded-md border border-ui-border/50 bg-ui-canvas p-0.5 object-contain' />}</span>
                         </button>
                     })}
                 </div>)}</div>
@@ -220,9 +216,9 @@ export default function BuildingPreview({ catalog = 'buildings', initialSelected
             </div>
         </>}
         <div>
-            <div ref={previewRef} style={{ '--preview-control-size': `${controlSize}px`, background: catalog === 'buildings' || catalog === 'structures' ? 'radial-gradient(ellipse at 50% 42%, #363637 0%, #2b2b2c 52%, #212122 100%)' : undefined } as React.CSSProperties} className='relative flex min-h-[296px] items-center overflow-hidden rounded-lg border border-ui-border bg-slate-900'>
+            <div ref={previewRef} style={{ '--preview-control-size': `${controlSize}px`, background: 'radial-gradient(ellipse at 50% 42%, #363637 0%, #2b2b2c 52%, #212122 100%)' } as React.CSSProperties} className='relative flex min-h-[296px] items-center overflow-hidden rounded-lg border border-ui-border'>
                 <canvas key={model?.mesh ?? 'unavailable'} ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
-                {progress && !showArtwork && <PreviewLoading progress={progress} studio={catalog === 'buildings' || catalog === 'structures'} />}
+                {progress && !showArtwork && <PreviewLoading progress={progress} studio />}
                 {catalogReady && showArtwork && displayArtwork && <ArtworkPreview transparent={catalog === 'buildings' || catalog === 'characters' || catalog === 'structures'} key={displayArtwork} src={cachedArtwork[displayArtwork] ?? displayArtwork} alt={`${entry?.name}, ${catalog === 'characters' || catalog === 'structures' ? 'concept art' : levelLabel(level) + ' artwork'}`} />}
                 {catalogReady && !showArtwork && entry && !model && <div className={`absolute inset-0 grid place-items-center ${catalog === 'buildings' ? 'bg-black/20' : 'bg-slate-900'} p-4 pr-20 text-center text-white`}>3D model for this level is not available yet.</div>}
                 {!showArtwork && !error && model && reviewedModel && <span aria-label='Reviewed 3D model' className='absolute left-3 top-3 rounded bg-black/30 backdrop-blur-sm px-2 py-1 text-xs text-white'>Reviewed 3D model</span>}

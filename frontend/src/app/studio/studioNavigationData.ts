@@ -31,13 +31,25 @@ export const studioCategories = {
     world: ['biomes', 'terrain', 'plants', 'animals'],
 } as const
 
-export type StudioCatalogItem = { slug: string; label: string; description?: string; biome?: string; role?: string; mesh?: string; preview?: string; concept?: string; triangles?: number; materials?: string[]; textureMaps?: string[]; glbBytes?: number; meshCount?: number; materialCount?: number }
+export type StudioCatalogItem = { slug: string; label: string; description?: string; biome?: string; role?: string; mesh?: string; preview?: string; thumbnail?: string; concept?: string; triangles?: number; materials?: string[]; textureMaps?: string[]; glbBytes?: number; meshCount?: number; materialCount?: number }
 
 const items = (names: string[], description: string): StudioCatalogItem[] => names.map(name => ({
     slug: name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase(),
     label: name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
     description,
 }))
+
+const enemyCharacterItem = (character: (typeof enemyCharacterCatalog.characters)[number]) => ({
+    slug: character.id,
+    label: character.name,
+    biome: character.biome,
+    role: character.encounter_role,
+    mesh: character.mesh,
+    thumbnail: character.thumbnail,
+    triangles: character.triangles,
+    materials: character.materials,
+    description: character.features?.join(' · ') ?? `${character.biome ?? 'Unknown biome'} enemy`,
+})
 
 export const studioCatalogItems: Record<string, StudioCatalogItem[]> = {
     'base/decorations': [
@@ -55,20 +67,11 @@ export const studioCatalogItems: Record<string, StudioCatalogItem[]> = {
     'enemies/structures': enemyStructureCatalog.structures.map(structure => ({
         slug: structure.slug, label: structure.name, description: structure.description, biome: structure.biome,
         role: structure.role, mesh: structure.mesh, preview: structure.preview,
-        concept: structure.slug === 'reef-bastion' ? '/enemy-structures/concepts/reef-bastion.png' : undefined,
+        concept: structure.slug === 'reef-bastion' ? '/enemy-structures/concepts/reef-bastion.webp' : undefined,
         triangles: structure.triangles, materials: structure.materials, textureMaps: structure.texture_maps,
     })),
-    'enemies/characters': enemyCharacterCatalog.characters.map(character => ({
-        slug: character.id,
-        label: character.name,
-        biome: character.biome,
-        role: character.encounter_role,
-        mesh: character.mesh,
-        triangles: character.triangles,
-        materials: character.materials,
-        description: character.features?.join(' · ') ?? `${character.biome ?? 'Unknown biome'} enemy`,
-    })),
-    'enemies/minions': [],
+    'enemies/characters': enemyCharacterCatalog.characters.filter(character => character.encounter_category !== 'minion').map(enemyCharacterItem),
+    'enemies/minions': enemyCharacterCatalog.characters.filter(character => character.encounter_category === 'minion').map(enemyCharacterItem),
     'enemies/plants': [],
     'terrain/biomes': studioBiomes.map(biome => ({ ...biome, description: 'Biome used by the game world generator.' })),
     'terrain/minerals': items([

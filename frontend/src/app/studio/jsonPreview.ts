@@ -8,9 +8,9 @@ type Catalog = 'buildings' | 'characters' | 'structures'
 const DEFAULT_YAW = 0.55
 
 export async function draw(canvas: HTMLCanvasElement, building: Building, catalog: Catalog, cancelled: () => boolean, onMoved: (moved: boolean) => void, onProgress: (loaded: number, phase: PreviewProgress['phase']) => void, onReady: (reset: () => void, dispose: () => void) => void) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: catalog === 'buildings' })
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     renderer.setSize(canvas.width, canvas.height, false)
-    renderer.setClearColor(catalog === 'buildings' ? 0x000000 : 0x202b39, catalog === 'buildings' ? 0 : 1)
+    renderer.setClearColor(0x000000, 0)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     const scene = new THREE.Scene()
     scene.add(new THREE.AmbientLight(0xffffff, 2.1))

@@ -75,25 +75,32 @@ export async function drawGlb(canvas: HTMLCanvasElement, url: string, cancelled:
     if (isStructure) { root.rotation.x = Math.PI / 2; root.updateMatrixWorld(true) }
     const bounds = new THREE.Box3().setFromObject(root)
     if (bounds.isEmpty()) { disposeModel(root); throw new Error('Model has no geometry') }
-    const calculateAreas = () => onAreas(sceneMaterialAreas(root))
-    const requestIdle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback
-    if (requestIdle) requestIdle(calculateAreas, { timeout: 5000 })
-    else window.setTimeout(calculateAreas, 1000)
+    // Character cards never show the material-area chart. Walking every face
+    // to calculate areas here can block the main thread for tens of seconds on
+    // detailed enemy meshes (over a million triangles).
+    if (!url.includes('/characters/')) {
+        const calculateAreas = () => onAreas(sceneMaterialAreas(root))
+        const requestIdle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback
+        if (requestIdle) requestIdle(calculateAreas, { timeout: 5000 })
+        else window.setTimeout(calculateAreas, 1000)
+    }
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: transparentBackground })
     renderer.setSize(canvas.width, canvas.height, false)
     renderer.setClearColor(transparentBackground ? 0x000000 : 0x202b39, transparentBackground ? 0 : 1)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.2
+    renderer.toneMappingExposure = 1.4
     const scene = new THREE.Scene()
-    scene.add(root, new THREE.AmbientLight(0xffffff, 2.5))
-    const skyFill = new THREE.HemisphereLight(0xf0f4ff, 0x73695d, 2.0)
+    scene.add(root, new THREE.AmbientLight(0xffffff, 3.2))
+    const skyFill = new THREE.HemisphereLight(0xf0f4ff, 0x73695d, 2.4)
     scene.add(skyFill)
-    const sun = new THREE.DirectionalLight(0xfff5e6, 3.4)
+    const sun = new THREE.DirectionalLight(0xfff5e6, 4.8)
     sun.position.set(-5, 10, 7)
-    const frontFill = new THREE.DirectionalLight(0xcbdcff, 1.8)
+    const frontFill = new THREE.DirectionalLight(0xffffff, 3.0)
     frontFill.position.set(6, 4, 8)
-    scene.add(sun, frontFill)
+    const rimFill = new THREE.DirectionalLight(0xb9d5ff, 1.8)
+    rimFill.position.set(2, 6, -8)
+    scene.add(sun, frontFill, rimFill)
     const center = bounds.getCenter(new THREE.Vector3())
     const isCharacter = url.includes('/characters/')
     const direction = isStructure
