@@ -30,3 +30,9 @@ test('non-attacking walls do not display attack timing', () => {
     expect(html).not.toContain('Attack cooldown')
     expect(html).not.toContain('Splash radius')
 })
+
+test('town buildings do not display a production field', () => {
+    const html = renderToStaticMarkup(<BuildingStats level={1} buildingType='town' stats={{ hitpoints: 450 }} />)
+    expect(html).not.toContain('Production')
+    expect(html).not.toContain('Capacity')
+})

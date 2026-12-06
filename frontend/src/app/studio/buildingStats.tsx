@@ -19,7 +19,7 @@ export default function BuildingStats({ stats, level, buildingType }: { stats: B
                 <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Attack cooldown</dt><dd className='mt-1'>{stats?.attackCooldownSeconds != null ? `${stats.attackCooldownSeconds.toLocaleString()} s` : 'Unavailable'}</dd></div>
                 <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Splash radius</dt><dd className='mt-1'>{stats?.splashRadius != null ? `${stats.splashRadius.toLocaleString()} m` : 'Unavailable'}</dd></div>
             </>}
-        </> : <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Production</dt><dd className='mt-1'>{production ? <span className='inline-flex items-center gap-1'>{production.rate} <ResourceIcon resource={production.resource} /> / {production.period === 3600 ? 'hr' : 'min'}</span> : 'Unavailable'}</dd></div>}
+        </> : buildingType === 'resource' ? <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Production</dt><dd className='mt-1'>{production ? <span className='inline-flex items-center gap-1'>{production.rate} <ResourceIcon resource={production.resource} /> / {production.period === 3600 ? 'hr' : 'min'}</span> : 'Unavailable'}</dd></div> : null}
         {production && <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Capacity</dt><dd className='mt-1 inline-flex items-center gap-1'>{production.capacity} <ResourceIcon resource={production.resource} /></dd></div>}
         {stats?.wagonTrip && <WagonStats trip={stats.wagonTrip} />}
         <div><dt className='text-xs text-[#676770] dark:text-[#95959e]'>Cost to reach level</dt><dd className='mt-1'><UpgradeCost stats={stats} /></dd></div>
