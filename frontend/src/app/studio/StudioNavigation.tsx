@@ -24,6 +24,7 @@ export default function StudioNavigation({ pages, pathname, selectedPage }: Prop
             label: 'Base',
             items: [pageLink('Buildings', '/studio/buildings'), pageLink('Characters', '/studio/characters'), { label: 'Decorations', href: '/studio/base/decorations' }],
         },
+        { label: 'World', items: [{ label: 'Villages', href: '/studio/terrain/villages' }] },
     ]
 
     const linkClass = (href: string, id?: number) => {
