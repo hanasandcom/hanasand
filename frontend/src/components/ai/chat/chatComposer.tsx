@@ -1,13 +1,16 @@
 import { ArrowDown, ArrowUp, ChevronDown, Image, LoaderCircle, RefreshCw, X } from 'lucide-react'
+import { ThinkingIndicator } from './ThinkingIndicator'
 import { useEffect, useRef } from 'react'
+import Link from 'next/link'
 
-export function ChatComposer({ value, blockedReason, awaitingResponse, readOnly, provider, canUseChatGPT, promptPriority, promptFiles, promptBusy, promptError, onProviderChange, onPromptPriorityChange, onPromptFilesChange, onRefreshPrompts, onChange, onSend }: {
+export function ChatComposer({ value, blockedReason, awaitingResponse, readOnly, provider, canUseChatGPT, isAuthenticated, promptPriority, promptFiles, promptBusy, promptError, onProviderChange, onPromptPriorityChange, onPromptFilesChange, onRefreshPrompts, onChange, onSend }: {
     value: string
     blockedReason: string | null
     awaitingResponse: boolean
     readOnly: boolean
     provider: 'hanasand' | 'chatgpt'
     canUseChatGPT: boolean
+    isAuthenticated: boolean
     promptPriority: 'now' | 'next'
     promptFiles: FileList | null
     promptBusy: boolean
@@ -26,8 +29,9 @@ export function ChatComposer({ value, blockedReason, awaitingResponse, readOnly,
 
     return <div className='relative z-10 bg-ui-canvas px-3 pb-4 pt-3 md:px-8 md:pb-6'>
         <div className='mx-auto max-w-4xl'>
+            {!isAuthenticated ? <p className='mb-2 text-center text-xs text-ui-muted'>Sign in to save chats and keep your history on other devices. <Link href='/login' className='font-medium text-ui-text underline underline-offset-2'>Sign in</Link></p> : null}
             {promptError ? <p role='alert' className='mb-2 rounded-xl border border-ui-danger/30 bg-ui-panel px-4 py-2 text-sm text-ui-text'>{promptError}</p> : null}
-            {blockedReason ? <p id='ai-composer-blocked-reason' className='mb-2 px-3 text-xs text-ui-muted'>{blockedReason}</p> : null}
+            {blockedReason ? <p id='ai-composer-blocked-reason' className='mb-2 px-3 text-xs text-ui-muted'>{blockedReason === 'Thinking' ? <ThinkingIndicator /> : blockedReason}</p> : null}
             <div className='rounded-3xl border border-ui-border bg-ui-panel shadow-lg shadow-black/10 transition focus-within:border-ui-primary/60 focus-within:ring-2 focus-within:ring-ui-primary/15'>
                 <textarea value={value} onChange={event => onChange(event.target.value)} onKeyDown={event => {
                     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); onSend() }

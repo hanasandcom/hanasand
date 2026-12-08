@@ -47,14 +47,12 @@ export default function ChatPane({ activeConversation, clients, composer, isConn
         activeConversation?.metrics?.status === 'preparing' || activeConversation?.metrics?.status === 'generating'
     )
     const hasReadyModel = provider === 'chatgpt' || isConnected && clients.length > 0
-    const unavailableModelReason = isAuthenticated
-        ? 'Hanasand GPT is unavailable right now.'
-        : 'Sign in to send a message.'
+    const unavailableModelReason = 'Hanasand GPT is unavailable right now.'
     const blockedReason = readOnly
         ? 'Reviewer mode: you can inspect this repository but cannot send prompts.'
         : !activeConversation ? provider === 'chatgpt' ? 'Preparing conversation…' : 'Starting a chat…'
             : awaitingResponse && provider !== 'chatgpt'
-                ? 'Hanasand is working on your reply.'
+                ? 'Thinking'
                 : !hasReadyModel ? unavailableModelReason : null
     const lastMessage = activeConversation?.messages.at(-1)
     const lastMessageKey = `${lastMessage?.id || 'empty'}:${lastMessage?.content.length || 0}:${lastMessage?.pending ? 'pending' : 'done'}`
@@ -79,7 +77,7 @@ export default function ChatPane({ activeConversation, clients, composer, isConn
                     <ArtifactSidebar groups={groupedArtifacts} onPreview={setPreviewArtifact} onClose={() => setShowArtifacts(false)} />
                 </> : null}
             </div>
-            <ChatComposer value={composer} blockedReason={blockedReason} awaitingResponse={provider === 'chatgpt' ? false : awaitingResponse} readOnly={readOnly} provider={provider} canUseChatGPT={canUseChatGPT} promptPriority={promptPriority} promptFiles={promptFiles} promptBusy={promptBusy} promptError={promptError} onProviderChange={onProviderChange} onPromptPriorityChange={onPromptPriorityChange} onPromptFilesChange={onPromptFilesChange} onRefreshPrompts={onRefreshPrompts} onChange={onComposerChange} onSend={onSend} />
+            <ChatComposer value={composer} blockedReason={blockedReason} awaitingResponse={provider === 'chatgpt' ? false : awaitingResponse} readOnly={readOnly} provider={provider} canUseChatGPT={canUseChatGPT} isAuthenticated={isAuthenticated} promptPriority={promptPriority} promptFiles={promptFiles} promptBusy={promptBusy} promptError={promptError} onProviderChange={onProviderChange} onPromptPriorityChange={onPromptPriorityChange} onPromptFilesChange={onPromptFilesChange} onRefreshPrompts={onRefreshPrompts} onChange={onComposerChange} onSend={onSend} />
         </section>
         <ArtifactPreviewOverlay artifact={previewArtifact} onClose={() => setPreviewArtifact(null)} />
     </Fragment>

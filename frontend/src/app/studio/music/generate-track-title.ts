@@ -8,7 +8,7 @@ export async function generateTrackTitle({ audioUrl, prompt, bpm }: TrackTitleIn
         const audioSummary = await summarizeAudio(audioUrl)
         const socket = createWorkbenchSocket(`${config.url.api_client_wss}/client/ws/gpt`)
         const conversationId = `music-title-${crypto.randomUUID()}`
-        return await new Promise(resolve => {
+        const modelTitle = await new Promise<string | null>(resolve => {
             const timeout = window.setTimeout(() => finish(null), 12000)
             let settled = false
             function finish(value: string | null) {
@@ -41,7 +41,23 @@ export async function generateTrackTitle({ audioUrl, prompt, bpm }: TrackTitleIn
             socket.addEventListener('error', () => finish(null))
             socket.addEventListener('close', () => { if (!settled) finish(null) })
         })
-    } catch { return null }
+        return modelTitle || suggestLocalTitle(prompt, bpm, audioSummary)
+    } catch { return suggestLocalTitle(prompt, bpm, 'melody unavailable') }
+}
+
+function suggestLocalTitle(prompt: string, bpm: number, melody: string) {
+    const text = prompt.toLowerCase()
+    const mood = text.match(/\b(calm|peaceful|quiet|gentle|dreamy|bright|hopeful|mysterious|dark|playful|soothing|curious|warm|melancholic)\b/)?.[1]
+    const scene = text.match(/\b(coast|coastal|ocean|forest|woods|mountain|desert|meadow|river|rain|night|dawn|journey|exploratory|exploration|adventure)\b/)?.[1]
+    const tone = mood === 'peaceful' || mood === 'quiet' || mood === 'calm' ? 'Still'
+        : mood === 'gentle' || mood === 'soothing' ? 'Soft'
+            : mood === 'mysterious' || mood === 'dark' ? 'Hidden'
+                : mood === 'bright' || mood === 'hopeful' ? 'Golden'
+                    : mood === 'dreamy' ? 'Drifting' : mood === 'curious' ? 'Wanderer' : 'Ambient'
+    const place = scene?.replace(/^(coastal|woods|exploratory|exploration|adventure)$/i, value => ({ coastal: 'Shore', woods: 'Forest', exploratory: 'Path', exploration: 'Path', adventure: 'Journey' }[value] || value))
+    if (place) return `${tone} ${place[0].toUpperCase()}${place.slice(1)}`
+    const pitchHint = melody.match(/notes across the track: ([A-G♯ →0-9]+)/)?.[1]?.split(' → ')[0]
+    return pitchHint ? `${tone} ${pitchHint}` : bpm < 85 ? 'Slow Lantern' : bpm > 125 ? 'Bright Current' : 'Quiet Journey'
 }
 
 function normalizeTitle(value?: string) {

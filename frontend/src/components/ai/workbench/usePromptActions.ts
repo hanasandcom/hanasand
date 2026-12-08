@@ -52,10 +52,6 @@ export function usePromptActions(
         sendingRef.current = true
         try {
             const isDraft = pendingConversationDraft?.id === activeConversation.id
-            if (isDraft && !state.isAuthenticated) {
-                setStatusNotice('Sign in to start a chat.')
-                return
-            }
             const conversation = activeConversation
             const userMessage: AIConversationMessage = {
                 id: crypto.randomUUID(),
@@ -79,8 +75,22 @@ export function usePromptActions(
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
             }
+            const asksAboutHistory = /\b(earlier|before|previous|history|other chats|last time|what did i ask|hva spurte jeg|i sta|tidligere|forrige samtale)\b/i.test(prompt)
+            const priorChatHistory = asksAboutHistory
+                ? conversationsRef.current.filter(item => item.id !== conversation.id)
+                    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
+                    .slice(0, 5)
+                    .map(item => `${item.title}: ${item.messages.filter(message => message.role === 'user' || message.role === 'assistant').slice(-4).map(message => `${message.role}: ${message.content.slice(0, 400)}`).join(' | ')}`)
+                    .join('\n')
+                : null
             const messages = [
-                { role: 'system' as const, content: buildSystemPrompt({ conversation, workspaceContext, currentPage }) },
+                { role: 'system' as const, content: buildSystemPrompt({
+                    conversation, workspaceContext, currentPage,
+                    activeModel: clients.find(client => client.name === resolvedModel)?.modelId
+                        || clients.find(client => client.name === resolvedModel)?.displayName
+                        || resolvedModel,
+                    priorChatHistory,
+                }) },
                 ...(isDraft ? conversation.messages : contextMessages)
                     .filter((message) => message.role === 'user' || message.role === 'assistant' || message.role === 'tool')
                     .filter((message) => !(message.role === 'assistant' && ['queued', 'running'].includes(String(message.metadata?.promptPortalStatus))))
@@ -107,7 +117,7 @@ export function usePromptActions(
                     messages,
                     maxTokens: 1024,
                     temperature: 0.35,
-                    priority: 'instant',
+                    priority: state.isAuthenticated ? 'instant' : 'normal',
                 }))
             }
             const nextConversations = conversationsRef.current.some((item) => item.id === conversation.id)
@@ -122,7 +132,10 @@ export function usePromptActions(
             let promotion: Promise<void> | null = null
             try {
                 if (isDraft) {
-                    promotion = handoffDraftPrompt(publishPrompt, publishOptimisticConversation, () => (
+                    if (!state.isAuthenticated) {
+                        publishPrompt()
+                        publishOptimisticConversation()
+                    } else promotion = handoffDraftPrompt(publishPrompt, publishOptimisticConversation, () => (
                         promoteDraftOnce(conversation.id, draftPromotionsRef.current, async () => {
                             const response = await aiClientRequest('/ai/conversations', {
                                 method: 'POST',
@@ -163,7 +176,7 @@ export function usePromptActions(
                 setStatusNotice('Couldn’t send your message. Your draft is still here; try again.')
                 return
             }
-            if (isDraft) {
+            if (isDraft && state.isAuthenticated) {
                 void promotion?.then(() => {
                     setPendingConversationDraft(null)
                 }).catch((error) => {

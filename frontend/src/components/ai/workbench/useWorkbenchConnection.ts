@@ -8,7 +8,8 @@ export function useWorkbenchConnection(state: WorkbenchState) {
     useEffect(() => {
         shouldReconnectRef.current = true
         const connect = () => {
-            const ws = createWorkbenchSocket(`${config.url.api_client_wss}/client/ws/gpt`)
+            const guestSuffix = state.isAuthenticated ? '' : '?guest=1'
+            const ws = createWorkbenchSocket(`${config.url.api_client_wss}/client/ws/gpt${guestSuffix}`)
             socketRef.current = ws
             ws.onopen = () => {
                 setIsConnected(true)

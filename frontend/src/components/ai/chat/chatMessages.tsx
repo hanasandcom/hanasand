@@ -14,11 +14,7 @@ export function EmptyComposerState({ hasReadyModel, isAuthenticated }: { hasRead
                         <Link href='/s' className='inline-flex min-h-8 items-center rounded-lg border border-ui-border bg-ui-panel px-3 py-1.5 font-semibold transition-colors hover:bg-ui-raised hover:text-ui-text'>
                             Open context
                         </Link>
-                        {!isAuthenticated ? (
-                            <Link href='/login' className='inline-flex min-h-8 items-center rounded-lg border border-ui-border bg-ui-panel px-3 py-1.5 font-semibold transition-colors hover:bg-ui-raised hover:text-ui-text'>
-                                Sign in
-                            </Link>
-                        ) : null}
+                        {!isAuthenticated ? <Link href='/login' className='inline-flex min-h-8 items-center rounded-lg border border-ui-border bg-ui-panel px-3 py-1.5 font-semibold transition-colors hover:bg-ui-raised hover:text-ui-text'>Sign in to save chats and keep history</Link> : null}
                     </div>
                 ) : null}
             </div>

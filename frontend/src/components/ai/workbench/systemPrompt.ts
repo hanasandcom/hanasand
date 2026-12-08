@@ -6,10 +6,14 @@ export function buildSystemPrompt({
     conversation,
     workspaceContext,
     currentPage,
+    activeModel,
+    priorChatHistory,
 }: {
     conversation: AIConversation
     workspaceContext: string | null
     currentPage: { hostname: string, url: string } | null
+    activeModel: string | null
+    priorChatHistory: string | null
 }) {
     return [
         HANASAND_GPT_ABOUT,
@@ -46,6 +50,8 @@ export function buildSystemPrompt({
         'Do not run terminal, read_share, or update_share tools before a repository is attached. If no repository exists and the user asks for building, visual edits, tests, screenshots, or deployment, scaffold/create a repository first or ask for a repository only when that exact existing code is required.',
         'Ask a clarifying question only when the next action would be destructive, security-sensitive, billing-related, or impossible to infer. Otherwise choose a sensible default and keep moving.',
         `Conversation strategy: ${conversation.modelStrategy}. Preferred model: ${conversation.preferredModel || 'auto'}.`,
+        activeModel ? `Current serving model: ${activeModel}. If asked which model is running, answer with this exact name and do not guess a different version.` : 'The serving model name is unavailable; say that you cannot verify the exact model name.',
+        priorChatHistory ? `Recent chat history available to this account:\n${priorChatHistory}` : '',
         currentPage ? `Current page context:\nWebsite: ${currentPage.hostname}\nPage URL: ${currentPage.url}` : 'Current page context is unavailable.',
         workspaceContext ? `Repository context:\n${workspaceContext}` : 'No repository is attached yet.',
     ].join('\n\n')
