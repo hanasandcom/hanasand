@@ -16,6 +16,8 @@ type GptSocketMessage = {
     delta?: string
     content?: string
     error?: string
+    priority?: 'instant' | 'normal' | 'deferred'
+    queuePosition?: number
     metrics?: GPT_ModelMetrics
     artifacts?: AIArtifact[]
     toolId?: string
@@ -31,6 +33,8 @@ type GPT_ChatMessage = {
     pending?: boolean
     error?: boolean
 }
+
+type GPT_PromptPriority = 'instant' | 'normal' | 'deferred'
 
 type GPT_Client = {
     name: string

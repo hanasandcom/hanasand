@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
             form.set('src_audio', new File([await audioResponse.blob()], 'source.mp3', { type: audioResponse.headers.get('content-type') || 'audio/mpeg' }))
             response = await fetch(`${generator.base}/release_task`, { method: 'POST', headers: process.env.ACESTEP_API_KEY ? { Authorization: `Bearer ${process.env.ACESTEP_API_KEY}` } : {}, body: form, cache: 'no-store', signal: AbortSignal.timeout(30000) })
         } else {
-            response = await fetch(`${generator.base}/release_task`, { method: 'POST', headers: headers(), body: JSON.stringify({ prompt, lyrics: typeof body.lyrics === 'string' ? body.lyrics.slice(0, 12000) : '', thinking: body.thinking === true, bpm: Number.isInteger(body.bpm) ? body.bpm : 72, audio_duration: Number.isFinite(body.duration) ? Math.min(180, Math.max(10, Number(body.duration))) : 30, batch_size: 1, audio_format: 'mp3', use_random_seed: true }), cache: 'no-store', signal: AbortSignal.timeout(30000) })
+            response = await fetch(`${generator.base}/release_task`, { method: 'POST', headers: headers(), body: JSON.stringify({ prompt, lyrics: typeof body.lyrics === 'string' ? body.lyrics.slice(0, 12000) : '', thinking: body.thinking === true, bpm: Number.isInteger(body.bpm) ? body.bpm : 72, audio_duration: Number.isFinite(body.duration) ? Math.min(180, Math.max(10, Number(body.duration))) : 135, batch_size: 1, audio_format: 'mp3', use_random_seed: true }), cache: 'no-store', signal: AbortSignal.timeout(30000) })
         }
         const payload = await response.json().catch(() => ({})) as { data?: { task_id?: string }, error?: string, detail?: string }
         const taskId = payload.data?.task_id

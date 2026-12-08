@@ -107,6 +107,7 @@ export function usePromptActions(
                     messages,
                     maxTokens: 1024,
                     temperature: 0.35,
+                    priority: 'instant',
                 }))
             }
             const nextConversations = conversationsRef.current.some((item) => item.id === conversation.id)

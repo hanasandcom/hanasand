@@ -32,7 +32,7 @@ import { deleteNote, getNote, getNotes, postNote, putNote } from '../handlers/no
 import { getCodeReviews, postCodeReview } from '../handlers/codeReviews.ts'
 import { getThesis, getThesisAccess, putThesis, getThesisHistory } from '../handlers/thesis.ts'
 import { getStudio, getStudioPages, getStudioBuildings, getStudioBuildingAsset, postStudioPage, putStudio, getMarkdownImage, postMarkdownImage } from '../handlers/studio.ts'
-import { getStudioMusicAudio, listStudioMusic, mutateStudioMusic, saveStudioMusicDraft } from '../handlers/studioMusic.ts'
+import { getStudioMusicAudio, getStudioMusicPreferences, listStudioMusic, mutateStudioMusic, saveStudioMusicDraft, saveStudioMusicPreferences } from '../handlers/studioMusic.ts'
 import {
     deleteDwmWebhookDestination,
     getDwmWebhookDeliveries,
@@ -119,6 +119,8 @@ export async function registerUserContentRoutes(fastify: FastifyInstance) {
     fastify.get('/thesis/history/:revision', getThesisHistory)
     fastify.put('/thesis', { bodyLimit: 4_100_000 }, putThesis)
     fastify.get('/studio/music/items', listStudioMusic)
+    fastify.get('/studio/music/preferences', getStudioMusicPreferences)
+    fastify.put('/studio/music/preferences', saveStudioMusicPreferences)
     fastify.post('/studio/music/drafts', { bodyLimit: 70_000_000 }, saveStudioMusicDraft)
     fastify.patch('/studio/music/items/:bucket/:id', mutateStudioMusic)
     fastify.get('/studio/music/audio/:bucket/:id', getStudioMusicAudio)

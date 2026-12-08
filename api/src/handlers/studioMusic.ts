@@ -16,8 +16,38 @@ async function ensureSchema() {
             audio_data BYTEA NOT NULL CHECK (octet_length(audio_data) BETWEEN 1 AND 52428800), duration_seconds REAL,
             parameters JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(parameters) = 'object'),
             archived_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`)
+        await queryOnce(`CREATE TABLE IF NOT EXISTS studio_music_preferences (
+            user_id TEXT PRIMARY KEY,
+            preferences JSONB NOT NULL DEFAULT '{"bpm":72,"duration":135,"thinking":false}'::jsonb,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`)
     })().catch(error => { schemaReady = undefined; throw error })
     return schemaReady
+}
+
+export async function getStudioMusicPreferences(req: FastifyRequest, res: FastifyReply) {
+    try {
+        if (!await member(req, res)) return res
+        await ensureSchema()
+        const { id } = thesisCredentials(req)
+        const result = await queryOnce('SELECT preferences FROM studio_music_preferences WHERE user_id = $1', [id])
+        return res.header('Cache-Control', 'no-store').send({ preferences: result.rows[0]?.preferences || { bpm: 72, duration: 135, thinking: false } })
+    } catch (error) { req.log.error(error); return res.status(500).send({ error: 'Music preferences could not be loaded.' }) }
+}
+
+export async function saveStudioMusicPreferences(req: FastifyRequest, res: FastifyReply) {
+    try {
+        if (!await member(req, res)) return res
+        await ensureSchema()
+        const { id } = thesisCredentials(req)
+        const body = req.body as Record<string, unknown> | null
+        const bpm = Number.isInteger(body?.bpm) ? Math.min(200, Math.max(40, Number(body?.bpm))) : 72
+        const allowedDurations = new Set([15, 30, 60, 120, 135, 150])
+        const duration = allowedDurations.has(Number(body?.duration)) ? Number(body?.duration) : 135
+        const preferences = { bpm, duration, thinking: body?.thinking === true }
+        await queryOnce(`INSERT INTO studio_music_preferences (user_id, preferences) VALUES ($1, $2::jsonb)
+            ON CONFLICT (user_id) DO UPDATE SET preferences = EXCLUDED.preferences, updated_at = NOW()`, [id, JSON.stringify(preferences)])
+        return res.header('Cache-Control', 'no-store').send({ preferences })
+    } catch (error) { req.log.error(error); return res.status(500).send({ error: 'Music preferences could not be saved.' }) }
 }
 
 async function member(req: FastifyRequest, res: FastifyReply) {
@@ -38,7 +68,7 @@ export async function listStudioMusic(req: FastifyRequest, res: FastifyReply) {
         if (!archived && !isBucket(bucket)) return res.status(400).send({ error: 'Unknown library section.' })
         for (const table of Object.values(tables)) await queryOnce(`DELETE FROM ${table} WHERE archived_at < NOW() - INTERVAL '48 hours'`)
         const sql = archived
-            ? `SELECT id, title, prompt, lyrics, duration_seconds, parameters, archived_at, created_at, 'drafts' AS bucket FROM studio_music_drafts WHERE archived_at IS NOT NULL UNION ALL SELECT id, title, prompt, lyrics, duration_seconds, parameters, archived_at, created_at, 'music' AS bucket FROM studio_music WHERE archived_at IS NOT NULL UNION ALL SELECT id, title, prompt, lyrics, duration_seconds, parameters, archived_at, created_at, 'effects' AS bucket FROM studio_sound_effects WHERE archived_at IS NOT NULL ORDER BY archived_at DESC`
+            ? 'SELECT id, title, prompt, lyrics, duration_seconds, parameters, archived_at, created_at, $$drafts$$ AS bucket FROM studio_music_drafts WHERE archived_at IS NOT NULL UNION ALL SELECT id, title, prompt, lyrics, duration_seconds, parameters, archived_at, created_at, $$music$$ AS bucket FROM studio_music WHERE archived_at IS NOT NULL UNION ALL SELECT id, title, prompt, lyrics, duration_seconds, parameters, archived_at, created_at, $$effects$$ AS bucket FROM studio_sound_effects WHERE archived_at IS NOT NULL ORDER BY archived_at DESC'
             : `SELECT id, title, prompt, lyrics, duration_seconds, parameters, archived_at, created_at, '${bucket}' AS bucket FROM ${tables[bucket as Bucket]} WHERE archived_at IS NULL ORDER BY created_at DESC`
         const { rows } = await queryOnce(sql)
         return res.header('Cache-Control', 'no-store').send({ items: rows })
@@ -76,7 +106,13 @@ export async function mutateStudioMusic(req: FastifyRequest, res: FastifyReply) 
         await ensureSchema()
         const { bucket: rawBucket, id } = req.params as { bucket: string, id: string }
         if (!isBucket(rawBucket) || !/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).send({ error: 'Invalid library item.' })
-        const body = req.body as { action?: string, destination?: string } | null
+        const body = req.body as { action?: string, destination?: string, title?: string } | null
+        if (body?.action === 'rename') {
+            const title = typeof body.title === 'string' ? body.title.trim().replace(/\s+/g, ' ').slice(0, 80) : ''
+            if (!title || title.split(' ').length > 5) return res.status(400).send({ error: 'Title must be between 1 and 5 words.' })
+            const result = await queryOnce(`UPDATE ${tables[rawBucket]} SET title = $2 WHERE id = $1 RETURNING id, title`, [id, title])
+            return result.rowCount ? res.send({ item: result.rows[0] }) : res.status(404).send({ error: 'Item not found.' })
+        }
         if (body?.action === 'archive') {
             const result = await queryOnce(`UPDATE ${tables[rawBucket]} SET archived_at = NOW() WHERE id = $1 AND archived_at IS NULL RETURNING id`, [id])
             return result.rowCount ? res.send({ ok: true }) : res.status(404).send({ error: 'Item not found.' })

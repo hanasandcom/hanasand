@@ -7,7 +7,7 @@
 .right .marker { left: calc(78% - 7px); }
 .card { position: relative; width: 55%; min-width: 0; padding: 1.25rem; border: 1px solid var(--color-ui-border, #d9dfe4); border-radius: 16px; background: var(--color-ui-panel, #fff); color: var(--color-ui-text, #242c32); overflow-wrap: anywhere; }
 .editable { cursor: text; }
-.editable:hover { border-color: var(--ui-focus, #565656); }
+.editable:hover { border-color: var(--ui-focus); }
 .editable:focus-within { border-color: var(--ui-warning, #8b0000); }
 .left .card { margin-left: 26%; }
 .right .card { margin-right: 26%; }
@@ -28,7 +28,7 @@
 .titleInput, .textInput { display: block; width: 100%; border: 0; border-radius: .3rem; background: transparent; color: var(--color-ui-text, #242c32); outline: none; }
 .titleInput { margin: .65rem 0 .25rem; font-size: 1.15rem; font-weight: 700; }
 .textInput { min-height: 5rem; resize: vertical; line-height: 1.5; }
-.titleInput:focus, .textInput:focus { outline: 1px solid var(--ui-focus, #565656); outline-offset: 2px; }
+.titleInput:focus, .textInput:focus { outline: 1px solid var(--ui-focus); outline-offset: 2px; }
 .upload { display: inline-flex; align-items: center; gap: .4rem; margin-top: .7rem; cursor: pointer; font-size: .85rem; }
 .upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 @media (max-width: 700px) {

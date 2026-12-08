@@ -32,7 +32,6 @@
   --ui-panel: #ffffff;
   --ui-raised: #ededed;
   --ui-border: #d4d4d4;
-  --ui-focus: #777777;
   --ui-text: #171a21;
   --ui-muted: #4d4d4d;
   --ui-primary: #22252b;
@@ -98,13 +97,18 @@
   --color-ui-scrim: var(--ui-scrim);
 }
 
-/* Keep browser focus and autofill surfaces aligned with the active theme. */
+/* Authoritative form focus treatment; field components should not set their own focus colors. */
 html.dark { color-scheme: dark; }
 html.light { color-scheme: light; }
+html:is(.dark, .light) :is(input, textarea, select):focus {
+  border-color: var(--ui-focus);
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
 html.dark :is(input, textarea, select):focus {
   background-color: color-mix(in srgb, var(--ui-panel) 65%, var(--ui-canvas));
   color: var(--ui-text);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-primary) 14%, transparent);
 }
 html.dark :is(input, textarea, select)::selection {
   background-color: var(--ui-raised);

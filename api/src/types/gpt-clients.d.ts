@@ -95,4 +95,5 @@ type GPT_PromptRequest = {
     messages: GPT_ChatMessage[]
     maxTokens?: number
     temperature?: number
+    priority?: 'instant' | 'normal' | 'deferred'
 }

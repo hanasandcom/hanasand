@@ -7,7 +7,7 @@
   --ui-panel: #101010;
   --ui-raised: #191919;
   --ui-border: #383838;
-  --ui-focus: #565656;
+  --ui-focus: #8b8b8b;
   --ui-text: #f5f7fb;
   --ui-muted: #999999;
   --ui-primary: #f5f7fb;
@@ -38,6 +38,7 @@
   --color-ui-panel: var(--ui-panel);
   --color-ui-raised: var(--ui-raised);
   --color-ui-border: var(--ui-border);
+  --color-ui-focus: var(--ui-focus);
   --color-ui-text: var(--ui-text);
   --color-ui-muted: var(--ui-muted);
   --color-ui-primary: var(--ui-primary);
@@ -59,5 +60,9 @@
   --color-superlight: #444;
   --color-almostbright: #a8a8a8;
   --color-bright: #f7f7f7;
+}
+
+.light {
+  --ui-focus: #777777;
 }
 

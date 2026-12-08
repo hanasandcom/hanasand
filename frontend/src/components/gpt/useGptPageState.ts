@@ -80,6 +80,7 @@ export default function useGptPageState() {
             messages: requestMessages,
             maxTokens: 512,
             temperature: 0.7,
+            priority: 'instant',
         }))
     }
 

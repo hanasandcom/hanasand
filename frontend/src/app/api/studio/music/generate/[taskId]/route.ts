@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tas
         const bytes = Buffer.from(await audioResponse.arrayBuffer())
         if (bytes.length > 52_428_800) return NextResponse.json({ status: 'failed', error: 'Generated file exceeds the 50 MB library limit.' })
         const metadata = audio.metas || {}
-        const save = await fetch(studioMusicApiUrl('drafts'), { method: 'POST', headers: await studioMusicHeaders(access.identity, true), body: JSON.stringify({ taskId, title: (audio.prompt || 'Untitled sound').slice(0, 80), prompt: audio.prompt || '', lyrics: audio.lyrics || '', mimeType: audioResponse.headers.get('content-type') || 'audio/mpeg', audioBase64: bytes.toString('base64'), durationSeconds: Number(metadata.duration) || null, parameters: metadata }), cache: 'no-store', signal: AbortSignal.timeout(120000) })
+        const save = await fetch(studioMusicApiUrl('drafts'), { method: 'POST', headers: await studioMusicHeaders(access.identity, true), body: JSON.stringify({ taskId, title: 'Untitled composition', prompt: audio.prompt || '', lyrics: audio.lyrics || '', mimeType: audioResponse.headers.get('content-type') || 'audio/mpeg', audioBase64: bytes.toString('base64'), durationSeconds: Number(metadata.duration) || null, parameters: metadata }), cache: 'no-store', signal: AbortSignal.timeout(120000) })
         const saved = await save.json() as { item?: { id: string }, error?: string }
         if (!save.ok || !saved.item?.id) return NextResponse.json({ status: 'failed', error: saved.error || 'Generated audio could not be saved as a draft.' }, { status: save.status || 502 })
         return NextResponse.json({ status: 'complete', itemId: saved.item.id })

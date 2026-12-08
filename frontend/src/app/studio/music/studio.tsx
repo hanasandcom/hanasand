@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useCallback, useEffect, useState } from 'react'
 import { Archive, AudioLines, ChevronDown, LoaderCircle, Music2, SlidersHorizontal, Sparkles, WandSparkles, X } from 'lucide-react'
 import IdentitySignInLink from '@/components/header/identitySignInLink'
+import { generateTrackTitle } from './generate-track-title'
 import TrackRow, { type Track } from './track-row'
 
 type Bucket = 'drafts' | 'music' | 'effects' | 'archived'
@@ -18,7 +19,8 @@ export default function MusicStudio() {
     const [thinking, setThinking] = useState(false)
     const [filters, setFilters] = useState(false)
     const [bpm, setBpm] = useState(72)
-    const [duration, setDuration] = useState(30)
+    const [duration, setDuration] = useState(135)
+    const [preferencesLoaded, setPreferencesLoaded] = useState(false)
     const [status, setStatus] = useState('')
     const [busy, setBusy] = useState<'generate' | 'enhance' | ''>('')
     const [generatorReady, setGeneratorReady] = useState<boolean | null>(null)
@@ -40,6 +42,25 @@ export default function MusicStudio() {
         } catch (error) { setLoadError(error instanceof Error ? error.message : 'Could not load this library.') }
     }, [section])
     useEffect(() => { void loadItems() }, [loadItems, refresh])
+    useEffect(() => {
+        let cancelled = false
+        void fetch('/api/studio/music/preferences', { cache: 'no-store' }).then(async response => {
+            if (!response.ok) return
+            const payload = await response.json() as { preferences?: { bpm?: number, duration?: number, thinking?: boolean } }
+            if (cancelled || !payload.preferences) return
+            if (Number.isInteger(payload.preferences.bpm)) setBpm(Number(payload.preferences.bpm))
+            if (Number.isInteger(payload.preferences.duration)) setDuration(Number(payload.preferences.duration))
+            setThinking(payload.preferences.thinking === true)
+        }).catch(() => undefined).finally(() => { if (!cancelled) setPreferencesLoaded(true) })
+        return () => { cancelled = true }
+    }, [])
+    useEffect(() => {
+        if (!preferencesLoaded) return
+        const timeout = window.setTimeout(() => {
+            void fetch('/api/studio/music/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bpm, duration, thinking }) })
+        }, 450)
+        return () => window.clearTimeout(timeout)
+    }, [bpm, duration, thinking, preferencesLoaded])
     useEffect(() => {
         let cancelled = false
         const timeout = window.setTimeout(() => {
@@ -79,6 +100,7 @@ export default function MusicStudio() {
                 if (state.status === 'complete') {
                     setStatus('Saved to Drafts.')
                     setSection('drafts'); setRemixSource(null); setRefresh(value => value + 1)
+                    if (typeof state.itemId === 'string') void titleDraft(state.itemId, prompt, bpm)
                     return
                 }
                 if (!poll.ok || state.status === 'failed') throw new Error(state.error || 'Generation failed.')
@@ -87,6 +109,13 @@ export default function MusicStudio() {
             throw new Error('Generation is still running. Check Drafts again in a moment.')
         } catch (error) { setStatus(error instanceof Error ? error.message : 'Generation failed.') }
         finally { setBusy('') }
+    }
+
+    async function titleDraft(id: string, sourcePrompt: string, tempo: number) {
+        const title = await generateTrackTitle({ audioUrl: `/api/studio/music/audio/drafts/${encodeURIComponent(id)}`, prompt: sourcePrompt, bpm: tempo })
+        if (!title) return
+        const response = await fetch(`/api/studio/music/items/drafts/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'rename', title }) })
+        if (response.ok) setRefresh(value => value + 1)
     }
     async function enhance() {
         if (!prompt.trim() || busy) return
@@ -143,7 +172,7 @@ export default function MusicStudio() {
                         </div>
                         {filters && <div className='mt-4 grid gap-4 rounded-xl border border-ui-border bg-ui-canvas p-4 sm:grid-cols-3'>
                             <label className='grid gap-1.5 text-xs text-ui-muted'>Tempo <span className='flex items-center gap-2'><input type='number' min={40} max={200} value={bpm} onChange={event => setBpm(Number(event.target.value))} className='w-24 rounded-lg border border-ui-border bg-ui-panel px-3 py-2 text-sm text-ui-text' /><span>BPM</span></span></label>
-                            <label className='grid gap-1.5 text-xs text-ui-muted'>Length <select value={duration} onChange={event => setDuration(Number(event.target.value))} className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2 text-sm text-ui-text'><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={120}>2 minutes</option></select></label>
+                            <label className='grid gap-1.5 text-xs text-ui-muted'>Length <select value={duration} onChange={event => setDuration(Number(event.target.value))} className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2 text-sm text-ui-text'><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={120}>2 minutes</option><option value={135}>2:15</option><option value={150}>2:30</option></select></label>
                             <label className='flex items-center gap-2 self-end pb-2 text-sm'><input type='checkbox' checked={thinking} onChange={event => setThinking(event.target.checked)} className='accent-violet-500' /> Think mode</label>
                         </div>}
                         <label htmlFor='music-lyrics' className='mt-4 block text-xs font-medium text-ui-muted'>Lyrics <span className='font-normal'>(optional)</span></label>
