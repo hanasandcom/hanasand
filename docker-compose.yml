@@ -53,6 +53,7 @@ services:
       FRONTEND_INTERNAL_API: ${FRONTEND_INTERNAL_API:-http://api:8080/api}
       FRONTEND_LOGS_API_URL: ${FRONTEND_LOGS_API_URL:-https://logs.hanasand.com/api}
       FRONTEND_INTERNAL_AI_API: ${FRONTEND_INTERNAL_AI_API:-http://ai:19182/api}
+      ACESTEP_API_URLS: ${ACESTEP_API_URLS:-http://acestep-v15-gpu6:8001,http://acestep-v15-gpu7:8001}
       TI_SCRAPER_API_BASE: ${TI_SCRAPER_API_BASE:-http://ti-scraper:8097}
       MAIL_JMAP_INTERNAL_URL: ${MAIL_JMAP_INTERNAL_URL:-http://stalwart:8080}
       MAIL_PUBLIC_BASE_URL: ${MAIL_PUBLIC_BASE_URL:-https://mail.hanasand.com}
