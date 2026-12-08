@@ -78,7 +78,7 @@ export function usePromptActions(
             }
             const model = clients.find(client => client.name === resolvedModel)
             const messages = buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
-                activeModel: model?.modelId || model?.displayName || resolvedModel, conversations: conversationsRef.current })
+                activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current })
             const optimisticUpdatedAt = new Date().toISOString()
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
             const optimisticConversation: AIConversation = {
