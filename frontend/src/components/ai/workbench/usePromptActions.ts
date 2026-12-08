@@ -1,7 +1,8 @@
 import { useCallback } from 'react'
 import { useRef } from 'react'
 import { aiClientRequest } from '@/utils/ai/client'
-import { appendError, buildSystemPrompt, buildWorkspaceContext, resolveModelName } from './helpers'
+import { appendError, buildWorkspaceContext, resolveModelName } from './helpers'
+import { buildPromptMessages } from './promptMessageBuilder'
 import { promoteDraftOnce } from './conversationDraftStorage'
 import { toConversationPayload, updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
@@ -75,31 +76,9 @@ export function usePromptActions(
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
             }
-            const asksAboutHistory = /\b(earlier|before|previous|history|other chats|last time|what did i ask|hva spurte jeg|i sta|tidligere|forrige samtale)\b/i.test(prompt)
-            const priorChatHistory = asksAboutHistory
-                ? conversationsRef.current.filter(item => item.id !== conversation.id)
-                    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
-                    .slice(0, 5)
-                    .map(item => `${item.title}: ${item.messages.filter(message => message.role === 'user' || message.role === 'assistant').slice(-4).map(message => `${message.role}: ${message.content.slice(0, 400)}`).join(' | ')}`)
-                    .join('\n')
-                : null
-            const messages = [
-                { role: 'system' as const, content: buildSystemPrompt({
-                    conversation, workspaceContext, currentPage,
-                    activeModel: clients.find(client => client.name === resolvedModel)?.modelId
-                        || clients.find(client => client.name === resolvedModel)?.displayName
-                        || resolvedModel,
-                    priorChatHistory,
-                }) },
-                ...(isDraft ? conversation.messages : contextMessages)
-                    .filter((message) => message.role === 'user' || message.role === 'assistant' || message.role === 'tool')
-                    .filter((message) => !(message.role === 'assistant' && ['queued', 'running'].includes(String(message.metadata?.promptPortalStatus))))
-                    .map((message) => ({
-                        role: message.role === 'tool' ? 'assistant' as const : message.role,
-                        content: message.content,
-                    })),
-                { role: 'user' as const, content: prompt },
-            ]
+            const model = clients.find(client => client.name === resolvedModel)
+            const messages = buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
+                activeModel: model?.modelId || model?.displayName || resolvedModel, conversations: conversationsRef.current })
             const optimisticUpdatedAt = new Date().toISOString()
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
             const optimisticConversation: AIConversation = {
