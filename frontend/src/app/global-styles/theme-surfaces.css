@@ -100,13 +100,13 @@
 /* Authoritative form focus treatment; field components should not set their own focus colors. */
 html.dark { color-scheme: dark; }
 html.light { color-scheme: light; }
-html:is(.dark, .light) :is(input, textarea, select):focus {
+html:is(.dark, .light) :is(input, textarea, select):focus:not([data-ui-focus-managed-by="container"]) {
   border-color: var(--ui-focus);
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
   box-shadow: none;
 }
-html.dark :is(input, textarea, select):focus {
+html.dark :is(input, textarea, select):focus:not([data-ui-focus-managed-by="container"]) {
   background-color: color-mix(in srgb, var(--ui-panel) 65%, var(--ui-canvas));
   color: var(--ui-text);
 }

@@ -3,17 +3,20 @@ import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react'
 import { ArtifactList } from './chatArtifacts'
 import { EmptyComposerState, ToolMessage } from './chatMessages'
 import { MarkdownBlock } from './chatMarkdown'
+import { ThinkingIndicator } from './ThinkingIndicator'
 
-export function ChatTranscript({ conversation, scrollRef, hasReadyModel, isAuthenticated, onEditPrompt, onDeletePrompt, onMovePrompt, onPreview }: {
+export function ChatTranscript({ conversation, scrollRef, hasReadyModel, isAuthenticated, isThinking, onEditPrompt, onDeletePrompt, onMovePrompt, onPreview }: {
     conversation: AIConversation | null
     scrollRef: RefObject<HTMLDivElement | null>
     hasReadyModel: boolean
     isAuthenticated: boolean
+    isThinking: boolean
     onEditPrompt: (id: string) => void
     onDeletePrompt: (id: string) => void
     onMovePrompt: (id: string, direction: 'up' | 'down') => void
     onPreview: (artifact: AIArtifact | null) => void
 }) {
+    const hasPendingAssistant = Boolean(conversation?.messages.some(message => message.role === 'assistant' && message.pending))
     return <div ref={scrollRef} className='min-h-0 w-full max-w-full overflow-y-auto px-4 py-8 md:px-8 xl:px-16'>
         <div className='mx-auto w-full max-w-4xl space-y-6'>
             {!conversation?.messages.length ? <EmptyComposerState hasReadyModel={hasReadyModel} isAuthenticated={isAuthenticated} /> : conversation.messages.map(message => {
@@ -23,10 +26,14 @@ export function ChatTranscript({ conversation, scrollRef, hasReadyModel, isAuthe
                         <div className='whitespace-pre-wrap wrap-break-word text-[15px] leading-7'>{message.content}</div>
                         {Array.isArray(message.metadata?.files) && message.metadata.files.length ? <div className='mt-2 text-xs text-ui-muted'>{message.metadata.files.length} image{message.metadata.files.length === 1 ? '' : 's'} attached</div> : null}
                         {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
-                    </> : message.role === 'tool' ? <ToolMessage message={message} artifacts={artifacts} /> : <MarkdownBlock content={message.content} />}
+                    </> : message.role === 'tool' ? <ToolMessage message={message} artifacts={artifacts} /> : <>
+                        {message.content ? <MarkdownBlock content={message.content} /> : null}
+                        {message.pending ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}><ThinkingIndicator /></div> : null}
+                    </>}
                     <ArtifactList artifacts={artifacts} onPreview={onPreview} />
                 </article>
             })}
+            {isThinking && !hasPendingAssistant ? <article aria-label='Assistant' className='max-w-3xl text-ui-text'><div className='text-sm text-ui-muted'><ThinkingIndicator /></div></article> : null}
         </div>
     </div>
 }

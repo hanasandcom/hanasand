@@ -51,16 +51,14 @@ export default function ChatPane({ activeConversation, clients, composer, isConn
     const blockedReason = readOnly
         ? 'Reviewer mode: you can inspect this repository but cannot send prompts.'
         : !activeConversation ? provider === 'chatgpt' ? 'Preparing conversation…' : 'Starting a chat…'
-            : awaitingResponse && provider !== 'chatgpt'
-                ? 'Thinking'
-                : !hasReadyModel ? unavailableModelReason : null
+            : !hasReadyModel ? unavailableModelReason : null
     const lastMessage = activeConversation?.messages.at(-1)
     const lastMessageKey = `${lastMessage?.id || 'empty'}:${lastMessage?.content.length || 0}:${lastMessage?.pending ? 'pending' : 'done'}`
 
     useEffect(() => {
         const container = scrollRef.current
         if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
-    }, [lastMessageKey])
+    }, [isThinking, lastMessageKey])
 
     const latestArtifacts = activeConversation?.messages.flatMap(message =>
         Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
@@ -71,7 +69,7 @@ export default function ChatPane({ activeConversation, clients, composer, isConn
         <section className='relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden'>
             <ChatHeader conversation={activeConversation} isThinking={isThinking} showWorkspaceDetails={showWorkspaceDetails} workspaceDetailsOpen={workspaceDetailsOpen} onToggleWorkspaceDetails={onToggleWorkspaceDetails} onToggleMobileChats={onToggleMobileChats} showArtifacts={showArtifacts} latestArtifacts={latestArtifacts} onToggleArtifacts={() => setShowArtifacts(previous => !previous)} />
             <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
-                <ChatTranscript conversation={activeConversation} scrollRef={scrollRef} hasReadyModel={hasReadyModel} isAuthenticated={isAuthenticated} onEditPrompt={onEditPrompt} onDeletePrompt={onDeletePrompt} onMovePrompt={onMovePrompt} onPreview={setPreviewArtifact} />
+                <ChatTranscript conversation={activeConversation} scrollRef={scrollRef} hasReadyModel={hasReadyModel} isAuthenticated={isAuthenticated} isThinking={isThinking} onEditPrompt={onEditPrompt} onDeletePrompt={onDeletePrompt} onMovePrompt={onMovePrompt} onPreview={setPreviewArtifact} />
                 {showArtifacts ? <>
                     <div aria-hidden='true' onClick={() => setShowArtifacts(false)} className='absolute inset-0 z-20 bg-ui-scrim/40 xl:hidden' />
                     <ArtifactSidebar groups={groupedArtifacts} onPreview={setPreviewArtifact} onClose={() => setShowArtifacts(false)} />
