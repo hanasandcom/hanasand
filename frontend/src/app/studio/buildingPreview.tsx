@@ -1,33 +1,54 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
-import NextImage from 'next/image'
 import { useRouter } from 'next/navigation'
-import { PieChart, RotateCcw, Search, X } from 'lucide-react'
-import PreviewLoading from './previewLoading'
 import { buildingPath } from '@/utils/buildingPath'
-import ArtworkPreview from './artworkPreview'
 import useCachedArtwork from './useCachedArtwork'
 import usePreviewControlSize from './usePreviewControlSize'
-import LevelSelector from './levelSelector'
-import BuildingSortMenu from './buildingSortMenu'
-import BuildingPreviewDetails from './buildingPreviewDetails'
-import { groupBuildings, type BuildingSort } from './buildingSort'
+import { type BuildingSort, groupBuildings } from './buildingSort'
+import useBuildingPreviewRenderer from './useBuildingPreviewRenderer'
+import BuildingPreviewStage from './buildingPreviewStage'
+import BuildingPreviewSummary from './buildingPreviewSummary'
+import BuildingPreviewList from './buildingPreviewList'
 export { default as LevelSelector } from './levelSelector'
 import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
 import { artworkForLevel } from './buildingArtwork'
-import { buildingThumbnail, catalogLabels, levelLabel, modelPath, referenceIds, selectedModel, type Catalog, type Entry } from './buildingPreviewModels'
-import useBuildingPreviewModel from './useBuildingPreviewModel'
-import { mapStructureItem, type StructureCatalogItem } from './structureCatalogAdapter'
+import useBuildingPreviewCatalog from './useBuildingPreviewCatalog'
+import type { StructureCatalogItem } from './buildingPreviewMapping'
+import { type Catalog, catalogLabels, type Entry, referenceIds, selectedModel } from './buildingPreviewModels'
 export { levelLabel, modelPath, selectedModel } from './buildingPreviewModels'
 
-export default function BuildingPreview({ catalog = 'buildings', titleOverride, initialSelected, onlyIds, showList = true, initialStructureData }: { catalog?: Catalog, titleOverride?: string, initialSelected?: string, onlyIds?: string[], showList?: boolean, initialStructureData?: StructureCatalogItem[] }) {
+export default function BuildingPreview({
+    catalog = 'buildings',
+    titleOverride,
+    initialSelected,
+    onlyIds,
+    showList = true,
+    initialStructureData,
+}: {
+    catalog?: Catalog;
+    titleOverride?: string;
+    initialSelected?: string;
+    onlyIds?: string[];
+    showList?: boolean;
+    initialStructureData?: StructureCatalogItem[];
+}) {
     const router = useRouter()
-    const [entries, setEntries] = useState<Entry[]>(() => catalog === 'structures' && initialStructureData ? initialStructureData.map(mapStructureItem) : [])
-    const [catalogReady, setCatalogReady] = useState(catalog === 'structures' && !!initialStructureData?.length)
-    const [selected, setSelected] = useState(initialSelected ?? (catalog === 'characters' ? 'ranger' : catalog === 'structures' ? 'reef-bastion' : 'clan-castle'))
-    const [selectedLevel, setSelectedLevel] = useState<{ id: string, level: number } | null>(null)
-    const [showMaterials, setShowMaterials] = useState(false)
+    const { entries, ready: catalogReady, error: catalogError } = useBuildingPreviewCatalog({
+        catalog,
+        title: titleOverride ?? catalogLabels(catalog).title,
+        initialStructureData,
+    })
+    const [selected, setSelected] = useState(
+        initialSelected ??
+      (catalog === 'characters'
+          ? 'ranger'
+          : catalog === 'structures'
+              ? (initialStructureData?.[0]?.slug ?? 'reef-bastion')
+              : 'clan-castle'),
+    )
+    const [selectedLevel, setSelectedLevel] = useState<
+    { id: string; level: number } | null
+    >(null)
     const [showArtwork, setShowArtwork] = useState(false)
     const [searchOpen, setSearchOpen] = useState(false)
     const [sort, setSort] = useState<BuildingSort>('alphabetical')
@@ -36,108 +57,129 @@ export default function BuildingPreview({ catalog = 'buildings', titleOverride, 
     const searchInput = useRef<HTMLInputElement>(null)
     const { singular, title: catalogTitle } = catalogLabels(catalog)
     const title = titleOverride ?? catalogTitle
-    useEffect(() => { if (initialSelected) setSelected(initialSelected) }, [initialSelected])
     useEffect(() => {
-        let active = true
-        setError('')
-        if (catalog === 'buildings') {
-            void import('@/utils/studioBuildings').then(({ bundledStudioBuildings, getCachedStudioBuildings, loadStudioBuildings }) => {
-                if (!active) return
-                const cached = getCachedStudioBuildings()
-                const fallback = cached?.length ? cached : bundledStudioBuildings
-                setEntries(fallback)
-                setCatalogReady(true)
-                void loadStudioBuildings().then(data => {
-                    if (active) { setEntries(data); setCatalogReady(true) }
-                }).catch(() => {
-                    if (active) { setError(`${title} catalog could not be loaded.`); setProgress(null) }
-                })
-            }).catch(() => {
-                if (active) { setError(`${title} catalog could not be loaded.`); setProgress(null) }
-            })
-        } else if (catalog === 'structures' && initialStructureData?.length) {
-            setEntries(initialStructureData.map(mapStructureItem))
-            setCatalogReady(true)
-            setProgress(null)
-        } else {
-            const path = catalog === 'structures' ? '/enemy-structures/catalog.json' : `/${catalog}/catalog.json`
-            void fetch(path).then(response => response.json()).then(data => {
-                const source = catalog === 'structures' ? data.structures : data[catalog]
-                const mapped = catalog === 'structures' ? source.map(mapStructureItem) : source
-                if (active) { setEntries(mapped); setCatalogReady(true) }
-            }).catch(() => {
-                if (active) { setError(`${title} catalog could not be loaded.`); setProgress(null) }
-            })
-        }
-        return () => { active = false }
-    }, [catalog, title, initialStructureData])
-    useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
-    const catalogEntries = onlyIds?.length ? entries.filter(item => onlyIds.includes(item.id)) : catalog === 'buildings' ? entries.filter(item => item.buildingType !== 'decoration') : entries
-    const entry = catalogEntries.find(item => item.id === selected)
+        if (initialSelected) setSelected(initialSelected)
+    }, [initialSelected])
+    useEffect(() => {
+        if (searchOpen) searchInput.current?.focus()
+    }, [searchOpen])
+    const catalogEntries = onlyIds?.length
+        ? entries.filter((item) => onlyIds.includes(item.id))
+        : catalog === 'buildings'
+            ? entries.filter((item) => item.buildingType !== 'decoration')
+            : entries
+    const entry = catalogEntries.find((item) => item.id === selected)
     const level = entry && selectedLevel?.id === entry.id ? selectedLevel.level : entry?.id === 'clan-castle' ? 0 : 1
-    useEffect(() => { if (catalogReady && entry && !entry.mesh) setShowArtwork(true) }, [catalogReady, entry])
+    useEffect(() => {
+        if (catalogReady && entry && !entry.mesh) setShowArtwork(true)
+    }, [catalogReady, entry])
     const reference = entry ? referenceIds[entry.id] : undefined
     const stats = entry?.levels?.[String(level)]
     const artwork = artworkForLevel(catalog, entry, level, reference)
     const displayArtwork = artwork
     const referenceKey = referenceKeyForArtwork(artwork)
-    const reviewedModel = catalog === 'buildings' && referenceKey ? modelForReference(referenceKey, reviewedReferenceModels) : undefined
-    const model = catalogReady ? reviewedModel ?? (entry ? selectedModel(entry, level) : undefined) : undefined
-    const cachedArtwork = useCachedArtwork(entry, catalog === 'buildings' && catalogReady, displayArtwork, value => artworkForLevel(catalog, entry, value, reference))
+    const reviewedModel = catalog === 'buildings' && referenceKey
+        ? modelForReference(referenceKey, reviewedReferenceModels)
+        : undefined
+    const model = catalogReady ? (reviewedModel ?? (entry ? selectedModel(entry, level) : undefined)) : undefined
+    const cachedArtwork = useCachedArtwork(
+        entry,
+        catalog === 'buildings' && catalogReady,
+        displayArtwork,
+        (value) => artworkForLevel(catalog, entry, value, reference),
+    )
     const artworkReady = !displayArtwork || !!cachedArtwork[displayArtwork]
-    const { canvas, moved, areas, error, progress, resetView, setError, setProgress } = useBuildingPreviewModel({ catalog, title, catalogReady, artworkReady, model, selectionKey: selected, hasInitialStructureData: !!initialStructureData?.length })
+    const renderer = useBuildingPreviewRenderer({
+        model,
+        catalog,
+        title,
+        catalogReady,
+        artworkReady,
+    })
     const query = search.trim().toLowerCase()
-    const visibleEntries = query ? catalogEntries.filter(item => `${item.name} ${item.features.join(' ')}`.toLowerCase().includes(query)) : catalogEntries
-    const buildingGroups = catalog === 'buildings' ? groupBuildings(visibleEntries, sort) : [{ label: '', entries: visibleEntries }]
-    const thumbnailOrder = new Map(buildingGroups.flatMap(group => group.entries).map((item, index) => [item.id, index]))
-    return <section aria-label={`${title} models`} className={`grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 ${showList ? 'md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]' : 'md:grid-cols-1'}`}>
-        {showList && <>
+    const visibleEntries = query
+        ? catalogEntries.filter((item) => `${item.name} ${item.features.join(' ')}`.toLowerCase().includes(query))
+        : catalogEntries
+    const buildingGroups = catalog === 'buildings'
+        ? groupBuildings(visibleEntries, sort)
+        : [{ label: '', entries: visibleEntries }]
+    function selectEntry(item: Entry) {
+        setSelected(item.id)
+        setShowArtwork((current) => !item.mesh || (current && !!referenceIds[item.id]))
+        if (catalog === 'buildings' && item.id !== selected) {
+            router.push(buildingPath(item.name), { scroll: false })
+        }
+        if (catalog === 'structures' && item.id !== selected) {
+            router.push(`/studio/enemies/structures/${item.id}`, { scroll: false })
+        }
+    }
+
+    return (
+        <section
+            aria-label={`${title} models`}
+            className={`grid gap-5 rounded-xl border border-ui-border bg-ui-panel p-4 ${
+                showList ? 'md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]' : 'md:grid-cols-1'
+            }`}
+        >
+            {showList
+                ? (
+                    <BuildingPreviewList
+                        catalog={catalog}
+                        title={title}
+                        singular={singular}
+                        searchOpen={searchOpen}
+                        search={search}
+                        searchInput={searchInput}
+                        sort={sort}
+                        groups={buildingGroups}
+                        selected={selected}
+                        catalogReady={catalogReady}
+                        visibleCount={visibleEntries.length}
+                        onSearchToggle={() => {
+                            setSearchOpen((value) => !value)
+                            setSearch('')
+                        }}
+                        onSearchChange={setSearch}
+                        onSearchClose={() => {
+                            setSearchOpen(false)
+                            setSearch('')
+                        }}
+                        onSortChange={setSort}
+                        onSelect={selectEntry}
+                    />
+                )
+                : null}
             <div>
-                <div className='mb-3 flex items-center justify-between gap-2'>
-                    <h2 className='text-xl font-semibold'>{title}</h2>
-                    <div className='flex items-center gap-1'>
-                        <button type='button' onClick={() => { setSearchOpen(value => !value); setSearch('') }} aria-label={searchOpen ? `Close ${singular} search` : `Search ${title.toLowerCase()}`} aria-expanded={searchOpen} aria-controls={`${singular}-search`} className='rounded-md p-2 text-ui-secondary hover:bg-ui-canvas hover:text-ui-primary'>
-                            {searchOpen ? <X aria-hidden='true' className='h-4 w-4' /> : <Search aria-hidden='true' className='h-4 w-4' />}
-                        </button>
-                        {catalog === 'buildings' && <BuildingSortMenu value={sort} onChange={setSort} />}
-                    </div>
-                </div>
-                {searchOpen && <input ref={searchInput} id={`${singular}-search`} type='search' value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearch('') } }} placeholder={`Search ${title.toLowerCase()}`} aria-label={`Search ${title.toLowerCase()}`} className='mb-3 w-full rounded-md border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-primary outline-none focus:border-ui-primary' />}
-                <div tabIndex={0} aria-label={`${title} list`} className='grid max-h-48 content-start gap-2 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:max-h-[32rem]'>{buildingGroups.map(group => <div key={group.label || 'all'} className='grid content-start gap-2'>
-                    {group.label && <p className='px-1 pt-2 text-xs font-semibold text-ui-secondary'>{group.label}</p>}
-                    {group.entries.map(item => {
-                        const thumbnail = catalog === 'buildings' && catalogReady ? buildingThumbnail(item) : catalog === 'characters' ? item.thumbnail ?? `/characters/thumbnails/${item.id}.webp` : catalog === 'structures' ? item.thumbnail ?? item.artwork : undefined
-                        const order = thumbnailOrder.get(item.id) ?? Number.MAX_SAFE_INTEGER
-                        return <button key={item.id} type='button' onClick={() => { setSelected(item.id); setShowArtwork(current => !item.mesh || (current && !!referenceIds[item.id])); if (catalog === 'buildings' && item.id !== selected) router.push(buildingPath(item.name), { scroll: false }); if (catalog === 'structures' && item.id !== selected) router.push(`/studio/enemies/structures/${item.id}`, { scroll: false }) }} aria-pressed={selected === item.id} className={`rounded-lg border px-2.5 py-1.5 text-left ${selected === item.id ? 'border-ui-primary bg-ui-primary/10' : 'border-ui-border hover:bg-ui-canvas'}`}>
-                            <span className='flex items-center justify-between gap-2'><span><span className='block font-medium'>{item.name}</span>{catalog === 'characters' && item.mesh && item.triangles > 0 && <span className='text-xs text-slate-500 dark:text-slate-400'>{item.triangles.toLocaleString()} triangles</span>}</span>{thumbnail && <NextImage src={thumbnail} alt='' aria-hidden='true' width={48} height={48} unoptimized loading={order < 4 ? 'eager' : 'lazy'} fetchPriority={order < 2 ? 'high' : order < 4 ? 'auto' : 'low'} className='h-12 w-12 shrink-0 rounded-md border border-ui-border/50 bg-ui-canvas p-0.5 object-contain' />}</span>
-                        </button>
-                    })}
-                </div>)}</div>
-                {query && visibleEntries.length === 0 && <p className='py-3 text-sm text-ui-secondary'>No {title.toLowerCase()} found.</p>}
+                <BuildingPreviewStage
+                    previewRef={previewRef}
+                    controlSize={controlSize}
+                    model={model}
+                    entry={entry}
+                    title={title}
+                    singular={singular}
+                    catalog={catalog}
+                    renderer={renderer}
+                    catalogReady={catalogReady}
+                    showArtwork={showArtwork}
+                    displayArtwork={displayArtwork}
+                    cachedArtwork={cachedArtwork}
+                    artwork={!!artwork}
+                    level={level}
+                    reference={reference}
+                    onSelectLevel={setSelectedLevel}
+                    onShowArtwork={setShowArtwork}
+                />
+                <BuildingPreviewSummary
+                    entry={entry}
+                    catalog={catalog}
+                    level={level}
+                    stats={stats}
+                    loading={!catalogReady || (!!model && renderer.progress !== null)}
+                    showMaterials={renderer.showMaterials}
+                    areas={renderer.areas}
+                    error={catalogError || renderer.error}
+                />
             </div>
-        </>}
-        <div>
-            <div ref={previewRef} style={{ '--preview-control-size': `${controlSize}px`, background: 'radial-gradient(ellipse at 50% 42%, #363637 0%, #2b2b2c 52%, #212122 100%)' } as React.CSSProperties} className='relative flex min-h-[296px] items-center overflow-hidden rounded-lg border border-ui-border'>
-                <canvas key={model?.mesh ?? 'unavailable'} ref={canvas} width={960} height={620} aria-label={`${entry?.name || title} model preview; drag to rotate, scroll to zoom`} className='block aspect-[48/31] w-full cursor-grab touch-none active:cursor-grabbing' />
-                {progress && !showArtwork && <PreviewLoading progress={progress} studio />}
-                {catalogReady && showArtwork && displayArtwork && <ArtworkPreview transparent={catalog === 'buildings' || catalog === 'characters' || catalog === 'structures'} key={displayArtwork} src={cachedArtwork[displayArtwork] ?? displayArtwork} alt={`${entry?.name}, ${catalog === 'characters' || catalog === 'structures' ? 'concept art' : levelLabel(level) + ' artwork'}`} />}
-                {catalogReady && !showArtwork && entry && !model && <div className={`absolute inset-0 grid place-items-center ${catalog === 'buildings' ? 'bg-black/20' : 'bg-slate-900'} p-4 pr-20 text-center text-white`}>3D model for this level is not available yet.</div>}
-                {!showArtwork && !error && model && reviewedModel && <span aria-label='Reviewed 3D model' className='absolute left-3 top-3 rounded bg-black/30 backdrop-blur-sm px-2 py-1 text-xs text-white'>Reviewed 3D model</span>}
-                <div className='absolute right-3 top-3 flex items-center gap-1'>
-                    {entry && model && <><Link href={modelPath(catalog, model.mesh)} prefetch={false} aria-label={`Open ${entry.name} model file`} style={{ width: Math.round(controlSize * 1.25) }} className='grid h-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-black/30 backdrop-blur-sm text-xs font-semibold text-white hover:bg-white/10'>{model.mesh.toLowerCase().endsWith('.glb') ? 'GLB' : 'JSON'}</Link><Link href={`/${catalog === 'structures' ? 'enemy-structures' : catalog}/catalog.json`} prefetch={false} aria-label={`Read ${title.toLowerCase()} catalog JSON`} style={{ width: Math.round(controlSize * 1.5) }} className='grid h-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-black/30 backdrop-blur-sm text-xs font-semibold text-white hover:bg-white/10'>Catalog</Link></>}
-                    {moved && <button type='button' onClick={() => resetView.current?.()} aria-label={`Reset ${singular} view`} title='Reset view' className='grid h-(--preview-control-size) w-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-black/30 backdrop-blur-sm text-white hover:bg-white/10'><RotateCcw aria-hidden='true' className='h-4 w-4' /></button>}
-                    {(catalog === 'buildings' || catalog === 'structures') && <button type='button' onClick={() => setShowMaterials(value => !value)} aria-label={showMaterials ? 'Hide surface materials' : 'Show surface materials'} aria-expanded={showMaterials} aria-controls='surface-materials' title='Surface materials' className='grid h-(--preview-control-size) w-(--preview-control-size) place-items-center rounded-md border border-white/30 bg-black/30 backdrop-blur-sm text-white hover:bg-white/10'><PieChart aria-hidden='true' className='h-4 w-4' /></button>}
-                </div>
-                {(catalog === 'buildings' && entry && !(entry.buildingType === 'decoration' && (entry.variants?.length ?? 0) < 2) || catalog === 'structures' && entry && (entry.max_level ?? 1) > 1) && <div style={{ top: `calc(16px + ${controlSize}px)` }} className='absolute bottom-3 right-3'><LevelSelector variants={entry.variants ?? (entry.mesh ? [{level: 1, mesh: entry.mesh, triangles: entry.triangles}] : [])} level={level} hasArtwork={catalog === 'structures' || !!reference || Object.keys(entry.levels ?? {}).some(value => Number(value) > 1)} label={catalog === 'structures' ? 'Structure level' : 'Building level'} onSelect={level => { setSelectedLevel({ id: entry.id, level }) }} /></div>}
-                {catalogReady && artwork && <div role='group' aria-label='Preview type' className='absolute bottom-3 left-3 flex gap-1 rounded-md border border-white/30 bg-black/30 backdrop-blur-sm p-1 text-white'>
-                    <button type='button' aria-label='Show 3D model' aria-pressed={!showArtwork} onClick={() => setShowArtwork(false)} className={`h-(--preview-control-size) w-(--preview-control-size) rounded text-sm font-semibold ${!showArtwork ? 'bg-white text-neutral-900' : 'hover:bg-white/15'}`}>3D</button>
-                    <button type='button' aria-label='Show 2D artwork' aria-pressed={showArtwork} onClick={() => setShowArtwork(true)} className={`h-(--preview-control-size) w-(--preview-control-size) rounded text-sm font-semibold ${showArtwork ? 'bg-white text-neutral-900' : 'hover:bg-white/15'}`}>2D</button>
-                </div>}
-            </div>
-            {error && <p role='alert' className='mt-2 text-sm text-red-400'>{error}</p>}
-            {entry && <>
-                <BuildingPreviewDetails entry={entry} catalog={catalog} level={level} stats={stats} loading={!catalogReady || (!!model && progress !== null)} showMaterials={showMaterials} areas={areas} />
-            </>}
-        </div>
-    </section>
+        </section>
+    )
 }

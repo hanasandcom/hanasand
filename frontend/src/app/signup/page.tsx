@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { headers } from 'next/headers'
 import type { Metadata } from 'next'
 import { buildRouteMetadata } from '../seo'
 import { queryParamValue } from '@/utils/pagination'
@@ -10,9 +11,12 @@ export const metadata: Metadata = buildRouteMetadata({
     path: '/signup',
 })
 
-export default async function Page({ searchParams }: {
+export default async function Page({
+    searchParams,
+}: {
     searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
     const params = await searchParams
-    redirect(identityAuthUrl('signup', queryParamValue(params.path)))
+    const requestHeaders = await headers()
+    redirect(identityAuthUrl('signup', queryParamValue(params.path), requestHeaders.get('host')))
 }

@@ -2,7 +2,12 @@ import { clientHeaders } from '@/utils/auth/clientHeaders'
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticatedSessionResponse } from '../_authCookies'
 import { identityApiUrl } from '@/utils/auth/authApiUrl'
-import { normalizeErrorCode, normalizeMessage, recordFrontendAuthFailure, requestIdFor } from './failureLogging'
+import {
+    normalizeErrorCode,
+    normalizeMessage,
+    recordFrontendAuthFailure,
+    requestIdFor,
+} from './failureLogging'
 import { authRedirect, parseAuthBody, parseJson } from './requestHelpers'
 
 const LOGIN_AUTH_TIMEOUT_MS = 15_000
@@ -27,21 +32,27 @@ export async function POST(req: NextRequest) {
     let upstream: Response
     let responseText: string
     try {
-        upstream = await fetch(`${identityApiUrl()}/auth/login/${encodeURIComponent(id)}`, {
-            method: 'POST',
-            headers: {
-                ...clientHeaders(req),
-                'Content-Type': 'application/json',
-                'x-request-id': requestId,
-                ...(req.headers.get('x-device-public-jwk') ? { 'x-device-public-jwk': req.headers.get('x-device-public-jwk')! } : {}),
+        upstream = await fetch(
+            `${identityApiUrl(req).replace(/\/$/, '')}/auth/login/${encodeURIComponent(id)}`,
+            {
+                method: 'POST',
+                headers: {
+                    ...clientHeaders(req),
+                    'Content-Type': 'application/json',
+                    'x-request-id': requestId,
+                    ...(req.headers.get('x-device-public-jwk')
+                        ? { 'x-device-public-jwk': req.headers.get('x-device-public-jwk')! }
+                        : {}),
+                },
+                body: JSON.stringify({ password }),
+                cache: 'no-store',
+                signal: timeoutSignal,
             },
-            body: JSON.stringify({ password }),
-            cache: 'no-store',
-            signal: timeoutSignal,
-        })
+        )
         responseText = await upstream.text()
     } catch (error) {
-        const timedOut = timeoutSignal.aborted || (error as { name?: unknown } | null)?.name === 'TimeoutError'
+        const timedOut =
+            timeoutSignal.aborted || (error as { name?: unknown } | null)?.name === 'TimeoutError'
         const statusCode = timedOut ? 504 : 502
         const errorCode = timedOut ? 'auth_service_timeout' : 'auth_service_unavailable'
         const message = timedOut
@@ -68,14 +79,20 @@ export async function POST(req: NextRequest) {
             id,
             redirectPath,
             statusCode: upstream.status,
-            errorCode: normalizeErrorCode(data?.code || data?.error || responseText || `http_${upstream.status}`),
-            message: normalizeMessage(data?.error || data?.message || responseText || 'Unable to log in.'),
+            errorCode: normalizeErrorCode(
+                data?.code || data?.error || responseText || `http_${upstream.status}`,
+            ),
+            message: normalizeMessage(
+                data?.error || data?.message || responseText || 'Unable to log in.',
+            ),
             upstreamStatus: upstream.status,
         })
         if (wantsRedirect) {
             return authRedirect(redirectPath, data?.error || responseText || 'Unable to log in.')
         }
-        return NextResponse.json(data || { error: responseText || 'Unable to log in.' }, { status: upstream.status })
+        return NextResponse.json(data || { error: responseText || 'Unable to log in.' }, {
+            status: upstream.status,
+        })
     }
     if (!data?.token || !data?.id || !data?.name) {
         await recordFrontendAuthFailure({
@@ -88,9 +105,15 @@ export async function POST(req: NextRequest) {
             upstreamStatus: upstream.status,
         })
         if (wantsRedirect) {
-            return authRedirect(redirectPath, 'Login succeeded, but the session could not be created.')
+            return authRedirect(
+                redirectPath,
+                'Login succeeded, but the session could not be created.',
+            )
         }
-        return NextResponse.json({ error: 'Login succeeded, but the session could not be created.' }, { status: 502 })
+        return NextResponse.json(
+            { error: 'Login succeeded, but the session could not be created.' },
+            { status: 502 },
+        )
     }
 
     return authenticatedSessionResponse(req, data, wantsRedirect, redirectPath)

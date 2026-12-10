@@ -1,0 +1,123 @@
+// Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
+export const routeChunk001 = [
+    {
+        id: 'route:/',
+        title: 'Home',
+        detail: 'Overview and product entry point',
+        href: '/',
+    },
+    {
+        id: 'route:/about',
+        title: 'About',
+        detail: 'Page · /about',
+        href: '/about',
+    },
+    {
+        id: 'route:/account-pending-deletion',
+        title: 'Account Pending Deletion',
+        detail: 'Page · /account-pending-deletion',
+        href: '/account-pending-deletion',
+    },
+    {
+        id: 'route:/activity',
+        title: 'Activity',
+        detail: 'Page · /activity',
+        href: '/activity',
+    },
+    {
+        id: 'route:/ai',
+        title: 'Ai',
+        detail: 'Page · /ai',
+        href: '/ai',
+    },
+    {
+        id: 'route:/ai/window',
+        title: 'Ai · Window',
+        detail: 'Page · /ai/window',
+        href: '/ai/window',
+    },
+    {
+        id: 'route:/api',
+        title: 'Api',
+        detail: 'Page · /api',
+        href: '/api',
+    },
+    {
+        id: 'route:/api/openapi',
+        title: 'Api · Openapi',
+        detail: 'Page · /api/openapi',
+        href: '/api/openapi',
+    },
+    {
+        id: 'route:/article',
+        title: 'Article',
+        detail: 'Page · /article',
+        href: '/article',
+    },
+    {
+        id: 'route:/articles',
+        title: 'Articles',
+        detail: 'Page · /articles',
+        href: '/articles',
+    },
+    {
+        id: 'route:/contact',
+        title: 'Contact',
+        detail: 'Page · /contact',
+        href: '/contact',
+    },
+    {
+        id: 'route:/cookie-settings',
+        title: 'Cookie Settings',
+        detail: 'Page · /cookie-settings',
+        href: '/cookie-settings',
+    },
+    {
+        id: 'route:/cookies',
+        title: 'Cookies',
+        detail: 'Page · /cookies',
+        href: '/cookies',
+    },
+    {
+        id: 'route:/dashboard',
+        title: 'Dashboard',
+        detail: 'Page · /dashboard',
+        href: '/dashboard',
+    },
+    {
+        id: 'route:/dashboard/api-docs',
+        title: 'Dashboard · Api Docs',
+        detail: 'Page · /dashboard/api-docs',
+        href: '/dashboard/api-docs',
+    },
+    {
+        id: 'route:/dashboard/article',
+        title: 'Dashboard · Article',
+        detail: 'Page · /dashboard/article',
+        href: '/dashboard/article',
+    },
+    {
+        id: 'route:/dashboard/articles',
+        title: 'Dashboard · Articles',
+        detail: 'Page · /dashboard/articles',
+        href: '/dashboard/articles',
+    },
+    {
+        id: 'route:/dashboard/articles/create',
+        title: 'Dashboard · Articles · Create',
+        detail: 'Page · /dashboard/articles/create',
+        href: '/dashboard/articles/create',
+    },
+    {
+        id: 'route:/dashboard/automation',
+        title: 'Dashboard · Automation',
+        detail: 'Page · /dashboard/automation',
+        href: '/dashboard/automation',
+    },
+    {
+        id: 'route:/dashboard/automation/cron',
+        title: 'Dashboard · Automation · Cron',
+        detail: 'Page · /dashboard/automation/cron',
+        href: '/dashboard/automation/cron',
+    },
+] as const

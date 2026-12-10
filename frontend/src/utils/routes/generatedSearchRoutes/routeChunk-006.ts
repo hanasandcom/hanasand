@@ -1,0 +1,123 @@
+// Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
+export const routeChunk006 = [
+    {
+        id: 'route:/sandbox',
+        title: 'Sandbox',
+        detail: 'Page · /sandbox',
+        href: '/sandbox',
+    },
+    {
+        id: 'route:/secure-account',
+        title: 'Secure Account',
+        detail: 'Page · /secure-account',
+        href: '/secure-account',
+    },
+    {
+        id: 'route:/signup',
+        title: 'Signup',
+        detail: 'Page · /signup',
+        href: '/signup',
+    },
+    {
+        id: 'route:/solutions/scanner',
+        title: 'Solutions · Scanner',
+        detail: 'Page · /solutions/scanner',
+        href: '/solutions/scanner',
+    },
+    {
+        id: 'route:/solutions/security-monitoring',
+        title: 'Solutions · Security Monitoring',
+        detail: 'Page · /solutions/security-monitoring',
+        href: '/solutions/security-monitoring',
+    },
+    {
+        id: 'route:/status',
+        title: 'Status',
+        detail: 'Page · /status',
+        href: '/status',
+    },
+    {
+        id: 'route:/status/incidents',
+        title: 'Status · Incidents',
+        detail: 'Page · /status/incidents',
+        href: '/status/incidents',
+    },
+    {
+        id: 'route:/studio',
+        title: 'Studio',
+        detail: 'Page · /studio',
+        href: '/studio',
+    },
+    {
+        id: 'route:/studio/base/decorations',
+        title: 'Studio · Base · Decorations',
+        detail: 'Page · /studio/base/decorations',
+        href: '/studio/base/decorations',
+    },
+    {
+        id: 'route:/studio/music',
+        title: 'Studio · Music',
+        detail: 'Page · /studio/music',
+        href: '/studio/music',
+    },
+    {
+        id: 'route:/studio/terrain/villages',
+        title: 'Studio · Terrain · Villages',
+        detail: 'Page · /studio/terrain/villages',
+        href: '/studio/terrain/villages',
+    },
+    {
+        id: 'route:/support',
+        title: 'Support',
+        detail: 'Page · /support',
+        href: '/support',
+    },
+    {
+        id: 'route:/switch-account',
+        title: 'Switch Account',
+        detail: 'Page · /switch-account',
+        href: '/switch-account',
+    },
+    {
+        id: 'route:/terms',
+        title: 'Terms',
+        detail: 'Page · /terms',
+        href: '/terms',
+    },
+    {
+        id: 'route:/test',
+        title: 'Test',
+        detail: 'Page · /test',
+        href: '/test',
+    },
+    {
+        id: 'route:/test/stats',
+        title: 'Test · Stats',
+        detail: 'Page · /test/stats',
+        href: '/test/stats',
+    },
+    {
+        id: 'route:/thesis',
+        title: 'Thesis',
+        detail: 'Page · /thesis',
+        href: '/thesis',
+    },
+    {
+        id: 'route:/ti',
+        title: 'Ti',
+        detail: 'Page · /ti',
+        href: '/ti',
+    },
+    {
+        id: 'route:/ti/darkweb/index',
+        title: 'Ti · Darkweb · Index',
+        detail: 'Page · /ti/darkweb/index',
+        href: '/ti/darkweb/index',
+    },
+    {
+        id: 'route:/ti/profiles',
+        title: 'Ti · Profiles',
+        detail: 'Page · /ti/profiles',
+        href: '/ti/profiles',
+    },
+] as const

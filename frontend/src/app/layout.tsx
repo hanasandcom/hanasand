@@ -29,10 +29,17 @@ export default async function layout({ children }: { children: ReactNode }) {
     const path = Headers.get('x-current-path') || ''
     const tokenValue = Cookies.get('access_token')?.value || ''
     const username = token && id && tokenValue ? id : ''
-    const initialMode = Cookies.get('dashboard_view_mode')?.value === 'compact' ? 'compact' : 'normal'
+    const initialMode =
+        Cookies.get('dashboard_view_mode')?.value === 'compact' ? 'compact' : 'normal'
     const initialPreferences = readNavigationPreferences(Cookies.get(NAVIGATION_COOKIE)?.value, id)
-    const impersonatingId = Cookies.get('impersonating_id')?.value || decodeInternalHeaderValue(Headers.get('x-impersonating-id')) || ''
-    const impersonatingName = Cookies.get('impersonating_name')?.value || decodeInternalHeaderValue(Headers.get('x-impersonating-name')) || ''
+    const impersonatingId =
+        Cookies.get('impersonating_id')?.value ||
+        decodeInternalHeaderValue(Headers.get('x-impersonating-id')) ||
+        ''
+    const impersonatingName =
+        Cookies.get('impersonating_name')?.value ||
+        decodeInternalHeaderValue(Headers.get('x-impersonating-name')) ||
+        ''
     const sidebarProps = {
         initialPreferences,
         initialMode,
@@ -43,22 +50,65 @@ export default async function layout({ children }: { children: ReactNode }) {
 
     return (
         <html lang='en' className={theme}>
-            <body className='h-full w-full max-h-screen max-w-screen overflow-hidden'>
+            <head>
                 <Script src='/device-proof-client.js' strategy='beforeInteractive' />
+            </head>
+            <body className='h-full w-full max-h-screen max-w-screen overflow-hidden'>
                 <div className='site-atmosphere' />
-                <WorkspaceProvider initial={readWorkspace(Cookies.get(WORKSPACE_COOKIE)?.value, impersonatingId || id)} enabled={token} serviceAccount={id.startsWith('svc_')}>
+                <WorkspaceProvider
+                    initial={readWorkspace(
+                        Cookies.get(WORKSPACE_COOKIE)?.value,
+                        impersonatingId || id,
+                    )}
+                    enabled={token}
+                    serviceAccount={id.startsWith('svc_')}
+                >
                     <MobileNavigation enabled={Boolean(id && token)}>
-                        {token && id && tokenValue
-                            ? <Suspense fallback={<Header token={token} id={id} username={id} path={path} />}>
+                        {token && id && tokenValue ? (
+                            <Suspense
+                                fallback={
+                                    <Header token={token} id={id} username={id} path={path} />
+                                }
+                            >
                                 <AuthorizedHeader id={id} tokenValue={tokenValue} path={path} />
                             </Suspense>
-                            : <Header token={token} id={id} username={username} path={path} />}
+                        ) : (
+                            <Header token={token} id={id} username={username} path={path} />
+                        )}
                         <DetachedBoxHost />
-                        <RouteFrame serverPath={path} token={token}
-                            sidebar={id && token ? <Suspense fallback={<DashboardSidebar {...sidebarProps} canManageOrganizations={false} canViewInternalPages={false} />}>
-                                <AuthorizedSidebar {...sidebarProps} />
-                            </Suspense> : <DashboardSidebar {...sidebarProps} canManageOrganizations={false} canViewInternalPages={false} />}
-                            banner={impersonatingId ? <ImpersonationBanner id={impersonatingId} name={impersonatingName} /> : null}>
+                        <RouteFrame
+                            serverPath={path}
+                            token={token}
+                            sidebar={
+                                id && token ? (
+                                    <Suspense
+                                        fallback={
+                                            <DashboardSidebar
+                                                {...sidebarProps}
+                                                canManageOrganizations={false}
+                                                canViewInternalPages={false}
+                                            />
+                                        }
+                                    >
+                                        <AuthorizedSidebar {...sidebarProps} />
+                                    </Suspense>
+                                ) : (
+                                    <DashboardSidebar
+                                        {...sidebarProps}
+                                        canManageOrganizations={false}
+                                        canViewInternalPages={false}
+                                    />
+                                )
+                            }
+                            banner={
+                                impersonatingId ? (
+                                    <ImpersonationBanner
+                                        id={impersonatingId}
+                                        name={impersonatingName}
+                                    />
+                                ) : null
+                            }
+                        >
                             {children}
                         </RouteFrame>
                     </MobileNavigation>
@@ -79,13 +129,30 @@ async function initialThesisNavigation(token: string, id: string) {
     }
 }
 
-async function AuthorizedHeader({ id, tokenValue, path }: { id: string, tokenValue: string, path: string }) {
+async function AuthorizedHeader({
+    id,
+    tokenValue,
+    path,
+}: {
+    id: string
+    tokenValue: string
+    path: string
+}) {
     const userProfile = await fetchUser(id, { id, token: tokenValue })
     return <Header token id={id} username={userProfile?.username || id} path={path} />
 }
 
 async function AuthorizedSidebar(props: ComponentProps<typeof DashboardSidebar>) {
     const store = await cookies()
-    const thesisNavigation = await initialThesisNavigation(store.get('access_token')?.value || '', store.get('id')?.value || '')
-    return <DashboardSidebar {...props} thesisSheets={thesisNavigation.sheets} hasHanasandOrganization={thesisNavigation.hasAccess} />
+    const thesisNavigation = await initialThesisNavigation(
+        store.get('access_token')?.value || '',
+        store.get('id')?.value || '',
+    )
+    return (
+        <DashboardSidebar
+            {...props}
+            thesisSheets={thesisNavigation.sheets}
+            hasHanasandOrganization={thesisNavigation.hasAccess}
+        />
+    )
 }

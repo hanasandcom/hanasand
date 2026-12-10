@@ -17,11 +17,16 @@ export type StructureCatalogItem = {
     preview?: string
     preview_webp?: string
     texture_maps?: string[]
+    enemy_roster?: string[]
+    enemy_roster_size?: number
+    army_composition?: { character_id: string; count: number }[]
+    encounter_roles?: Record<string, string | undefined>
+    bounds?: { min: number[]; max: number[] }
 }
 
 export function mapStructureItem(item: StructureCatalogItem): Entry {
     const rarities = ['Common', 'Rare', 'Epic', 'Mythic', 'Legendary']
-    const rarity = rarities.includes(item.rarity ?? '') ? item.rarity as Entry['rarity'] : 'Rare'
+    const rarity = rarities.includes(item.rarity ?? '') ? (item.rarity as Entry['rarity']) : 'Rare'
     return {
         id: item.slug,
         name: item.name,
@@ -35,6 +40,10 @@ export function mapStructureItem(item: StructureCatalogItem): Entry {
         max_level: item.max_level ?? 10,
         mega_structure: item.mega_structure ?? false,
         economy: item.economy,
+        enemy_roster: item.enemy_roster,
+        enemy_roster_size: item.enemy_roster_size,
+        encounter_roles: item.encounter_roles,
+        army_composition: item.army_composition,
         artwork: item.concept,
         thumbnail: item.preview_webp ?? item.preview,
         textureMaps: item.texture_maps,
@@ -43,6 +52,7 @@ export function mapStructureItem(item: StructureCatalogItem): Entry {
             mesh: item.mesh,
             triangles: item.triangles,
         })),
-        bounds: { min: [-8, 0, -8], max: [8, 12, 8] },
+        bounds: item.bounds ?? { min: [-14, 0, -14], max: [14, 28, 14] },
     }
 }
+

@@ -1,4 +1,4 @@
-import { readFile, readdir, rm, rmdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertGeneratedOutputLineCap } from './generatedOutputLineCap.mjs'
@@ -15,8 +15,10 @@ async function pageRoutes(directory, segments = []) {
     const entries = await readdir(directory, { withFileTypes: true })
     const routes = []
 
-    if (entries.some(entry => entry.isFile() && /^page\.(tsx|jsx|ts|js)$/.test(entry.name))
-        && !segments.some(segment => segment.startsWith('[') && segment.endsWith(']'))) {
+    if (
+        entries.some((entry) => entry.isFile() && /^page\.(tsx|jsx|ts|js)$/.test(entry.name)) &&
+    !segments.some((segment) => segment.startsWith('[') && segment.endsWith(']'))
+    ) {
         routes.push('/' + segments.join('/'))
     }
 
@@ -31,9 +33,10 @@ async function pageRoutes(directory, segments = []) {
 
 function labelFor(route) {
     if (route === '/') return 'Home'
-    return route.split('/').filter(Boolean).map(segment => segment
-        .replace(/[-_]/g, ' ')
-        .replace(/\b[a-z]/g, character => character.toUpperCase())
+    return route.split('/').filter(Boolean).map((segment) =>
+        segment
+            .replace(/[-_]/g, ' ')
+            .replace(/\b[a-z]/g, (character) => character.toUpperCase())
     ).join(' · ')
 }
 
@@ -47,18 +50,56 @@ function quote(value) {
     return apostrophe + escaped + apostrophe
 }
 
-const nonSearchableRoutes = new Set(['/prompt', '/dashboard/system/ssh-keys', '/dashboard/projects', '/dashboard/shares', '/sandbox/report', '/game/shop/order'])
+const nonSearchableRoutes = new Set([
+    '/prompt',
+    '/dashboard/system/ssh-keys',
+    '/dashboard/projects',
+    '/dashboard/shares',
+    '/sandbox/report',
+    '/game/shop/order',
+])
 const profilePagePath = appRoutes.find(([, canonical]) => canonical === '/ti/profiles')?.[0]
 const watchlistsPagePath = appRoutes.find(([legacy]) => legacy === '/dashboard/findings/watchlists')?.[0]
-const routes = [...new Set((await pageRoutes(appDir))
-    .filter(route => !nonSearchableRoutes.has(route))
-    .map(route => route === profilePagePath ? '/ti/profiles' : route === watchlistsPagePath ? '/watchlists' : route === '/dashboard/repositories' ? '/repositories' : route))].sort((a, b) => a.localeCompare(b))
-const items = routes.map(href => `    { id: ${quote(`route:${href}`)}, title: ${quote(labelFor(href))}, detail: ${quote(href === '/' ? 'Overview and product entry point' : `Page · ${href}`)}, href: ${quote(href)} },`)
-const content = `${generatedMarker}\nexport const generatedSearchRoutes = [\n${items.join('\n')}\n] as const\n`
+const routes = [
+    ...new Set(
+        (await pageRoutes(appDir))
+            .filter((route) => !nonSearchableRoutes.has(route))
+            .map((route) =>
+                route === profilePagePath
+                    ? '/ti/profiles'
+                    : route === watchlistsPagePath
+                        ? '/watchlists'
+                        : route === '/dashboard/repositories'
+                            ? '/repositories'
+                            : route
+            ),
+    ),
+].sort((a, b) => a.localeCompare(b))
+const items = routes.map((href) =>
+    [
+        '    {',
+        `        id: ${quote(`route:${href}`)},`,
+        `        title: ${quote(labelFor(href))},`,
+        `        detail: ${quote(href === '/' ? 'Overview and product entry point' : `Page · ${href}`)},`,
+        `        href: ${quote(href)},`,
+        '    },',
+    ].join('\n')
+)
+const chunkFiles = await writeGeneratedChunks(items)
+const content = [
+    generatedMarker,
+    ...chunkFiles.map((name, index) =>
+        `import { routeChunk${String(index + 1).padStart(3, '0')} } from './generatedSearchRoutes/${name}'`
+    ),
+    'export const generatedSearchRoutes = [',
+    ...chunkFiles.map((_, index) =>
+        `    ...routeChunk${String(index + 1).padStart(3, '0')},`
+    ),
+    '] as const',
+    '',
+].join('\n')
 
 assertGeneratedOutputLineCap(content, path.relative(frontendDir, outputPath))
-await removeGeneratedChunks()
-
 await writeFile(outputPath, content)
 
 async function removeGeneratedChunks() {
@@ -78,4 +119,23 @@ async function removeGeneratedChunks() {
     }
 
     if ((await readdir(chunksDir)).length === 0) await rmdir(chunksDir)
+}
+
+async function writeGeneratedChunks(items) {
+    await removeGeneratedChunks()
+    await mkdir(chunksDir, { recursive: true })
+    const chunkSize = 20
+    const names = []
+    for (let start = 0; start < items.length; start += chunkSize) {
+        const index = names.length + 1
+        const name = `routeChunk-${String(index).padStart(3, '0')}.ts`
+        const routeName = `routeChunk${String(index).padStart(3, '0')}`
+        const chunk = `${generatedMarker}\nexport const ${routeName} = [\n${
+            items.slice(start, start + chunkSize).join('\n')
+        }\n] as const\n`
+        assertGeneratedOutputLineCap(chunk, path.relative(frontendDir, name))
+        await writeFile(path.join(chunksDir, name), chunk)
+        names.push(name)
+    }
+    return names
 }

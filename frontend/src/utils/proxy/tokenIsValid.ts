@@ -19,20 +19,26 @@ export type TokenValidationResult = {
 type TokenValidationOptions = {
     includeInternalAccess?: boolean
     deviceProof?: { proof?: string; method: string; url: string }
+    identityApiBase?: string
 }
 
 const TOKEN_VALIDATION_CACHE_MS = 5_000
 const validationCache = new Map<string, { expiresAt: number; result: TokenValidationResult }>()
 const validationRequests = new Map<string, Promise<TokenValidationResult>>()
 
-export default async function tokenIsValid(token: string, id: string, impersonationToken?: string, options: TokenValidationOptions = {}): Promise<TokenValidationResult> {
+export default async function tokenIsValid(
+    token: string,
+    id: string,
+    impersonationToken?: string,
+    options: TokenValidationOptions = {},
+): Promise<TokenValidationResult> {
     const serviceKey = token.startsWith('hsk_')
     // Service keys keep their own endpoint scopes, with the same short freshness window as human sessions.
     if (!serviceKey) {
         const verified = await verifiedProxySession(id, token)
         if (verified) return verified
-        const deviceProof = options.deviceProof || await currentDeviceProof()
-        return validateToken(token, id, impersonationToken, deviceProof)
+        const deviceProof = options.deviceProof || (await currentDeviceProof())
+        return validateToken(token, id, impersonationToken, deviceProof, options.identityApiBase)
     }
     const key = `service:${id}:${token}`
     const cached = validationCache.get(key)
@@ -48,7 +54,8 @@ export default async function tokenIsValid(token: string, id: string, impersonat
         if (result.state !== 'unavailable') {
             validationCache.delete(key)
             // Bound retained bearer tokens and results as the active user population grows.
-            if (validationCache.size >= 10_000) validationCache.delete(validationCache.keys().next().value!)
+            if (validationCache.size >= 10_000)
+                validationCache.delete(validationCache.keys().next().value!)
             validationCache.set(key, { expiresAt: Date.now() + TOKEN_VALIDATION_CACHE_MS, result })
         }
         return result
@@ -57,23 +64,34 @@ export default async function tokenIsValid(token: string, id: string, impersonat
     }
 }
 
-async function validateToken(token: string, id: string, impersonationToken: string | undefined, deviceProof?: TokenValidationOptions['deviceProof']): Promise<TokenValidationResult> {
+async function validateToken(
+    token: string,
+    id: string,
+    impersonationToken: string | undefined,
+    deviceProof?: TokenValidationOptions['deviceProof'],
+    identityApiBase?: string,
+): Promise<TokenValidationResult> {
     try {
         const headers = {
             Authorization: `Bearer ${token}`,
             ...(deviceProof?.proof ? { DPoP: deviceProof.proof } : {}),
-            ...(deviceProof ? {
-                'x-device-proof-url': deviceProof.url,
-                'x-device-proof-method': deviceProof.method,
-            } : {}),
+            ...(deviceProof
+                ? {
+                    'x-device-proof-url': deviceProof.url,
+                    'x-device-proof-method': deviceProof.method,
+                }
+                : {}),
             ...(impersonationToken ? { 'x-impersonation-token': impersonationToken } : {}),
         }
-        const response = await fetchWithRetry(`${identityApiUrl()}/auth/token/${encodeURIComponent(id)}`, {
-            headers,
-            timeoutMs: 10000,
-            // A DPoP proof is one-use. Retrying this request would replay its jti.
-            retries: deviceProof?.proof ? 0 : 2,
-        })
+        const response = await fetchWithRetry(
+            `${(identityApiBase || identityApiUrl()).replace(/\/$/, '')}/auth/token/${encodeURIComponent(id)}`,
+            {
+                headers,
+                timeoutMs: 10000,
+                // A DPoP proof is one-use. Retrying this request would replay its jti.
+                retries: deviceProof?.proof ? 0 : 2,
+            },
+        )
 
         if (!response.ok) {
             return { valid: false, state: tokenValidationState(response.status) }
@@ -106,18 +124,25 @@ export function tokenValidationState(status: number): TokenValidationResult['sta
     return 'unavailable'
 }
 
-async function verifiedProxySession(id: string, token: string): Promise<TokenValidationResult | null> {
+async function verifiedProxySession(
+    id: string,
+    token: string,
+): Promise<TokenValidationResult | null> {
     try {
         const headers = await requestHeaders()
-        if (headers.get('x-hanasand-session-validated') !== '1'
-            || decodeInternalHeaderValue(headers.get('x-hanasand-session-id')) !== id
-            || headers.get('x-hanasand-session-token') !== token) return null
+        if (
+            headers.get('x-hanasand-session-validated') !== '1' ||
+            decodeInternalHeaderValue(headers.get('x-hanasand-session-id')) !== id ||
+            headers.get('x-hanasand-session-token') !== token
+        )
+            return null
         return {
             valid: true,
             state: 'valid',
             token,
             name: decodeInternalHeaderValue(headers.get('x-hanasand-session-name')) || undefined,
-            avatar: decodeInternalHeaderValue(headers.get('x-hanasand-session-avatar')) || undefined,
+            avatar:
+                decodeInternalHeaderValue(headers.get('x-hanasand-session-avatar')) || undefined,
             expires_at: headers.get('x-hanasand-session-expires-at') || undefined,
             canViewInternalPages: headers.get('x-hanasand-session-can-view-internal') === '1',
             canEditInternalPages: headers.get('x-hanasand-session-can-edit-internal') === '1',
@@ -142,11 +167,15 @@ async function currentDeviceProof(): Promise<TokenValidationOptions['deviceProof
 async function validateServiceToken(token: string, id: string): Promise<TokenValidationResult> {
     try {
         const response = await fetch(`${config.url.api}/service-accounts/self`, {
-            headers: { 'X-API-Key': token }, cache: 'no-store', signal: AbortSignal.timeout(5000),
+            headers: { 'X-API-Key': token },
+            cache: 'no-store',
+            signal: AbortSignal.timeout(5000),
         })
         if (!response.ok) return { valid: false, state: tokenValidationState(response.status) }
         const data = await response.json()
         if (data.id !== id || !Array.isArray(data.pages)) return { valid: false, state: 'invalid' }
         return { valid: true, state: 'valid', name: data.name, servicePages: data.pages }
-    } catch { return { valid: false, state: 'unavailable' } }
+    } catch {
+        return { valid: false, state: 'unavailable' }
+    }
 }

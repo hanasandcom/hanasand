@@ -68,10 +68,10 @@ RUN apk add --no-cache varnish
 COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
 COPY --from=builder /workspace/frontend/.next/standalone ./
-COPY --from=builder /workspace/frontend/.next/static /app/frontend/.next/static
-COPY --from=builder /workspace/frontend/public /app/frontend/public
+COPY --from=builder /workspace/frontend/.next/static /app/.next/static
+COPY --from=builder /workspace/frontend/public /app/public
 # Private source inventory is served only through the authenticated owner endpoint.
-COPY --from=builder /workspace/frontend/code-inventory.json /app/frontend/code-inventory.json
+COPY --from=builder /workspace/frontend/code-inventory.json /app/code-inventory.json
 
 EXPOSE 3000
 

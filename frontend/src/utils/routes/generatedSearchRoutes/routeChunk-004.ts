@@ -1,0 +1,123 @@
+// Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
+export const routeChunk004 = [
+    {
+        id: 'route:/dashboard/thought',
+        title: 'Dashboard · Thought',
+        detail: 'Page · /dashboard/thought',
+        href: '/dashboard/thought',
+    },
+    {
+        id: 'route:/dashboard/thought/create',
+        title: 'Dashboard · Thought · Create',
+        detail: 'Page · /dashboard/thought/create',
+        href: '/dashboard/thought/create',
+    },
+    {
+        id: 'route:/dashboard/thoughts',
+        title: 'Dashboard · Thoughts',
+        detail: 'Page · /dashboard/thoughts',
+        href: '/dashboard/thoughts',
+    },
+    {
+        id: 'route:/dashboard/thoughts/create',
+        title: 'Dashboard · Thoughts · Create',
+        detail: 'Page · /dashboard/thoughts/create',
+        href: '/dashboard/thoughts/create',
+    },
+    {
+        id: 'route:/dashboard/ti',
+        title: 'Dashboard · Ti',
+        detail: 'Page · /dashboard/ti',
+        href: '/dashboard/ti',
+    },
+    {
+        id: 'route:/dashboard/ti/activity',
+        title: 'Dashboard · Ti · Activity',
+        detail: 'Page · /dashboard/ti/activity',
+        href: '/dashboard/ti/activity',
+    },
+    {
+        id: 'route:/dashboard/ti/control',
+        title: 'Dashboard · Ti · Control',
+        detail: 'Page · /dashboard/ti/control',
+        href: '/dashboard/ti/control',
+    },
+    {
+        id: 'route:/dashboard/ti/evaluation',
+        title: 'Dashboard · Ti · Evaluation',
+        detail: 'Page · /dashboard/ti/evaluation',
+        href: '/dashboard/ti/evaluation',
+    },
+    {
+        id: 'route:/dashboard/ti/runs',
+        title: 'Dashboard · Ti · Runs',
+        detail: 'Page · /dashboard/ti/runs',
+        href: '/dashboard/ti/runs',
+    },
+    {
+        id: 'route:/dashboard/ti/sources',
+        title: 'Dashboard · Ti · Sources',
+        detail: 'Page · /dashboard/ti/sources',
+        href: '/dashboard/ti/sources',
+    },
+    {
+        id: 'route:/dashboard/ti/timeliness',
+        title: 'Dashboard · Ti · Timeliness',
+        detail: 'Page · /dashboard/ti/timeliness',
+        href: '/dashboard/ti/timeliness',
+    },
+    {
+        id: 'route:/dashboard/ti/workbench',
+        title: 'Dashboard · Ti · Workbench',
+        detail: 'Page · /dashboard/ti/workbench',
+        href: '/dashboard/ti/workbench',
+    },
+    {
+        id: 'route:/dashboard/traffic',
+        title: 'Dashboard · Traffic',
+        detail: 'Page · /dashboard/traffic',
+        href: '/dashboard/traffic',
+    },
+    {
+        id: 'route:/dashboard/traffic/blocklist',
+        title: 'Dashboard · Traffic · Blocklist',
+        detail: 'Page · /dashboard/traffic/blocklist',
+        href: '/dashboard/traffic/blocklist',
+    },
+    {
+        id: 'route:/dashboard/traffic/map',
+        title: 'Dashboard · Traffic · Map',
+        detail: 'Page · /dashboard/traffic/map',
+        href: '/dashboard/traffic/map',
+    },
+    {
+        id: 'route:/dashboard/traffic/recent',
+        title: 'Dashboard · Traffic · Recent',
+        detail: 'Page · /dashboard/traffic/recent',
+        href: '/dashboard/traffic/recent',
+    },
+    {
+        id: 'route:/dashboard/vm',
+        title: 'Dashboard · Vm',
+        detail: 'Page · /dashboard/vm',
+        href: '/dashboard/vm',
+    },
+    {
+        id: 'route:/dashboard/vms',
+        title: 'Dashboard · Vms',
+        detail: 'Page · /dashboard/vms',
+        href: '/dashboard/vms',
+    },
+    {
+        id: 'route:/dashboard/vulnerabilities',
+        title: 'Dashboard · Vulnerabilities',
+        detail: 'Page · /dashboard/vulnerabilities',
+        href: '/dashboard/vulnerabilities',
+    },
+    {
+        id: 'route:/developers',
+        title: 'Developers',
+        detail: 'Page · /developers',
+        href: '/developers',
+    },
+] as const

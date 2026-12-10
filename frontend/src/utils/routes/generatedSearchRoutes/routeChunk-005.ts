@@ -1,0 +1,123 @@
+// Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
+export const routeChunk005 = [
+    {
+        id: 'route:/faq',
+        title: 'Faq',
+        detail: 'Page · /faq',
+        href: '/faq',
+    },
+    {
+        id: 'route:/g',
+        title: 'G',
+        detail: 'Page · /g',
+        href: '/g',
+    },
+    {
+        id: 'route:/g/stats',
+        title: 'G · Stats',
+        detail: 'Page · /g/stats',
+        href: '/g/stats',
+    },
+    {
+        id: 'route:/gallery',
+        title: 'Gallery',
+        detail: 'Page · /gallery',
+        href: '/gallery',
+    },
+    {
+        id: 'route:/game/shop',
+        title: 'Game · Shop',
+        detail: 'Page · /game/shop',
+        href: '/game/shop',
+    },
+    {
+        id: 'route:/login',
+        title: 'Login',
+        detail: 'Page · /login',
+        href: '/login',
+    },
+    {
+        id: 'route:/logout',
+        title: 'Logout',
+        detail: 'Page · /logout',
+        href: '/logout',
+    },
+    {
+        id: 'route:/monitor',
+        title: 'Monitor',
+        detail: 'Page · /monitor',
+        href: '/monitor',
+    },
+    {
+        id: 'route:/notes',
+        title: 'Notes',
+        detail: 'Page · /notes',
+        href: '/notes',
+    },
+    {
+        id: 'route:/organizations',
+        title: 'Organizations',
+        detail: 'Page · /organizations',
+        href: '/organizations',
+    },
+    {
+        id: 'route:/pricing',
+        title: 'Pricing',
+        detail: 'Page · /pricing',
+        href: '/pricing',
+    },
+    {
+        id: 'route:/privacy',
+        title: 'Privacy',
+        detail: 'Page · /privacy',
+        href: '/privacy',
+    },
+    {
+        id: 'route:/profile',
+        title: 'Profile',
+        detail: 'Page · /profile',
+        href: '/profile',
+    },
+    {
+        id: 'route:/pwned',
+        title: 'Pwned',
+        detail: 'Page · /pwned',
+        href: '/pwned',
+    },
+    {
+        id: 'route:/register',
+        title: 'Register',
+        detail: 'Page · /register',
+        href: '/register',
+    },
+    {
+        id: 'route:/repositories',
+        title: 'Repositories',
+        detail: 'Page · /repositories',
+        href: '/repositories',
+    },
+    {
+        id: 'route:/reserved-usernames',
+        title: 'Reserved Usernames',
+        detail: 'Page · /reserved-usernames',
+        href: '/reserved-usernames',
+    },
+    {
+        id: 'route:/reset-password',
+        title: 'Reset Password',
+        detail: 'Page · /reset-password',
+        href: '/reset-password',
+    },
+    {
+        id: 'route:/reset-password-again',
+        title: 'Reset Password Again',
+        detail: 'Page · /reset-password-again',
+        href: '/reset-password-again',
+    },
+    {
+        id: 'route:/s',
+        title: 'S',
+        detail: 'Page · /s',
+        href: '/s',
+    },
+] as const

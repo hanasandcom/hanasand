@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Next.js loads this config as CommonJS. */
 const appRoutes = require('./src/utils/routes/appRoutes.json')
-const path = require('node:path')
 
 const nextConfig = {
     distDir: process.env.NEXT_DIST_DIR || '.next',
@@ -13,7 +12,10 @@ const nextConfig = {
     output: 'standalone',
     async headers() {
         return [
-            { source: '/buildings/thumbnails/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+            {
+                source: '/buildings/thumbnails/:path*',
+                headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+            },
             {
                 source: '/security.txt',
                 headers: [
@@ -64,7 +66,10 @@ const nextConfig = {
                 ...appRoutes
                     .filter(([, canonical]) => canonical !== '/dashboard')
                     .sort((a, b) => b[1].length - a[1].length)
-                    .map(([legacy, canonical]) => ({ source: `${canonical}/:path*`, destination: `${legacy}/:path*` })),
+                    .map(([legacy, canonical]) => ({
+                        source: `${canonical}/:path*`,
+                        destination: `${legacy}/:path*`,
+                    })),
             ],
         }
     },
@@ -74,19 +79,55 @@ const nextConfig = {
             { source: '/.well-known/security.txt', destination: '/security.txt', permanent: true },
             { source: '/.well-known', destination: '/security.txt', permanent: true },
             { source: '/findings/watchlists', destination: '/watchlists', permanent: true },
-            { source: '/ti/enrichment', destination: 'https://ti.hanasand.com/dashboard/ti/enrichment', permanent: true },
-            { source: '/ti/profiles', destination: 'https://ti.hanasand.com/dashboard/ti/enrichment', permanent: true },
-            { source: '/ti/domains/:path*', destination: 'https://ti.hanasand.com/dashboard/ti/sources', permanent: true },
-            { source: '/dashboard/ti/domains/:path*', destination: 'https://ti.hanasand.com/dashboard/ti/sources', permanent: true },
-            { source: '/ti/:path*', destination: 'https://ti.hanasand.com/ti/:path*', permanent: true },
-            { source: '/dashboard/ti/:path*', destination: 'https://ti.hanasand.com/dashboard/ti/:path*', permanent: true },
-            { source: '/api/openapi/ti', destination: 'https://ti.hanasand.com/api/openapi/ti', permanent: true },
+            {
+                source: '/ti/enrichment',
+                destination: 'https://ti.hanasand.com/dashboard/ti/enrichment',
+                permanent: true,
+            },
+            {
+                source: '/ti/profiles',
+                destination: 'https://ti.hanasand.com/dashboard/ti/enrichment',
+                permanent: true,
+            },
+            {
+                source: '/ti/domains/:path*',
+                destination: 'https://ti.hanasand.com/dashboard/ti/sources',
+                permanent: true,
+            },
+            {
+                source: '/dashboard/ti/domains/:path*',
+                destination: 'https://ti.hanasand.com/dashboard/ti/sources',
+                permanent: true,
+            },
+            {
+                source: '/ti/:path*',
+                destination: 'https://ti.hanasand.com/ti/:path*',
+                permanent: true,
+            },
+            {
+                source: '/dashboard/ti/:path*',
+                destination: 'https://ti.hanasand.com/dashboard/ti/:path*',
+                permanent: true,
+            },
+            {
+                source: '/api/openapi/ti',
+                destination: 'https://ti.hanasand.com/api/openapi/ti',
+                permanent: true,
+            },
             { source: '/cases/MON-:number', destination: '/cases/HA-:number', permanent: true },
-            { source: '/dashboard/cases/MON-:number', destination: '/cases/HA-:number', permanent: true },
+            {
+                source: '/dashboard/cases/MON-:number',
+                destination: '/cases/HA-:number',
+                permanent: true,
+            },
             { source: '/dwm/cases/:path*', destination: '/cases/:path*', permanent: true },
             { source: '/dwm', destination: '/findings', permanent: true },
             { source: '/dwm/:path*', destination: '/findings/:path*', permanent: true },
-            { source: '/dashboard/dwm/cases/:path*', destination: '/cases/:path*', permanent: true },
+            {
+                source: '/dashboard/dwm/cases/:path*',
+                destination: '/cases/:path*',
+                permanent: true,
+            },
             { source: '/dashboard/dwm', destination: '/findings', permanent: true },
             { source: '/dashboard/dwm/:path*', destination: '/findings/:path*', permanent: true },
             {
@@ -102,9 +143,7 @@ const nextConfig = {
         ]
     },
     turbopack: {
-        // The proxy shares the recovery flag helper with the API package one
-        // directory above the frontend, so Turbopack must include that source.
-        root: path.resolve(__dirname, '..'),
+        root: __dirname,
     },
     images: {
         qualities: [75, 100],
@@ -127,8 +166,8 @@ const nextConfig = {
                 pathname: '/**',
                 search: '',
             },
-        ]
-    }
+        ],
+    },
 }
 
 module.exports = nextConfig

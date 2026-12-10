@@ -1,0 +1,123 @@
+// Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
+export const routeChunk003 = [
+    {
+        id: 'route:/dashboard/management',
+        title: 'Dashboard · Management',
+        detail: 'Page · /dashboard/management',
+        href: '/dashboard/management',
+    },
+    {
+        id: 'route:/dashboard/management/organizations',
+        title: 'Dashboard · Management · Organizations',
+        detail: 'Page · /dashboard/management/organizations',
+        href: '/dashboard/management/organizations',
+    },
+    {
+        id: 'route:/dashboard/management/service-accounts',
+        title: 'Dashboard · Management · Service Accounts',
+        detail: 'Page · /dashboard/management/service-accounts',
+        href: '/dashboard/management/service-accounts',
+    },
+    {
+        id: 'route:/dashboard/management/users',
+        title: 'Dashboard · Management · Users',
+        detail: 'Page · /dashboard/management/users',
+        href: '/dashboard/management/users',
+    },
+    {
+        id: 'route:/dashboard/notes',
+        title: 'Dashboard · Notes',
+        detail: 'Page · /dashboard/notes',
+        href: '/dashboard/notes',
+    },
+    {
+        id: 'route:/dashboard/overview',
+        title: 'Dashboard · Overview',
+        detail: 'Page · /dashboard/overview',
+        href: '/dashboard/overview',
+    },
+    {
+        id: 'route:/dashboard/rules',
+        title: 'Dashboard · Rules',
+        detail: 'Page · /dashboard/rules',
+        href: '/dashboard/rules',
+    },
+    {
+        id: 'route:/dashboard/rules/analysis',
+        title: 'Dashboard · Rules · Analysis',
+        detail: 'Page · /dashboard/rules/analysis',
+        href: '/dashboard/rules/analysis',
+    },
+    {
+        id: 'route:/dashboard/rules/detection',
+        title: 'Dashboard · Rules · Detection',
+        detail: 'Page · /dashboard/rules/detection',
+        href: '/dashboard/rules/detection',
+    },
+    {
+        id: 'route:/dashboard/rules/match',
+        title: 'Dashboard · Rules · Match',
+        detail: 'Page · /dashboard/rules/match',
+        href: '/dashboard/rules/match',
+    },
+    {
+        id: 'route:/dashboard/rules/tuning',
+        title: 'Dashboard · Rules · Tuning',
+        detail: 'Page · /dashboard/rules/tuning',
+        href: '/dashboard/rules/tuning',
+    },
+    {
+        id: 'route:/dashboard/scanner',
+        title: 'Dashboard · Scanner',
+        detail: 'Page · /dashboard/scanner',
+        href: '/dashboard/scanner',
+    },
+    {
+        id: 'route:/dashboard/subscription',
+        title: 'Dashboard · Subscription',
+        detail: 'Page · /dashboard/subscription',
+        href: '/dashboard/subscription',
+    },
+    {
+        id: 'route:/dashboard/system',
+        title: 'Dashboard · System',
+        detail: 'Page · /dashboard/system',
+        href: '/dashboard/system',
+    },
+    {
+        id: 'route:/dashboard/system/ai',
+        title: 'Dashboard · System · Ai',
+        detail: 'Page · /dashboard/system/ai',
+        href: '/dashboard/system/ai',
+    },
+    {
+        id: 'route:/dashboard/system/console',
+        title: 'Dashboard · System · Console',
+        detail: 'Page · /dashboard/system/console',
+        href: '/dashboard/system/console',
+    },
+    {
+        id: 'route:/dashboard/system/hosts',
+        title: 'Dashboard · System · Hosts',
+        detail: 'Page · /dashboard/system/hosts',
+        href: '/dashboard/system/hosts',
+    },
+    {
+        id: 'route:/dashboard/system/rates',
+        title: 'Dashboard · System · Rates',
+        detail: 'Page · /dashboard/system/rates',
+        href: '/dashboard/system/rates',
+    },
+    {
+        id: 'route:/dashboard/system/updates',
+        title: 'Dashboard · System · Updates',
+        detail: 'Page · /dashboard/system/updates',
+        href: '/dashboard/system/updates',
+    },
+    {
+        id: 'route:/dashboard/thesis',
+        title: 'Dashboard · Thesis',
+        detail: 'Page · /dashboard/thesis',
+        href: '/dashboard/thesis',
+    },
+] as const

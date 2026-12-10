@@ -1,0 +1,123 @@
+// Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
+export const routeChunk002 = [
+    {
+        id: 'route:/dashboard/automation/health',
+        title: 'Dashboard · Automation · Health',
+        detail: 'Page · /dashboard/automation/health',
+        href: '/dashboard/automation/health',
+    },
+    {
+        id: 'route:/dashboard/automation/monitoring',
+        title: 'Dashboard · Automation · Monitoring',
+        detail: 'Page · /dashboard/automation/monitoring',
+        href: '/dashboard/automation/monitoring',
+    },
+    {
+        id: 'route:/dashboard/backup',
+        title: 'Dashboard · Backup',
+        detail: 'Page · /dashboard/backup',
+        href: '/dashboard/backup',
+    },
+    {
+        id: 'route:/dashboard/cases',
+        title: 'Dashboard · Cases',
+        detail: 'Page · /dashboard/cases',
+        href: '/dashboard/cases',
+    },
+    {
+        id: 'route:/dashboard/db',
+        title: 'Dashboard · Db',
+        detail: 'Page · /dashboard/db',
+        href: '/dashboard/db',
+    },
+    {
+        id: 'route:/dashboard/db/backups',
+        title: 'Dashboard · Db · Backups',
+        detail: 'Page · /dashboard/db/backups',
+        href: '/dashboard/db/backups',
+    },
+    {
+        id: 'route:/dashboard/db/restore',
+        title: 'Dashboard · Db · Restore',
+        detail: 'Page · /dashboard/db/restore',
+        href: '/dashboard/db/restore',
+    },
+    {
+        id: 'route:/dashboard/findings',
+        title: 'Dashboard · Findings',
+        detail: 'Page · /dashboard/findings',
+        href: '/dashboard/findings',
+    },
+    {
+        id: 'route:/dashboard/findings/actions',
+        title: 'Dashboard · Findings · Actions',
+        detail: 'Page · /dashboard/findings/actions',
+        href: '/dashboard/findings/actions',
+    },
+    {
+        id: 'route:/dashboard/findings/actors',
+        title: 'Dashboard · Findings · Actors',
+        detail: 'Page · /dashboard/findings/actors',
+        href: '/dashboard/findings/actors',
+    },
+    {
+        id: 'route:/dashboard/findings/alerts',
+        title: 'Dashboard · Findings · Alerts',
+        detail: 'Page · /dashboard/findings/alerts',
+        href: '/dashboard/findings/alerts',
+    },
+    {
+        id: 'route:/dashboard/findings/cases',
+        title: 'Dashboard · Findings · Cases',
+        detail: 'Page · /dashboard/findings/cases',
+        href: '/dashboard/findings/cases',
+    },
+    {
+        id: 'route:/dashboard/findings/delivery',
+        title: 'Dashboard · Findings · Delivery',
+        detail: 'Page · /dashboard/findings/delivery',
+        href: '/dashboard/findings/delivery',
+    },
+    {
+        id: 'route:/dashboard/findings/sources',
+        title: 'Dashboard · Findings · Sources',
+        detail: 'Page · /dashboard/findings/sources',
+        href: '/dashboard/findings/sources',
+    },
+    {
+        id: 'route:/dashboard/load-testing',
+        title: 'Dashboard · Load Testing',
+        detail: 'Page · /dashboard/load-testing',
+        href: '/dashboard/load-testing',
+    },
+    {
+        id: 'route:/dashboard/logs',
+        title: 'Dashboard · Logs',
+        detail: 'Page · /dashboard/logs',
+        href: '/dashboard/logs',
+    },
+    {
+        id: 'route:/dashboard/logs/errors',
+        title: 'Dashboard · Logs · Errors',
+        detail: 'Page · /dashboard/logs/errors',
+        href: '/dashboard/logs/errors',
+    },
+    {
+        id: 'route:/dashboard/logs/realtime',
+        title: 'Dashboard · Logs · Realtime',
+        detail: 'Page · /dashboard/logs/realtime',
+        href: '/dashboard/logs/realtime',
+    },
+    {
+        id: 'route:/dashboard/logs/search',
+        title: 'Dashboard · Logs · Search',
+        detail: 'Page · /dashboard/logs/search',
+        href: '/dashboard/logs/search',
+    },
+    {
+        id: 'route:/dashboard/mail',
+        title: 'Dashboard · Mail',
+        detail: 'Page · /dashboard/mail',
+        href: '/dashboard/mail',
+    },
+] as const
