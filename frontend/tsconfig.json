@@ -52,19 +52,11 @@
   },
   "include": [
     "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
+    "src/**/*.ts",
+    "src/**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "next.config.js",
-    ".next/organization-pages/types/**/*.ts",
-    ".next/organization-pages/dev/types/**/*.ts",
-    ".next/vm-access-check/types/**/*.ts",
-    ".next/vm-access-check/dev/types/**/*.ts",
-    ".next-enemy-preview/types/**/*.ts",
-    ".next-enemy-preview/dev/types/**/*.ts",
-    ".next-structures/types/**/*.ts",
-    ".next-structures/dev/types/**/*.ts"
+    "next.config.js"
   ],
   "exclude": [
     "node_modules",
