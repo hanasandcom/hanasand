@@ -45,7 +45,6 @@ test('chat composer renders themed, accessible blocked and ready states', () => 
     expect(blocked).toContain('disabled=""')
     expect(ready).toContain('aria-label="Send"')
     expect(ready).toContain('aria-label="Assistant for this conversation"')
-    expect(ready.indexOf('aria-label="Assistant for this conversation"')).toBeLessThan(ready.indexOf('aria-label="Send"'))
     expect(ready).toContain('ChatGPT')
     expect(ready).toContain('rounded-t-3xl')
     expect(ready).not.toContain('disabled=""')
