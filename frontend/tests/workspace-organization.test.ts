@@ -9,7 +9,10 @@ mock.module('../src/utils/auth/authApiUrl', () => ({ authApiUrl: () => 'https://
 const { POST, GET } = await import('../src/app/api/workspace-organization/route')
 const realFetch = globalThis.fetch
 const request = (org: string, origin = 'https://hanasand.com') => new NextRequest('https://hanasand.com/api/workspace-organization', { method: 'POST', headers: { origin, host: 'hanasand.com', 'content-type': 'application/json' }, body: JSON.stringify({ org }) })
-afterEach(() => { globalThis.fetch = asFetch(realFetch); cookieValues = { id: 'user-one' } })
+afterEach(() => {
+    Object.defineProperty(globalThis, 'fetch', { configurable: true, enumerable: true, writable: true, value: asFetch(realFetch) })
+    cookieValues = { id: 'user-one' }
+})
 test('shared URLs use org, retain the selected record and filters, and normal URLs are clean', () => {
     const original = 'https://hanasand.com/cases/case-one?organizationId=org-one&tenantId=org-one&alertId=event-one#evidence'
     expect(cleanWorkspaceUrl(original)).toBe('/cases/case-one?alertId=event-one#evidence')
@@ -23,13 +26,14 @@ test('workspace cookies are bound to the signed-in identity', () => {
     expect(readWorkspace('invalid', 'user-one')).toBeNull()
 })
 test('uses the organization API lifecycleStatus and stores a single secure HttpOnly cookie', async () => {
-    globalThis.fetch = asFetch(mock(async () => Response.json({ organization: { id: 'org-one', name: 'One', lifecycleStatus: 'active' } })) as unknown)
+    const fetchMock = mock(async () => Response.json({ organization: { id: 'org-one', name: 'One', lifecycleStatus: 'active' } }))
+    globalThis.fetch = asFetch(fetchMock)
     const response = await POST(request('org-one'))
     expect(response.status).toBe(200)
     const saved = response.cookies.get(WORKSPACE_COOKIE)!
     expect(JSON.parse(saved.value)).toMatchObject({ userId: 'user-one', organizationId: 'org-one', name: 'One' })
     expect(saved.httpOnly).toBe(true); expect(saved.secure).toBe(true); expect(saved.sameSite).toBe('lax')
-    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
 })
 test('denied, inactive and unavailable organizations never replace the workspace cookie', async () => {
     for (const status of [403, 404, 503]) {
