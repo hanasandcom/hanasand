@@ -20,8 +20,14 @@ def validate_prefix(prefix):
 def validate_network(prefix, subnet, networks, routes):
     validate_prefix(prefix)
     proposed = ipaddress.ip_network(subnet, strict=True)
-    allowed = [ipaddress.ip_network(value) for value in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
-    if proposed.version != 4 or proposed.prefixlen != 28 or not any(proposed.subnet_of(block) for block in allowed):
+    allowed: list[ipaddress.IPv4Network] = [
+        ipaddress.IPv4Network('10.0.0.0/8'),
+        ipaddress.IPv4Network('172.16.0.0/12'),
+        ipaddress.IPv4Network('192.168.0.0/16'),
+    ]
+    if not isinstance(proposed, ipaddress.IPv4Network):
+        raise ValueError('Requires an RFC1918 IPv4 /28')
+    if proposed.prefixlen != 28 or not any(proposed.subnet_of(block) for block in allowed):
         raise ValueError('Requires an RFC1918 IPv4 /28')
     existing = [ipaddress.ip_network(row['Subnet'], strict=False) for network in networks
                 for row in ((network.get('IPAM') or {}).get('Config') or []) if row.get('Subnet')]

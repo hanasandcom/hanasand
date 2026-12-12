@@ -1,5 +1,25 @@
 {
+  "python.analysis.diagnosticMode": "workspace",
+  "python.analysis.typeCheckingMode": "standard",
+  "python.analysis.stubPath": "frontend/scripts/typings",
+  "python.analysis.extraPaths": [
+    "frontend/scripts",
+    "frontend/scripts/enemy_character_designs"
+  ],
   "files.associations": {
-    "bun.lock": "jsonc"
-  }
+    "bun.lock": "jsonc",
+    "**/bun.lock": "jsonc"
+  },
+  "json.schemas": [
+    {
+      "fileMatch": [
+        "frontend/bun.lock"
+      ],
+      "schema": {
+        "type": "object",
+        "allowComments": true,
+        "allowTrailingCommas": true
+      }
+    }
+  ]
 }
