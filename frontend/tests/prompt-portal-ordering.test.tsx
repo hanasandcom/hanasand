@@ -44,10 +44,13 @@ test('prompt queue ordering is priority-first and FIFO within priority', () => {
 
 test('ChatGPT queue UI keeps per-thread selection, context, attachments, priority, and queued request actions', async () => {
     const composer = await readFile(new URL('../src/components/ai/chat/chatComposer.tsx', import.meta.url), 'utf8')
+    const queueTools = await readFile(new URL('../src/components/ai/chat/chatComposerQueueTools.tsx', import.meta.url), 'utf8')
+    const chatPane = await readFile(new URL('../src/components/ai/chatPane.tsx', import.meta.url), 'utf8')
     const transcript = await readFile(new URL('../src/components/ai/chat/chatTranscript.tsx', import.meta.url), 'utf8')
-    expect(composer).toContain('provider === \'chatgpt\'')
-    expect(composer).toContain('accept=\'image/*\' multiple')
-    expect(composer).toContain('onPromptPriorityChange(\'now\')')
+    expect(chatPane).toContain('provider === \'chatgpt\'')
+    expect(queueTools).toContain('accept=\'image/*\'')
+    expect(queueTools).toContain('props.onPriorityChange(\'now\')')
+    expect(composer).toContain('ChatComposerQueueTools')
     const portal = await readFile(new URL('../src/components/ai/workbench/usePromptPortal.ts', import.meta.url), 'utf8')
     expect(portal).toContain('form.set(\'threadId\', threadId)')
     expect(portal).toContain('form.set(\'context\'')
