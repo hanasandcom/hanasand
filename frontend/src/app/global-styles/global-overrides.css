@@ -29,6 +29,17 @@ html body :is(button, input[type='button'], input[type='submit'], input[type='re
   border-radius: 9999px;
 }
 
+/* Native fields often combine their border with a Tailwind ring or browser
+   focus outline, which renders as two nested strokes. Use one focus cue
+   consistently: a primary-colored border on the field itself. */
+html body :is(input:not([type='button']):not([type='submit']):not([type='reset']):not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']), textarea, select):focus {
+  border-color: var(--ui-primary) !important;
+  outline: none !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-shadow: 0 0 #0000 !important;
+}
+
 @keyframes blink {
   0%, 50% { opacity: 1; }
   50.1%, 100% { opacity: 0; }
