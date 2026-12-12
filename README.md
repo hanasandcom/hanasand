@@ -174,10 +174,10 @@ Deploy from the canonical checkout on Inspur. The source and asset bind mounts a
 ssh inspur
 cd /home/hanasand/hanasand
 git pull --ff-only origin main
-docker compose up --build -d
+HANASAND_RELEASE_COMMIT=$(git rev-parse HEAD) docker compose up --build -d
 ```
 
-Compose builds and updates the website and API, and ensures the database is running. The frontend and API may restart briefly; OpenResty continues routing to their stable host ports. The database data stays on `/data/datasets/hanasand-postgres`. Keep `.env`, the sibling `../articles` and `../game/art` asset directories, the host-console key files, and the external Compose networks in place.
+Compose builds and updates the website and API, and ensures the database is running. Pass the checked-out commit as shown so health responses and database migration guards identify the exact source revision instead of a stale value from `.env`. The frontend and API may restart briefly; OpenResty continues routing to their stable host ports. The database data stays on `/data/datasets/hanasand-postgres`. Keep `.env`, the sibling `../articles` and `../game/art` asset directories, the host-console key files, and the external Compose networks in place.
 
 Check `docker compose ps`, `curl -fsS http://127.0.0.1:3100/api/health`, and `curl -fsS http://127.0.0.1:8082/health` after the update. Review `docker compose logs --tail=100 frontend api` if either health check fails. Do not use the old component-specific deployment scripts for a normal website release.
 
