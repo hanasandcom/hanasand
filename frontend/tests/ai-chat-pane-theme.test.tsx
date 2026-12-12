@@ -14,22 +14,21 @@ const noPreview = () => {}
 test('empty chat keeps the prompt short and the composer primary', () => {
     const html = renderToStaticMarkup(<ChatPane
         activeConversation={null}
-        clients={[{ name: 'review-model', ram: [], cpu: [], gpu: [], model: {} as GPT_ModelMetrics }]}
         composer=''
-        isConnected
         isAuthenticated
+        composerAwaitingResponse={false}
+        isThinking={false}
+        hasReadyModel={false}
+        blockedReason='Starting a chat…'
         participants={1}
         onComposerChange={() => {}}
         provider='hanasand'
         canUseChatGPT={false}
-        promptPriority='now'
         promptFiles={null}
         promptBusy={false}
         promptError=''
         onProviderChange={() => {}}
-        onPromptPriorityChange={() => {}}
         onPromptFilesChange={() => {}}
-        onRefreshPrompts={() => {}}
         onEditPrompt={() => {}}
         onDeletePrompt={() => {}}
         onMovePrompt={() => {}}
