@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, Check, Copy, ExternalLink, Eye, EyeOff, FolderOpen, GitBranch, List, Pencil, Pin, PinOff, Share2, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Copy, ExternalLink, Eye, EyeOff, FolderOpen, GitBranch, List, Pencil, Pin, PinOff, Share2, Trash2 } from 'lucide-react'
 import { ChatContextMenu, type ChatContextMenuItem } from './chatContextMenu'
+import { ChatConversationInlineRename, ChatConversationMiniButton } from './chatConversationInlineRename'
 import conversationTitle from '@/utils/ai/conversationTitle'
 
 type Props = {
@@ -36,9 +37,8 @@ export function ChatConversationRow({
 }: Props) {
     const [menu, setMenu] = useState<{ x: number, y: number } | null>(null)
     const [tooltip, setTooltip] = useState<{ left: number, top: number } | null>(null)
-    const [renameDraft, setRenameDraft] = useState<string | null>(null)
+    const [renaming, setRenaming] = useState(false)
     const rowRef = useRef<HTMLDivElement>(null)
-    const renameInputRef = useRef<HTMLInputElement>(null)
     const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const closeMenu = useCallback(() => setMenu(null), [])
     const title = conversationTitle(conversation.title)
@@ -49,25 +49,13 @@ export function ChatConversationRow({
     const repositoryName = repository?.fullName || repository?.name || null
     const organization = [metadata.sidebarProject, metadata.sidebarSection].filter((value): value is string => typeof value === 'string').join(' · ')
 
-    useEffect(() => {
-        if (renameDraft === null) return
-        renameInputRef.current?.focus()
-        renameInputRef.current?.select()
-    }, [renameDraft])
-
     const beginRename = useCallback(() => {
         setTooltip(null)
-        setRenameDraft(title)
+        setRenaming(true)
     }, [title])
 
     function cancelRename() {
-        setRenameDraft(null)
-    }
-
-    function saveRename() {
-        const nextTitle = renameDraft?.trim()
-        if (nextTitle && nextTitle !== title) onRename(conversation, nextTitle)
-        setRenameDraft(null)
+        setRenaming(false)
     }
 
     const patchMeta = useCallback((updates: Record<string, unknown>) => {
@@ -158,7 +146,7 @@ export function ChatConversationRow({
         <div
             ref={rowRef}
             className={`group relative flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${active ? 'bg-ui-primary/10 text-ui-primary' : 'text-ui-muted hover:bg-ui-raised hover:text-ui-text'} ${isUnread ? 'font-semibold text-ui-text' : ''}`}
-            onMouseEnter={(event) => { if (renameDraft === null) showTooltip(event.currentTarget) }}
+            onMouseEnter={(event) => { if (!renaming) showTooltip(event.currentTarget) }}
             onMouseLeave={() => setTooltip(null)}
             onContextMenu={(event) => { event.preventDefault(); openMenu(event.clientX, event.clientY) }}
             onPointerDown={(event) => {
@@ -167,23 +155,8 @@ export function ChatConversationRow({
             onPointerUp={() => { if (longPressRef.current) clearTimeout(longPressRef.current); longPressRef.current = null }}
             onPointerLeave={() => { if (longPressRef.current) clearTimeout(longPressRef.current); longPressRef.current = null }}
         >
-            <div className={`flex min-w-0 flex-1 items-center gap-2 transition-[padding] duration-150 ${renameDraft === null ? 'group-hover:pr-[3.75rem] group-focus-within:pr-[3.75rem] [@media(hover:none)]:pr-[3.75rem]' : ''} motion-reduce:transition-none`}>
-                {renameDraft !== null ? <form
-                    className='flex min-w-0 flex-1 items-center gap-1'
-                    aria-label={`Rename ${title}`}
-                    onSubmit={(event) => { event.preventDefault(); saveRename() }}
-                >
-                    <input
-                        ref={renameInputRef}
-                        aria-label='Chat name'
-                        value={renameDraft}
-                        onChange={(event) => setRenameDraft(event.target.value)}
-                        onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelRename() } }}
-                        className='min-w-0 flex-1 rounded-md border border-ui-border bg-ui-raised px-2 py-1 text-sm text-ui-text outline-none focus:border-ui-border focus:ring-1 focus:ring-ui-border/40'
-                    />
-                    <button type='submit' aria-label='Save chat name' className='grid h-7 w-7 place-items-center rounded-md text-ui-muted transition-colors hover:bg-ui-panel hover:text-ui-text focus-visible:bg-ui-panel focus-visible:text-ui-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-primary'><Check aria-hidden='true' className='h-3.5 w-3.5' /></button>
-                    <MiniButton label='Cancel rename' icon={<X />} onClick={cancelRename} />
-                </form> : <button
+            <div className={`flex min-w-0 flex-1 items-center gap-2 transition-[padding] duration-150 ${renaming ? '' : 'group-hover:pr-[3.75rem] group-focus-within:pr-[3.75rem] [@media(hover:none)]:pr-[3.75rem]'} motion-reduce:transition-none`}>
+                {renaming ? <ChatConversationInlineRename initialValue={title} onSave={(nextTitle) => { if (nextTitle !== title) onRename(conversation, nextTitle); setRenaming(false) }} onCancel={cancelRename} /> : <button
                     type='button'
                     aria-current={active ? 'page' : undefined}
                     aria-keyshortcuts='Shift+F10 Meta+Alt+R Control+Alt+R Meta+Alt+P Control+Alt+P Shift+Meta+U Shift+Control+U Shift+Meta+A Shift+Control+A'
@@ -201,11 +174,11 @@ export function ChatConversationRow({
                 </button>}
                 {isUnread ? <span aria-label='Unread' title='Unread' className='h-2 w-2 shrink-0 rounded-full bg-ui-primary' /> : null}
             </div>
-            {renameDraft === null ? <div className='absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-100 transition-opacity duration-150 motion-reduce:transition-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100'>
-                <MiniButton label={isPinned ? `Unpin ${title}` : `Pin ${title}`} icon={isPinned ? <PinOff /> : <Pin />} onClick={() => patchMeta({ sidebarPinnedAt: isPinned ? null : new Date().toISOString() })} />
-                <MiniButton label={archived ? `Restore ${title}` : `Archive ${title}`} icon={archived ? <ArchiveRestore /> : <Archive />} onClick={() => onArchive(conversation.id, !archived)} />
+            {!renaming ? <div className='absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-100 transition-opacity duration-150 motion-reduce:transition-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100'>
+                <ChatConversationMiniButton label={isPinned ? `Unpin ${title}` : `Pin ${title}`} icon={isPinned ? <PinOff /> : <Pin />} onClick={() => patchMeta({ sidebarPinnedAt: isPinned ? null : new Date().toISOString() })} />
+                <ChatConversationMiniButton label={archived ? `Restore ${title}` : `Archive ${title}`} icon={archived ? <ArchiveRestore /> : <Archive />} onClick={() => onArchive(conversation.id, !archived)} />
             </div> : null}
-            {tooltip && renameDraft === null ? <div id={`chat-title-tooltip-${conversation.id}`} className='pointer-events-none fixed z-40 max-h-[min(18rem,calc(100dvh-1rem))] w-[min(24rem,calc(100vw-1rem))] overflow-y-auto rounded-xl border border-ui-border/90 bg-ui-panel/95 px-4 py-3 text-ui-text shadow-[0_16px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/5 backdrop-blur-xl' style={tooltip} role='tooltip'>
+            {tooltip && !renaming ? <div id={`chat-title-tooltip-${conversation.id}`} className='pointer-events-none fixed z-40 max-h-[min(18rem,calc(100dvh-1rem))] w-[min(24rem,calc(100vw-1rem))] overflow-y-auto rounded-xl border border-ui-border/90 bg-ui-panel/95 px-4 py-3 text-ui-text shadow-[0_16px_48px_rgba(0,0,0,0.5)] ring-1 ring-white/5 backdrop-blur-xl' style={tooltip} role='tooltip'>
                 <div className='wrap-break-word text-base font-semibold leading-snug'>{title}</div>
                 {repositoryName ? <div className='mt-2 wrap-break-word text-xs leading-5 text-ui-muted'>⌂ {repositoryName}</div> : null}
                 {branch ? <div className='mt-1 flex min-w-0 items-start gap-1 text-xs leading-5 text-ui-muted'><GitBranch className='mt-1 h-3 w-3 shrink-0' /><span className='break-all'>{branch}</span></div> : null}
@@ -220,16 +193,4 @@ function formatTranscript(conversation: AIConversation) {
     return conversation.messages
         .map((message) => `${message.role === 'user' ? 'You' : message.role === 'assistant' ? 'Assistant' : 'Tool'}:\n${message.content}`)
         .join('\n\n')
-}
-
-function MiniButton({ label, icon, onClick }: { label: string, icon: React.ReactNode, onClick: () => void }) {
-    return <button
-        type='button'
-        aria-label={label}
-        title={label}
-        onClick={(event) => { event.stopPropagation(); onClick() }}
-        className='grid h-7 w-7 place-items-center rounded-md text-ui-muted transition-colors hover:bg-ui-panel hover:text-ui-text focus-visible:bg-ui-panel focus-visible:text-ui-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-primary'
-    >
-        <span className='[&>svg]:h-3.5 [&>svg]:w-3.5'>{icon}</span>
-    </button>
 }
