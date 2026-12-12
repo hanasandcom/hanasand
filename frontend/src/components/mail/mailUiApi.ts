@@ -3,6 +3,8 @@
 import type { MailUiApi } from 'hanasand/mail'
 import * as client from '@/utils/mail/client'
 
+type MailUiApiWithPreview = MailUiApi & Pick<typeof client, 'fetchMailImagePreview'>
+
 export const mailUiApi = {
     fetchMailOverview: client.fetchMailOverview,
     searchMail: client.searchMail,
@@ -14,4 +16,4 @@ export const mailUiApi = {
     deleteFilter: client.deleteFilter,
     fetchMailBlob: client.fetchMailBlobResponse,
     fetchMailImagePreview: client.fetchMailImagePreview,
-} satisfies MailUiApi
+} satisfies MailUiApiWithPreview

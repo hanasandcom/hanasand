@@ -14,7 +14,7 @@ export type PromptPortalFile = {
 }
 
 export type PromptPortalContextMessage = {
-    role: 'user' | 'assistant'
+    role: 'system' | 'user' | 'assistant'
     content: string
     modelName?: string
     files?: Array<{ itemId: string, fileId: string }>
