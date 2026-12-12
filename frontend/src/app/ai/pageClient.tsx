@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import ChatPane from '@/components/ai/chatPane'
+import { ChatGPTQueueControls } from '@/components/ai/chat/chatGPTQueueControls'
+import { resolveChatRequestAdapterState } from '@/components/ai/chatRequestAdapterState'
 import WorkspacePane from '@/components/ai/workspacePane'
 import useAiWorkbench from '@/components/ai/useAiWorkbench'
 import type { AIWorkbenchInitialData } from '@/components/ai/workbench/initialData'
@@ -28,7 +30,6 @@ export default function AIPageClient({
     const ai = useAiWorkbench(initialData)
     const [providersByConversation, setProvidersByConversation] = useState<Record<string, AssistantProvider>>({})
     const [mobileChatsOpen, setMobileChatsOpen] = useState(false)
-    const [hanasandFiles, setHanasandFiles] = useState<FileList | null>(null)
     const portal = usePromptPortal(canUseChatGPT, ai.activeConversation)
     const [detailsOpen, setDetailsOpen] = useState(false)
     const showWorkspaceRail = mode !== 'landing'
@@ -42,6 +43,7 @@ export default function AIPageClient({
             messages: mergeConversationMessages(ai.activeConversation.messages, portal.chatGPTConversation.messages),
         }
     }, [ai.activeConversation, portal.chatGPTConversation])
+    const adapterState = resolveChatRequestAdapterState(ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length)
 
     useEffect(() => {
         try {
@@ -50,8 +52,11 @@ export default function AIPageClient({
     }, [])
 
     async function sendPrompt() {
-        if (!usingChatGPT) return ai.sendPrompt(visibleConversation?.messages, hanasandFiles, () => setHanasandFiles(null))
-        if (await portal.submit(ai.composer.trim())) ai.setComposer('')
+        if (usingChatGPT) {
+            if (await portal.submit(ai.composer.trim())) ai.setComposer('')
+            return
+        }
+        return ai.sendPrompt(visibleConversation?.messages, portal.files, () => portal.setFiles(null))
     }
 
     function changeProvider(value: 'hanasand' | 'chatgpt') {
@@ -59,7 +64,6 @@ export default function AIPageClient({
         const updated = setConversationProvider(providersByConversation, activeConversationId, value)
         setProvidersByConversation(updated)
         try { window.localStorage.setItem(PROVIDER_STORAGE_KEY, JSON.stringify(updated)) } catch { /* Keep the current-session choice. */ }
-        if (value === 'hanasand') portal.setFiles(null)
     }
 
     function mutatePrompt(action: 'edit' | 'delete' | 'reorder', id: string, extra: Record<string, unknown> = {}) {
@@ -82,6 +86,9 @@ export default function AIPageClient({
     const branchChat = (conversation: AIConversation) => branchChatWithProvider(
         conversation, provider, providersByConversation, setProvidersByConversation, ai.setStatusNotice, (path) => router.push(path),
     )
+    const requestControls = usingChatGPT
+        ? <ChatGPTQueueControls priority={portal.priority} onPriorityChange={portal.setPriority} onRefresh={portal.refresh} />
+        : null
 
     return (
         <div className='h-full enterprise-console relative w-full overflow-hidden bg-ui-canvas text-ui-text'>
@@ -98,26 +105,22 @@ export default function AIPageClient({
 
                     <ChatPane
                         activeConversation={visibleConversation}
-                        clients={ai.clients}
                         composer={ai.composer}
-                        isConnected={ai.isConnected}
                         isAuthenticated={initialData.isAuthenticated}
+                        {...adapterState}
                         participants={ai.participants}
-                        readOnly={ai.activeConversation?.collaboration?.role === 'reviewer'}
                         provider={provider}
                         canUseChatGPT={canUseChatGPT}
-                        promptPriority={portal.priority}
-                        promptFiles={usingChatGPT ? portal.files : hanasandFiles}
-                        promptBusy={portal.busy}
-                        promptError={usingChatGPT ? portal.error : ''}
+                        promptFiles={portal.files}
+                        promptBusy={usingChatGPT && portal.busy}
+                        promptError={portal.error}
+                        requestControls={requestControls}
                         showWorkspaceDetails={showWorkspaceRail}
                         workspaceDetailsOpen={detailsOpen}
                         onToggleWorkspaceDetails={() => setDetailsOpen(previous => !previous)}
                         onToggleMobileChats={() => setMobileChatsOpen(previous => !previous)}
                         onProviderChange={changeProvider}
-                        onPromptPriorityChange={portal.setPriority}
-                        onPromptFilesChange={usingChatGPT ? portal.setFiles : setHanasandFiles}
-                        onRefreshPrompts={portal.refresh}
+                        onPromptFilesChange={portal.setFiles}
                         onEditPrompt={id => { const item = portal.items.find(candidate => candidate.id === id); if (item) portal.edit(item) }}
                         onDeletePrompt={id => mutatePrompt('delete', id)}
                         onMovePrompt={(id, direction) => mutatePrompt('reorder', id, { direction })}

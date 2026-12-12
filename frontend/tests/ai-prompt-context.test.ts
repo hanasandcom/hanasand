@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { buildPromptMessages } from '../src/components/ai/workbench/promptMessageBuilder'
-import { encodePromptImages } from '../src/components/ai/workbench/imageAttachments'
+import { encodePromptImages, MAX_PROMPT_IMAGE_COUNT, validatePromptImages } from '../src/components/ai/workbench/imageAttachments'
 
 test('prompt carries verified account context and image blocks to the model request', () => {
     const messages = buildPromptMessages({
@@ -45,4 +45,31 @@ test('selected image bytes become a multimodal-ready data URL', async () => {
     expect(await encodePromptImages([image])).toEqual(['data:image/png;base64,iVBORw=='])
     const unsupported = new File(['text'], 'note.txt', { type: 'text/plain' })
     await expect(encodePromptImages([unsupported])).rejects.toThrow('Use JPEG, PNG, WebP, or GIF images.')
+})
+
+test('shared image validation accepts 100 raster images and rejects 101', () => {
+    const images = Array.from({ length: 100 }, (_, index) => new File([new Uint8Array([index])], `${index}.png`, { type: 'image/png' }))
+    expect(MAX_PROMPT_IMAGE_COUNT).toBe(100)
+    expect(validatePromptImages(images)).toHaveLength(100)
+    expect(() => validatePromptImages([...images, images[0]!])).toThrow('Attach up to 100 images per message.')
+})
+
+test('multiple selected images reach one multimodal prompt in picker order', async () => {
+    const images = [
+        new File([new Uint8Array([1])], 'first.png', { type: 'image/png' }),
+        new File([new Uint8Array([2])], 'second.webp', { type: 'image/webp' }),
+    ]
+    const imageDataUrls = await encodePromptImages(images)
+    const messages = buildPromptMessages({
+        conversation: {
+            id: 'c', title: 'Chat', preferredModel: null, modelStrategy: 'auto', messages: [], updatedAt: '',
+        } as AIConversation,
+        contextMessages: [], isDraft: true, prompt: 'Compare these.', workspaceContext: null, currentPage: null,
+        activeModel: 'vision-model', conversations: [], accountContext: null, deviceContext: null, imageDataUrls,
+    })
+    expect(messages[1]?.content).toEqual([
+        { type: 'text', text: 'Compare these.' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,AQ==' } },
+        { type: 'image_url', image_url: { url: 'data:image/webp;base64,Ag==' } },
+    ])
 })

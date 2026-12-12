@@ -1,8 +1,9 @@
 import { ArrowUp, ChevronDown, LoaderCircle } from 'lucide-react'
-import ChatComposerQueueTools from './chatComposerQueueTools'
+import ChatComposerAttachments from './chatComposerAttachments'
 import { ThinkingIndicator } from './ThinkingIndicator'
 import { useEffect, useRef } from 'react'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 
 export function ChatComposer({
     value,
@@ -12,14 +13,12 @@ export function ChatComposer({
     provider,
     canUseChatGPT,
     isAuthenticated,
-    promptPriority,
     promptFiles,
     promptBusy,
     promptError,
     onProviderChange,
-    onPromptPriorityChange,
     onPromptFilesChange,
-    onRefreshPrompts,
+    requestControls,
     onChange,
     onSend,
 }: {
@@ -30,14 +29,12 @@ export function ChatComposer({
     provider: 'hanasand' | 'chatgpt';
     canUseChatGPT: boolean;
     isAuthenticated: boolean;
-    promptPriority: 'now' | 'next';
     promptFiles: FileList | null;
     promptBusy: boolean;
     promptError: string;
     onProviderChange: (value: 'hanasand' | 'chatgpt') => void;
-    onPromptPriorityChange: (value: 'now' | 'next') => void;
     onPromptFilesChange: (files: FileList | null) => void;
-    onRefreshPrompts: () => void;
+    requestControls?: ReactNode;
     onChange: (value: string) => void;
     onSend: () => void;
 }) {
@@ -135,14 +132,11 @@ export function ChatComposer({
                         </button>
                     </div>
                     <div className='flex flex-wrap items-center gap-1.5 px-3 pb-2 pt-1'>
-                        <ChatComposerQueueTools
-                            provider={provider}
-                            priority={promptPriority}
+                        <ChatComposerAttachments
                             files={promptFiles}
-                            onPriorityChange={onPromptPriorityChange}
                             onFilesChange={onPromptFilesChange}
-                            onRefresh={onRefreshPrompts}
                         />
+                        {requestControls}
                         <div className='ml-auto flex shrink-0 items-center gap-2'>
                             {canUseChatGPT
                                 ? (

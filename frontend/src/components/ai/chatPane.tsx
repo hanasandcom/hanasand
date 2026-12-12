@@ -6,27 +6,28 @@ import { ArtifactSidebar } from './chat/artifactSidebar'
 import { ChatComposer } from './chat/chatComposer'
 import { ChatHeader } from './chat/chatHeader'
 import { ChatTranscript } from './chat/chatTranscript'
+import type { ReactNode } from 'react'
 
 type ChatPaneProps = {
     activeConversation: AIConversation | null
-    clients: GPT_Client[]
     composer: string
-    isConnected: boolean
     isAuthenticated: boolean
+    composerAwaitingResponse: boolean
+    isThinking: boolean
+    hasReadyModel: boolean
+    blockedReason: string | null
     participants: number
     readOnly?: boolean
     onComposerChange: (value: string) => void
     onSend: () => void
     provider: 'hanasand' | 'chatgpt'
     canUseChatGPT: boolean
-    promptPriority: 'now' | 'next'
     promptFiles: FileList | null
     promptBusy: boolean
     promptError: string
     onProviderChange: (value: 'hanasand' | 'chatgpt') => void
-    onPromptPriorityChange: (value: 'now' | 'next') => void
     onPromptFilesChange: (files: FileList | null) => void
-    onRefreshPrompts: () => void
+    requestControls?: ReactNode
     onEditPrompt: (id: string) => void
     onDeletePrompt: (id: string) => void
     onMovePrompt: (id: string, direction: 'up' | 'down') => void
@@ -36,22 +37,16 @@ type ChatPaneProps = {
     onToggleMobileChats: () => void
 }
 
-export default function ChatPane({ activeConversation, clients, composer, isConnected, isAuthenticated, readOnly = false, provider, canUseChatGPT, promptPriority, promptFiles, promptBusy, promptError, showWorkspaceDetails, workspaceDetailsOpen, onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptPriorityChange, onPromptFilesChange, onRefreshPrompts, onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend }: ChatPaneProps) {
+export default function ChatPane({
+    activeConversation, composer, isAuthenticated, readOnly = false, provider, canUseChatGPT,
+    composerAwaitingResponse, isThinking, hasReadyModel, blockedReason, promptFiles, promptBusy,
+    promptError, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
+    onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
+    onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend,
+}: ChatPaneProps) {
     const scrollRef = useRef<HTMLDivElement | null>(null)
     const [showArtifacts, setShowArtifacts] = useState(false)
     const [previewArtifact, setPreviewArtifact] = useState<AIArtifact | null>(null)
-    const portalPending = Boolean(activeConversation?.messages.some(message => message.pending && typeof message.metadata?.promptPortalId === 'string'))
-    const hanasandPending = Boolean(activeConversation?.messages.at(-1)?.pending && typeof activeConversation?.messages.at(-1)?.metadata?.promptPortalId !== 'string')
-    const awaitingResponse = provider === 'chatgpt' ? portalPending : hanasandPending
-    const isThinking = awaitingResponse || provider === 'hanasand' && (
-        activeConversation?.metrics?.status === 'preparing' || activeConversation?.metrics?.status === 'generating'
-    )
-    const hasReadyModel = provider === 'chatgpt' || isConnected && clients.length > 0
-    const unavailableModelReason = 'Hanasand GPT is unavailable right now.'
-    const blockedReason = readOnly
-        ? 'Reviewer mode: you can inspect this repository but cannot send prompts.'
-        : !activeConversation ? provider === 'chatgpt' ? 'Preparing conversation…' : 'Starting a chat…'
-            : !hasReadyModel ? unavailableModelReason : null
     const lastMessage = activeConversation?.messages.at(-1)
     const lastMessageKey = `${lastMessage?.id || 'empty'}:${lastMessage?.content.length || 0}:${lastMessage?.pending ? 'pending' : 'done'}`
 
@@ -75,7 +70,23 @@ export default function ChatPane({ activeConversation, clients, composer, isConn
                     <ArtifactSidebar groups={groupedArtifacts} onPreview={setPreviewArtifact} onClose={() => setShowArtifacts(false)} />
                 </> : null}
             </div>
-            <ChatComposer value={composer} blockedReason={blockedReason} awaitingResponse={provider === 'chatgpt' ? false : awaitingResponse} readOnly={readOnly} provider={provider} canUseChatGPT={canUseChatGPT} isAuthenticated={isAuthenticated} promptPriority={promptPriority} promptFiles={promptFiles} promptBusy={promptBusy} promptError={promptError} onProviderChange={onProviderChange} onPromptPriorityChange={onPromptPriorityChange} onPromptFilesChange={onPromptFilesChange} onRefreshPrompts={onRefreshPrompts} onChange={onComposerChange} onSend={onSend} />
+            <ChatComposer
+                value={composer}
+                blockedReason={blockedReason}
+                awaitingResponse={composerAwaitingResponse}
+                readOnly={readOnly}
+                provider={provider}
+                canUseChatGPT={canUseChatGPT}
+                isAuthenticated={isAuthenticated}
+                promptFiles={promptFiles}
+                promptBusy={promptBusy}
+                promptError={promptError}
+                requestControls={requestControls}
+                onProviderChange={onProviderChange}
+                onPromptFilesChange={onPromptFilesChange}
+                onChange={onComposerChange}
+                onSend={onSend}
+            />
         </section>
         <ArtifactPreviewOverlay artifact={previewArtifact} onClose={() => setPreviewArtifact(null)} />
     </Fragment>

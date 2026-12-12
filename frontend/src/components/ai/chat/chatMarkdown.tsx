@@ -3,6 +3,8 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import hljs from 'highlight.js'
+import '@styles/github.css'
 import { Check, Clipboard } from 'lucide-react'
 
 const markdownClassName = [
@@ -33,6 +35,7 @@ export function MarkdownBlock({ content }: { content: string }) {
     return <div className={markdownClassName}>
         <ReactMarkdown
             remarkPlugins={[remarkGfm]}
+            skipHtml
             components={{
                 code({ className, children, ...props }) {
                     const language = /language-([\w-]+)/.exec(className || '')?.[1]
@@ -55,6 +58,7 @@ function CodeBlock({ children }: { children: ReactNode }) {
     const codeElement = children as ReactElement<{ children?: ReactNode, className?: string }>
     const code = String(codeElement.props.children ?? '')
     const language = /language-([\w-]+)/.exec(codeElement.props.className || '')?.[1]
+    const highlightedCode = highlightMarkdownCode(code, language)
 
     async function copyCode() {
         try {
@@ -74,6 +78,16 @@ function CodeBlock({ children }: { children: ReactNode }) {
                 {copied ? 'Copied' : 'Copy'}
             </button>
         </div>
-        <pre className='m-0 overflow-x-auto'>{children}</pre>
+        <pre className='m-0 overflow-x-auto'>
+            <code
+                className='hljs block min-w-0 font-mono text-[13px] leading-6'
+                dangerouslySetInnerHTML={{ __html: highlightedCode }}
+            />
+        </pre>
     </div>
+}
+
+export function highlightMarkdownCode(code: string, language?: string) {
+    if (language && hljs.getLanguage(language)) return hljs.highlight(code, { language }).value
+    return hljs.highlightAuto(code).value
 }

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
+import { MAX_PROMPT_TOTAL_IMAGE_BYTES, validatePromptImages } from '@/components/ai/workbench/imageAttachments'
 import type { PromptPortalContextMessage } from '@/utils/promptPortal/store'
 import { comparePromptItems } from '@/utils/promptPortal/ordering'
 import requirePromptPortalSession from '@/utils/promptPortal/sessionAccess'
@@ -15,9 +16,9 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 const MAX_PROMPT_LENGTH = 6000
-const MAX_FILES = 3
 const MAX_CONTEXT_BYTES = 1_000_000
 const MAX_CONTEXT_MESSAGES = 500
+const MAX_PROMPT_REQUEST_BYTES = MAX_PROMPT_TOTAL_IMAGE_BYTES + MAX_CONTEXT_BYTES + 1_000_000
 
 export async function GET(request: NextRequest) {
     const access = await requirePromptPortalSession(request)
@@ -45,6 +46,10 @@ export async function POST(request: NextRequest) {
 }
 
 async function enqueuePrompt(request: NextRequest) {
+    const contentLength = Number(request.headers.get('content-length'))
+    if (Number.isFinite(contentLength) && contentLength > MAX_PROMPT_REQUEST_BYTES) {
+        return NextResponse.json({ ok: false, error: 'Image request exceeds the 10 MB upload limit.' }, { status: 413 })
+    }
     const state = await readPromptPortalState()
     const form = await request.formData()
     const conversationId = String(form.get('conversationId') || '').trim()
@@ -59,10 +64,12 @@ async function enqueuePrompt(request: NextRequest) {
     const contextResult = parsePromptContext(String(form.get('context') || '[]'))
     if ('error' in contextResult) return NextResponse.json({ ok: false, error: contextResult.error }, { status: contextResult.status })
 
-    const files: Awaited<ReturnType<typeof savePromptPortalFile>>[] = []
-    for (const value of form.getAll('files').slice(0, MAX_FILES)) {
-        if (value instanceof File && value.size > 0) files.push(await savePromptPortalFile(value))
+    const uploadedFiles = form.getAll('files').filter((value): value is File => value instanceof File && value.size > 0)
+    try { validatePromptImages(uploadedFiles) } catch (error) {
+        const message = error instanceof Error ? error.message : 'Invalid image attachments.'
+        return NextResponse.json({ ok: false, error: message }, { status: 400 })
     }
+    const files = await Promise.all(uploadedFiles.map(savePromptPortalFile))
 
     state.items.push({
         id: randomBytes(10).toString('hex'),

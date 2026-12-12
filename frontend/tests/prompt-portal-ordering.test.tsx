@@ -44,20 +44,22 @@ test('prompt queue ordering is priority-first and FIFO within priority', () => {
 
 test('ChatGPT queue UI keeps per-thread selection, context, attachments, priority, and queued request actions', async () => {
     const composer = await readFile(new URL('../src/components/ai/chat/chatComposer.tsx', import.meta.url), 'utf8')
-    const queueTools = await readFile(new URL('../src/components/ai/chat/chatComposerQueueTools.tsx', import.meta.url), 'utf8')
+    const queueTools = await readFile(new URL('../src/components/ai/chat/chatComposerAttachments.tsx', import.meta.url), 'utf8')
+    const queueControls = await readFile(new URL('../src/components/ai/chat/chatGPTQueueControls.tsx', import.meta.url), 'utf8')
     const chatPane = await readFile(new URL('../src/components/ai/chatPane.tsx', import.meta.url), 'utf8')
     const transcript = await readFile(new URL('../src/components/ai/chat/chatTranscript.tsx', import.meta.url), 'utf8')
-    expect(chatPane).toContain('provider === \'chatgpt\'')
+    expect(chatPane).not.toContain('provider ===')
     expect(queueTools).toContain('accept=\'image/jpeg,image/png,image/webp,image/gif\'')
     expect(queueTools).toContain('multiple')
-    expect(queueTools).toContain('props.onPriorityChange(\'now\')')
-    expect(composer).toContain('ChatComposerQueueTools')
+    expect(queueControls).toContain('onPriorityChange(\'now\')')
+    expect(composer).toContain('ChatComposerAttachments')
     const portal = await readFile(new URL('../src/components/ai/workbench/usePromptPortal.ts', import.meta.url), 'utf8')
     expect(portal).toContain('form.set(\'threadId\', threadId)')
     expect(portal).toContain('form.set(\'context\'')
     expect(transcript).toContain('onEditPrompt')
     expect(transcript).toContain('onDeletePrompt')
     expect(transcript).toContain('onMovePrompt')
+    expect(transcript.match(/<MarkdownBlock content=\{message\.content\}/g)).toHaveLength(2)
 })
 
 test('reorder API and worker consume the same priority and FIFO order', async () => {
@@ -144,4 +146,19 @@ test('enqueue stores the ChatGPT thread id and the complete prior transcript con
 
     const otherThread = await queueGet(new NextRequest('https://app.test/api/prompt?threadId=chatgpt-another&conversationId=another'))
     expect((await otherThread.json()).items).toEqual([])
+})
+
+test('ChatGPT upload rejects more than 100 images instead of silently dropping attachments', async () => {
+    const form = new FormData()
+    form.set('prompt', 'Describe these images')
+    form.set('conversationId', 'conversation-image-limit')
+    form.set('threadId', 'chatgpt-conversation-image-limit')
+    form.set('priority', 'now')
+    form.set('context', '[]')
+    for (let index = 0; index < 101; index += 1) {
+        form.append('files', new File([new Uint8Array([index % 255])], `${index}.png`, { type: 'image/png' }))
+    }
+    const response = await POST(new NextRequest('https://app.test/api/prompt', { method: 'POST', body: form }))
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toBe('Attach up to 100 images per message.')
 })

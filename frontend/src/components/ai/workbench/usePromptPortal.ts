@@ -5,6 +5,7 @@ import type { PromptPortalItem, PromptPortalPublicState } from '@/utils/promptPo
 import { comparePromptItems } from '@/utils/promptPortal/ordering'
 import { promptThreadId } from '@/utils/promptPortal/threadId'
 import { serializePromptContext } from '@/utils/promptPortal/context'
+import { validatePromptImages } from './imageAttachments'
 
 const emptyState: PromptPortalPublicState = { items: [] }
 
@@ -53,6 +54,11 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
     const submit = useCallback(async (prompt: string) => {
         setBusy(true)
         setError('')
+        try { validatePromptImages(files || []) } catch (validationError) {
+            setError(validationError instanceof Error ? validationError.message : 'Invalid image attachments.')
+            setBusy(false)
+            return false
+        }
         const form = new FormData()
         form.set('prompt', prompt)
         form.set('conversationId', conversationId)
