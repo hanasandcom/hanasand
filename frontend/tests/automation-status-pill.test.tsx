@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { AgentAutomation } from '../src/utils/automations/client'

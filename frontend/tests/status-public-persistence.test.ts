@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { toPublicServiceStatus, retainVerifiedStatus, isVerifiedStatus } from '@/utils/status/publicStatus'
 import getStatus, { unavailableServiceStatus } from '@/utils/status/getStatus'
 import { serviceCheck } from './status-public-fixtures'
+import { asFetch } from './helpers/fetch'
 
 test('unavailable status stays unverified instead of becoming synthetic healthy status', async () => {
     expect(unavailableServiceStatus()).toEqual({
@@ -19,10 +20,10 @@ test('unavailable status stays unverified instead of becoming synthetic healthy 
 test('status fetch failures preserve the unavailable contract for transport and non-2xx responses', async () => {
     const originalFetch = globalThis.fetch
     try {
-        globalThis.fetch = (async () => { throw new Error('status backend unavailable') }) as typeof fetch
+        globalThis.fetch = asFetch((async () => { throw new Error('status backend unavailable') }))
         await expect(getStatus()).resolves.toEqual(unavailableServiceStatus())
 
-        globalThis.fetch = (async () => new Response(null, { status: 503 })) as typeof fetch
+        globalThis.fetch = asFetch((async () => new Response(null, { status: 503 })))
         await expect(getStatus()).resolves.toEqual(unavailableServiceStatus())
     } finally {
         globalThis.fetch = originalFetch

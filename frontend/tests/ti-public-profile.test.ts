@@ -1,8 +1,8 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { sanitizeTiResultForPublicPage, searchPublicTiResult } from '../src/app/ti/publicResult'
 import searchThreatIntel from '../src/utils/ti/search'
 import type { TiSearchResponse } from '../src/utils/ti/search'
+import { asFetch } from './helpers/fetch'
 
 test('public page projection keeps sourced catalog description, references and dates', () => {
     const candidate = { canonicalName: 'APT29', associatedNames: [], description: 'Catalog history.(Citation: Research 2026)', referenceSources: [{ name: 'Research 2026', url: 'https://example.com/report' }], createdAt: '2014-11-17', modifiedAt: '2026-08-05' }
@@ -52,12 +52,12 @@ test('public search applies the same projection to fetched results as the server
             removeItem: (key: string) => cached.delete(key),
         } },
     })
-    globalThis.fetch = async () => new Response(JSON.stringify({
+    globalThis.fetch = asFetch(async () => new Response(JSON.stringify({
         query: 'unique-public-search-projection-test',
         summary: 'Summary',
         recentActivity: [],
         sources: [{ id: 'private', name: 'Internal service', type: 'report', url: 'http://127.0.0.1/admin', reviewerNote: 'private note' }],
-    }), { status: 200 })
+    }), { status: 200 }))
 
     try {
         const result = await searchPublicTiResult('unique-public-search-projection-test', { bypassCache: true })
@@ -75,10 +75,10 @@ test('public search applies the same projection to fetched results as the server
             sources: [{ id: 'cached', name: 'Internal', type: 'report', url: 'http://localhost/private', reviewerNote: 'cached secret' }],
         } }))
         let fetchCount = 0
-        globalThis.fetch = async () => {
+        globalThis.fetch = asFetch(async () => {
             fetchCount += 1
             return new Response(JSON.stringify({ query: 'public:public-cache-hit-projection-test', summary: 'Default result', recentActivity: [], sources: [] }), { status: 200 })
-        }
+        })
 
         const cachedResult = await searchPublicTiResult(cachedQuery)
         expect(cachedResult?.sources[0]?.url).toBeUndefined()

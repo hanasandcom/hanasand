@@ -7,18 +7,12 @@ test('findings and TI loading panels preserve their skeleton layout and sizes', 
     const render = (props: Parameters<typeof DashboardThreeColumnLoading>[0]) =>
         renderToStaticMarkup(createElement(DashboardThreeColumnLoading, props))
     const findings = render({
-        eyebrow: 'Dark web monitoring',
-        title: 'Dark web cases',
-        description: 'Loading recent attacks, evidence, source health, and delivery state.',
         tabs: ['Cases', 'Active', 'Critical', 'Ready', 'Watchlist', 'Webhook'],
         listItemHeight: 'h-28',
         detailPanelHeight: 'h-80',
         inspectorCardHeight: 'h-52',
     })
     const ti = render({
-        eyebrow: 'Threat intelligence',
-        title: 'Loading',
-        description: 'Loading collection, recent attacks, actor profiles, sources, and review state.',
         tabs: ['Collection', 'Attacks', 'Activity', 'Actors', 'Sources', 'Runs'],
         listItemHeight: 'h-24',
         detailPanelHeight: 'h-72',

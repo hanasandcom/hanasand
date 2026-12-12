@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { serveDwmProductSnapshot } from '../src/app/api/findings/dwmProductSnapshotCache'
+import { asFetch } from './helpers/fetch'
 
 test('returns a successful product snapshot from cache within the freshness window', async () => {
     const previousFetch = globalThis.fetch
     let fetches = 0
-    globalThis.fetch = async () => {
+    globalThis.fetch = asFetch(async () => {
         fetches += 1
         return Response.json({ snapshot: 'cached' }, { status: 206 })
-    }
+    })
 
     try {
         const target = new URL(`https://ti.example/v1/dwm/product?test=${crypto.randomUUID()}`)

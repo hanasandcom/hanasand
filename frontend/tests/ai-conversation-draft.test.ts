@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
 import {
     clearPendingConversationDraft,
@@ -19,7 +18,7 @@ function memoryStorage() {
     }
 }
 
-const draft = { id: 'draft-1', title: 'New chat', messages: [], shareIds: [], workspaceMeta: {} } as AIConversation
+const draft = { id: 'draft-1', title: 'New chat', messages: [], shareIds: [], workspaceMeta: {} } as unknown as AIConversation
 
 test('pending draft and composer restore from local storage and clear after promotion', () => {
     const storage = memoryStorage()
@@ -61,32 +60,32 @@ test('concurrent promotion sends share one request and a failed request can retr
 test('a draft is published and promoted only after the socket accepts its first prompt', async () => {
     const storage = memoryStorage()
     writePendingConversationDraft({ conversation: draft, composer: 'Keep this text' }, storage)
-    let visibleConversation: AIConversation | null = null
+    const visibleConversation = { current: null as AIConversation | null }
     let responseObserved = false
-    let finishPromotion: (() => void) | null = null
+    const finishPromotion = { current: null as (() => void) | null }
     const events: string[] = []
 
     const promotion = handoffDraftPrompt(
         () => { events.push('send') },
         () => {
             events.push('publish')
-            visibleConversation = draft
+            visibleConversation.current = draft
             queueMicrotask(() => {
-                responseObserved = Boolean(visibleConversation)
+                responseObserved = Boolean(visibleConversation.current)
                 events.push('response')
             })
         },
         () => {
             events.push('promote')
-            return new Promise<void>((resolve) => { finishPromotion = resolve })
+            return new Promise<void>((resolve) => { finishPromotion.current = resolve })
         }
     )
 
     assert.deepEqual(events, ['send', 'publish', 'promote'])
     await Promise.resolve()
     assert.equal(responseObserved, true)
-    assert.equal(visibleConversation?.id, draft.id)
-    finishPromotion?.()
+    assert.equal(visibleConversation.current?.id, draft.id)
+    finishPromotion.current?.()
     await promotion
 
     let published = false

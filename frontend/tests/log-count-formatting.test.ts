@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
 import { formatLogCount } from '../src/app/dashboard/logs/logPresentation'
 import { sampleTime, timeWindow } from '../src/app/dashboard/logs/throughputFormatting'

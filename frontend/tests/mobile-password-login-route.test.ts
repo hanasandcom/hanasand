@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, test } from 'bun:test'
 import { NextRequest } from 'next/server'
 import { POST } from '../src/app/api/auth/mobile/login/route'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 const originalIdentityApi = process.env.FRONTEND_IDENTITY_API
@@ -21,7 +22,7 @@ test('mobile password login forwards credentials to Identity and returns a non-c
         expect(init?.cache).toBe('no-store')
         return Response.json({ id: 'analyst', name: 'Analyst', token: 'session-token' })
     })
-    globalThis.fetch = fetch as typeof fetch
+    globalThis.fetch = asFetch(fetch)
 
     const response = await POST(new NextRequest('https://hanasand.com/api/auth/mobile/login', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -37,7 +38,7 @@ test('mobile password login forwards credentials to Identity and returns a non-c
 
 test('mobile password login rejects empty fields and malformed upstream sessions', async () => {
     const fetch = mock(async () => Response.json({ id: 'analyst', name: 'Analyst' }))
-    globalThis.fetch = fetch as typeof fetch
+    globalThis.fetch = asFetch(fetch)
 
     const missing = await POST(new NextRequest('https://hanasand.com/api/auth/mobile/login', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: '', password: '' }),
@@ -46,7 +47,7 @@ test('mobile password login rejects empty fields and malformed upstream sessions
     expect(await missing.json()).toEqual({ error: 'Username and password are required.' })
     expect(fetch).not.toHaveBeenCalled()
 
-    globalThis.fetch = (async () => Response.json({ id: 'analyst', name: 'Analyst' })) as typeof fetch
+    globalThis.fetch = asFetch((async () => Response.json({ id: 'analyst', name: 'Analyst' })))
     const malformed = await POST(new NextRequest('https://hanasand.com/api/auth/mobile/login', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'analyst', password: 'secret' }),
     }))
@@ -54,7 +55,7 @@ test('mobile password login rejects empty fields and malformed upstream sessions
 })
 
 test('mobile password login preserves Identity authentication errors', async () => {
-    globalThis.fetch = (async () => Response.json({ error: 'Incorrect username or password.' }, { status: 401 })) as typeof fetch
+    globalThis.fetch = asFetch((async () => Response.json({ error: 'Incorrect username or password.' }, { status: 401 })))
     const response = await POST(new NextRequest('https://hanasand.com/api/auth/mobile/login', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'analyst', password: 'wrong' }),
     }))

@@ -1,5 +1,5 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
+import { asFetch } from './helpers/fetch'
 
 test('updates thought title through authenticated same-origin backend proxy', async () => {
     const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -9,10 +9,10 @@ test('updates thought title through authenticated same-origin backend proxy', as
         configurable: true,
         value: { cookie: 'access_token=token%2Bvalue; id=user-123' },
     })
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         requests.push({ url: String(input), init })
         return Response.json({ message: 'Updated thought question/a.' }, { status: 201 })
-    }) as typeof fetch
+    }))
 
     try {
         const putThought = (await import('../src/utils/thoughts/putThought')).default
@@ -41,7 +41,7 @@ test('reports backend thought update errors', async () => {
         configurable: true,
         value: { cookie: 'access_token=token; id=user-123' },
     })
-    globalThis.fetch = (async () => Response.json({ error: 'Thought already exists' }, { status: 409 })) as typeof fetch
+    globalThis.fetch = asFetch((async () => Response.json({ error: 'Thought already exists' }, { status: 409 })))
 
     try {
         const putThought = (await import('../src/utils/thoughts/putThought')).default

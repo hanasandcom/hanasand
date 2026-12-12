@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running focused tests.
 import { expect, test } from 'bun:test'
 import { ApiKeyScopeRows } from '../src/app/dashboard/system/rates/ApiKeyScopeRows'
 

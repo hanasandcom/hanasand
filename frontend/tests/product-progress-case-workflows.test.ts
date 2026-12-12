@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
 import { proxyCaseAction } from '../src/app/api/cases/caseProxyContract.ts'
 import { alertCaseRows } from '../src/app/dashboard/ti/workbench/modules/rail/alertCaseRows.ts'

@@ -7,13 +7,14 @@ mock.module('next/headers', () => ({ headers: async () => new Headers() }))
 
 import { GET, PUT } from '../src/app/api/thesis/route'
 import { canEditThesis, readThesis, validThesis } from '../src/utils/thesis'
+import { asFetch } from './helpers/fetch'
 
 test('thesis access follows active Hanasand organization roles', async() => {
     const originalFetch = globalThis.fetch
     const roles = new Map([['org-owner', 'owner'], ['org-editor', 'editor'], ['org-reader', 'reader']])
     let stored = { title: '# Thesis', body: '', revision: 0 }
     let fail = false
-    globalThis.fetch = (async(url: unknown, options?: RequestInit) => {
+    globalThis.fetch = asFetch((async(url: unknown, options?: RequestInit) => {
         const target = new URL(String(url))
         const headers = new Headers(options?.headers)
         const id = headers.get('id') || target.pathname.split('/').pop() || ''
@@ -38,7 +39,7 @@ test('thesis access follows active Hanasand organization roles', async() => {
             return Response.json(stored, { headers: { 'X-Thesis-Can-Edit': String(['owner', 'editor'].includes(roles.get(id) || '')) } })
         }
         throw new Error(`Unexpected request ${target}`)
-    }) as typeof fetch
+    }))
 
     const request = (id: string, body: unknown = { title: '# Shared **Thesis**', body: '## Foundation\n\nShared text.', revision: 0 }, origin = 'https://hanasand.com') => new NextRequest('https://hanasand.com/api/thesis', {
         method: 'PUT',

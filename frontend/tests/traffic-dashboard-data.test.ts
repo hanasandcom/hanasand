@@ -1,5 +1,5 @@
-// @ts-expect-error Bun provides the test module for focused checks.
 import { afterAll, expect, mock, test } from 'bun:test'
+import { asFetch } from './helpers/fetch'
 
 mock.module('@/config', () => ({ default: { url: { cdn: 'https://cdn.example.test/api' } } }))
 mock.module('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }))
@@ -7,7 +7,7 @@ mock.module('next/headers', () => ({ cookies: async () => ({ get: () => undefine
 let invalidResponse: 'domains' | 'metrics' | 'records' | null = null
 const requested: string[] = []
 const originalFetch = globalThis.fetch
-globalThis.fetch = (async (input: unknown) => {
+globalThis.fetch = asFetch((async (input: unknown) => {
     const url = String(input)
     requested.push(url)
     if (url.endsWith('/traffic/domains')) return Response.json(invalidResponse === 'domains' ? { items: [] } : { domains: ['example.test'] })
@@ -15,7 +15,7 @@ globalThis.fetch = (async (input: unknown) => {
         ? { items: [] }
         : { top_domains: [], top_methods: [], top_status_codes: [] })
     return Response.json(invalidResponse === 'records' ? { items: [] } : { result: [], total: 0 })
-}) as typeof fetch
+}))
 
 const { getTrafficDashboardData } = await import('../src/utils/monitoring/data')
 const { isTrafficDomains, isTrafficRecords } = await import('../src/utils/monitoring/trafficValidation')

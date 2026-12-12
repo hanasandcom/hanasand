@@ -1,9 +1,9 @@
-// @ts-expect-error Bun provides this test module at runtime.
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import deleteArticle from '../src/utils/articles/deleteArticle'
 import deleteProject from '../src/utils/projects/deleteProject'
 import deleteThought from '../src/utils/thoughts/deleteThought'
 import deleteUser from '../src/utils/users/deleteUser'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -12,10 +12,10 @@ const requests: Array<{ url: string, headers: HeadersInit | undefined }> = []
 beforeEach(() => {
     requests.length = 0
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'access_token=token-1; id=owner-1' } })
-    globalThis.fetch = async(input, init) => {
+    globalThis.fetch = asFetch(async(input, init) => {
         requests.push({ url: String(input), headers: init?.headers })
         return new Response(null, { status: 204 })
-    }
+    })
 })
 
 afterEach(() => {

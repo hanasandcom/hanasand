@@ -1,4 +1,3 @@
-// @ts-expect-error Bun supplies this module for focused checks.
 import { expect, mock, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 

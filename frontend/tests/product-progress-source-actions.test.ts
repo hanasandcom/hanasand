@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
 import { createCollectionActions } from '../src/app/dashboard/findings/workflow-collection-actions.ts'
 import { createDeliveryActions } from '../src/app/dashboard/findings/workflow-delivery-actions.ts'
 import { createEvidenceActions } from '../src/app/dashboard/findings/workflow-evidence-actions.ts'
 import { createWatchlistActions } from '../src/app/dashboard/findings/workflow-watchlist-actions.ts'
+import { asFetch } from './helpers/fetch'
 
 function failureContext(events: string[]) {
     return {
@@ -22,10 +22,10 @@ function failureContext(events: string[]) {
 
 function installErrorResponse(message: string, onRequest?: (path: string) => void, accepted?: number) {
     const previousFetch = globalThis.fetch
-    globalThis.fetch = (async(input: RequestInfo | URL) => {
+    globalThis.fetch = asFetch((async(input: RequestInfo | URL) => {
         onRequest?.(String(input))
         return { ok: false, statusText: 'Rejected', json: async() => ({ ...(accepted === undefined ? {} : { accepted }), error: { message } }) } as Response
-    }) as typeof fetch
+    }))
     return () => { globalThis.fetch = previousFetch }
 }
 
@@ -37,11 +37,11 @@ test('dashboard source request and canary actions require durable results and pr
         { ok: true, statusText: 'OK', payload: { canaryRun: { insertedCaptureCount: 3 } } },
         { ok: true, statusText: 'OK', payload: { savedAlertCount: 1, alertIds: ['alert-1'] } },
     ]
-    globalThis.fetch = (async(input: RequestInfo | URL, init: RequestInit = {}) => {
+    globalThis.fetch = asFetch((async(input: RequestInfo | URL, init: RequestInit = {}) => {
         calls.push({ path: String(input), init })
         const reply = replies.shift()!
         return { ...reply, json: async() => reply.payload } as Response
-    }) as typeof fetch
+    }))
 
     const state: Record<string, unknown> = { sourceTarget: '@example_feed', busy: null, result: null, lastRoute: null, refreshed: 0 }
     const setState = (key: string) => (value: unknown) => {
@@ -89,7 +89,7 @@ test('dashboard does not report a source request as saved without a durable requ
     let refreshed = 0
     let result: unknown
     let busy: string | null = null
-    globalThis.fetch = (async() => ({ ok: true, statusText: 'OK', json: async() => ({ source: { id: 'source-only' } }) })) as typeof fetch
+    globalThis.fetch = asFetch((async() => ({ ok: true, statusText: 'OK', json: async() => ({ source: { id: 'source-only' } }) })))
     const actions = createCollectionActions({
         scope: { tenantId: 'tenant-1' }, terms: 'credential leak', sourceTarget: '@example_feed',
         setSourceTarget() {}, setBusyAction(value: string | null) { busy = value }, setResult(value: unknown) { result = value }, setLastRoute() {},

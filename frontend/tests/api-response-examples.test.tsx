@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { currentOpenApi } from '../src/utils/api/currentOpenApi'
 import { authApiUrl } from '../src/utils/auth/authApiUrl'
-// @ts-expect-error Bun supplies this module for focused checks.
 import { mock } from 'bun:test'
 import { hasAppSidebar } from '../src/utils/routes/appRoutes'
 import { createRequire } from 'node:module'
@@ -9,6 +8,7 @@ import { renderToReadableStream } from 'react-dom/server'
 import { publicTiOpenApi } from '../../api/src/contracts/publicTiOpenApi'
 import { responseExamples } from '../src/app/dashboard/api-docs/responseExamples'
 import { getDashboardNavigation, navigationLinks } from '../src/utils/layout/dashboardNavigation'
+import { asFetch } from './helpers/fetch'
 
 const require = createRequire(`${process.cwd()}/package.json`)
 const Ajv = require('ajv')
@@ -54,7 +54,7 @@ const successfulOpenApiFetch = async (input: RequestInfo | URL, init?: RequestIn
     lastOpenApiRequest = { url: String(input), cache: init?.cache }
     return Response.json(publicTiOpenApi)
 }
-globalThis.fetch = successfulOpenApiFetch as typeof fetch
+globalThis.fetch = asFetch(successfulOpenApiFetch)
 try {
     const { default: Page, applicationEndpoints } = await import('../src/app/dashboard/api-docs/content')
     const applicationKeys = applicationEndpoints.map(endpoint => `${endpoint.method} ${endpoint.path}`)
@@ -74,14 +74,14 @@ try {
     assert(html.includes('Missing or invalid credentials'), 'Resolve OpenAPI response references to descriptions')
     assert(!html.includes('#/components/responses/Unauthorized'))
     assert(!html.includes('href="/api/openapi" target="_blank"'), 'Browsing the spec must stay in the same tab')
-    globalThis.fetch = (async (input, init) => {
+    globalThis.fetch = asFetch((async (input, init) => {
         lastOpenApiRequest = { url: String(input), cache: init?.cache }
         return new Response('', { status: 503 })
-    }) as typeof fetch
+    }))
     const unavailableDocs = await new Response(await renderToReadableStream(await Page())).text()
     assert(unavailableDocs.includes('The live API contract is temporarily unavailable. Try again shortly.'))
     assert.deepEqual(lastOpenApiRequest, { url: `${authApiUrl().replace(/\/$/, '')}/v1/openapi.json`, cache: 'no-store' })
-    globalThis.fetch = successfulOpenApiFetch as typeof fetch
+    globalThis.fetch = asFetch(successfulOpenApiFetch)
     mock.module('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'docs-test' }) }) }))
     const { default: Preview } = await import('../src/app/api/openapi/page')
     const preview = await new Response(await renderToReadableStream(await Preview())).text()
@@ -94,7 +94,7 @@ try {
     assert(rawLink.includes('target="_blank"'))
     assert(rawLink.includes('rel="noopener noreferrer"'))
     assert(preview.includes('Open raw JSON in a new tab'))
-    globalThis.fetch = (async () => new Response('', { status: 503 })) as typeof fetch
+    globalThis.fetch = asFetch((async () => new Response('', { status: 503 })))
     const unavailable = await new Response(await renderToReadableStream(await Preview())).text()
     assert(unavailable.includes('role="alert"'))
     assert(unavailable.includes('temporarily unavailable'))
@@ -107,6 +107,6 @@ try {
 } finally {
     globalThis.fetch = originalFetch
 }
-const customerLinks = navigationLinks(getDashboardNavigation({ id: 'user_example', isAdmin: false, canManageSystem: false, canManageContent: false }))
+const customerLinks = navigationLinks(getDashboardNavigation({ id: 'user_example', canViewInternalPages: false }))
 assert(customerLinks.some(link => link.label === 'OpenAPI JSON' && link.href === '/api/openapi'))
 console.log('All 48 endpoints render fictional examples; public examples validate against OpenAPI and customer navigation links the specification.')

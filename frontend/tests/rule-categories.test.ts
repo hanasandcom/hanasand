@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running focused tests.
 import { describe, expect, test } from 'bun:test'
 import { getRuleCategory } from '../src/app/dashboard/rules/rule-categories'
 

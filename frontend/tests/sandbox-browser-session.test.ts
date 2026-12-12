@@ -1,7 +1,7 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { ensureBrowserIdentitySession } from '../src/app/sandbox/_browser/browser/browserSession'
 import { browserApiBaseForOrigin, browserBrokerBaseForOrigin } from '../src/app/sandbox/_browser/browser/browserSetup'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 const originalDocument = globalThis.document
@@ -21,7 +21,7 @@ afterEach(() => {
 test('uses the current Identity session to establish and verify the Browser API session', async () => {
     const requests: Array<{ url: string; init?: RequestInit }> = []
     let sessionReady = false
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         requests.push({ url: String(input), init })
         if (String(input).includes('/auth/token/current-user')) {
             return Response.json({ id: 'current-user', name: 'Ada', token: 'current-identity-token' })
@@ -32,7 +32,7 @@ test('uses the current Identity session to establish and verify the Browser API 
         }
         if (sessionReady) return Response.json({ user: { id: 'current-user' }, canSignOut: true })
         return Response.json({ user: null })
-    }) as typeof fetch
+    }))
 
     const session = await ensureBrowserIdentitySession()
 
@@ -49,7 +49,7 @@ test('uses the current Identity session to establish and verify the Browser API 
 test('replaces a stale Browser session with the verified current Identity user', async () => {
     const requests: Array<{ url: string; init?: RequestInit }> = []
     let sessionReady = false
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         requests.push({ url: String(input), init })
         if (String(input).includes('/auth/token/current-user')) {
             return Response.json({ id: 'current-user', token: 'current-identity-token' })
@@ -60,7 +60,7 @@ test('replaces a stale Browser session with the verified current Identity user',
         }
         if (sessionReady) return Response.json({ user: { id: 'current-user' }, canSignOut: true })
         return Response.json({ user: { id: 'old-user' }, canSignOut: true })
-    }) as typeof fetch
+    }))
 
     const session = await ensureBrowserIdentitySession()
 
@@ -72,7 +72,7 @@ test('replaces a stale Browser session with the verified current Identity user',
 test('does not treat partial Identity cookies as a guest session', async () => {
     for (const cookie of ['id=current-user', 'access_token=current-identity-token']) {
         Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie } })
-        globalThis.fetch = (async () => Response.json({ user: null })) as typeof fetch
+        globalThis.fetch = asFetch((async () => Response.json({ user: null })))
 
         await expect(ensureBrowserIdentitySession()).rejects.toThrow('Your Hanasand session is incomplete.')
     }
@@ -82,10 +82,10 @@ test('trusts a Browser API session that already verified partially visible Ident
     for (const cookie of ['id=current-user', 'access_token=current-identity-token']) {
         Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie } })
         let requests = 0
-        globalThis.fetch = (async () => {
+        globalThis.fetch = asFetch((async () => {
             requests += 1
             return Response.json({ user: { id: 'current-user' }, canSignOut: false })
-        }) as typeof fetch
+        }))
 
         const session = await ensureBrowserIdentitySession()
 
@@ -96,7 +96,7 @@ test('trusts a Browser API session that already verified partially visible Ident
 
 test('keeps the anonymous session available when no Identity cookies are present', async () => {
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: '' } })
-    globalThis.fetch = (async () => Response.json({ user: null })) as typeof fetch
+    globalThis.fetch = asFetch((async () => Response.json({ user: null })))
 
     expect(await ensureBrowserIdentitySession()).toEqual({ user: null })
 })

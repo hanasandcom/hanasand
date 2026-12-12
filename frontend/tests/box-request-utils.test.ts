@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { Children, createElement, type ReactElement } from 'react'
+import { Children, createElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import KeyValueRowsEditor from '../src/components/box/KeyValueRowsEditor'
 import RecentRequest from '../src/components/box/recentRequest'
@@ -13,6 +13,13 @@ import { getImagePreviewUrl } from '../src/components/box/responsePreview'
 import { redactSensitiveText, sanitizeToolResponse } from '../src/components/box/responseSafety'
 import { loadScopedRequestHistory, loadScopedRequestVariables, shareRequestHistoryKey, shareRequestVariablesKey } from '../src/components/box/storage'
 import type { ToolResponse } from '../src/components/box/types'
+
+type TestElement = ReactElement<{
+    children?: ReactNode
+    onChange?: (event: { target: { value: string } }) => void
+    onClick?: () => void
+    onKeyDown?: (event: unknown) => void
+}>
 
 test('request editor reuses key-value controls for headers and scoped variables', () => {
     const callbacks = {
@@ -61,11 +68,11 @@ test('key-value row editor forwards input, remove, and add events with the selec
             onChange: (index, field, value) => calls.push(['change', index, field, value]),
             onDelete: index => calls.push(['delete', index]), onAdd: () => calls.push(['add']),
         })
-        const [firstRow, selectedRow, addButton] = Children.toArray(tree.props.children) as ReactElement[]
+        const [firstRow, selectedRow, addButton] = Children.toArray(tree.props.children) as TestElement[]
         assert.ok(firstRow)
         assert.ok(selectedRow)
         assert.ok(addButton)
-        const [keyInput, valueInput, removeButton] = Children.toArray(selectedRow.props.children) as ReactElement[]
+        const [keyInput, valueInput, removeButton] = Children.toArray(selectedRow.props.children) as TestElement[]
         ;(keyInput as ReactElement<{ onChange: (event: { target: { value: string } }) => void }>).props.onChange({ target: { value: 'updated-key' } })
         ;(valueInput as ReactElement<{ onChange: (event: { target: { value: string } }) => void }>).props.onChange({ target: { value: 'updated-value' } })
         ;(removeButton as ReactElement<{ onClick: () => void }>).props.onClick()
@@ -84,9 +91,11 @@ test('recent request keyboard actions preserve parent and nested activation beha
         onClick: () => calls.push('select'),
         onRun: () => calls.push('run'),
         onDelete: () => calls.push('delete'),
-    }) as ReactElement<{ onKeyDown: (event: unknown) => void }>
-    const children = Children.toArray(tree.props.children) as ReactElement[]
-    const actions = Children.toArray(children[3].props.children) as ReactElement[]
+    }) as ReactElement<{ children?: ReactNode; onKeyDown: (event: unknown) => void }>
+    const children = Children.toArray(tree.props.children) as TestElement[]
+    const actionContainer = children[3]
+    assert.ok(actionContainer)
+    const actions = Children.toArray(actionContainer.props.children) as TestElement[]
     const invoke = (handler: (event: unknown) => void, key: string) => {
         const event = { key, preventDefault: () => calls.push('prevent'), stopPropagation: () => calls.push('stop') }
         handler(event)

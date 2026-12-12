@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { mergeConversationMessages, parseConversationProviderPreferences, setConversationProvider } from '../src/components/ai/workbench/providerSelection'
 import { serializePromptContext } from '../src/utils/promptPortal/context'
@@ -14,8 +13,8 @@ test('assistant provider preference is isolated by conversation and can be resto
 })
 
 test('provider choice merges into the same chronological conversation transcript', () => {
-    const hanasand = [{ id: 'h-1', role: 'assistant', content: 'Earlier Hanasand reply', createdAt: '2026-10-20T10:00:00Z' }]
-    const chatgpt = [{ id: 'c-1', role: 'assistant', content: 'Later ChatGPT reply', createdAt: '2026-10-20T10:01:00Z' }]
+    const hanasand: AIConversationMessage[] = [{ id: 'h-1', role: 'assistant', content: 'Earlier Hanasand reply', createdAt: '2026-10-20T10:00:00Z' }]
+    const chatgpt: AIConversationMessage[] = [{ id: 'c-1', role: 'assistant', content: 'Later ChatGPT reply', createdAt: '2026-10-20T10:01:00Z' }]
 
     expect(mergeConversationMessages(hanasand, chatgpt).map(message => message.id)).toEqual(['h-1', 'c-1'])
     expect(mergeConversationMessages(hanasand, chatgpt)).toHaveLength(2)

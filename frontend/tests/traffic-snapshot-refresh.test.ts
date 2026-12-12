@@ -1,6 +1,6 @@
-// @ts-expect-error Bun supplies this module when running tests.
 import { expect, test } from 'bun:test'
 import { fetchTrafficSnapshot, startTrafficSnapshotRefresh } from '../src/components/monitoring/traffic/trafficSnapshotRefresh'
+import { asFetch } from './helpers/fetch'
 
 function response(ok: boolean, body: unknown, status = ok ? 200 : 503): Response {
     return { ok, status, json: async () => body } as Response
@@ -24,16 +24,16 @@ function installFakes() {
         return scheduled.length as unknown as ReturnType<typeof setTimeout>
     }) as typeof setTimeout
     globalThis.clearTimeout = ((timer: ReturnType<typeof setTimeout>) => { cleared.push(timer) }) as typeof clearTimeout
-    globalThis.fetch = async (input, init) => {
+    globalThis.fetch = asFetch(async (input, init) => {
         requests.push({ url: String(input), cache: init?.cache })
         return nextResponse()
-    }
+    })
 
     return {
         scheduled, delays, cleared, requests,
         setResponse: (next: Promise<Response> | Response) => { nextResponse = () => Promise.resolve(next) },
         restore: () => {
-            globalThis.fetch = original.fetch
+            globalThis.fetch = asFetch(original.fetch)
             globalThis.setTimeout = original.setTimeout
             globalThis.clearTimeout = original.clearTimeout
         },

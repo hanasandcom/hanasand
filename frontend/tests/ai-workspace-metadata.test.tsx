@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -25,7 +24,7 @@ test('workspace pane marks the selected repository file and ignores invalid rece
         onImportRepo: noop, onRefreshRepo: noop, onRevokeRepoCredential: noop, onScaffoldStarter: noop,
         onStartDeployment: noop, onInviteCollaborator: noop, onRollbackRelease: noop,
         onRemoveCollaborator: noop, onSelectRepoFile: noop, onSelectShareFile: noop,
-    } as Parameters<typeof WorkspacePane>[0]))
+    } as unknown as Parameters<typeof WorkspacePane>[0]))
 
     expect(html).toContain('acme/demo')
     expect(html).toContain('src/app.ts')

@@ -7,7 +7,7 @@ function Access({ name }: { name: string }) {
     const seed = new URLSearchParams(window.location.search).has('seeded')
     const initial = seed ? { vmName: name, username: 'ubuntu', vmIp: '192.0.2.10', sshCommand: 'ssh ubuntu@192.0.2.10', certificateCount: 2, certificates: [] } : null
     const { connection, error, refresh } = useVMConnection(name, initial)
-    return <><VMAccess connection={connection} error={error} /><button onClick={refresh}>Refresh access</button></>
+    return <><VMAccess vmName={name} connection={connection} error={error} /><button onClick={refresh}>Refresh access</button></>
 }
 function Fixture() {
     const [name, setName] = useState('first-vm')

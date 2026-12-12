@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides the test module for focused checks.
 import { expect, test } from 'bun:test'
 import type { TrafficMetrics } from '../src/utils/monitoring/types'
 import type { TiAdminOverview } from '../src/utils/tiAdmin/types'

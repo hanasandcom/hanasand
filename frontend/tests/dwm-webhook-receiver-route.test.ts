@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
 import { POST } from '../src/app/api/findings/webhook-sink/route.ts'
+import { asFetch } from './helpers/fetch'
 
 const payload = {
     schemaVersion: 'dwm.webhook.v1',
@@ -23,7 +24,7 @@ test('acknowledges a webhook only after the central API persists its receiver re
     const previousToken = process.env.TI_SCRAPER_SERVICE_TOKEN
     process.env.TI_SCRAPER_SERVICE_TOKEN = 'service-token'
     const persisted: Request[] = []
-    globalThis.fetch = async (input, init) => {
+    globalThis.fetch = asFetch(async (input, init) => {
         persisted.push(new Request(input, init))
         return Response.json({
             accepted: true,
@@ -34,7 +35,7 @@ test('acknowledges a webhook only after the central API persists its receiver re
                 payloadHash: 'payload_1',
             },
         }, { status: 201 })
-    }
+    })
     try {
         const payloadBody = JSON.stringify(payload, null, 2)
         const accepted = await POST(new Request('http://local/api/findings/webhook-sink', {
@@ -79,9 +80,9 @@ test('acknowledges a webhook only after the central API persists its receiver re
             signature: 'sha256=signed-by-api',
         })
 
-        globalThis.fetch = async () => {
+        globalThis.fetch = asFetch(async () => {
             throw new Error('central API unavailable')
-        }
+        })
         const unavailable = await POST(new Request('http://local/api/findings/webhook-sink', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
@@ -107,10 +108,10 @@ test('acknowledges a webhook only after the central API persists its receiver re
 test('keeps scraper-owned legacy delivery in its authoritative sender ledger', async () => {
     const previousFetch = globalThis.fetch
     let centralCalls = 0
-    globalThis.fetch = async () => {
+    globalThis.fetch = asFetch(async () => {
         centralCalls += 1
         throw new Error('legacy delivery must not cross stores')
-    }
+    })
     try {
         const response = await POST(new Request('http://local/api/findings/webhook-sink', {
             method: 'POST',

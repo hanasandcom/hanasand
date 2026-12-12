@@ -1,5 +1,7 @@
 import { afterAll, expect, mock, test } from 'bun:test'
+import { setEnvironmentVariable } from './helpers/env'
 import { NextRequest, NextResponse } from 'next/server'
+import { asFetch } from './helpers/fetch'
 
 let signedIn = false
 mock.module('@/utils/proxy/requireApiSession', () => ({
@@ -13,7 +15,7 @@ const originalEnv = { nodeEnv: process.env.NODE_ENV, enabled: process.env.GAME_W
 afterAll(() => {
     globalThis.fetch = originalFetch
     for (const [key, value] of Object.entries({ NODE_ENV: originalEnv.nodeEnv, GAME_WALLET_TEST_ENABLED: originalEnv.enabled, GAME_SERVER_INTERNAL_URL: originalEnv.base, GAME_LINK_SECRET: originalEnv.secret })) {
-        if (value === undefined) delete process.env[key]; else process.env[key] = value
+        if (value === undefined) setEnvironmentVariable(key, undefined); else setEnvironmentVariable(key, value)
     }
 })
 
@@ -28,18 +30,18 @@ test('authenticated proxy derives identity and rejects invalid or unavailable ba
     process.env.GAME_SERVER_INTERNAL_URL = 'http://game.internal'
     process.env.GAME_LINK_SECRET = 'server-secret'
     const blockedFetch = mock(async () => Response.json({ status: 'linked', coins: 99 }))
-    globalThis.fetch = blockedFetch as typeof fetch
-    process.env.NODE_ENV = 'production'
+    globalThis.fetch = asFetch(blockedFetch)
+    setEnvironmentVariable('NODE_ENV', 'production')
     expect((await GET(request)).status).toBe(503)
     expect(blockedFetch).not.toHaveBeenCalled()
-    process.env.NODE_ENV = 'test'
+    setEnvironmentVariable('NODE_ENV', 'test')
     let body: unknown = { status: 'linked', coins: 42 }
-    globalThis.fetch = mock(async (input, init) => {
+    globalThis.fetch = asFetch(mock(async (input, init) => {
         expect(String(input)).toBe('http://game.internal/wallet/account')
         expect(init?.headers).toEqual({ 'x-game-link-secret': 'server-secret', 'x-hanasand-user-id': 'trusted-player' })
         expect(init?.cache).toBe('no-store')
         return Response.json(body)
-    }) as typeof fetch
+    }))
     const linked = await GET(request)
     expect(linked.status).toBe(200)
     expect(linked.headers.get('cache-control')).toBe('no-store')
@@ -52,6 +54,6 @@ test('authenticated proxy derives identity and rejects invalid or unavailable ba
         body = invalid
         expect((await GET(request)).status).toBe(503)
     }
-    globalThis.fetch = mock(async () => { throw new Error('offline') }) as typeof fetch
+    globalThis.fetch = asFetch(mock(async () => { throw new Error('offline') }))
     expect((await GET(request)).status).toBe(503)
 })

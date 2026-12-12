@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test, expect } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import { normalizeAlertRebuildOutcome } from '../src/utils/dwm/alertRebuildOutcome'

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { afterEach, beforeEach, test } from 'bun:test'
 import config from '../src/config'
 import withAbortTimeout from '../src/utils/share/withAbortTimeout'
 import { getShare } from '../src/utils/share/get'
 import { getTree } from '../src/utils/share/getTree'
 import getProject from '../src/utils/projects/getProject'
+import { asFetch } from './helpers/fetch'
 
 type TimerRecord = { callback: () => void, delay: number, cleared: boolean }
 type CapturedRequest = { url: string, init?: RequestInit }
@@ -36,11 +36,11 @@ beforeEach(() => {
         const record = timers.find(item => item === timer)
         if (record) record.cleared = true
     }) as typeof clearTimeout
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: string | URL | Request, init?: RequestInit) => {
         requests.push({ url: String(input), init })
         if (fetchFailure) throw fetchFailure
         return fetchResponse.clone()
-    }) as typeof fetch
+    }))
 })
 
 afterEach(() => {

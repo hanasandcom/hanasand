@@ -1,4 +1,3 @@
-// @ts-expect-error Bun exposes the module mocking API to tests.
 import { expect, test } from 'bun:test'
 import { NextRequest, NextResponse } from 'next/server'
 import { clearAuthCookies, setAuthCookies } from '../src/app/api/auth/_authCookies'

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { mock, test } from 'bun:test'
 import { createElement, type Dispatch, type SetStateAction } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { caseDetailHref } from '../src/app/dashboard/cases/caseRoutes'
 import { caseDetailPath } from '../src/app/dashboard/findings/workflow-values'
 import type { CaseListItem, CasesState } from '../src/app/dashboard/findings/types'
+import { asFetch } from './helpers/fetch'
 
 mock.module('next/link', () => ({
     default: ({ href, children, ...props }: { href: string, children: unknown }) => createElement('a', { ...props, href }, children),
@@ -64,7 +64,7 @@ test('refreshCases scopes requests and preserves rows across loading and error s
     const row: CaseListItem = { id: 'new', caseId: 'new', title: 'New case', status: 'open' }
     let request: { url: string, cache?: RequestCache } | undefined
     try {
-        globalThis.fetch = async (input, init) => (request = { url: String(input), cache: init?.cache }, Response.json({ items: [row], total: 3 }))
+        globalThis.fetch = asFetch(async (input, init) => (request = { url: String(input), cache: init?.cache }, Response.json({ items: [row], total: 3 })))
         const params = new URLSearchParams({ tenantId: 'tenant-a', organizationId: 'org-a' })
         const signal = new AbortController().signal
         await refreshCases(params, signal, collector.setState)
@@ -73,7 +73,7 @@ test('refreshCases scopes requests and preserves rows across loading and error s
         assert.deepEqual(collector.updates[0].rows, previous)
         assert.deepEqual(collector.current, { status: 'ready', rows: [row], total: 3 })
 
-        globalThis.fetch = async () => Response.json({ error: 'Access denied.' }, { status: 403 })
+        globalThis.fetch = asFetch(async () => Response.json({ error: 'Access denied.' }, { status: 403 }))
         await refreshCases(params, signal, collector.setState)
         assert.deepEqual(collector.current, { status: 'error', rows: [row], error: 'Access denied.' })
     } finally {

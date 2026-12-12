@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun supplies this module for focused checks.
 import { mock } from 'bun:test'
+import { asFetch } from './helpers/fetch'
 let token = 'test-token'
 let upstreamStatus = 200
 let options: RequestInit | undefined
@@ -8,14 +8,14 @@ let upstreamUrl = ''
 const upstreamUrls: string[] = []
 mock.module('@/config', () => ({ default: { url: { cdn: 'https://api.example.test/api' } } }))
 mock.module('next/headers', () => ({ cookies: async () => ({ get: () => token ? { value: token } : undefined }) }))
-globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+globalThis.fetch = asFetch((async (_url: unknown, init?: RequestInit) => {
     upstreamUrl = String(_url)
     upstreamUrls.push(upstreamUrl)
     options = init
     if (upstreamUrl.includes('/traffic/metrics')) return Response.json({})
     if (upstreamUrl.includes('/traffic/records')) return Response.json({ result: [], total: 0 })
     return new Response('event: ready\ndata: connected\n\n', { status: upstreamStatus })
-}) as typeof fetch
+}))
 const { GET } = await import('../src/app/api/live-traffic/route')
 const abort = new AbortController()
 const request = { signal: abort.signal, nextUrl: new URL('https://example.test/api/live-traffic?domain=selected.test&after=42') } as never

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides the mocking module for focused tests.
 import { mock, test } from 'bun:test'
 import config from '../src/config'
+import { asFetch } from './helpers/fetch'
 
 type CapturedRequest = { input: string | URL | Request, init?: RequestInit & { timeoutMs?: number, retries?: number } }
 
@@ -50,10 +50,10 @@ test('browser latest VM metrics rely on the same-origin HttpOnly session cookie'
 
     Object.defineProperty(globalThis, 'window', { configurable: true, value: {} })
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'id=user-3' } })
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         request = { url: String(input), credentials: init?.credentials, cache: init?.cache, headers: new Headers(init?.headers) }
         return Response.json(metrics)
-    }) as typeof fetch
+    }))
 
     try {
         assert.deepEqual(await getLatestVMMetrics(), metrics)

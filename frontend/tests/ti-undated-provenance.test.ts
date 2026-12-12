@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
 import { buildTiActionability } from '../src/utils/ti/actionability'
 import { buildActorIntelligence } from '../src/utils/ti/actorIntelligence'

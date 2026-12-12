@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { decodeBase64Url, encodeBase64Url, getSignInError, isSameOriginPath, safeRedirectPath } from '../src/auth/identityLoginUtils'
 

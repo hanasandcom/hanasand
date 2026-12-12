@@ -4,6 +4,7 @@ import { isVmGameServer, vmGameServers, vmMinecraftServerTypes, vmOperatingSyste
 import { fitVmGameResources } from '../src/utils/vms/gameResourceSelection'
 import { getVmProvisioningFeedback, getVmProvisioningUnavailableFeedback } from '../src/components/vms/useVmProvisioningStatus'
 import getVM from '../src/utils/vms/fetch/getVM'
+import { asFetch } from './helpers/fetch'
 
 const components = new URL('../src/components/profile/vms.tsx', import.meta.url)
 const inventoryHook = new URL('../src/components/profile/useVmInventory.ts', import.meta.url)
@@ -124,10 +125,10 @@ test('the console reports real VM setup progress, completion, and failure separa
 test('provisioning status scopes its VM fetch to the active organization', async () => {
     const originalFetch = globalThis.fetch
     let requestedHeaders: Headers | undefined
-    globalThis.fetch = async (_input, init) => {
+    globalThis.fetch = asFetch(async (_input, init) => {
         requestedHeaders = new Headers(init?.headers)
         return new Response(JSON.stringify([{ name: 'hei', status: 'PROVISIONING' }]), { status: 200 })
-    }
+    })
 
     try {
         const result = await getVM('hei', 'test-token', 'test-user', 'vm-stage-cashflow')

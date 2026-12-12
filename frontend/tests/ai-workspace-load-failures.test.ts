@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { mock, test, expect } from 'bun:test'
 
 let authStatus: 'ready' | 'unauthenticated' | 'unauthorized' | 'unavailable' = 'ready'

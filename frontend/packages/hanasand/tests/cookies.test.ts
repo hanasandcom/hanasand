@@ -10,7 +10,6 @@ function installBrowser(hostname: string) {
     Object.defineProperty(globalThis, 'document', {
         configurable: true,
         value: {
-            cookie: '',
             set cookie(value: string) { writes.push(value) },
             get cookie() { return writes.join('; ') },
         },

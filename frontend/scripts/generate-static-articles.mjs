@@ -6,6 +6,16 @@ const repoRoot = process.env.HANASAND_REPO_ROOT || resolve(process.cwd(), '..')
 const articlesRepoRoot = resolve(process.env.ARTICLES_SOURCE_REPO_PATH || join(repoRoot, '..', 'articles'))
 const articlesDirectory = join(articlesRepoRoot, 'articles')
 const outputPath = resolve(process.cwd(), 'src/utils/articles/staticArticles.json')
+try {
+    await stat(articlesDirectory)
+} catch {
+    const existing = await readFile(outputPath, 'utf8').catch(() => '')
+    if (existing.trim()) {
+        console.log(`Article source not present at ${articlesDirectory}; keeping the checked-in snapshot.`)
+        process.exit(0)
+    }
+    throw new Error(`Article source not found at ${articlesDirectory}, and no static snapshot exists.`)
+}
 const filenames = (await readdir(articlesDirectory)).filter((filename) => filename.endsWith('.md')).sort()
 const previousArticles = await readPreviousArticles(outputPath)
 const previousById = new Map(previousArticles.map((article) => [article.id, article]))

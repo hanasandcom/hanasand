@@ -10,6 +10,7 @@ import VMOverview from '../src/components/vms/vmOverview'
 import VMAccess from '../src/components/vms/vmAccess'
 import manageVM from '../src/utils/vms/fetch/manage/manage'
 import { latestVMMetrics } from '../src/utils/vms/metricPresentation'
+import { asFetch } from './helpers/fetch'
 
 mock.module('next/navigation', () => ({
     usePathname: () => '/vms/test/console',
@@ -29,7 +30,7 @@ test('VM actions encode instance names and preserve plain-text API failures', as
     let attempts = 0
     let request: { url: string, authorization: string, id: string } | undefined
     try {
-        globalThis.fetch = async (input, init) => {
+        globalThis.fetch = asFetch(async (input, init) => {
             attempts++
             const headers = new Headers(init?.headers)
             request = {
@@ -38,7 +39,7 @@ test('VM actions encode instance names and preserve plain-text API failures', as
                 id: headers.get('id') || '',
             }
             return new Response('VM host is temporarily unavailable', { status: 503 })
-        }
+        })
 
         assert.deepEqual(await manageVM('folder/test vm', 'start'), { ok: false, message: 'VM host is temporarily unavailable' })
         assert.match(request?.url || '', /\/vm\/folder%2Ftest%20vm\/start$/)
@@ -60,7 +61,7 @@ test('browser VM actions use the same-origin cookie-authenticated backend proxy 
     const originalFetch = globalThis.fetch
     let request: { url: string, authorization: string, id: string, credentials: RequestCredentials | undefined } | undefined
     try {
-        globalThis.fetch = async (input, init) => {
+        globalThis.fetch = asFetch(async (input, init) => {
             const headers = new Headers(init?.headers)
             request = {
                 url: String(input),
@@ -69,7 +70,7 @@ test('browser VM actions use the same-origin cookie-authenticated backend proxy 
                 credentials: init?.credentials,
             }
             return Response.json({ message: 'VM started' })
-        }
+        })
 
         assert.deepEqual(await manageVM('browser vm', 'start'), { ok: true, message: 'VM started' })
         assert.equal(request?.url, '/api/backend/vm/browser%20vm/start')

@@ -1,6 +1,6 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { afterEach, expect, mock, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { asFetch } from './helpers/fetch'
 let pathname = '/logs'
 let params = new URLSearchParams()
 mock.module('next/navigation', () => ({ usePathname: () => pathname, useSearchParams: () => params, redirect: () => { throw new Error('Redirect') } }))
@@ -11,11 +11,11 @@ const metrics = { generated_at: '2026-09-24T12:00:00Z', current: { pps: 128.4, e
 afterEach(() => { globalThis.fetch = fetchOriginal; params = new URLSearchParams(); pathname = '/logs' })
 test('dashboard server HTML preloads public throughput metrics without log rows or credentials', async () => {
     const requests: Array<{ url: string, init?: RequestInit }> = []
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input)
         requests.push({ url, init })
         return Response.json(metrics)
-    }) as typeof fetch
+    }))
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }))
     expect(requests).toHaveLength(1)
     expect(new URL(requests[0].url).pathname).toMatch(/\/logs\/metrics\/public$/)
@@ -38,7 +38,7 @@ test('the Realtime route leaves log loading to the client', async () => {
     pathname = '/logs/realtime'
     const { default: RealtimePage } = await import('../src/app/dashboard/logs/realtime/page')
     const requests: string[] = []
-    globalThis.fetch = (async (input: string | URL | Request) => { requests.push(String(input)); return Response.json(data) }) as typeof fetch
+    globalThis.fetch = asFetch((async (input: string | URL | Request) => { requests.push(String(input)); return Response.json({}) }))
     const html = renderToStaticMarkup(await RealtimePage({ searchParams: Promise.resolve({severity:'low'}) }))
     expect(requests).toEqual([])
     expect(html).toContain('Realtime')

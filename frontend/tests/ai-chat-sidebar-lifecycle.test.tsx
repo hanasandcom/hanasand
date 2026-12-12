@@ -1,10 +1,10 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ConversationList, groupConversations } from '../src/components/ai/chat/chatConversationList'
 import { toConversationPayload } from '../src/components/ai/workbench/conversationModel'
 import { branchConversation } from '../src/components/ai/workbench/branchConversation'
+import { asFetch } from './helpers/fetch'
 
 const conversation = (id: string, title: string, workspaceMeta: Record<string, unknown> = {}) => ({
     id,
@@ -72,14 +72,14 @@ test('branch creates a new chat, copies its completed history, and retains repos
         value: { cookie: 'id=owner; access_token=token' },
     })
     const requests: Array<{ url: string, method: string, body?: Record<string, unknown> }> = []
-    globalThis.fetch = (async (input, init) => {
+    globalThis.fetch = asFetch((async (input, init) => {
         requests.push({
             url: String(input),
             method: init?.method || 'GET',
             body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
         })
         return new Response(null, { status: 200 })
-    }) as typeof fetch
+    }))
 
     try {
         const source = {

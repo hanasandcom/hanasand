@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -10,6 +9,7 @@ test('chat transcript stays within the composer content width', () => {
         scrollRef: { current: null },
         hasReadyModel: false,
         isAuthenticated: false,
+        isThinking: false,
         onEditPrompt: () => {},
         onDeletePrompt: () => {},
         onMovePrompt: () => {},

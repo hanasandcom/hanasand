@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides the test module for focused checks.
 import { afterAll, expect, mock, test } from 'bun:test'
 
 type Effect = () => void | (() => void)

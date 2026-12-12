@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test'
 import { requestJson } from '../src/app/dashboard/rules/ruleRequest'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 
@@ -9,10 +10,10 @@ afterEach(() => {
 
 test('adds JSON headers while preserving request options and caller headers', async () => {
     let captured: RequestInit | undefined
-    globalThis.fetch = (async (_url, init) => {
+    globalThis.fetch = asFetch((async (_url, init) => {
         captured = init
         return Response.json({ rules: [] })
-    }) as typeof fetch
+    }))
 
     const result = await requestJson<{ rules: unknown[] }>('/api/rules', {
         method: 'POST',
@@ -28,12 +29,12 @@ test('adds JSON headers while preserving request options and caller headers', as
 })
 
 test('uses API error messages and falls back to the HTTP status', async () => {
-    globalThis.fetch = (async () => Response.json(
+    globalThis.fetch = asFetch((async () => Response.json(
         { error: { message: 'Rule access denied.' } },
         { status: 403 },
-    )) as typeof fetch
+    )))
     await expect(requestJson('/api/rules')).rejects.toThrow('Rule access denied.')
 
-    globalThis.fetch = (async () => new Response('invalid JSON', { status: 502 })) as typeof fetch
+    globalThis.fetch = asFetch((async () => new Response('invalid JSON', { status: 502 })))
     await expect(requestJson('/api/rules')).rejects.toThrow('Request failed (502)')
 })

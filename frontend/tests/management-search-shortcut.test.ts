@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { describe, expect, test } from 'bun:test'
 import { isManagementSearchShortcut } from '../src/utils/isManagementSearchShortcut'
 import { dispatchManagementSearchShortcut } from '../src/hooks/useManagementSearchShortcut'

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
+import { asFetch } from './helpers/fetch'
 
 process.env.VM_API_TOKEN = ''
 process.env.FRONTEND_INTERNAL_API = 'https://auth.example/api'
@@ -8,11 +9,11 @@ const originalFetch = globalThis.fetch
 const timeoutError = Object.assign(new Error('upstream timeout'), { name: 'TimeoutError' })
 const { POST } = await import('../src/app/api/auth/login/route')
 
-globalThis.fetch = (async (input, init) => {
+globalThis.fetch = asFetch((async (input, init) => {
     assert.equal(String(input), 'https://auth.example/api/auth/login/alice')
     assert.ok(init?.signal instanceof AbortSignal, 'Login requests must have an upstream deadline.')
     throw timeoutError
-}) as typeof fetch
+}))
 
 const formResponse = await POST(new NextRequest('https://app.example/api/auth/login', {
     method: 'POST',
@@ -37,7 +38,7 @@ assert.deepEqual(await jsonResponse.json(), {
 })
 
 let loginRequest: { input: string, init?: RequestInit } | undefined
-globalThis.fetch = (async (input, init) => {
+globalThis.fetch = asFetch((async (input, init) => {
     loginRequest = { input: String(input), init }
     return Response.json({
         token: 'session-token',
@@ -46,7 +47,7 @@ globalThis.fetch = (async (input, init) => {
         avatar: '/avatar.png',
         expires_at: '2030-01-01T00:00:00.000Z',
     })
-}) as typeof fetch
+}))
 
 const successResponse = await POST(new NextRequest('https://app.example/api/auth/login', {
     method: 'POST',

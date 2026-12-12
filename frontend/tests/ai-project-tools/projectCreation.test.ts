@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { resolveAssistantToolCalls } from '../../src/components/ai/workbench/toolTags'
 import { runWorkspaceTool } from '../../src/components/ai/workbench/workspaceToolActions'

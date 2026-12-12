@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running focused tests.
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DateField, NumberField, RouteChooser, SelectField, TextField } from '../src/app/dashboard/system/rates/RateLimitFields'

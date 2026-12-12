@@ -4,6 +4,7 @@ import manageVM from '../src/utils/vms/fetch/manage/manage'
 import postVM from '../src/utils/vms/fetch/postVM'
 import suggestVmSetup from '../src/utils/vms/fetch/suggestVmSetup'
 import { vmCreateProxyTimeoutMs, vmCreateTimeoutMessage, vmCreateTimeoutMs, vmLifecycleProxyTimeoutMs, vmSetupPlanProxyTimeoutMs } from '../src/utils/vms/proxyTimeout'
+import { asFetch } from './helpers/fetch'
 
 function setSessionCookie() {
     Object.defineProperty(globalThis, 'document', {
@@ -49,7 +50,7 @@ test('browser request aborts say the host may still be processing the VM action'
     setSessionCookie()
     const originalFetch = globalThis.fetch
     try {
-        globalThis.fetch = async () => { throw new DOMException('The operation was aborted.', 'AbortError') }
+        globalThis.fetch = asFetch(async () => { throw new DOMException('The operation was aborted.', 'AbortError') })
         const result = await manageVM('slow-vm', 'restart')
         assert.equal(result.ok, false)
         if (!result.ok) {
@@ -67,7 +68,7 @@ test('backend proxy timeouts report uncertain VM action completion', async () =>
     setSessionCookie()
     const originalFetch = globalThis.fetch
     try {
-        globalThis.fetch = async () => Response.json({ error: 'The backend service did not respond in time.' }, { status: 503 })
+        globalThis.fetch = asFetch(async () => Response.json({ error: 'The backend service did not respond in time.' }, { status: 503 }))
         const result = await manageVM('slow-vm', 'restart')
         assert.equal(result.ok, false)
         if (!result.ok) {
@@ -85,7 +86,7 @@ test('VM creation timeouts tell users to refresh before submitting a possible du
     setSessionCookie()
     const originalFetch = globalThis.fetch
     try {
-        globalThis.fetch = async () => { throw new DOMException('The operation was aborted.', 'AbortError') }
+        globalThis.fetch = asFetch(async () => { throw new DOMException('The operation was aborted.', 'AbortError') })
         const result = await postVM({ name: 'slow-vm' })
         assert.equal(result.status, 408)
         assert.match(result.message, /may still be provisioning/)
@@ -100,7 +101,7 @@ test('VM creation reports a browser network failure as unreachable VM service', 
     setSessionCookie()
     const originalFetch = globalThis.fetch
     try {
-        globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
+        globalThis.fetch = asFetch(async () => { throw new TypeError('Failed to fetch') })
         const result = await postVM({ name: 'hei' })
         assert.equal(result.status, 503)
         assert.match(result.message, /couldn’t reach the VM service/i)
@@ -114,7 +115,7 @@ test('VM creation reports the status when an edge returns a non-JSON error', asy
     setSessionCookie()
     const originalFetch = globalThis.fetch
     try {
-        globalThis.fetch = async () => new Response('<html>gateway failure</html>', { status: 502, headers: { 'content-type': 'text/html' } })
+        globalThis.fetch = asFetch(async () => new Response('<html>gateway failure</html>', { status: 502, headers: { 'content-type': 'text/html' } }))
         const result = await postVM({ name: 'hei' })
         assert.equal(result.status, 502)
         assert.match(result.message, /error \(502\)/)
@@ -130,10 +131,10 @@ test('browser VM creation uses the same-origin backend proxy', async () => {
     const originalFetch = globalThis.fetch
     let request: { url: string, credentials?: RequestCredentials, headers: Headers } | undefined
     try {
-        globalThis.fetch = async (input, init) => {
+        globalThis.fetch = asFetch(async (input, init) => {
             request = { url: String(input), credentials: init?.credentials, headers: new Headers(init?.headers) }
             return Response.json({ name: 'hei' }, { status: 201 })
-        }
+        })
         const result = await postVM({ name: 'hei' })
         assert.equal(result.status, 201)
         assert.equal(request?.url, '/api/backend/vm')
@@ -153,11 +154,11 @@ test('setup suggestions use the same-origin backend proxy', async () => {
     let request: { url: string, credentials?: RequestCredentials, cache?: RequestCache, headers: Headers } | undefined
     let requestBody = ''
     try {
-        globalThis.fetch = async (input, init) => {
+        globalThis.fetch = asFetch(async (input, init) => {
             request = { url: String(input), credentials: init?.credentials, cache: init?.cache, headers: new Headers(init?.headers) }
             requestBody = String(init?.body || '')
             return Response.json({ summary: 'Node.js with PostgreSQL and ripgrep', services: ['nodejs', 'postgresql'], packages: ['ripgrep'], website: null, minecraftServerType: null })
-        }
+        })
         const result = await suggestVmSetup('Node.js and PostgreSQL', 'ubuntu-26.04')
         assert.equal(request?.url, '/api/backend/vm/setup-plan')
         assert.equal(request?.credentials, 'same-origin')
@@ -178,7 +179,7 @@ test('VM creation preserves the organization permission response', async () => {
     setSessionCookie()
     const originalFetch = globalThis.fetch
     try {
-        globalThis.fetch = async () => Response.json({ error: 'An organization owner or admin must create VMs.' }, { status: 403 })
+        globalThis.fetch = asFetch(async () => Response.json({ error: 'An organization owner or admin must create VMs.' }, { status: 403 }))
         const result = await postVM({ name: 'cashflow-vm', organization_id: 'cashflow' })
         assert.equal(result.status, 403)
         assert.equal(result.message, 'An organization owner or admin must create VMs.')

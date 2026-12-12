@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun supplies this module for focused checks.
 import { mock, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { asFetch } from './helpers/fetch'
 mock.module('../src/app/dashboard/ti/manualRunButton', () => ({ default: () => null }))
 const originalFetch = globalThis.fetch
 const originalApiBase = process.env.TI_SCRAPER_API_BASE
 let failed: string[] = []
 let empty = false
 let runsEmpty = false
-globalThis.fetch = (async (input: RequestInfo | URL) => {
+globalThis.fetch = asFetch((async (input: RequestInfo | URL) => {
     const url = new URL(String(input))
     if (failed.some(resource => url.pathname.endsWith(resource))) return new Response('', { status: 503 })
     if (url.pathname.endsWith('/source-operations')) {
@@ -17,7 +17,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
     }
     if (url.pathname.endsWith('/collection-runs')) return Response.json({ collectionRuns: runsEmpty ? [] : [{ id: 'run-1', sourceId: 'example', startedAt: '2026-09-07T09:00:00Z', finishedAt: '2026-09-07T09:01:00Z', status: 'completed', captureCount: 3, message: 'Collected three items' }] })
     return Response.json({ captures: empty ? [] : [{ id: 'capture', sourceId: 'example', collectedAt: '2026-09-07T10:00:00Z', url: 'https://example.com/article', metadata: { title: 'Example article' } }] })
-}) as typeof fetch
+}))
 const { default: Page } = await import('../src/app/dashboard/ti/sources/[id]/page')
 let renderCount = 0
 async function render() {

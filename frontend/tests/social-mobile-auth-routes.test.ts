@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { afterEach, test } from 'node:test'
 import { NextRequest } from 'next/server'
 import { callback, providers, start } from '../src/app/api/auth/social/proxy'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 const challenge = 'c'.repeat(43)
@@ -14,10 +15,10 @@ afterEach(() => {
 
 test('mobile Google start validates PKCE before contacting Identity', async () => {
     let requests = 0
-    globalThis.fetch = (async () => {
+    globalThis.fetch = asFetch((async () => {
         requests += 1
         return new Response('{}', { status: 200 })
-    }) as typeof fetch
+    }))
 
     const response = await start(new NextRequest('https://hanasand.com/api/auth/social/google/start?mobile_challenge=bad'), 'google')
     assert.equal(response.status, 400)
@@ -26,13 +27,13 @@ test('mobile Google start validates PKCE before contacting Identity', async () =
 
 test('mobile Google start carries the PKCE challenge in a secure short-lived cookie', async () => {
     let requestBody: Record<string, unknown> | undefined
-    globalThis.fetch = (async (_input, init) => {
+    globalThis.fetch = asFetch((async (_input, init) => {
         requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>
         return new Response(JSON.stringify({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=state' }), {
             status: 200,
             headers: { 'Set-Cookie': `hanasand_auth_binding=${binding}; Path=/; Secure; HttpOnly; SameSite=None` },
         })
-    }) as typeof fetch
+    }))
 
     const response = await start(new NextRequest(`https://hanasand.com/api/auth/social/google/start?mobile_challenge=${challenge}`), 'google')
     assert.equal(response.status, 303)
@@ -50,13 +51,13 @@ test('mobile Google start carries the PKCE challenge in a secure short-lived coo
 
 test('mobile Google callback redirects the provider-verified Identity code without a second bearer authorization', async () => {
     const calls: Array<{ url: string, body: Record<string, unknown>, headers: Headers }> = []
-    globalThis.fetch = (async (input, init) => {
+    globalThis.fetch = asFetch((async (input, init) => {
         const headers = new Headers(init?.headers)
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>
         const url = String(input)
         calls.push({ url, body, headers })
         return new Response(JSON.stringify({ mobileCode: authCode, expiresIn: 90 }), { status: 200 })
-    }) as typeof fetch
+    }))
 
     const request = new NextRequest('https://hanasand.com/api/auth/social/google/callback?code=google-code&state=s'.replace('state=s', `state=${'s'.repeat(43)}`), {
         headers: { cookie: `hanasand_auth_binding=${binding}; __Host-social-mobile-google=${challenge}` },
@@ -77,10 +78,10 @@ test('mobile Google callback redirects the provider-verified Identity code witho
 
 test('mobile callbacks reject a temporary bearer session instead of replaying callback device proof', async () => {
     let calls = 0
-    globalThis.fetch = (async () => {
+    globalThis.fetch = asFetch((async () => {
         calls += 1
         return new Response(JSON.stringify({ id: 'user-1', token: 'synthetic-temporary-token' }), { status: 200 })
-    }) as typeof fetch
+    }))
     const response = await callback(new NextRequest('https://hanasand.com/api/auth/social/google/callback?code=synthetic&state=synthetic', {
         headers: { cookie: `hanasand_auth_binding=${binding}; __Host-social-mobile-google=${challenge}`, dpop: 'synthetic-proof-for-old-token' },
     }), 'google')
@@ -94,7 +95,7 @@ test('mobile code needs the start cookie and cannot accompany a bearer token', a
         ['', { mobileCode: authCode }],
         [`__Host-social-mobile-google=${challenge}`, { mobileCode: authCode, token: 'unexpected-synthetic-token' }],
     ] as const) {
-        globalThis.fetch = (async () => new Response(JSON.stringify(payload), { status: 200 })) as typeof fetch
+        globalThis.fetch = asFetch((async () => new Response(JSON.stringify(payload), { status: 200 })))
         const response = await callback(new NextRequest('https://hanasand.com/api/auth/social/google/callback?code=synthetic&state=synthetic', { headers: { cookie } }), 'google')
         assert.match(response.headers.get('location') || '', /socialError=/)
         assert.equal(response.cookies.get('access_token'), undefined)
@@ -103,16 +104,16 @@ test('mobile code needs the start cookie and cannot accompany a bearer token', a
 
 test('mobile sign-in cannot also link another account', async () => {
     let calls = 0
-    globalThis.fetch = (async () => { calls += 1; return new Response('{}') }) as typeof fetch
+    globalThis.fetch = asFetch((async () => { calls += 1; return new Response('{}') }))
     const response = await start(new NextRequest(`https://hanasand.com/api/auth/social/google/start?mobile_challenge=${challenge}`, { method: 'POST', headers: { origin: 'https://hanasand.com' } }), 'google')
     assert.equal(response.status, 400)
     assert.equal(calls, 0)
 })
 
 test('provider status route forwards configuration and disables caching', async () => {
-    globalThis.fetch = (async () => new Response(JSON.stringify({ providers: [{ provider: 'google', configured: false }] }), {
+    globalThis.fetch = asFetch((async () => new Response(JSON.stringify({ providers: [{ provider: 'google', configured: false }] }), {
         status: 200,
-    })) as typeof fetch
+    })))
 
     const response = await providers()
     assert.equal(response.status, 200)

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import * as THREE from 'three'
-import { sceneMaterialAreas } from '../src/app/studio/glbPreview'
+import { sceneMaterialAreas } from '../src/app/studio/glbPreviewScene'
 
 test('measures indexed grouped materials after parent scaling', () => {
     const geometry = new THREE.BufferGeometry()

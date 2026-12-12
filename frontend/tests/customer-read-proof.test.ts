@@ -1,6 +1,6 @@
-// @ts-expect-error Bun exposes module mocking to tests.
 import { afterEach, expect, mock, test } from 'bun:test'
 import { NextRequest } from 'next/server'
+import { asFetch } from './helpers/fetch'
 
 let validations = 0
 let scopeValidations = 0
@@ -26,10 +26,10 @@ function request(headers: Record<string, string> = {}, query = 'collection=intel
 
 test('forwards one native proof and exact selected organization to the sole downstream authorizer', async () => {
     const requests: Request[] = []
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         requests.push(new Request(input, init))
         return Response.json({ items: [] })
-    }) as typeof fetch
+    }))
     const response = await proxyTiRequest(request({ 'x-organization-id': 'synthetic-customer', 'x-actor-id': 'spoofed' }, 'collection=intelligence&organizationId=synthetic-customer&tenantId=spoofed'), '/v1/cases')
     expect(response.status).toBe(200)
     expect(validations).toBe(0)
@@ -47,17 +47,17 @@ test('forwards one native proof and exact selected organization to the sole down
 
 test('personal reads replace any supplied tenant with the authenticated identity', async () => {
     let sent: Request | undefined
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         sent = new Request(input, init)
         return Response.json({ items: [] })
-    }) as typeof fetch
+    }))
     expect((await proxyTiRequest(request({}, 'collection=intelligence&tenantId=another-user'), '/v1/cases')).status).toBe(200)
     expect(new URL(sent!.url).searchParams.get('tenantId')).toBe('synthetic-user')
     expect(sent!.headers.has('x-organization-id')).toBe(false)
 })
 
 test('rejects conflicting organization scope without calling a service', async () => {
-    globalThis.fetch = (() => { throw new Error('Unexpected service request') }) as typeof fetch
+    globalThis.fetch = asFetch((() => { throw new Error('Unexpected service request') }))
     expect((await proxyTiRequest(request({ 'x-organization-id': 'customer-a' }, 'collection=intelligence&organizationId=customer-b'), '/v1/cases')).status).toBe(400)
 })
 
@@ -83,10 +83,10 @@ test('rejects mismatched target, method and unsupported impersonation before for
 
 test('Events alerts use their exact GET target and the same customer scope policy', async () => {
     let sent: Request | undefined
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         sent = new Request(input, init)
         return Response.json({ alerts: [] })
-    }) as typeof fetch
+    }))
     const req = new NextRequest('http://localhost:3000/api/findings/alerts', { headers: {
         authorization: 'Bearer synthetic-session', id: 'synthetic-user', DPoP: 'synthetic-events-proof',
         'x-device-proof-url': 'https://hanasand.com/api/findings/alerts', 'x-device-proof-method': 'GET',

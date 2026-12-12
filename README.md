@@ -168,16 +168,16 @@ The collector has its own `bun run test` and `bun run check` commands in the TI 
 
 The root Compose project owns only the Hanasand website, its application API, and the website database. Monitoring, public status, Identity, Logs, Mail, AI, Scanner, and other independently operated services are deployed by their own projects; this command does not start or recreate them.
 
-Deploy from the canonical checkout on Inspur. The source and asset bind mounts are resolved relative to this directory, and the deploy-path guard rejects another production checkout.
+Deploy from the canonical checkout on Inspur. The source and game-asset bind mounts are resolved relative to this directory, and the deploy-path guard rejects another production checkout.
 
 ```sh
 ssh inspur
 cd /home/hanasand/hanasand
 git pull --ff-only origin main
-HANASAND_RELEASE_COMMIT=$(git rev-parse HEAD) docker compose up --build -d
+docker compose up --build
 ```
 
-Compose builds and updates the website and API, and ensures the database is running. Pass the checked-out commit as shown so health responses and database migration guards identify the exact source revision instead of a stale value from `.env`. The frontend and API may restart briefly; OpenResty continues routing to their stable host ports. The database data stays on `/data/datasets/hanasand-postgres`. Keep `.env`, the sibling `../articles` and `../game/art` asset directories, the host-console key files, and the external Compose networks in place.
+Compose builds and updates the website and API, and ensures the database is running. This uses the checked-in static article snapshot; a separate Articles checkout is not needed to build. The frontend and API may restart briefly; OpenResty continues routing to their stable host ports. The database data stays on `/data/datasets/hanasand-postgres`. Keep `.env`, the sibling `../game/art` asset directory, the host-console key files, and the external Compose networks in place. The game assets are mounted at runtime, so the website renders the directory contents without pinning them to a website release.
 
 Check `docker compose ps`, `curl -fsS http://127.0.0.1:3100/api/health`, and `curl -fsS http://127.0.0.1:8082/health` after the update. Review `docker compose logs --tail=100 frontend api` if either health check fails. Do not use the old component-specific deployment scripts for a normal website release.
 

@@ -41,7 +41,7 @@ test('GitHub operations retain their endpoints, methods, payloads, and success v
     expect(await github.getRepositoryGitStatus('repo/1', 'share id')).toEqual(status)
     nextResponse = Response.json(status)
     expect(await github.pullRepositoryWorkspace('repo-1')).toEqual(status)
-    const commit = { ok: true, commit: 'abc123', status }
+    const commit = { ok: true as const, commit: 'abc123', status }
     nextResponse = Response.json(commit)
     expect(await github.commitRepositoryWorkspace('repo-1', 'share-1', 'message', ['src/a.ts'])).toEqual(commit)
     nextResponse = Response.json(status)

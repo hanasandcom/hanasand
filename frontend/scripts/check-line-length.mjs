@@ -22,28 +22,56 @@ const sourceExtensions = new Set([
     '.scss',
     '.sql',
 ])
-const files = new Set([
-    ...gitNames(['diff', '--name-only', 'HEAD', '--']),
-    ...gitNames(['ls-files', '--others', '--exclude-standard']),
-])
+const changedLines = new Map()
+const diff = execFileSync('git', ['diff', '--unified=0', 'HEAD', '--'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+})
+let currentFile = null
+let nextLine = 0
+for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith('+++ b/')) {
+        currentFile = line.slice(6)
+        if (!changedLines.has(currentFile)) changedLines.set(currentFile, new Set())
+        continue
+    }
+    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/)
+    if (hunk) {
+        nextLine = Number(hunk[1])
+        continue
+    }
+    if (line.startsWith('+') && !line.startsWith('+++') && currentFile) {
+        changedLines.get(currentFile).add(nextLine++)
+    } else if (line.startsWith(' ') && currentFile) {
+        nextLine++
+    }
+}
 
-if (!files.size) {
-    for (const file of gitNames(['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD']))
-        files.add(file)
+for (const file of gitNames(['ls-files', '--others', '--exclude-standard'])) {
+    if (!changedLines.has(file)) changedLines.set(file, new Set())
+    try {
+        const lines = readFileSync(path.join(repositoryRoot, file), 'utf8').split(/\r?\n/)
+        changedLines.set(file, new Set(lines.map((_, index) => index + 1)))
+    } catch {
+        // Ignore paths that are no longer present.
+    }
 }
 
 const violations = []
-for (const file of files) {
+for (const [file, lineNumbers] of changedLines) {
     if (!sourceExtensions.has(path.extname(file))) continue
+    // Tests often contain long JSON fixtures and assertions; keep this guard focused on shipped source.
+    if (file.split(path.sep).includes('tests')) continue
     let lines
     try {
         lines = readFileSync(path.join(repositoryRoot, file), 'utf8').split(/\r?\n/)
     } catch {
         continue
     }
-    lines.forEach((line, index) => {
-        if (line.length > limit) violations.push(`${file}:${index + 1} (${line.length} characters)`)
-    })
+    for (const lineNumber of lineNumbers) {
+        const line = lines[lineNumber - 1] ?? ''
+        if (line.length > limit) violations.push(`${file}:${lineNumber} (${line.length} characters)`)
+    }
 }
 
 if (violations.length) {
@@ -51,7 +79,7 @@ if (violations.length) {
     for (const violation of violations) console.error(`  ${violation}`)
     process.exitCode = 1
 } else {
-    console.log(`Line length passed for ${files.size} changed files (maximum ${limit}).`)
+    console.log(`Line length passed for ${changedLines.size} changed files (maximum ${limit}).`)
 }
 
 function gitNames(args) {

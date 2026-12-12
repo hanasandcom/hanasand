@@ -3,6 +3,7 @@ import { test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { getTiEnrichmentOverview } from '../src/utils/tiAdmin/enrichment'
 import TiActivityPage from '../src/app/dashboard/ti/activity/page'
+import { asFetch } from './helpers/fetch'
 
 test('TI activity renders populated, empty, paginated and recovered states', async () => {
     const originalFetch = globalThis.fetch
@@ -12,7 +13,7 @@ test('TI activity renders populated, empty, paginated and recovered states', asy
     const requestedUrls: string[] = []
     const now = new Date().toISOString()
 
-    globalThis.fetch = (async (input: string | URL | Request) => {
+    globalThis.fetch = asFetch((async (input: string | URL | Request) => {
         calls++
         await new Promise(resolve => setTimeout(resolve, 5))
         const requestedUrl = String(input)
@@ -40,7 +41,7 @@ test('TI activity renders populated, empty, paginated and recovered states', asy
                     observedAt: now,
                 })),
         })
-    }) as typeof fetch
+    }))
 
     try {
         const first = await getTiEnrichmentOverview()

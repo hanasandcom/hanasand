@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
+import { setEnvironmentVariable } from './helpers/env'
 import { loadStudio } from '../src/utils/studio'
+import { asFetch } from './helpers/fetch'
 
 test('local Buildings page retains its last document during rate limiting', async () => {
     const originalFetch = globalThis.fetch
@@ -9,12 +11,12 @@ test('local Buildings page retains its last document during rate limiting', asyn
     let now = 10000
     let requests = 0
     try {
-        process.env.NODE_ENV = 'development'
+        setEnvironmentVariable('NODE_ENV', 'development')
         Date.now = () => now
-        globalThis.fetch = (async () => {
+        globalThis.fetch = asFetch((async () => {
             requests++
             return requests === 1 ? Response.json(document) : new Response('', { status: 429 })
-        }) as typeof fetch
+        }))
         expect(await loadStudio(4)).toEqual(document)
         expect(await loadStudio(4)).toEqual(document)
         expect(requests).toBe(1)
@@ -24,6 +26,6 @@ test('local Buildings page retains its last document during rate limiting', asyn
     } finally {
         globalThis.fetch = originalFetch
         Date.now = originalNow
-        process.env.NODE_ENV = originalEnv
+        setEnvironmentVariable('NODE_ENV', originalEnv)
     }
 })

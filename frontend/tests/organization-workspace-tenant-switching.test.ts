@@ -10,6 +10,7 @@ import { isDuplicateWatchlistTerm } from '../src/app/organizations/model/watchli
 import { watchlistMutationMessage } from '../src/app/organizations/model/workspaceApi'
 import { WatchlistPanel } from '../src/app/organizations/components/watchlists'
 import type { WatchlistItem } from '../src/app/organizations/types/watchlists'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 const originalAuthApi = process.env.FRONTEND_AUTH_API
@@ -32,10 +33,10 @@ afterAll(() => {
 
 test('organization proxy routes forward the selected tenant to the matching upstream scope', async () => {
     const calls: Array<{ url: URL, headers: Headers }> = []
-    globalThis.fetch = (async (input, init) => {
+    globalThis.fetch = asFetch((async (input, init) => {
         calls.push({ url: new URL(String(input)), headers: new Headers(init?.headers) })
         return Response.json({ ok: true })
-    }) as typeof fetch
+    }))
 
     const { GET: getDestinations } = await import('../src/app/api/organizations/[id]/webhooks/route')
     const { GET: getDeliveries } = await import('../src/app/api/findings/webhooks/deliveries/route')

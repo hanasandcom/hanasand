@@ -24,6 +24,6 @@ test('world chat groups consecutive senders, separates days, and gives each bubb
     assert.equal((html.match(/<strong[^>]*>eirikhanasand<\/strong>/g) || []).length, 1)
     assert.equal((html.match(/group-hover:opacity-100/g) || []).length, messages.length)
     assert.equal((html.match(/Sent from website chat/g) || []).length, 2)
-    assert.match(html, /rounded-2xl[^>]*>.*hei/s)
+    assert.match(html, /rounded-2xl[^>]*>[\s\S]*hei/)
     assert.match(html, new RegExp(firstToday.toISOString().replaceAll('.', '\\.')))
 })

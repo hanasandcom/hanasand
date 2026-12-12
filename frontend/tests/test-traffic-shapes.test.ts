@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { customCurveSteps, defaultCustomStages, maxCustomStages, maxCustomUsers, scenarioPresets, toK6Stages, totalDurationSeconds } from '../src/utils/test/trafficShapes'
 

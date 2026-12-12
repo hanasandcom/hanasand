@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { registerHanasandLoginForm, renderHanasandLoginFormMarkup } from '../src/auth/loginForm'
 

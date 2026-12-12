@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from 'bun:test'
 import { NextRequest } from 'next/server'
+import { asFetch } from './helpers/fetch'
 
 let cookieValues: Record<string, string> = {}
 const requests: Array<{ url: string, init?: RequestInit }> = []
@@ -23,10 +24,10 @@ afterEach(() => {
 })
 
 test('public authentication options preserve query and do not add cookie auth', async () => {
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: string | URL | Request, init?: RequestInit) => {
         requests.push({ url: String(input), init })
         return Response.json({ challenge: 'public-challenge' }, { status: 201 })
-    }) as typeof fetch
+    }))
     const response = await authenticateOptions(new NextRequest('https://site.test/api/auth/passkeys/authenticate/options?username=analyst'))
     expect(response.status).toBe(201)
     expect(await response.json()).toEqual({ challenge: 'public-challenge' })
@@ -37,10 +38,10 @@ test('public authentication options preserve query and do not add cookie auth', 
 
 test('cookie-authenticated enrollment and credential routes retain headers, method, body, and status', async () => {
     cookieValues = { access_token: 'cookie-token', id: 'user-4' }
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: string | URL | Request, init?: RequestInit) => {
         requests.push({ url: String(input), init })
         return Response.json({ error: 'Credential is already registered.' }, { status: 409 })
-    }) as typeof fetch
+    }))
     const enroll = await registerOptions(new NextRequest('https://site.test/api/auth/passkeys/register/options'))
     expect(enroll.status).toBe(409)
     expect(await enroll.json()).toEqual({ error: 'Credential is already registered.' })
@@ -77,10 +78,10 @@ test('cookie-authenticated enrollment and credential routes retain headers, meth
 
 test('registration verification retains text body and maps malformed upstream JSON to empty object', async () => {
     cookieValues = { access_token: 'register-token', id: 'user-7' }
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: string | URL | Request, init?: RequestInit) => {
         requests.push({ url: String(input), init })
         return new Response('not json', { status: 503 })
-    }) as typeof fetch
+    }))
     const request = new NextRequest('https://site.test/api/auth/passkeys/register/verify', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"credential":"proof"}',
     })
@@ -95,7 +96,7 @@ test('registration verification retains text body and maps malformed upstream JS
 })
 
 test('a rejected upstream fetch maps to the existing service unavailable response', async () => {
-    globalThis.fetch = (() => Promise.reject(new Error('offline'))) as typeof fetch
+    globalThis.fetch = asFetch((() => Promise.reject(new Error('offline'))))
     const response = await listPasskeys(new NextRequest('https://site.test/api/auth/passkeys'))
     expect(response.status).toBe(502)
     expect(await response.json()).toEqual({ error: 'Authentication service is unavailable.' })

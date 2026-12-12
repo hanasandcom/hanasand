@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ChatPane from '../src/components/ai/chatPane'
@@ -21,8 +20,23 @@ test('empty chat keeps the prompt short and the composer primary', () => {
         isAuthenticated
         participants={1}
         onComposerChange={() => {}}
-        onModelStrategyChange={() => {}}
-        onPreferredModelChange={() => {}}
+        provider='hanasand'
+        canUseChatGPT={false}
+        promptPriority='now'
+        promptFiles={null}
+        promptBusy={false}
+        promptError=''
+        onProviderChange={() => {}}
+        onPromptPriorityChange={() => {}}
+        onPromptFilesChange={() => {}}
+        onRefreshPrompts={() => {}}
+        onEditPrompt={() => {}}
+        onDeletePrompt={() => {}}
+        onMovePrompt={() => {}}
+        showWorkspaceDetails={false}
+        workspaceDetailsOpen={false}
+        onToggleWorkspaceDetails={() => {}}
+        onToggleMobileChats={() => {}}
         onSend={() => {}}
     />)
     expect(html).toContain('What can I help with?')
@@ -35,8 +49,8 @@ test('empty chat keeps the prompt short and the composer primary', () => {
 })
 
 test('chat composer renders themed, accessible blocked and ready states', () => {
-    const blocked = renderToStaticMarkup(<ChatComposer value='' blockedReason='Reviewer mode' awaitingResponse={false} readOnly provider='hanasand' canUseChatGPT={false} onProviderChange={() => {}} onChange={() => {}} onSend={() => {}} />)
-    const ready = renderToStaticMarkup(<ChatComposer value='Review this' blockedReason={null} awaitingResponse={false} readOnly={false} provider='chatgpt' canUseChatGPT onProviderChange={() => {}} onChange={() => {}} onSend={() => {}} />)
+    const blocked = renderToStaticMarkup(<ChatComposer value='' blockedReason='Reviewer mode' awaitingResponse={false} readOnly provider='hanasand' canUseChatGPT={false} isAuthenticated promptPriority='now' promptFiles={null} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
+    const ready = renderToStaticMarkup(<ChatComposer value='Review this' blockedReason={null} awaitingResponse={false} readOnly={false} provider='chatgpt' canUseChatGPT isAuthenticated promptPriority='now' promptFiles={null} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
 
     expect(blocked).toContain('focus-within:border-ui-primary')
     expect(blocked).toContain('id="ai-composer-blocked-reason"')
@@ -148,7 +162,7 @@ test('transcript keeps errored messages on the danger theme', () => {
         messages: [{ id: 'error-1', role: 'assistant', content: 'Request failed', error: true, createdAt: '2026-10-17T00:00:00Z' }],
         collaboration: { role: 'owner', canInvite: true, seatLimit: 1, seatCount: 1, remainingSeats: 0, collaborators: [] },
         metrics: {} as GPT_ModelMetrics, createdAt: '2026-10-17T00:00:00Z', updatedAt: '2026-10-17T00:00:00Z',
-    }} scrollRef={{ current: null }} hasReadyModel={false} isAuthenticated={false} onPreview={noPreview} />)
+    }} scrollRef={{ current: null }} hasReadyModel={false} isAuthenticated={false} isThinking={false} onEditPrompt={noPreview} onDeletePrompt={noPreview} onMovePrompt={noPreview} onPreview={noPreview} />)
 
     expect(html).toContain('rounded-xl border border-ui-danger/30')
     expect(html).toContain('Request failed')

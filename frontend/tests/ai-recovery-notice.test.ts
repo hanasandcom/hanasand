@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import {
     buildRecoveryNotice,
@@ -12,7 +11,7 @@ test('routine repository selection does not produce a recovery notice', () => {
     expect(buildRecoveryNotice('conversation-1', 'conversation-1', { workspaceId: 'repo-1' } as AIConversation, null)).toBeNull()
     expect(buildRecoveryNotice(null, 'conversation-1', { workspaceId: 'repo-1' } as AIConversation, {
         state: 'ready', lastToolRun: { detail: 'Repository checked', updatedAt: '2026-10-22T10:00:00.000Z' },
-    } as AIRuntimeState)).toBeNull()
+    } as unknown as AIRuntimeState)).toBeNull()
 })
 
 test('a recorded runtime failure remains visible as a recovery notice', () => {

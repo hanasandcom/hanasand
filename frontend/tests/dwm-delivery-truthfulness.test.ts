@@ -10,8 +10,8 @@ import { deliverySetupHref } from '../src/app/dashboard/findings/workflow-route-
 import { webhookDeliveryResultMessage } from '../src/app/dashboard/ti/workbench/modules/actionMessages'
 import { DeliveryEvidenceRows } from '../src/app/dashboard/ti/workbench/modules/alertEvidence'
 import type { DeliveryItem } from '../src/app/dashboard/findings/types'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
+import { asFetch } from './helpers/fetch'
 
 function delivery(status: string, dryRun = false): DeliveryItem {
     return {
@@ -79,10 +79,10 @@ test('delivery action reports durable customer delivery and refreshes scoped dat
     const result: unknown[] = []
     const routes: unknown[] = []
     let refreshed = 0
-    globalThis.fetch = (async(input, init) => {
+    globalThis.fetch = asFetch((async(input, init) => {
         calls.push({ url: String(input), init })
         return Response.json({ deliveries: [{ id: 'delivery-1', status: 'delivered' }] })
-    }) as typeof fetch
+    }))
 
     try {
         const actions = createDeliveryActions({
@@ -115,7 +115,7 @@ test('dry-run and missing delivery results never report delivery success', async
         { deliveries: [{ id: 'dry-1', status: 'delivered', dryRun: true }] },
         { deliveries: [] },
     ]
-    globalThis.fetch = (async() => Response.json(payloads.shift())) as typeof fetch
+    globalThis.fetch = asFetch((async() => Response.json(payloads.shift())))
 
     try {
         const actions = createDeliveryActions({
@@ -146,11 +146,11 @@ test('public evidence case handoff reports a webhook dry run without claiming de
         '/api/findings/alerts/alert-1/case-handoff': { case: { id: 'case-1' } },
         '/api/findings/webhooks/deliver': { deliveries: [{ id: 'dry-1', status: 'delivered', dryRun: true }] },
     }
-    globalThis.fetch = (async(input, init = {}) => {
+    globalThis.fetch = asFetch((async(input, init = {}) => {
         const url = String(input)
         calls.push({ url, body: JSON.parse(String(init.body)) })
         return Response.json(replies[url])
-    }) as typeof fetch
+    }))
     let result: unknown
     let route: unknown
     let destination = ''

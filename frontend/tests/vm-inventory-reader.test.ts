@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides the mocking module for focused tests.
 import { mock, test } from 'bun:test'
 import config from '../src/config'
 

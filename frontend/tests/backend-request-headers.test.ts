@@ -1,7 +1,7 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import config from '../src/config'
 import { backendRequestHeaders } from '../src/utils/auth/backendRequestHeaders'
+import { asFetch } from './helpers/fetch'
 
 test('notes, automations and system cron forward the shared backend auth headers', async () => {
     const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -12,7 +12,7 @@ test('notes, automations and system cron forward the shared backend auth headers
         configurable: true,
         value: { cookie: 'access_token=token%2Bvalue; id=user-123' },
     })
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         requests.push({ url, init })
         const body = url.endsWith('/notes')
@@ -21,7 +21,7 @@ test('notes, automations and system cron forward the shared backend auth headers
                 ? { automations: [] }
                 : { jobs: [] }
         return Response.json(body)
-    }) as typeof fetch
+    }))
 
     try {
         const [{ fetchNotes }, { fetchAutomations }, { fetchManagedCronJobs }] = await Promise.all([
@@ -76,10 +76,10 @@ test('service-account requests use the shared auth headers and keep request opti
         configurable: true,
         value: { cookie: 'access_token=service-token; id=service-user' },
     })
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         requests.push({ url: String(input), init })
         return Response.json({ accounts: [], endpoints: [] })
-    }) as typeof fetch
+    }))
 
     try {
         const { requestServiceAccounts } = await import('../src/components/users/serviceAccounts')
@@ -124,14 +124,14 @@ test('backend JSON clients preserve refresh, cache, and bare apt headers', async
         configurable: true,
     })
     Object.defineProperty(globalThis, 'document', { configurable: true, value: documentStub })
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         requests.push({ url, init })
         const token = url.endsWith('/automations') ? 'automation-token' : url.endsWith('/system/cron') ? 'cron-token' : 'apt-token'
         return Response.json(url.endsWith('/system/updates?host=ovhcloud') ? { status: {}, history: [] } : {}, {
             headers: { 'x-access-token': token, 'x-access-token-expires-at': '2026-10-20T12:00:00Z' },
         })
-    }) as typeof fetch
+    }))
 
     try {
         const [{ fetchNotes }, { fetchAutomations }, { fetchManagedCronJobs }, { fetchAptUpdates }] = await Promise.all([
@@ -174,7 +174,7 @@ test('backend JSON transport keeps client-specific fallback errors for invalid J
     const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
     const previousFetch = globalThis.fetch
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: '' } })
-    globalThis.fetch = (async () => new Response('not json', { status: 502 })) as typeof fetch
+    globalThis.fetch = asFetch((async () => new Response('not json', { status: 502 })))
     try {
         const { fetchNotes } = await import('../src/utils/notes/client')
         await expect(fetchNotes()).rejects.toThrow('Notes request failed.')

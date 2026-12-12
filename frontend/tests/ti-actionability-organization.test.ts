@@ -2,7 +2,6 @@ import { buildActorIntelligence } from '../src/utils/ti/actorIntelligence'
 import { victimObservationsFor } from '../src/utils/ti/actorProfile'
 import { buildTiActionability } from '../src/utils/ti/actionability'
 import { apt29Result, assert, readArray, readObject } from './fixtures/tiActionability'
-// @ts-expect-error Bun provides this module when running tests.
 import { test } from 'bun:test'
 
 test('actor and organization relevance carry backed handoff context', () => {

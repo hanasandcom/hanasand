@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun supplies the focused test runtime.
 import { test } from 'bun:test'
 import { GET } from '../src/app/api/health/route'
+import { asFetch } from './helpers/fetch'
 
 test('frontend health succeeds only when the API health endpoint succeeds', async () => {
     const originalFetch = globalThis.fetch
-    globalThis.fetch = (async () => Response.json({ ok: true, service: 'api', release: 'release-1' })) as typeof fetch
+    globalThis.fetch = asFetch((async () => Response.json({ ok: true, service: 'api', release: 'release-1' })))
     try {
         const response = await GET()
         assert.equal(response.status, 200)
@@ -23,7 +23,7 @@ test('frontend health succeeds only when the API health endpoint succeeds', asyn
 
 test('frontend health reports an unavailable API as service unavailable', async () => {
     const originalFetch = globalThis.fetch
-    globalThis.fetch = (async () => new Response('{}', { status: 503 })) as typeof fetch
+    globalThis.fetch = asFetch((async () => new Response('{}', { status: 503 })))
     try {
         const response = await GET()
         assert.equal(response.status, 503)

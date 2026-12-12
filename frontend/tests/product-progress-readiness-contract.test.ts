@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
 import { buildReadinessCases, type ReadinessCasesInput } from '../src/app/dashboard/operatorConsoleModel.ts'
 import { buildProductProgressPayload } from '../src/utils/productProgress/readiness.ts'

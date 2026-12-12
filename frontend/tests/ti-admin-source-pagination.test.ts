@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { getTiAdminOverview, getTiAdminSource, invalidateTiAdminSourceOperationsCache } from '../src/utils/tiAdmin/ops'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 const originalBase = process.env.HANASAND_TI_SCRAPER_LOCAL_BASE
@@ -17,7 +18,7 @@ describe('TI admin bounded source operations', () => {
     test('fetches a source beyond page one and preserves aggregate totals without capture samples', async () => {
         process.env.HANASAND_TI_SCRAPER_LOCAL_BASE = 'https://scraper.example.test'
         const requested: URL[] = []
-        globalThis.fetch = (async (input: RequestInfo | URL) => {
+        globalThis.fetch = asFetch((async (input: RequestInfo | URL) => {
             const url = new URL(String(input))
             requested.push(url)
             if (url.pathname.endsWith('/source-operations')) {
@@ -41,7 +42,7 @@ describe('TI admin bounded source operations', () => {
             }
             if (url.pathname.endsWith('/captures')) return Response.json({ captures: [], total: 0 })
             return Response.json({ collectionRuns: [], total: 0 })
-        }) as typeof fetch
+        }))
 
         const source = await getTiAdminSource('src_06100')
 
@@ -65,7 +66,7 @@ describe('TI admin bounded source operations', () => {
     test('can render an authoritative source page without loading capture or run samples', async () => {
         process.env.HANASAND_TI_SCRAPER_LOCAL_BASE = 'https://scraper.example.test'
         const requested: URL[] = []
-        globalThis.fetch = (async (input: RequestInfo | URL) => {
+        globalThis.fetch = asFetch((async (input: RequestInfo | URL) => {
             const url = new URL(String(input))
             requested.push(url)
             return Response.json({
@@ -74,7 +75,7 @@ describe('TI admin bounded source operations', () => {
                 qualification: { counts: { total: 0, clearWeb: 0, lawfulDarkWeb: 0, publicTelegram: 0 } },
                 sources: []
             })
-        }) as typeof fetch
+        }))
 
         await getTiAdminOverview('default', { includeSamples: false })
 
@@ -85,7 +86,7 @@ describe('TI admin bounded source operations', () => {
     test('omits tenant scope for the global operator inventory', async () => {
         process.env.HANASAND_TI_SCRAPER_LOCAL_BASE = 'https://scraper.example.test'
         const requested: URL[] = []
-        globalThis.fetch = (async (input: RequestInfo | URL) => {
+        globalThis.fetch = asFetch((async (input: RequestInfo | URL) => {
             requested.push(new URL(String(input)))
             return Response.json({
                 total: 0,
@@ -93,7 +94,7 @@ describe('TI admin bounded source operations', () => {
                 qualification: { counts: { total: 0, clearWeb: 0, lawfulDarkWeb: 0, publicTelegram: 0 } },
                 sources: []
             })
-        }) as typeof fetch
+        }))
 
         await getTiAdminOverview(null, { includeSamples: false })
 
@@ -103,7 +104,7 @@ describe('TI admin bounded source operations', () => {
 
     test('keeps bounded capture and run source labels when their source is outside the operations page', async () => {
         process.env.HANASAND_TI_SCRAPER_LOCAL_BASE = 'https://scraper.example.test'
-        globalThis.fetch = (async (input: RequestInfo | URL) => {
+        globalThis.fetch = asFetch((async (input: RequestInfo | URL) => {
             const url = new URL(String(input))
             if (url.pathname.endsWith('/source-operations')) return Response.json({
                 total: 6_100,
@@ -127,7 +128,7 @@ describe('TI admin bounded source operations', () => {
                 status: 'completed',
                 startedAt: '2026-07-23T10:00:00Z'
             }], total: 1 })
-        }) as typeof fetch
+        }))
 
         const overview = await getTiAdminOverview()
 

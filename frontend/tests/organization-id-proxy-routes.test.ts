@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterAll, afterEach, mock, test } from 'bun:test'
 import { NextRequest } from 'next/server'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 const originalTimeout = AbortSignal.timeout
@@ -22,10 +23,10 @@ afterAll(() => {
 
 test('organization ID proxy routes preserve methods, encoded params, and query forwarding', async () => {
     const calls: Array<{ url: URL, method: string | undefined }> = []
-    globalThis.fetch = (async (input, init) => {
+    globalThis.fetch = asFetch((async (input, init) => {
         calls.push({ url: new URL(String(input)), method: init?.method })
         return Response.json({ ok: true })
-    }) as typeof fetch
+    }))
     AbortSignal.timeout = ((milliseconds: number) => {
         timeoutValues.push(milliseconds)
         return originalTimeout(milliseconds)

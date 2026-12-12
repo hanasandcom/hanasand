@@ -21,7 +21,7 @@ test('mirrors an organization with authenticated owner before watchlist creation
         fetchImpl: (async (input, init) => {
             calls.push({ url: String(input), body: JSON.parse(String(init?.body)) })
             return Response.json({ organization: { id: 'org_acme' } }, { status: 201 })
-        }) as typeof fetch,
+        }),
     })
     assert.equal(result.ok, true)
     assert.equal(result.organizationId, 'org_acme')
@@ -56,7 +56,7 @@ test('mirrors a watchlist mutation and returns its persisted alert summary', asy
             } })
         }
         return Response.json({ error: 'unexpected fetch', url }, { status: 500 })
-    }) as typeof fetch
+    })
     const mirrorPayloads = buildDwmWatchlistMirrorPayloads({ organizationId: 'org_acme', organizationPayload: {
         watchlistItem: { id: 'watch_item_acme_domain', kind: 'domain', value: 'acme.com', status: 'active' },
     } })
@@ -93,7 +93,7 @@ test('does not report empty, queued, or failed alert rebuilds as successful sync
     for (const alertRebuild of [{ savedAlertCount: 0, alertIds: [] }, { status: 'queued', savedAlertCount: 0, alertIds: [] }]) {
         const result = await mirrorOrganizationWatchlistToDwmResult({
             base: 'http://scraper.local', organizationId: 'org_scope', mirrorPayloads,
-            fetchImpl: (async () => Response.json({ watchlist: { id: 'org_term_scope' }, alertRebuild }, { status: 201 })) as typeof fetch,
+            fetchImpl: (async () => Response.json({ watchlist: { id: 'org_term_scope' }, alertRebuild }, { status: 201 })),
         })
         assert.equal(result.ok, false)
         assert.equal(result.status, 502)
@@ -101,7 +101,7 @@ test('does not report empty, queued, or failed alert rebuilds as successful sync
     }
     const failed = await mirrorOrganizationWatchlistToDwmResult({
         base: 'http://scraper.local', organizationId: 'org_scope', mirrorPayloads,
-        fetchImpl: (async () => Response.json({ error: { code: 'backend_failed' } }, { status: 503 })) as typeof fetch,
+        fetchImpl: (async () => Response.json({ error: { code: 'backend_failed' } }, { status: 503 })),
     })
     assert.equal(failed.ok, false)
     assert.equal(failed.status, 502)

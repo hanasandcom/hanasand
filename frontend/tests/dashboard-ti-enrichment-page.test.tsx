@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running tests.
 import { mock, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { TiEnrichmentOverview } from '../src/utils/tiAdmin/enrichmentTypes'

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
 import { test } from 'node:test'
 import { presentedApiKey, proxyApiTiRequest, proxyTiRequest, resolveDwmRequestScope, withDwmRequestScope } from '../src/app/api/findings/_tiProxy'
+import { asFetch } from './helpers/fetch'
 
 test('API key and session requests preserve the TI proxy auth contract', async () => {
     const previousFetch = globalThis.fetch
@@ -9,7 +10,7 @@ test('API key and session requests preserve the TI proxy auth contract', async (
     process.env.FRONTEND_INTERNAL_API = 'https://auth.example/api'
 
     const requests: Request[] = []
-    globalThis.fetch = async (input, init) => {
+    globalThis.fetch = asFetch(async (input, init) => {
         requests.push(new Request(input, init))
         return new Response('{"result":"ok"}', {
             status: 207,
@@ -20,7 +21,7 @@ test('API key and session requests preserve the TI proxy auth contract', async (
                 'x-private-header': 'not-forwarded',
             },
         })
-    }
+    })
 
     try {
         const scope = resolveDwmRequestScope({

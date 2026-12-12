@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { getTiAdminOverview } from '../src/utils/tiAdmin/ops'
+import { asFetch } from './helpers/fetch'
 
 test.describe.configure({ mode: 'serial' })
 
 test('builds the operations view from canonical live resources', async () => {
     const originalFetch = globalThis.fetch
     const requestedPaths: string[] = []
-    globalThis.fetch = async input => {
+    globalThis.fetch = asFetch(async input => {
         const url = new URL(String(input))
         const pathname = url.pathname
         requestedPaths.push(`${pathname}${url.search}`)
@@ -25,7 +26,7 @@ test('builds the operations view from canonical live resources', async () => {
                     sources: [{ id: 'src_live', name: 'Live source', type: 'rss', status: 'active', family: 'rss', operatingMode: { accessMethod: 'public_http', risk: 'low', legalMode: 'public_content', approvalState: 'approved' }, collection: { cadenceSeconds: 1800, createdAt: '2026-07-20T08:00:00.000Z' }, health: { lastAttemptAt: '2026-07-20T09:06:00.000Z' }, coverage: { captureCount: 1 } }],
                 }
         return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } })
-    }
+    })
 
     try {
         const overview = await getTiAdminOverview()
@@ -49,7 +50,7 @@ test('builds the operations view from canonical live resources', async () => {
 
 test('returns an honest degraded empty state when canonical resources fail', async () => {
     const originalFetch = globalThis.fetch
-    globalThis.fetch = async () => { throw new Error('offline') }
+    globalThis.fetch = asFetch(async () => { throw new Error('offline') })
     try {
         const overview = await getTiAdminOverview()
         expect(overview.availability.state).toBe('degraded')

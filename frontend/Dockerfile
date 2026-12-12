@@ -33,12 +33,7 @@ ENV NEXT_PUBLIC_BROWSER_WS=$NEXT_PUBLIC_BROWSER_WS
 ENV NEXT_PUBLIC_SCANNER_API_URL=$NEXT_PUBLIC_SCANNER_API_URL
 ENV NEXT_PUBLIC_SCANNER_SERVICES_PAUSED=$NEXT_PUBLIC_SCANNER_SERVICES_PAUSED
 ENV HANASAND_REPO_ROOT=/workspace
-ENV ARTICLES_SOURCE_REPO_PATH=/articles-source
 ENV NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT
-
-# The deploy host supplies this repository as a named build context. Fetching it
-# here depends on BuildKit network access and can stall otherwise valid builds.
-COPY --from=articles / "$ARTICLES_SOURCE_REPO_PATH"/
 
 # The deploy test index intentionally checks a few cross-package contracts
 # before building. Keep the Docker build context at the repository root so

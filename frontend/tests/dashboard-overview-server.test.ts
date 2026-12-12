@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { beforeEach, expect, mock, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'

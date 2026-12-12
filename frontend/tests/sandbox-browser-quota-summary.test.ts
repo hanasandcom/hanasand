@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { runQuotaSummary } from '../src/app/sandbox/_browser/browser/historyData'
 import { quotaValue } from '../src/app/sandbox/_browser/browser/browserValues'

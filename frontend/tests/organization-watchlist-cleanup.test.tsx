@@ -6,6 +6,7 @@ import { WatchlistCleanup, watchlistCleanupSelectionKey } from '../src/app/organ
 import { createOrganizationWatchlistActions } from '../src/app/organizations/organizationWatchlistActions'
 import type { WatchlistItem } from '../src/app/organizations/types/watchlists'
 import type { WorkspaceActionResult } from '../src/app/organizations/useWorkspaceActionRunner'
+import { asFetch } from './helpers/fetch'
 
 const item = (id: string, overrides: Partial<WatchlistItem> = {}): WatchlistItem => ({ id, organizationId: 'org-one', tenantId: 'org-one', value: `${id}.test`, kind: 'domain', status: 'active', ...overrides })
 const items = [item('a'), item('b', { status: 'paused' }), item('archived', { status: 'archived' }), item('dated', { archivedAt: '2026-10-01' }), item('foreign', { organizationId: 'org-two' })]
@@ -23,19 +24,19 @@ function fixture(rows = items, organizationId = 'org-one', allowed = true) {
 test('invalid, foreign, stale, archived and unauthorized selections never fetch', async () => {
     const original = globalThis.fetch
     let fetches = 0
-    globalThis.fetch = (async () => { fetches++; throw new Error('Unexpected request') }) as typeof fetch
+    globalThis.fetch = asFetch((async () => { fetches++; throw new Error('Unexpected request') }))
     try {
         for (const ids of [[], Array.from({ length: 51 }, (_, i) => `a${i}`), ['a', 'a'], ['missing'], ['foreign'], ['archived'], ['dated'], ['a', 'foreign']]) await assert.rejects(fixture().actions.cleanupWatchlists(ids))
         await assert.rejects(fixture(items, 'org-two').actions.cleanupWatchlists(['a']))
         await assert.rejects(fixture(items, 'org-one', false).actions.cleanupWatchlists(['a']), /Not permitted/)
         assert.equal(fetches, 0)
-    } finally { globalThis.fetch = original }
+    } finally { globalThis.fetch = asFetch(original) }
 })
 
 test('exact reviewed IDs and 50-term maximum submit once, with nested archive/skipped receipt', async () => {
     const original = globalThis.fetch
     const calls: Array<{ url: string, init?: RequestInit }> = []
-    globalThis.fetch = (async (url, init) => { calls.push({ url: String(url), init }); return Response.json({ saved: true, cleanup: { archivedCount: 1, skippedItemIds: ['b'] } }) }) as typeof fetch
+    globalThis.fetch = asFetch((async (url, init) => { calls.push({ url: String(url), init }); return Response.json({ saved: true, cleanup: { archivedCount: 1, skippedItemIds: ['b'] } }) }))
     try {
         const state = fixture()
         await state.actions.cleanupWatchlists(['b', 'a'])
@@ -50,7 +51,7 @@ test('exact reviewed IDs and 50-term maximum submit once, with nested archive/sk
         const fifty = Array.from({ length: 50 }, (_, i) => item(`term${i}`))
         await fixture(fifty).actions.cleanupWatchlists(fifty.map(row => row.id))
         assert.equal(JSON.parse(String(calls[1].init?.body)).itemIds.length, 50)
-    } finally { globalThis.fetch = original }
+    } finally { globalThis.fetch = asFetch(original) }
 })
 
 test('saved pending/failed projection remains a warning and never retries original archive', async () => {
@@ -58,7 +59,7 @@ test('saved pending/failed projection remains a warning and never retries origin
     let fetches = 0
     try {
         for (const status of ['pending', 'failed']) {
-            globalThis.fetch = (async () => { fetches++; return Response.json({ saved: true, cleanup: { archivedCount: 1 }, dwmAlertBridge: { schemaVersion: 'organization.watchlist_projection_receipt.v1', projection: { status }, alertRebuild: { status: 'not_requested', reason: 'projection_only' } } }) }) as typeof fetch
+            globalThis.fetch = asFetch((async () => { fetches++; return Response.json({ saved: true, cleanup: { archivedCount: 1 }, dwmAlertBridge: { schemaVersion: 'organization.watchlist_projection_receipt.v1', projection: { status }, alertRebuild: { status: 'not_requested', reason: 'projection_only' } } }) }))
             const state = fixture()
             await state.actions.cleanupWatchlists(['a'])
             const result = state.result()
@@ -68,19 +69,19 @@ test('saved pending/failed projection remains a warning and never retries origin
             assert.equal(state.calls(), 1)
         }
         assert.equal(fetches, 2)
-    } finally { globalThis.fetch = original }
+    } finally { globalThis.fetch = asFetch(original) }
 })
 
 test('zero is reported only from explicit receipt, not invented for missing receipt count', async () => {
     const original = globalThis.fetch
     try {
         for (const cleanup of [{ archivedCount: 0, skippedItemIds: ['a'] }, undefined]) {
-            globalThis.fetch = (async () => Response.json({ saved: true, cleanup })) as typeof fetch
+            globalThis.fetch = asFetch((async () => Response.json({ saved: true, cleanup })))
             const state = fixture()
             await state.actions.cleanupWatchlists(['a'])
             assert.equal(state.result(), cleanup ? '0 selected watchlist terms archived. 1 selected term was skipped.' : 'Selected watchlist archive request saved.')
         }
-    } finally { globalThis.fetch = original }
+    } finally { globalThis.fetch = asFetch(original) }
 })
 
 test('organization/source changes invalidate selection scope and confirmation is keyed to selected IDs', () => {

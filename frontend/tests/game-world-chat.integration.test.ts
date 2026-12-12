@@ -51,14 +51,17 @@ run('Studio and native game exchange chat and link the same account', async () =
         assert.equal((await POST(request('/api/game-chat', true, { message: 'blocked' }, 'https://other.example'))).status, 403)
 
         const sent = await POST(request('/api/game-chat', true, { message: 'Private Studio message' }))
+        assert.ok(sent)
         assert.equal(sent.status, 201)
         const fromStudio = await GET(request(`/api/game-chat?after=${after}`, false))
         assert.equal(fromStudio.headers.get('x-game-chat-can-send'), '0')
         const firstMessages = await fromStudio.json() as Array<{ id: number; name: string; body: string; source: string }>
         assert.equal(firstMessages.length, 1)
-        assert.equal(firstMessages[0].name, 'StudioPlayer')
-        assert.equal(firstMessages[0].source, 'web')
-        assert.equal(firstMessages[0].body, 'Private Studio message')
+        const firstMessage = firstMessages[0]
+        assert.ok(firstMessage)
+        assert.equal(firstMessage.name, 'StudioPlayer')
+        assert.equal(firstMessage.source, 'web')
+        assert.equal(firstMessage.body, 'Private Studio message')
 
         const clientKey = crypto.randomUUID()
         const playerName = `Private-${clientKey.slice(0, 8)}`

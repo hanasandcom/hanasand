@@ -1,7 +1,7 @@
-// @ts-expect-error Bun supplies this test module at runtime.
 import { expect, mock, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { asFetch } from './helpers/fetch'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/' }))
 
@@ -18,12 +18,12 @@ function visibleText(markup: string) {
 }
 
 test('pricing and developer pages render their public buyer copy', async () => {
-    globalThis.fetch = async () => new Response(JSON.stringify({
+    globalThis.fetch = asFetch(async () => new Response(JSON.stringify({
         info: { title: 'Hanasand Threat Intelligence API', version: '1.0.0' },
         servers: [{ url: 'https://api.hanasand.com/api/v1' }],
         paths: { '/actors': { get: { summary: 'Search threat actors', security: [{ ApiKey: [] }] } } },
         components: { securitySchemes: { ApiKey: { name: 'X-API-Key' } }, responses: {} },
-    }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }), { status: 200, headers: { 'content-type': 'application/json' } }))
 
     try {
         const pricingMarkup = renderToStaticMarkup(createElement(PricingPage))

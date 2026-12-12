@@ -1,9 +1,9 @@
-// @ts-expect-error Bun provides this module for focused checks.
 import { expect, mock, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import NotesPanelIconButton from '../src/app/dashboard/notes/NotesPanelIconButton'
 import { Search } from 'lucide-react'
+import { asFetch } from './helpers/fetch'
 
 let organizationId = 'hanasand'
 let denied = false
@@ -16,10 +16,10 @@ mock.module('next/headers', () => ({ headers: async () => new Headers(), cookies
 mock.module('server-only', () => ({}))
 mock.module('../src/config', () => ({ default: { url: { api: 'https://api.example.test/api' }, abortTimeout: 1000 } }))
 const { NextRequest } = await import('next/server')
-globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+globalThis.fetch = asFetch((async (url: string | URL | Request, init?: RequestInit) => {
     lastUrl = String(url); lastHeaders = new Headers(init?.headers)
     return Response.json(denied ? { error: 'Forbidden' } : [], { status: denied ? 403 : 200 })
-}) as typeof fetch
+}))
 const { default: fetchWorkspaceContent } = await import('../src/utils/organizations/fetchWorkspaceContent')
 const { GET, POST } = await import('../src/app/api/backend/[...path]/route')
 
@@ -51,7 +51,8 @@ test('content proxy uses selected workspace rather than a caller-supplied organi
 test('notes panel icon controls keep their button and accessible label contract', () => {
     const html = renderToStaticMarkup(createElement(NotesPanelIconButton, {
         label: 'Open notes sidebar', onClick: () => undefined,
-    }, createElement(Search, { className: 'h-4 w-4' })))
+        children: createElement(Search, { className: 'h-4 w-4' }),
+    }))
 
     expect(html).toContain('type="button"')
     expect(html).toContain('aria-label="Open notes sidebar"')

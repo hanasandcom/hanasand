@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { mock, test, expect } from 'bun:test'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -94,7 +93,7 @@ function renderWorkspacePane() {
         onRemoveCollaborator: noop,
         onSelectRepoFile: noop,
         onSelectShareFile: noop,
-    } as Parameters<typeof WorkspacePane>[0]
+    } as unknown as Parameters<typeof WorkspacePane>[0]
     return renderToStaticMarkup(createElement(WorkspacePane, props))
 }
 
@@ -188,7 +187,7 @@ test('shared workspace file buttons keep selected and changed file labels', () =
     const changed = renderToStaticMarkup(createElement(WorkspaceFileButton, { ...base, selected: false, lastChangedPath: base.path }))
     const recent = renderToStaticMarkup(createElement(WorkspaceFileButton, { ...base, selected: false, recentPaths: [base.path] }))
     const selectedPaths: string[] = []
-    const button = WorkspaceFileButton({ ...base, selected: false, onSelect: path => selectedPaths.push(path) })
+    const button = WorkspaceFileButton({ ...base, selected: false, onSelect: path => { selectedPaths.push(path) } })
     button.props.onClick?.()
     expect(selected).toContain('src/app.ts')
     expect(selected).toContain('>Open</span>')

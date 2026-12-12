@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import config from '../src/config'
 import { rateLimitHeaders, requestRateLimit } from '../src/app/dashboard/system/rates/rateLimitRequest'
+import { asFetch } from './helpers/fetch'
 
 const originalFetch = globalThis.fetch
 const originalDocument = globalThis.document
@@ -13,10 +14,10 @@ test('rate-limit request preserves authenticated JSON request contracts', async 
     setCookies('access_token=token%2520value; id=user-1')
     const headers = rateLimitHeaders()
     let request: { url: string, init?: RequestInit } | undefined
-    globalThis.fetch = (async (input, init) => {
+    globalThis.fetch = asFetch((async (input, init) => {
         request = { url: String(input), init }
         return new Response(JSON.stringify({ saved: true }), { status: 200 })
-    }) as typeof fetch
+    }))
 
     try {
         const payload = await requestRateLimit<{ saved: boolean }>('/settings', headers!, {
@@ -41,12 +42,12 @@ test('rate-limit request preserves authenticated JSON request contracts', async 
 
 test('rate-limit request preserves API errors and supports bodyless deletion', async () => {
     setCookies('access_token=token; id=user-1')
-    globalThis.fetch = (async (_input, init) => {
+    globalThis.fetch = asFetch((async (_input, init) => {
         expect(init?.method).toBe('DELETE')
         expect(init?.body).toBeUndefined()
         expect(init?.headers).toEqual({ Authorization: 'Bearer token', id: 'user-1' })
         return new Response(JSON.stringify({ error: 'Key is in use.' }), { status: 409 })
-    }) as typeof fetch
+    }))
 
     try {
         await expect(requestRateLimit('/keys/key-1', rateLimitHeaders()!, {
@@ -62,10 +63,10 @@ test('rate-limit request preserves API errors and supports bodyless deletion', a
 test('rate-limit API-key create and update send their original payloads', async () => {
     setCookies('access_token=token; id=user-1')
     const requests: Array<{ url: string, init?: RequestInit }> = []
-    globalThis.fetch = (async (input, init) => {
+    globalThis.fetch = asFetch((async (input, init) => {
         requests.push({ url: String(input), init })
         return new Response(JSON.stringify({ apiKey: { id: 'key-1' } }), { status: 200 })
-    }) as typeof fetch
+    }))
 
     try {
         const draft = { ownerId: 'owner-1', name: 'CI', tier: 'custom', enabled: true, expiresAt: null, scopes: [] }

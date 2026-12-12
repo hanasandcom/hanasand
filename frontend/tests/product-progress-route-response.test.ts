@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
 import { getProductProgressPayload } from '../src/app/api/product-progress/response.ts'
+import { asFetch } from './helpers/fetch'
 
 const checkedAt = '2026-10-16T10:00:00.000Z'
 const organization = { id: 'org-1', tenantId: 'tenant-1', name: 'North', slug: 'north', status: 'active', updatedAt: checkedAt }
@@ -39,11 +39,11 @@ function responseFor(path: string, omitOrganizationProof = false) {
 test('product-progress response forwards query and scope, then assembles selected org, alert, delivery, and case proof', async() => {
     const originalFetch = globalThis.fetch
     const calls: Array<{ url: URL, headers: HeadersInit }> = []
-    globalThis.fetch = (async(input: RequestInfo | URL, init: RequestInit = {}) => {
+    globalThis.fetch = asFetch((async(input: RequestInfo | URL, init: RequestInit = {}) => {
         const url = new URL(String(input))
         calls.push({ url, headers: init.headers || {} })
         return responseFor(url.pathname)
-    }) as typeof fetch
+    }))
     const request = {
         nextUrl: new URL('http://frontend.test/api/product-progress?q=%20LockBit%20Ransomware%20&organizationId=org-1&tenantId=tenant-1&userEmail=analyst%40example.test&userId=user-1&actor=analyst'),
         headers: new Headers({ cookie: 'session=private', authorization: 'Bearer test-token', 'x-tenant-id': 'tenant-1', 'x-organization-id': 'org-1' }),
@@ -79,9 +79,9 @@ test('product-progress response forwards query and scope, then assembles selecte
 
 test('successful organization and watchlist reads stay degraded when readiness proof is absent', async() => {
     const originalFetch = globalThis.fetch
-    globalThis.fetch = (async(input: RequestInfo | URL) => {
+    globalThis.fetch = asFetch((async(input: RequestInfo | URL) => {
         return responseFor(new URL(String(input)).pathname, true)
-    }) as typeof fetch
+    }))
     const request = {
         nextUrl: new URL('http://frontend.test/api/product-progress?organizationId=org-1&tenantId=tenant-1'),
         headers: new Headers(),

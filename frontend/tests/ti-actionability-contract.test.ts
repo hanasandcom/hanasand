@@ -4,7 +4,6 @@ import { victimObservationsFor } from '../src/utils/ti/actorProfile'
 import { buildTiActionability } from '../src/utils/ti/actionability'
 import { apt29WithHostedCopyResidue } from './fixtures/tiHostedCopyResidue'
 import { assert } from './fixtures/tiActionability'
-// @ts-expect-error Bun provides this module when running tests.
 import { test } from 'bun:test'
 
 test('public TI result sanitization preserves supported profile and actionability data', () => {

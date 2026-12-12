@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module to registered frontend tests.
 import { test } from 'bun:test'
 import type { DashboardSourceProofProxyPayload } from '../src/utils/productProgress/payloadTypes'
 import { buildSourceProofReadinessFromProxy } from '../src/app/dashboard/operatorConsoleModel'

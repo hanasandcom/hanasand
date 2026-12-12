@@ -3,6 +3,7 @@ import test from 'node:test'
 import { NextRequest } from 'next/server'
 import { getDashboardNavigation, navigationLinks } from '../src/utils/layout/dashboardNavigation'
 import { proxy } from '../src/proxy'
+import { asFetch } from './helpers/fetch'
 
 test('internal pages appear only for organization access in dashboard navigation', () => {
     const guestLinks = navigationLinks(getDashboardNavigation({ id: 'member' }))
@@ -40,7 +41,7 @@ test('internal page route accepts Hanasand editors and rejects user-role-only ac
     const originalFetch = globalThis.fetch
     const calls: Array<{ target: URL, headers: Headers }> = []
     const tokenById = new Map([['role-only-user', 'token-role-only'], ['hanasand-editor', 'token-org-editor']])
-    globalThis.fetch = (async(input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = asFetch((async(input: RequestInfo | URL, init?: RequestInit) => {
         const target = new URL(String(input))
         calls.push({ target, headers: new Headers(init?.headers) })
         if (target.pathname.includes('/auth/token/')) {
@@ -55,7 +56,7 @@ test('internal page route accepts Hanasand editors and rejects user-role-only ac
             return Response.json({ allowed, canEdit: allowed })
         }
         throw new Error(`Unexpected request ${target}`)
-    }) as typeof fetch
+    }))
 
     const makeRequest = (id: string, token: string) => new NextRequest('https://hanasand.com/logs/realtime', {
         headers: {

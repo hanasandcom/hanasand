@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -16,8 +15,7 @@ test('article and thought queues retain their shared panel markup and page rows'
     for (const item of cases) {
         const html = renderToStaticMarkup(createElement(
             DashboardContentQueue,
-            { title: item.title, description: item.description, count: item.count },
-            createElement('a', { href: item.href }, item.row),
+            { title: item.title, description: item.description, count: item.count, children: createElement('a', { href: item.href }, item.row) },
         ))
 
         expect(html).toContain(`>${item.title}</h2>`)

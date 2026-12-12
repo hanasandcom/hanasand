@@ -164,8 +164,9 @@ function hasText(node: unknown, text: string): boolean {
     return hasText((node as TestElement).props.children, text)
 }
 
-function onChange(element: TestElement | undefined, event: { target: { value?: string, checked?: boolean } }) {
-    const callback = element?.props.onChange as ((event: typeof event) => void) | undefined
+type ChangeEvent = { target: { value?: string, checked?: boolean } }
+function onChange(element: TestElement | undefined, event: ChangeEvent) {
+    const callback = element?.props.onChange as ((event: ChangeEvent) => void) | undefined
     callback?.(event)
 }
 

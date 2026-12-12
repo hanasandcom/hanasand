@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module for focused tests.
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -9,14 +8,14 @@ type CollaborationActions = ReturnType<typeof useCollaborationActions>
 type ApiRequest = (path: string, init?: RequestInit) => Promise<Response>
 
 function mountActions(state: WorkbenchState, active: AIConversation, conversationId: string, replace: (value: AIConversation) => void, patch: (id: string, value: Partial<AIConversation>) => void, request: ApiRequest) {
-    let actions: CollaborationActions | null = null
+    const actions = { current: null as CollaborationActions | null }
     function Harness() {
-        actions = useCollaborationActions(state, active, conversationId, replace, patch, request)
+        actions.current = useCollaborationActions(state, active, conversationId, replace, patch, request)
         return null
     }
     renderToStaticMarkup(createElement(Harness))
-    if (!actions) throw new Error('Could not mount collaboration actions.')
-    return actions
+    if (!actions.current) throw new Error('Could not mount collaboration actions.')
+    return actions.current
 }
 
 function conversation(role: 'owner' | 'reviewer' = 'owner'): AIConversation {
@@ -31,7 +30,7 @@ function conversation(role: 'owner' | 'reviewer' = 'owner'): AIConversation {
             remainingSeats: 3,
             collaborators: [{ userId: 'editor-1', role: 'editor' }],
         },
-    } as AIConversation
+    } as unknown as AIConversation
 }
 
 function makeState(initialConversations: AIConversation[], currentUserId = 'owner-1') {
@@ -64,7 +63,7 @@ test('owner invite trims the user id, sends the selected role, and replaces the 
     const updated = {
         ...active,
         collaboration: { ...active.collaboration, seatCount: 3, remainingSeats: 2 },
-    } as AIConversation
+    } as unknown as AIConversation
     let requestPath = ''
     let requestInit: RequestInit | undefined
     const request: ApiRequest = async (path, init) => {
@@ -73,15 +72,15 @@ test('owner invite trims the user id, sends the selected role, and replaces the 
         return Response.json({ conversation: updated })
     }
     const state = makeState([active])
-    let replaced: AIConversation | null = null
-    const actions = mountActions(state.state, active, active.id, (value) => { replaced = value }, () => {}, request)
+    const replaced = { current: null as AIConversation | null }
+    const actions = mountActions(state.state, active, active.id, (value) => { replaced.current = value }, () => {}, request)
 
     await actions.inviteCollaborator(' editor-2 ', 'reviewer')
 
     expect(requestPath).toBe('/ai/conversations/conversation-1/collaborators')
     expect(requestInit?.method).toBe('POST')
     expect(JSON.parse(String(requestInit?.body))).toEqual({ userId: 'editor-2', role: 'reviewer' })
-    expect(replaced).toEqual(updated)
+    expect(replaced.current).toEqual(updated)
     expect(state.pending).toEqual([true, false])
     expect(state.errors).toEqual([null])
     expect(state.notices).toEqual(['Shared this review session with editor-2 as reviewer.'])
@@ -95,19 +94,19 @@ test('owner removal updates the local collaborator and seat counts', async () =>
         return Response.json({ ok: true, conversation: null })
     }
     const state = makeState([active])
-    let patch: Partial<AIConversation> | null = null
-    const actions = mountActions(state.state, active, active.id, () => {}, (_id, value) => { patch = value }, request)
+    const patch = { current: null as Partial<AIConversation> | null }
+    const actions = mountActions(state.state, active, active.id, () => {}, (_id, value) => { patch.current = value }, request)
 
     await actions.removeCollaborator('editor-1')
 
-    expect(patch?.collaboration).toMatchObject({ seatCount: 1, remainingSeats: 4, collaborators: [] })
+    expect(patch.current?.collaboration).toMatchObject({ seatCount: 1, remainingSeats: 4, collaborators: [] })
     expect(state.pending).toEqual([true, false])
     expect(state.notices).toEqual(['Removed editor-1 from this review session.'])
 })
 
 test('collaborator self-leave removes the shared chat and selects the next conversation', async () => {
     const shared = conversation('reviewer')
-    const next = { ...conversation(), id: 'conversation-2' } as AIConversation
+    const next = { ...conversation(), id: 'conversation-2' } as unknown as AIConversation
     const request: ApiRequest = async () => Response.json({ ok: true, conversation: null })
     const state = makeState([shared, next], 'reviewer-1')
     state.state.conversationsRef.current = [shared, next]

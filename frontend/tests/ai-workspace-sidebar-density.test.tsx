@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { mock, expect, test } from 'bun:test'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -85,7 +84,7 @@ test('access panel reports seat usage once', () => {
     const conversation = {
         id: 'conversation-1', ownerId: '',
         collaboration: { role: 'owner', canInvite: true, seatLimit: 5, seatCount: 0, remainingSeats: 5, collaborators: [] },
-    } as AIConversation
+    } as unknown as AIConversation
     const html = renderToStaticMarkup(createElement(WorkspaceCollaborationPanel, {
         activeConversation: conversation, currentUserId: null, collaboratorPending: false, collaborationError: null,
         onInviteCollaborator: noop, onRemoveCollaborator: noop,

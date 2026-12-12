@@ -1,4 +1,3 @@
-// @ts-expect-error Bun supplies this module when running tests.
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { EditorEmptyState } from '../src/components/share/editorEmptyState'

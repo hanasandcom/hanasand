@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { mock } from 'bun:test'
 import { NextRequest } from 'next/server'
 import { decodeInternalHeaderValue, encodeInternalHeaderValue } from '../src/utils/proxy/internalHeaderValue'
+import { asFetch } from './helpers/fetch'
 
 let fetchResult: Response | Error = new Error('timeout')
 let sequence = 0
@@ -106,10 +106,10 @@ const originalNow = Date.now
 let testNow = originalNow()
 let serviceValidationCalls = 0
 let serviceValidationStatus = 200
-globalThis.fetch = async () => {
+globalThis.fetch = asFetch(async () => {
     serviceValidationCalls += 1
     return Response.json({ id: 'svc-db-monitor', pages: ['/db'] }, { status: serviceValidationStatus })
-}
+})
 Date.now = () => testNow
 try {
     const [serviceAccount, concurrentServiceAccount] = await Promise.all([

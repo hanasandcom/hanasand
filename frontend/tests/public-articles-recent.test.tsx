@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun supplies this module for focused checks.
 import { mock } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 

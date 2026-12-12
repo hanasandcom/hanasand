@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-// @ts-expect-error Bun provides this module when running focused tests.
 import { test } from 'bun:test'
 import { buildOrgOperatingContext } from '../src/app/dashboard/orgOperatingContext.ts'
 import { checkedAt, delivered, externalReadiness, operationSnapshot, organization, organizationState, watchlists } from './helpers/productReadinessFixtures.ts'

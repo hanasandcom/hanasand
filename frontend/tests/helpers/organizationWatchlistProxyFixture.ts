@@ -1,4 +1,5 @@
 import { mock } from 'bun:test'
+import { asFetch } from './fetch'
 let jar: Record<string, string> = {}
 export const validations: unknown[] = []
 export const requests: Array<{ url: string, init?: RequestInit }> = []
@@ -15,7 +16,7 @@ mock.module('../../src/utils/proxy/tokenIsValid', () => ({ default: async (token
 } }))
 process.env.FRONTEND_AUTH_API = 'https://core.invalid/api'
 process.env.SOCIAL_AUTH_ORIGIN = 'https://hanasand.com'
-globalThis.fetch = (async (target, init) => { requests.push({ url: String(target), init }); return Response.json(status === 409 ? { error: 'quota_exhausted' } : payload, { status }) }) as typeof fetch
+globalThis.fetch = asFetch((async (target, init) => { requests.push({ url: String(target), init }); return Response.json(status === 409 ? { error: 'quota_exhausted' } : payload, { status }) }))
 export const { NextRequest } = await import('next/server')
 export const { proxyOrganizationWatchlistMutation } = await import('../../src/app/api/organizations/organizationWatchlistMutation')
 export const { proxyOrganizationApiRequest } = await import('../../src/app/api/organizations/_organizationApiProxy')

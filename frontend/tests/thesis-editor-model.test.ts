@@ -1,9 +1,9 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, test } from 'bun:test'
 import type { ThesisDocument } from '../src/utils/thesis'
 import { findRecoveries, removeRecoveredDraft, writeRecovery } from '../src/app/thesis/thesisRecovery'
 import { createThesisTransport } from '../src/app/thesis/thesisTransport'
 import { ThesisUndoHistory } from '../src/app/thesis/thesisUndoHistory'
+import { asFetch } from './helpers/fetch'
 
 const document = (body: string, revision = 1): ThesisDocument => ({ title: 'Draft', body, revision })
 
@@ -85,10 +85,10 @@ test('autosave sends the current draft with the base revision and accepts the se
     let base = document('old body')
     let request: { url: RequestInfo | URL, init?: RequestInit } | undefined
     let accepted = false
-    globalThis.fetch = async (url, init) => {
+    globalThis.fetch = asFetch(async (url, init) => {
         request = { url, init }
         return new Response(JSON.stringify(document('new body', 2)), { status: 200 })
-    }
+    })
     try {
         const transport = createThesisTransport({
             canEdit: true,
@@ -117,7 +117,7 @@ test('autosave sends the current draft with the base revision and accepts the se
 test('autosave conflict blocks further sync until the remote document is resolved', async () => {
     const originalFetch = globalThis.fetch
     let conflicted: ThesisDocument | null = null
-    globalThis.fetch = async () => new Response(JSON.stringify(document('remote', 2)), { status: 409 })
+    globalThis.fetch = asFetch(async () => new Response(JSON.stringify(document('remote', 2)), { status: 409 }))
     try {
         const transport = createThesisTransport({
             canEdit: true,

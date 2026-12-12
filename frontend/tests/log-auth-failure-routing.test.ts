@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { NextRequest } from 'next/server'
 import { recordFrontendAuthFailure } from '../src/app/api/auth/login/failureLogging'
+import { asFetch } from './helpers/fetch'
 
 test('login failure events are sent to the independent Logs API with a server-side credential', async () => {
     const previousUrl = process.env.LOGS_SERVICE_URL
@@ -10,10 +11,10 @@ test('login failure events are sent to the independent Logs API with a server-si
     let request: { url: string, init?: RequestInit } | undefined
     process.env.LOGS_SERVICE_URL = 'https://logs.hanasand.com/'
     process.env.LOGS_SERVICE_INGEST_TOKEN = 'l'.repeat(48)
-    globalThis.fetch = (async (input, init) => {
+    globalThis.fetch = asFetch((async (input, init) => {
         request = { url: String(input), init }
         return new Response(null, { status: 201 })
-    }) as typeof fetch
+    }))
     console.warn = () => {}
     try {
         await recordFrontendAuthFailure({
@@ -45,7 +46,7 @@ test('login failure logging does not fall back to the Hanasand API without Logs 
     let called = false
     delete process.env.LOGS_SERVICE_URL
     delete process.env.LOGS_SERVICE_INGEST_TOKEN
-    globalThis.fetch = (async () => { called = true; return new Response(null, { status: 201 }) }) as typeof fetch
+    globalThis.fetch = asFetch((async () => { called = true; return new Response(null, { status: 201 }) }))
     console.warn = () => {}
     try {
         await recordFrontendAuthFailure({

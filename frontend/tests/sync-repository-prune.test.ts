@@ -1,4 +1,3 @@
-// @ts-expect-error Bun provides this module when running tests.
 import { expect, mock, test } from 'bun:test'
 
 const deletedIds: string[] = []
