@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import ChatPane from '@/components/ai/chatPane'
 import { ChatGPTQueueControls } from '@/components/ai/chat/chatGPTQueueControls'
@@ -11,11 +11,12 @@ import type { AIWorkbenchInitialData } from '@/components/ai/workbench/initialDa
 import { AIPageNotices } from './AIPageNotices'
 import { PageChatSidebar } from './pageChatSidebar'
 import { usePromptPortal } from '@/components/ai/workbench/usePromptPortal'
+import { useChatGPTToolExecution } from '@/components/ai/workbench/useChatGPTToolExecution'
+import { useConversationProvider } from '@/components/ai/workbench/useConversationProvider'
 import { branchChatWithProvider } from '@/components/ai/workbench/branchConversation'
-import { mergeConversationMessages, parseConversationProviderPreferences, setConversationProvider, type AssistantProvider } from '@/components/ai/workbench/providerSelection'
+import { mergeConversationMessages } from '@/components/ai/workbench/providerSelection'
 
 type AIPageMode = 'landing' | 'workspace' | 'compact'
-const PROVIDER_STORAGE_KEY = 'hanasand.ai.provider-by-conversation.v1'
 
 export default function AIPageClient({
     mode = 'landing',
@@ -28,13 +29,12 @@ export default function AIPageClient({
     const router = useRouter()
     const pathname = usePathname()
     const ai = useAiWorkbench(initialData)
-    const [providersByConversation, setProvidersByConversation] = useState<Record<string, AssistantProvider>>({})
     const [mobileChatsOpen, setMobileChatsOpen] = useState(false)
     const portal = usePromptPortal(canUseChatGPT, ai.activeConversation)
     const [detailsOpen, setDetailsOpen] = useState(false)
     const showWorkspaceRail = mode !== 'landing'
     const activeConversationId = ai.activeConversation?.id || ''
-    const provider = activeConversationId ? providersByConversation[activeConversationId] || 'hanasand' : 'hanasand'
+    const { provider, preferences, setPreferences, changeProvider } = useConversationProvider(activeConversationId)
     const usingChatGPT = canUseChatGPT && provider === 'chatgpt'
     const visibleConversation = useMemo(() => {
         if (!ai.activeConversation || !portal.chatGPTConversation) return ai.activeConversation
@@ -45,11 +45,13 @@ export default function AIPageClient({
     }, [ai.activeConversation, portal.chatGPTConversation])
     const adapterState = resolveChatRequestAdapterState(ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length)
 
-    useEffect(() => {
-        try {
-            setProvidersByConversation(parseConversationProviderPreferences(window.localStorage.getItem(PROVIDER_STORAGE_KEY)))
-        } catch { /* Keep the default provider when saved preferences are unavailable. */ }
-    }, [])
+    useChatGPTToolExecution(
+        usingChatGPT,
+        ai.activeConversation,
+        portal.items,
+        ai.executeAssistantToolMessage,
+        ai.setStatusNotice
+    )
 
     async function sendPrompt() {
         if (usingChatGPT) {
@@ -57,13 +59,6 @@ export default function AIPageClient({
             return
         }
         return ai.sendPrompt(visibleConversation?.messages, portal.files, () => portal.setFiles(null))
-    }
-
-    function changeProvider(value: 'hanasand' | 'chatgpt') {
-        if (!activeConversationId) return
-        const updated = setConversationProvider(providersByConversation, activeConversationId, value)
-        setProvidersByConversation(updated)
-        try { window.localStorage.setItem(PROVIDER_STORAGE_KEY, JSON.stringify(updated)) } catch { /* Keep the current-session choice. */ }
     }
 
     function mutatePrompt(action: 'edit' | 'delete' | 'reorder', id: string, extra: Record<string, unknown> = {}) {
@@ -84,7 +79,7 @@ export default function AIPageClient({
     }
 
     const branchChat = (conversation: AIConversation) => branchChatWithProvider(
-        conversation, provider, providersByConversation, setProvidersByConversation, ai.setStatusNotice, (path) => router.push(path),
+        conversation, provider, preferences, setPreferences, ai.setStatusNotice, (path) => router.push(path),
     )
     const requestControls = usingChatGPT
         ? <ChatGPTQueueControls priority={portal.priority} onPriorityChange={portal.setPriority} onRefresh={portal.refresh} />

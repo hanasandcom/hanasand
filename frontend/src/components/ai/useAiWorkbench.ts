@@ -63,6 +63,10 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
 
     const persistAssistantMessageFromEvent = useAssistantMessagePersistence(state, persistMessage)
 
+    const executeAssistantToolMessage = useCallback((conversation: AIConversation, message: AIConversationMessage) => (
+        state.executeAssistantToolsRef.current(conversation, message)
+    ), [state.executeAssistantToolsRef])
+
     useSocketMessageHandler(state, persistAssistantMessageFromEvent)
 
     useAssistantToolExecution(state, persistMessage)
@@ -82,6 +86,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         collaborationError: state.collaborationError,
         collaboratorPending: state.collaboratorPending,
         createNewConversation,
+        executeAssistantToolMessage,
         deleteConversation,
         deployments: activeDeployments,
         deployQuota: state.deployQuota,

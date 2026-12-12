@@ -133,16 +133,23 @@ test('enqueue stores the ChatGPT thread id and the complete prior transcript con
     ]))
     const queued = await POST(new NextRequest('https://app.test/api/prompt', { method: 'POST', body: form }))
     const payload = await queued.json()
+    const toolExecution = await readFile(
+        new URL('../src/components/ai/workbench/useChatGPTToolExecution.ts', import.meta.url),
+        'utf8'
+    )
 
     expect(queued.status).toBe(200)
     expect(payload.items[0]).toMatchObject({
         conversationId: 'conversation-context',
         threadId: 'chatgpt-conversation-context',
         context: [
+            { role: 'system', content: expect.stringContaining('search_my_chats') },
             { role: 'user', content: 'Earlier request' },
             { role: 'assistant', content: 'Earlier reply', modelName: 'Hanasand GPT' },
         ],
     })
+    expect(toolExecution).toContain('parseToolCalls(item.result)')
+    expect(toolExecution).toContain('execute(conversation, message)')
 
     const otherThread = await queueGet(new NextRequest('https://app.test/api/prompt?threadId=chatgpt-another&conversationId=another'))
     expect((await otherThread.json()).items).toEqual([])

@@ -2,6 +2,64 @@ import { aiClientRequest } from '@/utils/ai/client'
 import type { AiToolCall } from './aiToolTypes'
 
 export async function runNetworkTool(toolCall: AiToolCall, onProgress?: (event: Record<string, unknown>) => void) {
+    if (toolCall.action === 'list_my_chats' || toolCall.action === 'search_my_chats') {
+        const query = toolCall.action === 'search_my_chats' ? String(toolCall.query || '').trim() : ''
+        if (toolCall.action === 'search_my_chats' && !query) {
+            return { ok: false, message: 'Tool failed: search_my_chats requires a query.' }
+        }
+        const params = new URLSearchParams({ limit: String(boundedChatCount(toolCall.limit)) })
+        if (query) params.set('q', query.slice(0, 200))
+        const response = await aiClientRequest(`/ai/conversations/search?${params.toString()}`, { cache: 'no-store' })
+        const payload = await response.json().catch(() => null) as {
+            conversations?: Array<{ id?: string, title?: string, updatedAt?: string, excerpt?: string }>
+            error?: string
+        } | null
+        if (!response.ok) return { ok: false, message: `Could not search your chats: ${payload?.error || response.statusText}` }
+        const rows = Array.isArray(payload?.conversations) ? payload.conversations : []
+        return {
+            ok: true,
+            message: rows.length
+                ? rows.map((chat) => [
+                    `Chat ID: ${chat.id || ''}`,
+                    `Title: ${(chat.title || 'New chat').slice(0, 160)}`,
+                    `Updated: ${chat.updatedAt || 'unknown'}`,
+                    chat.excerpt ? `Excerpt: ${chat.excerpt.slice(0, 400)}` : '',
+                ].filter(Boolean).join('\n')).join('\n\n')
+                : query ? 'No matching chats found.' : 'No chats found.',
+        }
+    }
+    if (toolCall.action === 'read_my_chat') {
+        const conversationId = String(toolCall.conversationId || '').trim()
+        if (!conversationId) {
+            return { ok: false, message: 'Tool failed: read_my_chat requires an explicit conversationId.' }
+        }
+        const response = await aiClientRequest(
+            `/ai/conversations/${encodeURIComponent(conversationId)}/context`,
+            { cache: 'no-store' }
+        )
+        const payload = await response.json().catch(() => null) as {
+            conversation?: { id?: string, title?: string, updatedAt?: string }
+            messages?: Array<{ role?: string, content?: string }>
+            error?: string
+        } | null
+        if (!response.ok || !payload?.conversation) {
+            return { ok: false, message: `Could not open that chat: ${payload?.error || response.statusText}` }
+        }
+        const messages = Array.isArray(payload.messages) ? payload.messages.slice(-30) : []
+        const transcript = messages.map((message) => {
+            const role = message.role === 'user' ? 'User' : 'Assistant'
+            return `${role}: ${String(message.content || '').slice(0, 2500)}`
+        }).join('\n\n')
+        const chatHeader = [
+            `Chat ID: ${payload.conversation.id || conversationId}`,
+            `Title: ${payload.conversation.title || 'New chat'}`,
+            `Updated: ${payload.conversation.updatedAt || 'unknown'}`,
+        ].join('\n')
+        return {
+            ok: true,
+            message: `${chatHeader}\n\n${transcript}`,
+        }
+    }
     if (toolCall.action === 'http_request' && toolCall.url) {
         const response = await aiClientRequest('/tools/http/request', {
             method: 'POST',
@@ -73,6 +131,10 @@ export async function runNetworkTool(toolCall: AiToolCall, onProgress?: (event: 
     } | null
     const result = formatBrowserTaskResult(payload, toolCall.url)
     return { ...result, ok: response.ok && result.ok }
+}
+
+function boundedChatCount(value?: number) {
+    return Number.isFinite(value) ? Math.min(10, Math.max(1, Math.floor(value as number))) : 10
 }
 
 function formatBrowserTaskResult(payload: Record<string, unknown> | null, requestedUrl?: string) {

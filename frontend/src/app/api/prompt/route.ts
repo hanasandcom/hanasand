@@ -19,6 +19,16 @@ const MAX_PROMPT_LENGTH = 6000
 const MAX_CONTEXT_BYTES = 1_000_000
 const MAX_CONTEXT_MESSAGES = 500
 const MAX_PROMPT_REQUEST_BYTES = MAX_PROMPT_TOTAL_IMAGE_BYTES + MAX_CONTEXT_BYTES + 1_000_000
+const CHATGPT_TOOL_INSTRUCTIONS = [
+    'Hanasand supports the same shared assistant tools as Hanasand GPT.',
+    'For another-chat questions, emit one or more tags in this exact format:',
+    '<hanasand-tool>{"action":"list_my_chats","limit":10}</hanasand-tool>',
+    '<hanasand-tool>{"action":"search_my_chats","query":"deployment","limit":10}</hanasand-tool>',
+    '<hanasand-tool>{"action":"read_my_chat","conversationId":"chat-id-from-search"}</hanasand-tool>.',
+    'Search first and pass an explicit returned conversationId to read_my_chat. Never',
+    'supply an owner ID. The server restricts these read-only tools to chats owned by',
+    'the signed-in user.',
+].join(' ')
 
 export async function GET(request: NextRequest) {
     const access = await requirePromptPortalSession(request)
@@ -75,7 +85,10 @@ async function enqueuePrompt(request: NextRequest) {
         id: randomBytes(10).toString('hex'),
         conversationId,
         threadId,
-        context: contextResult.context,
+        context: [
+            { role: 'system', content: CHATGPT_TOOL_INSTRUCTIONS },
+            ...contextResult.context.slice(-(MAX_CONTEXT_MESSAGES - 1)),
+        ],
         prompt,
         files,
         priority: form.get('priority') === 'now' ? 'now' : 'next',
@@ -97,13 +110,17 @@ function parsePromptContext(raw: string): { context: PromptPortalContextMessage[
             return { error: 'Conversation context contains an invalid message.', status: 400 }
         }
         const message = candidate as Record<string, unknown>
-        if ((message.role !== 'user' && message.role !== 'assistant') || typeof message.content !== 'string') return { error: 'Conversation context contains an invalid message.', status: 400 }
+        const role = message.role
+        const validRole = role === 'system' || role === 'user' || role === 'assistant'
+        if (!validRole || typeof message.content !== 'string') {
+            return { error: 'Conversation context contains an invalid message.', status: 400 }
+        }
         const itemId = (file: unknown) => file && typeof file === 'object' && typeof (file as { itemId?: unknown }).itemId === 'string' && typeof (file as { fileId?: unknown }).fileId === 'string'
             ? { itemId: (file as { itemId: string }).itemId, fileId: (file as { fileId: string }).fileId }
             : null
         const files = Array.isArray(message.files) ? message.files.slice(0, 12).map(itemId).filter((file): file is { itemId: string, fileId: string } => file !== null) : undefined
         context.push({
-            role: message.role,
+            role: role as PromptPortalContextMessage['role'],
             content: message.content,
             ...(typeof message.modelName === 'string' ? { modelName: message.modelName.slice(0, 120) } : {}),
             ...(files?.length ? { files } : {}),

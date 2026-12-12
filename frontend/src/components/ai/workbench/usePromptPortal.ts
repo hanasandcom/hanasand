@@ -6,6 +6,7 @@ import { comparePromptItems } from '@/utils/promptPortal/ordering'
 import { promptThreadId } from '@/utils/promptPortal/threadId'
 import { serializePromptContext } from '@/utils/promptPortal/context'
 import { validatePromptImages } from './imageAttachments'
+import { stripToolTags } from './toolTags'
 
 const emptyState: PromptPortalPublicState = { items: [] }
 
@@ -112,7 +113,9 @@ function portalMessages(item: PromptPortalItem): AIConversationMessage[] {
                 : item.status === 'done' ? `Finished · ${duration}` : `Could not complete · ${duration}` }
     const assistantContent = item.status === 'running' ? 'Working on it…'
         : item.status === 'queued' ? item.priority === 'now' ? 'Up next.' : 'In the queue.'
-            : item.result || (item.status === 'error' ? 'The request could not be completed.' : '')
+            : item.result
+                ? stripToolTags(item.result).trim() || 'Requested a Hanasand tool.'
+                : item.status === 'error' ? 'The request could not be completed.' : ''
     return [
         { id: `${item.id}-request`, role: 'user', content: item.prompt, createdAt: item.createdAt, metadata: { ...metadata, files: item.files } },
         { id: `${item.id}-response`, role: 'assistant', content: assistantContent, createdAt: item.completedAt || item.startedAt || item.createdAt, modelName: 'ChatGPT', pending: item.status === 'running', error: item.status === 'error', metadata },

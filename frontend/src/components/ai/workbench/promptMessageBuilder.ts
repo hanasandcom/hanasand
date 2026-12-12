@@ -16,8 +16,9 @@ export function buildPromptMessages({
     imageDataUrls?: string[]
 }) {
     const asksAboutHistory = /\b(earlier|before|previous|history|other chats|last time|what did i ask|hva spurte jeg|i sta|tidligere|forrige samtale)\b/i.test(prompt)
-    const priorChatHistory = asksAboutHistory
-        ? conversations.filter(item => item.id !== conversation.id)
+    const verifiedOwnerId = accountContext?.identity.id
+    const priorChatHistory = asksAboutHistory && verifiedOwnerId
+        ? conversations.filter(item => item.id !== conversation.id && item.ownerId === verifiedOwnerId)
             .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt)).slice(0, 5)
             .map(item => `${item.title}: ${item.messages.filter(message => message.role === 'user' || message.role === 'assistant').slice(-4).map(message => `${message.role}: ${message.content.slice(0, 400)}`).join(' | ')}`)
             .join('\n')

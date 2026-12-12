@@ -40,6 +40,45 @@ test('logged-out prompts do not claim verified account identity', () => {
     expect(messages[0]?.content).not.toContain('Name: Ari')
 })
 
+test('other-chat context includes only chats owned by the server-verified account', () => {
+    const messages = buildPromptMessages({
+        conversation: {
+            id: 'active', ownerId: 'server-user', title: 'Current', preferredModel: null,
+            modelStrategy: 'auto', messages: [], updatedAt: '',
+        } as AIConversation,
+        contextMessages: [], isDraft: true, prompt: 'What did I ask about in other chats?',
+        workspaceContext: null, currentPage: null, activeModel: 'model',
+        conversations: [
+            {
+                id: 'owned', ownerId: 'server-user', title: 'Owned chat', preferredModel: null,
+                activeModel: null, modelStrategy: 'auto', workspaceId: null, workspaceKind: null,
+                shareIds: [], workspaceMeta: {}, messages: [{
+                    id: 'owned-message', role: 'user', content: 'Asked about deployment', createdAt: '',
+                }], collaboration: {} as AIConversationCollaboration, metrics: {} as GPT_ModelMetrics,
+                createdAt: '', updatedAt: '',
+            },
+            {
+                id: 'shared', ownerId: 'another-user', title: 'Private shared chat', preferredModel: null,
+                activeModel: null, modelStrategy: 'auto', workspaceId: null, workspaceKind: null,
+                shareIds: [], workspaceMeta: {}, messages: [{
+                    id: 'shared-message', role: 'user', content: 'Shared private content', createdAt: '',
+                }], collaboration: {} as AIConversationCollaboration, metrics: {} as GPT_ModelMetrics,
+                createdAt: '', updatedAt: '',
+            },
+        ],
+        accountContext: {
+            identity: { id: 'server-user', name: null, username: 'ari' }, organizations: [],
+        },
+        deviceContext: null,
+    })
+
+    expect(messages[0]?.content).toContain('list_my_chats')
+    expect(messages[0]?.content).toContain('read_my_chat')
+    expect(messages[0]?.content).toContain('Asked about deployment')
+    expect(messages[0]?.content).not.toContain('Private shared chat')
+    expect(messages[0]?.content).not.toContain('Shared private content')
+})
+
 test('selected image bytes become a multimodal-ready data URL', async () => {
     const image = new File([new Uint8Array([137, 80, 78, 71])], 'sample.png', { type: 'image/png' })
     expect(await encodePromptImages([image])).toEqual(['data:image/png;base64,iVBORw=='])
