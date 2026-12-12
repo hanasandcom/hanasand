@@ -46,6 +46,12 @@ export function resolveRouteRule(settings: RateLimitSettings, method: string, ro
         }
     }
 
+    // Contact submissions generate authenticated mail notifications, so keep
+    // this public route substantially tighter than ordinary anonymous API use.
+    if (scope === 'anonymous' && method.toUpperCase() === 'POST' && route === '/api/commercial/contact-requests') {
+        return { windowMs: 60 * 60_000, maxRequests: 5 }
+    }
+
     return settings.defaults[scope]
 }
 

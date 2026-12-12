@@ -34,6 +34,7 @@ export default function Contact() {
             company: '',
             type: '',
             message: '',
+            website: '',
         },
         validationSchema,
         onSubmit: async (values) => {
@@ -48,6 +49,7 @@ export default function Contact() {
                     subject: values.type,
                     message: values.message,
                     source: window.location.pathname,
+                    website: values.website,
                 })
                 setResult({
                     ticketId: payload.ticketId || 'received',
@@ -75,6 +77,10 @@ export default function Contact() {
                 </div>
 
                 <form className='grid gap-5 rounded-lg border border-ui-border bg-ui-panel p-5 shadow-lg md:p-7' onSubmit={formik.handleSubmit}>
+                    <div aria-hidden='true' className='pointer-events-none absolute -left-[10000px] top-auto h-px w-px overflow-hidden'>
+                        <label htmlFor='contact-website'>Leave this field empty</label>
+                        <input id='contact-website' type='text' tabIndex={-1} autoComplete='off' {...formik.getFieldProps('website')} />
+                    </div>
                     {result ? (
                         <div className='rounded-lg border border-ui-success/35 bg-ui-success/10 p-4 text-sm leading-6 text-ui-success'>
                             <div className='flex items-center gap-2 font-semibold'>

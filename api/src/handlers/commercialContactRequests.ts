@@ -13,6 +13,7 @@ type ContactBody = {
     subject?: unknown
     message?: unknown
     source?: unknown
+    website?: unknown
 }
 
 export async function postCommercialContactRequest(req: FastifyRequest<{ Body: ContactBody }>, res: FastifyReply) {
@@ -26,6 +27,20 @@ export async function handleCommercialContactRequest(
 ) {
     res.header('Cache-Control', 'no-store, max-age=0')
     res.header('X-Request-Id', req.id)
+
+    // Quietly accept bot submissions that fill the hidden honeypot. Do not
+    // persist them or send an authenticated notification to the mailbox.
+    if (typeof req.body?.website === 'string' && req.body.website.trim()) {
+        return res.status(202).send({
+            accepted: true,
+            ticketId: 'received',
+            receivedAt: new Date().toISOString(),
+            delivery: 'stored',
+            replayed: false,
+            requestId: req.id,
+            nextStep: 'We received your message and will reply by email.',
+        })
+    }
 
     const normalized = normalizeCommercialContactRequest(req.body)
     if (!normalized.ok) return res.status(400).send({ error: normalized.error, code: 'invalid_contact_request', requestId: req.id })

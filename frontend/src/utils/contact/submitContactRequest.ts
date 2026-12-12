@@ -9,6 +9,7 @@ export type CommercialContactRequest = {
     subject: string
     message: string
     source?: string
+    website?: string
 }
 
 export async function submitContactRequest(payload: CommercialContactRequest) {
