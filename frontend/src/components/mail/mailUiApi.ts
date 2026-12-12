@@ -13,4 +13,5 @@ export const mailUiApi = {
     createFilter: client.createFilter,
     deleteFilter: client.deleteFilter,
     fetchMailBlob: client.fetchMailBlobResponse,
+    fetchMailImagePreview: client.fetchMailImagePreview,
 } satisfies MailUiApi

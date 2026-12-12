@@ -1,11 +1,13 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { Archive, ArrowLeft, CornerUpLeft, Forward, Inbox, Reply, ShieldAlert, Star, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, CornerUpLeft, Download, Forward, Inbox, Reply, ShieldAlert, Star, Trash2 } from 'lucide-react'
+import { useMailUiApi } from '../api.js'
 import type { MailMessage, MailOverview } from '../types.js'
 import DmarcReportPreview, { reportAttachments } from './dmarcReport.js'
 import { ActionIconButton, AttachmentPreview, formatDate, formatMailboxAddress, toolbarButton } from './utils.js'
 import { useMailMessageContent } from './useMailMessageContent.js'
+import { downloadAllImages } from './mailAttachments.js'
 
 type MessageContent = ReturnType<typeof useMailMessageContent>
 type Action = 'archive' | 'trash' | 'read' | 'unread' | 'flag' | 'unflag' | 'junk' | 'ham' | 'restore'
@@ -24,6 +26,12 @@ type Props = {
 }
 
 export function MailMessageReader({ readingMessage, reader, overview, selectedMailboxId, loading, theme, selectedMessage, content, onBack, onReply, onAction }: Props) {
+    const mailApi = useMailUiApi()
+    const images = selectedMessage?.attachments.filter(item => ['image/gif', 'image/jpeg', 'image/png', 'image/webp'].includes(item.type.split(';', 1)[0].trim().toLowerCase()) && /\.(?:png|jpe?g|gif|webp)$/i.test(item.name)) || []
+    const downloadableImages = images.filter(item => {
+        const reputation = content.currentAttachmentReputations.get(item.blobId)
+        return !content.remoteContentPending && reputation?.status === 'known' && reputation.flagged === 0
+    })
     return (
         <>
         {readingMessage && (
@@ -62,7 +70,10 @@ export function MailMessageReader({ readingMessage, reader, overview, selectedMa
                             {!!selectedMessage.attachments.length && (
                                 <div className='rounded-lg border border-ui-border bg-ui-raised p-3'>
                                     <div className='mb-2 text-[11px] font-medium tracking-normal text-ui-muted'>Attachments</div>
-                                    <div className='grid gap-2 lg:grid-cols-2'>
+                                    {!!images.length && <div className='mb-2 flex items-center gap-2'>
+                                        <button type='button' disabled={!downloadableImages.length} onClick={() => void downloadAllImages(images, overview.mailboxUser, mailApi, content.currentAttachmentReputations, content.remoteContentPending)} className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-panel px-2.5 py-1.5 text-[11px] font-medium text-ui-text hover:bg-ui-raised disabled:cursor-not-allowed disabled:opacity-50' title={downloadableImages.length === images.length ? 'Download all images' : `${downloadableImages.length} of ${images.length} images are cleared for download`}><Download className='h-3.5 w-3.5' />Download all{downloadableImages.length !== images.length ? ` (${downloadableImages.length}/${images.length})` : ''}</button>
+                                    </div>}
+                                    <div className='grid grid-flow-col auto-cols-[minmax(140px,180px)] gap-2 overflow-x-auto pb-2'>
                                         {selectedMessage.attachments.map(attachment => (
                                             <div key={attachment.blobId}>
                                                 <AttachmentPreview

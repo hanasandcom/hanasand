@@ -32,6 +32,7 @@ export interface MailUiApi {
     createFilter(body: { mailboxUser?: string, name: string, enabled?: boolean, criteria: { field: 'from' | 'subject' | 'body' | 'senderDomain', contains: string }, action: { type: 'move', mailboxName: string, markRead?: boolean } }): Promise<MailRule | unknown>
     deleteFilter(id: number, mailboxUser?: string): Promise<void>
     fetchMailBlob(mailboxUser: string, blobId: string, name: string, signal?: AbortSignal): Promise<Response>
+    fetchMailImagePreview(mailboxUser: string, blobId: string, name: string, signal?: AbortSignal): Promise<Response>
 }
 
 const MailUiApiContext = createContext<MailUiApi | null>(null)
