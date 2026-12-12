@@ -1,12 +1,27 @@
-import type { ServiceStatus } from './getStatus'
-
-const join = (items: string[]) => items.length < 3 ? items.join(' and ') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1)
+const join = (items: string[]) => items.length < 3
+    ? items.join(' and ')
+    : items.slice(0, -1).join(', ') + ' and ' + items.at(-1)
+const recoveredStatusText = 'A successful check confirmed recovery. This is the first recorded healthy result after the incident; ' +
+    'no repair details were recorded.'
+const latestCustomerActivityPattern = new RegExp(
+    '^Latest customer activity returned (\\d+) retained records; newest ' +
+    '(successful collection check|collection|activity) is ([\\d.]+) minutes? old\\.$',
+)
 
 // Rewrite known monitoring templates; preserve unrecognized recorded explanations.
 export function simpleStatusText(text: string): string {
-    if (text === 'A successful check confirmed recovery. This is the first recorded healthy result after the incident; no repair details were recorded.') return 'Recovered. No repair recorded.'
-    if (['No confirmed root cause was recorded.', 'No confirmed root cause was recorded. The monitoring results below describe the symptoms, not a verified explanation.', 'No confirmed root cause was recorded. Monitoring observations alone do not establish why the incident happened.'].includes(text)) return 'Cause unknown.'
-    if (['Recent monitoring activity was delayed.', 'Recent monitoring activity was delayed. The activity feed was not up to date.'].includes(text)) return 'The activity feed was delayed.'
+    if (text === recoveredStatusText) {
+        return 'Recovered. No repair recorded.'
+    }
+    if ([
+        'No confirmed root cause was recorded.',
+        'No confirmed root cause was recorded. The monitoring results below describe the symptoms, not a verified explanation.',
+        'No confirmed root cause was recorded. Monitoring observations alone do not establish why the incident happened.',
+    ].includes(text)) return 'Cause unknown.'
+    if ([
+        'Recent monitoring activity was delayed.',
+        'Recent monitoring activity was delayed. The activity feed was not up to date.',
+    ].includes(text)) return 'The activity feed was delayed.'
     const exact: Record<string, string> = {
         'Automated monitoring detected a problem with this component.': 'A problem was detected.',
         'The availability check was still failing.': 'The health check was still failing.',
@@ -28,21 +43,38 @@ export function simpleStatusText(text: string): string {
     if (text.startsWith('The socket connection was closed unexpectedly.')) return 'The connection closed unexpectedly.'
     if (/^could not write to file .*: No space left on device$/.test(text)) return 'The database ran out of disk space.'
     let match = text.match(/^(.+) did not pass its availability check\.$/)
-    if (match) return match[1] === 'Processing backlog' ? 'Threat intelligence processing failed its health check.' : match[1] + ' failed its health check.'
+    if (match) return match[1] === 'Processing backlog'
+        ? 'Threat intelligence processing failed its health check.'
+        : match[1] + ' failed its health check.'
     match = text.match(/^(.+) was operating outside its normal check limits\.$/)
     if (match) return match[1] === 'Processing backlog' ? 'Threat intelligence processing was degraded.' : match[1] + ' was degraded.'
     match = text.match(/^Threat intelligence search is unavailable \((\d+)\)\.?$/)
-    if (match) return match[1] === '200' ? 'Search returned an unusable response despite HTTP 200.' : 'Search was unavailable (HTTP ' + match[1] + ').'
+    if (match) return match[1] === '200'
+        ? 'Search returned an unusable response despite HTTP 200.'
+        : 'Search was unavailable (HTTP ' + match[1] + ').'
     match = text.match(/^Latest customer activity is unavailable or empty \((\d+)\)\.?$/)
     if (match) return 'The activity feed was unavailable or empty (HTTP ' + match[1] + ').'
     match = text.match(/^Unexpected (monitoring workspace|website|public API contract) response (\d+)\.?$/)
-    if (match) return ({ 'monitoring workspace': 'Dark web monitoring', website: 'The website', 'public API contract': 'The API' } as Record<string, string>)[match[1]] + ' returned HTTP ' + match[2] + '.'
+    if (match) {
+        const subject = ({
+            'monitoring workspace': 'Dark web monitoring',
+            website: 'The website',
+            'public API contract': 'The API',
+        } as Record<string, string>)[match[1]]
+        return subject + ' returned HTTP ' + match[2] + '.'
+    }
     match = text.match(/^Threat-intelligence storage or service is unhealthy \((\d+)\)\.$/)
     if (match) return 'Threat intelligence reported a storage or service problem (HTTP ' + match[1] + ').'
     match = text.match(/^Latest customer activity is stale \(([\d.]+) minutes?\)\.$/)
     if (match) return 'The activity feed was ' + match[1] + (Number(match[1]) === 1 ? ' minute' : ' minutes') + ' out of date.'
-    match = text.match(/^Latest customer activity returned (\d+) retained records; newest (successful collection check|collection|activity) is ([\d.]+) minutes? old\.$/)
-    if (match) return match[1] + ' saved records. ' + (match[2] === 'successful collection check' ? 'Last successful source check' : match[2] === 'collection' ? 'Last collection' : 'Latest activity') + ' was ' + match[3] + (Number(match[3]) === 1 ? ' minute' : ' minutes') + ' ago.'
+    match = text.match(latestCustomerActivityPattern)
+    if (match) {
+        const activityType = match[2] === 'successful collection check'
+            ? 'Last successful source check'
+            : match[2] === 'collection' ? 'Last collection' : 'Latest activity'
+        const unit = Number(match[3]) === 1 ? ' minute' : ' minutes'
+        return match[1] + ' saved records. ' + activityType + ' was ' + match[3] + unit + ' ago.'
+    }
     match = text.match(/^Latest customer activity returned (\d+) retained records\.$/)
     if (match) return match[1] + ' saved activity records.'
     match = text.match(/^Latest activity returned (\d+) retained records\. Sources were checked successfully; no new activity\.$/)
@@ -51,11 +83,17 @@ export function simpleStatusText(text: string): string {
     if (match) return 'The collector is healthy. No new activity in ' + match[1] + ' minutes.'
     match = text.match(/^Storage is healthy with (\d+) pending writes and (\d+) current collection loops\.$/)
     if (match) return 'Storage is healthy with ' + match[1] + ' pending writes and ' + match[2] + ' active collectors.'
-    match = text.match(/^Collection processing is current; automatic review is disabled and (\d+) captured sources have no optional automatic review\.$/)
+    match = text.match(
+        /^Collection processing is current; automatic review is disabled and (\d+) captured sources have no optional automatic review\.$/,
+    )
     if (match) return 'Collection is up to date. Automatic review is off for ' + match[1] + ' sources.'
     match = text.match(/^Collection problems: (.+)\.$/)
     if (match) {
-        const names: Record<string, string> = { public: 'public sources', publicDefault: 'default public sources', restrictedMetadata: 'restricted source metadata' }
+        const names: Record<string, string> = {
+            public: 'public sources',
+            publicDefault: 'default public sources',
+            restrictedMetadata: 'restricted source metadata',
+        }
         return 'Problems collecting ' + join(match[1].split(', ').map(name => names[name] || name)) + '.'
     }
     if (/^\d+ stale reviews/.test(text)) {
