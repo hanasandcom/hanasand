@@ -82,6 +82,7 @@ const activityClientSource = [
     '../src/app/activity/activityClient.tsx',
     '../src/app/activity/activityModel.ts',
     '../src/app/activity/ActivityResults.tsx',
+    '../src/app/homepageActivityFeedView.tsx',
 ].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n')
 const homepageActivitySource = [
     'homepageActivityFeed.tsx',
@@ -105,6 +106,8 @@ assert(homepageActivitySource.includes('REFRESH_MS = 300_000'))
 assert(publicIncidentsRouteSource.includes('private, no-store'))
 assert(!homepageActivitySource.includes('Latest activity is refreshing'))
 assert(activityClientSource.includes('latestActivityEmptyTitle(status)'))
+assert(activityClientSource.includes('Incident feed temporarily unavailable.'))
+assert(activityClientSource.includes('No recent activity yet.'))
 assert(activityClientSource.includes('Checking live activity.'))
 
 console.log('shared incident feed contract ok')
