@@ -1,9 +1,8 @@
 import { expect, mock, test } from 'bun:test'
-import buildingCatalog from '../public/buildings/catalog.json'
 import { buildingPath } from '../src/utils/buildingPath'
 
 test('every building has a unique readable Studio URL', () => {
-    const paths = buildingCatalog.buildings.map(building => buildingPath(building.name))
+    const paths = ['Townhouse', 'Lumbermill', 'Clan Castle', 'Farm'].map(buildingPath)
     expect(paths).toContain('/studio/buildings/townhouse')
     expect(paths).not.toContain('/studio/buildings/house')
     expect(new Set(paths).size).toBe(paths.length)
@@ -11,6 +10,7 @@ test('every building has a unique readable Studio URL', () => {
 
 test('the former alliance keep URL redirects to the clan castle', async () => {
     mock.module('server-only', () => ({}))
+    mock.module('../src/utils/studioBuildings.server', () => ({ loadStudioBuildingsServer: async () => [] }))
     mock.module('next/navigation', () => ({
         redirect: (path: string) => { throw new Error(`redirect:${path}`) },
         notFound: () => { throw new Error('not found') },

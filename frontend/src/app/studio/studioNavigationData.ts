@@ -1,109 +1,161 @@
-import enemyStructureCatalog from '../../../public/enemy-structures/catalog.json'
-import enemyCharacterCatalog from '../../../public/characters/catalog.json'
-import { villageCatalog } from './villageAssets'
-import { studioBiomes } from './studioBiomeData'
-import { settlementCatalog } from './settlementAssets'
-
-export const enemyStructureEntries = enemyStructureCatalog.structures
+import { readStudioAssetJson } from "@/utils/studioGameAssets.server";
+import { makeStudioCatalogItems } from "./studioStaticCatalogData";
 
 export const studioCategories = {
-    base: ['decorations', 'pets'],
-    towns: ['villages', 'buildings', 'pets', 'animals', 'decorations', 'plants'],
-    enemies: ['structures', 'characters', 'minions'],
-    terrain: ['biomes', 'minerals', 'plants'],
-    weather: ['clouds', 'precipitation', 'thunderstorms', 'tropical-cyclones', 'severe-storms'],
-    // Keep the older world routes available while the Studio navigation moves to Terrain.
-    world: ['biomes', 'terrain', 'plants', 'animals'],
-} as const
+  base: ["decorations", "pets"],
+  towns: ["villages", "buildings", "pets", "animals", "decorations", "plants"],
+  enemies: ["structures", "characters", "minions"],
+  terrain: ["biomes", "minerals", "plants"],
+  // Keep the older world routes available while the Studio navigation moves to Terrain.
+  world: ["biomes", "terrain", "plants", "animals"],
+} as const;
 
-export type StudioCatalogItem = { slug: string; label: string; description?: string; biome?: string; role?: string; mesh?: string; preview?: string; thumbnail?: string; concept?: string; triangles?: number; materials?: string[]; textureMaps?: string[]; glbBytes?: number; meshCount?: number; materialCount?: number }
+export type StudioCatalogItem = {
+  slug: string;
+  label: string;
+  description?: string;
+  biome?: string;
+  role?: string;
+  mesh?: string;
+  preview?: string;
+  thumbnail?: string;
+  concept?: string;
+  triangles?: number;
+  materials?: string[];
+  textureMaps?: string[];
+  glbBytes?: number;
+  meshCount?: number;
+  materialCount?: number;
+};
 
-const items = (names: string[], description: string): StudioCatalogItem[] => names.map(name => ({
-    slug: name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase(),
-    label: name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
-    description,
-}))
+export type StudioVillageAsset = {
+  slug: string;
+  label: string;
+  kind: "building" | "resource" | "structure";
+  biome: string[];
+  description: string;
+  footprint: "small" | "medium" | "large";
+  wall: boolean;
+  farm: boolean;
+  mesh: string;
+  preview: string;
+  resource?: string;
+  form?: string;
+  generated?: boolean;
+};
 
-const isEnemyMinion = (character: (typeof enemyCharacterCatalog.characters)[number]) =>
-    (character as { encounter_category?: string }).encounter_category === 'minion'
+export type StudioSettlementAsset = {
+  slug: string;
+  label: string;
+  biome: string;
+  size: "Village" | "Town" | "City";
+  buildingCount: number;
+  level: number;
+  acquisition: "Claimable" | "Earned";
+  wall: boolean;
+  farm: boolean;
+  preview: string;
+  description: string;
+  buildingMix: {
+    slug: string;
+    label: string;
+    preview: string;
+    count: number;
+  }[];
+};
 
-const enemyCharacterItem = (character: (typeof enemyCharacterCatalog.characters)[number]) => ({
-    slug: character.id,
-    label: character.name,
-    biome: character.biome,
-    role: character.encounter_role,
-    mesh: character.mesh,
-    thumbnail: character.thumbnail,
-    triangles: character.triangles,
-    materials: character.materials,
-    description: character.features?.join(' · ') ?? `${character.biome ?? 'Unknown biome'} enemy`,
-})
+type StudioStructure = {
+  slug: string;
+  name: string;
+  description?: string;
+  biome?: string;
+  role?: string;
+  mesh: string;
+  preview?: string;
+  triangles?: number;
+  materials?: string[];
+  texture_maps?: string[];
+};
 
-export const studioCatalogItems: Record<string, StudioCatalogItem[]> = {
-    'base/decorations': [
-        { slug: 'flower-bed', label: 'Flower Bed', description: 'A planted flower bed.' },
-        { slug: 'hero-statue', label: 'Hero Statue', description: 'A monument to a village hero.' },
-        { slug: 'small-tree', label: 'Small Tree', description: 'A small ornamental tree.' },
-        { slug: 'stone-statue', label: 'Stone Statue', description: 'A small stone monument.' },
-    ],
-    'base/pets': [],
-    'towns/villages': settlementCatalog.map(item => ({ slug: item.slug, label: item.label, description: item.description, biome: item.biome, role: `${item.size} · ${item.buildingCount} buildings`, preview: item.preview })),
-    'towns/buildings': villageCatalog.map(asset => ({ slug: asset.slug, label: asset.label, description: asset.description, biome: asset.biome[0], role: asset.resource ?? asset.kind })),
-    'towns/pets': [],
-    'towns/animals': [],
-    'towns/decorations': [],
-    'towns/plants': [],
-    'enemies/structures': enemyStructureCatalog.structures.map(structure => ({
-        slug: structure.slug, label: structure.name, description: structure.description, biome: structure.biome,
-        role: structure.role, mesh: structure.mesh, preview: structure.preview,
-        concept: structure.slug === 'reef-bastion' ? '/enemy-structures/concepts/reef-bastion.png' : undefined,
-        triangles: structure.triangles, materials: structure.materials, textureMaps: structure.texture_maps,
-    })),
-    'enemies/characters': enemyCharacterCatalog.characters.filter(character => !isEnemyMinion(character)).map(enemyCharacterItem),
-    'enemies/minions': enemyCharacterCatalog.characters.filter(isEnemyMinion).map(enemyCharacterItem),
-    'enemies/plants': [],
-    'terrain/biomes': studioBiomes.map(biome => ({ ...biome, description: 'Biome used by the game world generator.' })),
-    'terrain/minerals': items([
-        'Bauxite', 'Coal', 'CopperOre', 'GoldOre', 'Hematite', 'Limestone', 'Magnetite', 'Obsidian',
-        'Quartz', 'Salt', 'SilverOre', 'Sulfur', 'TinOre',
-    ], 'Terrain mineral design seed; connect a game asset and gameplay rules before runtime use.'),
-    'terrain/plants': items([
-        'OakTree', 'SpruceTree', 'BirchTree', 'Mangrove', 'CloudForestTree', 'Bamboo', 'GiantThornwood',
-        'RainforestTree', 'TropicalTree', 'SwampTree', 'DesertShrub',
-    ], 'Plant family used in world scenery.'),
-    'weather/clouds': items([
-        'Altocumulus', 'Altostratus', 'Cirrocumulus', 'Cirrostratus', 'Cirrus', 'Cumulonimbus', 'Cumulus',
-        'LenticularCloud', 'MammatusCloud', 'RollCloud', 'ShelfCloud', 'Stratocumulus', 'Stratus', 'WallCloud',
-    ], 'Weather design seed; cloud formation is not yet connected to a game simulation.'),
-    'weather/precipitation': items([
-        'Drizzle', 'FreezingRain', 'Graupel', 'Hail', 'IcePellets', 'Rain', 'Snow', 'Sleet',
-    ], 'Weather design seed; precipitation is not yet connected to a game simulation.'),
-    'weather/thunderstorms': items([
-        'DryThunderstorm', 'ElevatedThunderstorm', 'MulticellStorm', 'PulseStorm', 'SingleCellStorm',
-        'SquallLine', 'Supercell',
-    ], 'Weather design seed; storm behavior is not yet connected to a game simulation.'),
-    'weather/tropical-cyclones': items([
-        'TropicalDepression', 'TropicalStorm', 'Hurricane', 'Typhoon', 'Orcan', 'Cyclone',
-    ], 'Weather design seed; tropical cyclone behavior is not yet connected to a game simulation.'),
-    'weather/severe-storms': items([
-        'Blizzard', 'Derecho', 'Downburst', 'DustStorm', 'Haboob', 'IceStorm', 'Tornado', 'Waterspout',
-    ], 'Weather design seed; severe storm behavior is not yet connected to a game simulation.'),
-    'world/biomes': studioBiomes.map(biome => ({ ...biome, description: 'Biome used by the game world generator.' })),
-    'world/terrain': items([
-        'ImpactCrater', 'ObsidianCaldera', 'GlassDunes', 'BasaltPillarField', 'BioluminescentTidePools',
-        'FossilReefCoast', 'ThunderHotspot', 'RedCloudPlateau', 'MirrorSaltFlat', 'FireflyGlade', 'AshenCrownHighlands',
-        'SnowyIsland', 'MountainIsland', 'AlpineIsland', 'Volcano', 'GeothermalGeyserBasin',
-    ], 'Terrain feature used in the game world.'),
-    'world/plants': items([
-        'OakTree', 'SpruceTree', 'BirchTree', 'Mangrove', 'CloudForestTree', 'Bamboo', 'GiantThornwood',
-        'RainforestTree', 'TropicalTree', 'SwampTree', 'DesertShrub',
-    ], 'Procedural plant family used in world scenery.'),
-    'world/animals': [
-        { slug: 'fish', label: 'Fish', description: 'Ambient sea life in the game world.' },
-        { slug: 'crab', label: 'Crab', description: 'Ambient sea life in the game world.' },
-    ],
-}
+type StudioCharacter = {
+  id: string;
+  name: string;
+  biome?: string;
+  encounter_role?: string;
+  encounter_category?: string;
+  mesh: string;
+  thumbnail?: string;
+  triangles?: number;
+  materials?: string[];
+  features?: string[];
+};
 
 export function studioCategoryTitle(value: string) {
-    return value.replace(/-/g, ' ').replace(/\b\w/g, character => character.toUpperCase())
+  return value
+    .replace(/-/g, " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+export async function loadStudioCatalogData() {
+  const [buildings, characters, structures, villages, settlements] =
+    await Promise.all([
+      readStudioAssetJson<{
+        buildings: { id: string; name: string; buildingType?: string }[];
+      }>("buildings/catalog.json"),
+      readStudioAssetJson<{ characters: StudioCharacter[] }>(
+        "characters/catalog.json",
+      ),
+      readStudioAssetJson<{ structures: StudioStructure[] }>(
+        "enemy-structures/catalog.json",
+      ),
+      readStudioAssetJson<{ assets: StudioVillageAsset[] }>(
+        "villages/catalog.json",
+      ),
+      readStudioAssetJson<{ settlements: StudioSettlementAsset[] }>(
+        "villages/settlements.json",
+      ),
+    ]);
+
+  const enemyStructureEntries = structures.structures.map((structure) => ({
+    ...structure,
+    triangles: structure.triangles ?? 0,
+  }));
+  const enemyCharacters = characters.characters.filter(
+    (character) => character.encounter_category !== "minion",
+  );
+  const enemyMinions = characters.characters.filter(
+    (character) => character.encounter_category === "minion",
+  );
+  const biomeNames = [
+    ...new Set(villages.assets.flatMap((asset) => asset.biome)),
+  ].sort();
+  const biomes = biomeNames.map((label) => ({
+    slug: label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, ""),
+    label,
+    description: "Biome used by the game world generator.",
+  }));
+  const decorations = buildings.buildings
+    .filter((building) => building.buildingType === "decoration")
+    .map((building) => ({ slug: building.id, label: building.name }));
+
+  const studioCatalogItems = makeStudioCatalogItems({
+    decorations,
+    settlements: settlements.settlements,
+    villages: villages.assets,
+    enemyStructures: enemyStructureEntries,
+    enemyCharacters,
+    enemyMinions,
+    biomes,
+  });
+
+  return {
+    buildings: buildings.buildings,
+    villages: villages.assets,
+    settlements: settlements.settlements,
+    enemyStructureEntries,
+    studioCatalogItems,
+  };
 }

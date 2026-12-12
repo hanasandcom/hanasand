@@ -1,5 +1,3 @@
-import manifest from '../../../public/buildings/reference-models.json'
-
 export type ReviewedReferenceModel = {
     reference: string
     mesh: string
@@ -18,5 +16,3 @@ export function modelForReference(reference: string, models: ReviewedReferenceMo
 export function referenceKeyForArtwork(artwork: string | undefined) {
     return artwork?.split('/').pop()?.replace(/\.webp$/, '')
 }
-
-export const reviewedReferenceModels = manifest.models as ReviewedReferenceModel[]

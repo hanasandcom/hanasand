@@ -10,7 +10,7 @@ import BuildingPreviewStage from './buildingPreviewStage'
 import BuildingPreviewSummary from './buildingPreviewSummary'
 import BuildingPreviewList from './buildingPreviewList'
 export { default as LevelSelector } from './levelSelector'
-import { modelForReference, referenceKeyForArtwork, reviewedReferenceModels } from './referenceModels'
+import { modelForReference, referenceKeyForArtwork, type ReviewedReferenceModel } from './referenceModels'
 import { artworkForLevel } from './buildingArtwork'
 import useBuildingPreviewCatalog from './useBuildingPreviewCatalog'
 import type { StructureCatalogItem } from './buildingPreviewMapping'
@@ -50,6 +50,7 @@ export default function BuildingPreview({
     { id: string; level: number } | null
     >(null)
     const [showArtwork, setShowArtwork] = useState(false)
+    const [reviewedReferenceModels, setReviewedReferenceModels] = useState<ReviewedReferenceModel[]>([])
     const [searchOpen, setSearchOpen] = useState(false)
     const [sort, setSort] = useState<BuildingSort>('alphabetical')
     const [search, setSearch] = useState('')
@@ -60,6 +61,18 @@ export default function BuildingPreview({
     useEffect(() => {
         if (initialSelected) setSelected(initialSelected)
     }, [initialSelected])
+    useEffect(() => {
+        let active = true
+        void fetch('/buildings/reference-models.json', { cache: 'no-store' })
+            .then(response => response.ok ? response.json() : Promise.reject(new Error('Reference models unavailable.')))
+            .then(data => {
+                if (active && Array.isArray(data.models)) setReviewedReferenceModels(data.models)
+            })
+            .catch(() => {
+                if (active) setReviewedReferenceModels([])
+            })
+        return () => { active = false }
+    }, [])
     useEffect(() => {
         if (searchOpen) searchInput.current?.focus()
     }, [searchOpen])

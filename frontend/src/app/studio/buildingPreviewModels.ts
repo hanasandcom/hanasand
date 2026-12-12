@@ -1,6 +1,5 @@
 import { studioAssetUrl, type BuildingLevelData } from '@/utils/studioBuildings'
 import { type BuildingType } from './buildingSort'
-import thumbnailManifest from '../../../public/buildings/thumbnails/manifest.json'
 export type Variant = { level: number; mesh: string; triangles: number; fallback_mesh?: string }
 export type StructureEconomy = {
     hitpoints: number
@@ -89,14 +88,11 @@ export const catalogLabels = (catalog: Catalog) => ({
                 ? 'Structures'
                 : 'Buildings',
 })
-const thumbnails: Record<string, string> = thumbnailManifest
 export function buildingThumbnail(entry: Entry): string | undefined {
     const artwork = entry.levels?.['10']?.artwork ?? entry.levels?.['1']?.artwork
     if (!artwork) return undefined
-    const cached = thumbnails[artwork]
-    if (cached) return cached
     const id = artwork.match(
         /^\/api\/studio\/building-assets\/([0-9a-f-]+\.(?:png|webp|jpg))$/i,
     )?.[1]
-    return id ? `/api/studio/building-thumbnails/${id}` : undefined
+    return id ? `/buildings/thumbnails/${id}` : undefined
 }

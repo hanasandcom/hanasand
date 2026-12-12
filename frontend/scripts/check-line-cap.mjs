@@ -72,9 +72,6 @@ const excludedDirectories = new Set([
     'build',
 ])
 const generatedFiles = new Set([
-    'art/enemy-structures/catalog.json',
-    'public/characters/catalog.json',
-    'public/enemy-structures/catalog.json',
     'bun.lock',
     'package-lock.json',
     'src/utils/articles/staticArticles.json',

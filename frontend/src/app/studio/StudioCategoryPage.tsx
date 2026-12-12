@@ -4,9 +4,9 @@ import BuildingPreview from './buildingPreview'
 import VillageCatalog from './VillageCatalog'
 import StudioDecorationCategory from './StudioDecorationCategory'
 import SettlementCatalog from './SettlementCatalog'
-import { enemyStructureEntries, studioCatalogItems, studioCategoryTitle } from './studioNavigationData'
+import { loadStudioCatalogData, studioCategoryTitle } from './studioNavigationData'
 
-export default function StudioCategoryPage({
+export default async function StudioCategoryPage({
     section,
     topic,
     selectedSlug,
@@ -15,14 +15,15 @@ export default function StudioCategoryPage({
     topic: string;
     selectedSlug?: string;
 }) {
+    const catalogs = await loadStudioCatalogData()
     if (section === 'towns' && topic === 'buildings') {
-        return <VillageCatalog selectedSlug={selectedSlug} />
+        return <VillageCatalog entries={catalogs.villages} selectedSlug={selectedSlug} />
     }
     if (section === 'towns' && topic === 'villages') {
-        return <SettlementCatalog selectedSlug={selectedSlug} />
+        return <SettlementCatalog entries={catalogs.settlements} selectedSlug={selectedSlug} />
     }
     const key = `${section}/${topic}`
-    const entries = studioCatalogItems[key] ?? []
+    const entries = catalogs.studioCatalogItems[key] ?? []
     const selected = entries.find((entry) => entry.slug === selectedSlug)
     const isCharacterGroup = section === 'enemies' &&
     (topic === 'characters' || topic === 'minions')
@@ -41,7 +42,7 @@ export default function StudioCategoryPage({
                     <BuildingPreview
                         catalog='structures'
                         initialSelected={selectedSlug ?? entries[0]?.slug}
-                        initialStructureData={enemyStructureEntries}
+                        initialStructureData={catalogs.enemyStructureEntries}
                     />
                 </div>
             </main>

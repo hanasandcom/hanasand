@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { bundledStudioBuildings, getCachedStudioBuildings, loadStudioBuildings } from '@/utils/studioBuildings'
+import { getCachedStudioBuildings, loadStudioBuildings } from '@/utils/studioBuildings'
 import { mapStructureItem, type StructureCatalogItem } from './buildingPreviewMapping'
 import type { Catalog, Entry } from './buildingPreviewModels'
 
@@ -13,11 +13,9 @@ type Args = {
 
 export default function useBuildingPreviewCatalog({ catalog, title, initialStructureData }: Args) {
     const [entries, setEntries] = useState<Entry[]>(() =>
-        catalog === 'buildings'
-            ? bundledStudioBuildings
-            : catalog === 'structures' && initialStructureData
-                ? initialStructureData.map(mapStructureItem)
-                : []
+        catalog === 'structures' && initialStructureData
+            ? initialStructureData.map(mapStructureItem)
+            : []
     )
     const [ready, setReady] = useState(
         catalog === 'structures' && !!initialStructureData?.length,
@@ -48,7 +46,7 @@ export default function useBuildingPreviewCatalog({ catalog, title, initialStruc
             setReady(true)
         } else {
             const path = catalog === 'structures' ? '/enemy-structures/catalog.json' : `/${catalog}/catalog.json`
-            void fetch(path)
+            void fetch(path, { cache: 'no-store' })
                 .then((response) => response.json())
                 .then((data) => {
                     const source = catalog === 'structures' ? data.structures : data[catalog]

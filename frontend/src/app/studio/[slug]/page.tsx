@@ -2,8 +2,6 @@ import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { isHanasandOrganizationMember } from '@/utils/organizations/hanasandMembership'
 import { loadStudio, loadStudioPages, studioPagePath } from '@/utils/studio'
-import { buildingPath } from '@/utils/buildingPath'
-import buildingCatalog from '../../../../public/buildings/catalog.json'
 import StudioClient from '../studioClient'
 import GameChatBubble from '../gameChatBubble'
 
@@ -22,10 +20,7 @@ export default async function StudioNamedPage({ params }: { params: Promise<{ sl
     const page = pages.find(candidate => studioPagePath(candidate, pages) === `/studio/${slug}`)
     if (!page) notFound()
     if (page.id === 1) redirect('/studio')
-    if (page.id === 4) {
-        const defaultBuilding = buildingCatalog.buildings.find(building => building.id === 'keep')
-        if (defaultBuilding) redirect(buildingPath(defaultBuilding.name))
-    }
+    if (page.id === 4) redirect('/studio/buildings/keep')
     const document = await loadStudio(page.id)
     if (!document) notFound()
     const cookieStore = await cookies()

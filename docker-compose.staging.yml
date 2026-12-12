@@ -101,6 +101,12 @@ services:
       - "127.0.0.1:3282:8080"
     volumes: !override
       - api_state:/var/lib/hanasand
+      - type: bind
+        source: ${HANASAND_GAME_ASSETS_ROOT:-../game/art}/api
+        target: /app/assets/studio
+        read_only: true
+        bind:
+          create_host_path: false
     networks: !override
       hanasandnet: {}
       identity-staging: {}

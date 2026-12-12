@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
+    "types": ["bun-types", "node"],
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",

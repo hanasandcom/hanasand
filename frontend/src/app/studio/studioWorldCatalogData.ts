@@ -1,0 +1,168 @@
+import type { StudioCatalogItem } from "./studioNavigationData";
+
+const items = (names: string[], description: string): StudioCatalogItem[] =>
+  names.map((name) => ({
+    slug: name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase(),
+    label: name.replace(/([a-z0-9])([A-Z])/g, "$1 $2"),
+    description,
+  }));
+
+export function makeStudioWorldCatalogItems(
+  biomes: StudioCatalogItem[],
+): Record<string, StudioCatalogItem[]> {
+  return {
+    "terrain/biomes": biomes,
+    "terrain/minerals": items(
+      [
+        "Bauxite",
+        "Coal",
+        "CopperOre",
+        "GoldOre",
+        "Hematite",
+        "Limestone",
+        "Magnetite",
+        "Obsidian",
+        "Quartz",
+        "Salt",
+        "SilverOre",
+        "Sulfur",
+        "TinOre",
+      ],
+      "Terrain mineral design seed; connect a game asset and gameplay rules before runtime use.",
+    ),
+    "terrain/plants": items(
+      [
+        "OakTree",
+        "SpruceTree",
+        "BirchTree",
+        "Mangrove",
+        "CloudForestTree",
+        "Bamboo",
+        "GiantThornwood",
+        "RainforestTree",
+        "TropicalTree",
+        "SwampTree",
+        "DesertShrub",
+      ],
+      "Plant family used in world scenery.",
+    ),
+    "weather/clouds": items(
+      [
+        "Altocumulus",
+        "Altostratus",
+        "Cirrocumulus",
+        "Cirrostratus",
+        "Cirrus",
+        "Cumulonimbus",
+        "Cumulus",
+        "LenticularCloud",
+        "MammatusCloud",
+        "RollCloud",
+        "ShelfCloud",
+        "Stratocumulus",
+        "Stratus",
+        "WallCloud",
+      ],
+      "Weather design seed; cloud formation is not yet connected to a game simulation.",
+    ),
+    "weather/precipitation": items(
+      [
+        "Drizzle",
+        "FreezingRain",
+        "Graupel",
+        "Hail",
+        "IcePellets",
+        "Rain",
+        "Snow",
+        "Sleet",
+      ],
+      "Weather design seed; precipitation is not yet connected to a game simulation.",
+    ),
+    "weather/thunderstorms": items(
+      [
+        "DryThunderstorm",
+        "ElevatedThunderstorm",
+        "MulticellStorm",
+        "PulseStorm",
+        "SingleCellStorm",
+        "SquallLine",
+        "Supercell",
+      ],
+      "Weather design seed; storm behavior is not yet connected to a game simulation.",
+    ),
+    "weather/tropical-cyclones": items(
+      [
+        "TropicalDepression",
+        "TropicalStorm",
+        "Hurricane",
+        "Typhoon",
+        "Orcan",
+        "Cyclone",
+      ],
+      "Weather design seed; tropical cyclone behavior is not yet connected to a game simulation.",
+    ),
+    "weather/severe-storms": items(
+      [
+        "Blizzard",
+        "Derecho",
+        "Downburst",
+        "DustStorm",
+        "Haboob",
+        "IceStorm",
+        "Tornado",
+        "Waterspout",
+      ],
+      "Weather design seed; severe storm behavior is not yet connected to a game simulation.",
+    ),
+    "world/biomes": biomes,
+    "world/terrain": items(
+      [
+        "ImpactCrater",
+        "ObsidianCaldera",
+        "GlassDunes",
+        "BasaltPillarField",
+        "BioluminescentTidePools",
+        "FossilReefCoast",
+        "ThunderHotspot",
+        "RedCloudPlateau",
+        "MirrorSaltFlat",
+        "FireflyGlade",
+        "AshenCrownHighlands",
+        "SnowyIsland",
+        "MountainIsland",
+        "AlpineIsland",
+        "Volcano",
+        "GeothermalGeyserBasin",
+      ],
+      "Terrain feature used in the game world.",
+    ),
+    "world/plants": items(
+      [
+        "OakTree",
+        "SpruceTree",
+        "BirchTree",
+        "Mangrove",
+        "CloudForestTree",
+        "Bamboo",
+        "GiantThornwood",
+        "RainforestTree",
+        "TropicalTree",
+        "SwampTree",
+        "DesertShrub",
+      ],
+      "Procedural plant family used in world scenery.",
+    ),
+    "world/animals": [
+      {
+        slug: "fish",
+        label: "Fish",
+        description: "Ambient sea life in the game world.",
+      },
+      {
+        slug: "crab",
+        label: "Crab",
+        description: "Ambient sea life in the game world.",
+      },
+    ],
+  };
+}

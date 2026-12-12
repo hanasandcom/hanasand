@@ -29,6 +29,12 @@ services:
       - /var/lib/hanasand/docker-storage:/var/lib/hanasand/docker-storage
       - /var/lib/hanasand/support:/var/lib/hanasand-support:ro
       - api_state:/var/lib/hanasand
+      - type: bind
+        source: ${HANASAND_GAME_ASSETS_ROOT:-../game/art}/api
+        target: /app/assets/studio
+        read_only: true
+        bind:
+          create_host_path: false
       - ${HANASAND_APP_UPDATE_DIR:-/srv/hanasand/app-updates}:/srv/hanasand/app-updates
       - ${HOST_CONSOLE_SSH_KEY_FILE:-/home/hanasand/.ssh/host-console}:/run/secrets/host-console:ro
       - ${HOST_CONSOLE_KNOWN_HOSTS_FILE:-/home/hanasand/.ssh/host-console-known-hosts}:/run/secrets/host-console-known-hosts:ro

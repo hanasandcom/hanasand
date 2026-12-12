@@ -22,6 +22,10 @@ sub vcl_recv {
         return (pass);
     }
 
+    if (req.url ~ "^/(?:buildings|characters|enemy-structures|villages)(?:/|[?#]|$)") {
+        return (pass);
+    }
+
     if (req.url ~ "^/(ti|dwm)(?:[/?#]|$)") {
         return (pass);
     }
@@ -100,6 +104,13 @@ sub vcl_hash {
 }
 
 sub vcl_backend_response {
+    if (bereq.url ~ "^/(?:buildings|characters|enemy-structures|villages)(?:/|[?#]|$)") {
+        set beresp.uncacheable = true;
+        set beresp.ttl = 0s;
+        set beresp.http.Cache-Control = "no-store";
+        return (deliver);
+    }
+
     if (bereq.url ~ "^/$" && beresp.status == 200 && !(bereq.http.Cookie ~ "(^|; )access_token=") && !(bereq.http.Cookie ~ "(^|; )id=")) {
         # The public homepage is safe to cache even though the shared Next
         # layout reads cookies and headers. Authenticated requests already

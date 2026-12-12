@@ -67,6 +67,12 @@ services:
       - "127.0.0.1:3100:3000"
     volumes:
       - prompt_portal_state:/var/lib/hanasand-prompt
+      - type: bind
+        source: ${HANASAND_GAME_ASSETS_ROOT:-../game/art}
+        target: /mnt/game-art
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health"]
       start_period: 30s
