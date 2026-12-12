@@ -34,7 +34,7 @@ export const fixtureJobs = [
     {
         ...baseJob,
         id: 'ti-exposure-queue-collection',
-        name: 'DWM exposure queue collection',
+        name: 'DWM incident feed collection',
         category: 'TI / Exposure',
         schedule: 'Every 5 minutes',
         enabled: true,

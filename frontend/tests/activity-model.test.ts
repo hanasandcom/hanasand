@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { ExposureQueueItem } from '../src/app/exposureQueue'
+import type { IncidentFeedItem } from '../src/app/incidentFeed'
 import {
     activityFiltersFromUrl,
     activityFiltersToUrl,
@@ -40,6 +40,6 @@ describe('activity filter model', () => {
     })
 })
 
-function item(id: string, company: string, claimedData: string, claimTime: string): ExposureQueueItem {
+function item(id: string, company: string, claimedData: string, claimTime: string): IncidentFeedItem {
     return { id, company, claimedData, claimTime, actor: 'Unknown actor', claimedDataSize: 'Unknown size', status: 'unverified' }
 }

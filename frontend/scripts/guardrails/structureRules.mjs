@@ -3,7 +3,7 @@ import path from 'node:path'
 import { errors } from './context.mjs'
 import { lineAndColumn, relative } from './sourceUtils.mjs'
 
-const bannedStaticExposureQueuePatterns = [
+const bannedStaticIncidentFeedPatterns = [
     /\bconst\s+feedRows\s*=/,
     /\bNtd Apparel\b/i,
     /\bAerospace & Advanced Composites\b/i,
@@ -40,13 +40,13 @@ export function validateMetadata(filePath, text) {
     }
 }
 
-export function validateStaticExposureQueue(filePath, source, text) {
+export function validateStaticIncidentFeed(filePath, source, text) {
     if (!filePath.endsWith(path.join('src', 'app', 'page.tsx'))) return
-    for (const pattern of bannedStaticExposureQueuePatterns) {
+    for (const pattern of bannedStaticIncidentFeedPatterns) {
         const match = text.match(pattern)
         if (!match || match.index === undefined) continue
         const position = source.getLineAndCharacterOfPosition(match.index)
-        errors.push(`${relative(filePath)}:${position.line + 1}:${position.character + 1}: homepage exposure queue must be API-backed; remove static live claim data matching ${pattern}.`)
+        errors.push(`${relative(filePath)}:${position.line + 1}:${position.character + 1}: homepage incident feed must be API-backed; remove static live claim data matching ${pattern}.`)
     }
 }
 

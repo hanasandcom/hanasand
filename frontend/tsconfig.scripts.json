@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "scripts/check-shared-incident-feed.ts",
+    "scripts/check-home-incident-feed-state.ts",
+    "tests/incident-feed-contract.test.ts",
+    "tests/incident-feed-request.test.ts",
+    "tests/incident-feed-truthfulness.test.ts",
+    "tests/homepage-activity-cache.test.ts",
+    "tests/activity-model.test.ts",
+    "src/app/incidentFeed.ts",
+    "src/app/homepageActivityFeedState.ts",
+    "src/utils/dwm/sharedIncidentFeed.ts",
+    "src/utils/dwm/scraperApiBase.ts",
+    "src/utils/isRecord.ts"
+  ],
+  "exclude": ["node_modules", ".next"]
+}

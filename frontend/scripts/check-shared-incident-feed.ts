@@ -1,17 +1,28 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { fetchSharedExposureQueue } from '../src/utils/dwm/sharedExposureQueue'
-import { exposureQueueFallback } from '../src/app/exposureQueue'
+import dotenv from 'dotenv'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { fetchSharedIncidentFeed } from '../src/utils/dwm/sharedIncidentFeed'
+import { incidentFeedFallback } from '../src/app/incidentFeed'
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url))
+dotenv.config({ path: path.resolve(scriptDir, '../.env.local') })
+dotenv.config({ path: path.resolve(scriptDir, '../.env') })
+dotenv.config({ path: path.resolve(scriptDir, '../../.env') })
+
+const configuredApiBase = process.env.TI_SCRAPER_API_BASE || 'http://ti-scraper:8097'
+const configuredServiceToken = process.env.TI_SCRAPER_SERVICE_TOKEN || 'service-token'
 
 let requested: URL | undefined
 let presentedToken = ''
-const response = await fetchSharedExposureQueue(
+const response = await fetchSharedIncidentFeed(
     new URLSearchParams('tenantId=other&organizationId=other&limit=10&offset=20&country=Norway'),
     {
         env: {
             NODE_ENV: 'production',
-            TI_SCRAPER_API_BASE: 'http://ti-scraper:8097',
-            TI_SCRAPER_SERVICE_TOKEN: 'service-token',
+            TI_SCRAPER_API_BASE: configuredApiBase,
+            TI_SCRAPER_SERVICE_TOKEN: configuredServiceToken,
         },
         fetcher: (async (input, init) => {
             requested = new URL(String(input))
@@ -28,21 +39,21 @@ assert.equal(requested?.searchParams.get('organizationId'), null)
 assert.equal(requested?.searchParams.get('limit'), '10')
 assert.equal(requested?.searchParams.get('offset'), '20')
 assert.equal(requested?.searchParams.get('country'), 'Norway')
-assert.equal(presentedToken, 'service-token')
+assert.equal(presentedToken, configuredServiceToken)
 
-const unavailable = await fetchSharedExposureQueue(new URLSearchParams(), {
-    env: { NODE_ENV: 'production', TI_SCRAPER_API_BASE: 'http://ti-scraper:8097' },
+const unavailable = await fetchSharedIncidentFeed(new URLSearchParams(), {
+    env: { NODE_ENV: 'production', TI_SCRAPER_API_BASE: configuredApiBase },
     fetcher: (() => {
         throw new Error('fetch must not run without the internal service token')
-    }) as typeof fetch,
+    }) as unknown as typeof fetch,
 })
 assert.equal(unavailable.status, 503)
 
-const delayed = await fetchSharedExposureQueue(new URLSearchParams({ limit: '1' }), {
+const delayed = await fetchSharedIncidentFeed(new URLSearchParams({ limit: '1' }), {
     env: {
         NODE_ENV: 'production',
-        TI_SCRAPER_API_BASE: 'http://ti-scraper:8097',
-        TI_SCRAPER_SERVICE_TOKEN: 'service-token',
+        TI_SCRAPER_API_BASE: configuredApiBase,
+        TI_SCRAPER_SERVICE_TOKEN: configuredServiceToken,
     },
     fetcher: (async (_input, init) => {
         await waitForBackend(3_600, init?.signal)
@@ -60,7 +71,7 @@ assert.equal(delayedPayload.status, 'stale')
 assert.equal(delayedPayload.counts?.total, 2_781)
 assert.equal(delayedPayload.items?.length, 1)
 
-const checking = exposureQueueFallback('checking', 10)
+const checking = incidentFeedFallback('checking', 10)
 assert.equal(checking.status, 'checking')
 assert.equal(checking.counts?.total, undefined)
 assert.equal(checking.page?.total, undefined)
@@ -75,28 +86,28 @@ const activityClientSource = [
 const homepageActivitySource = [
     'homepageActivityFeed.tsx',
     'useHomepageActivityFeed.ts',
-    'requestExposureQueue.ts',
+    'requestIncidents.ts',
     'homepageActivityFeedView.tsx',
     'homepageActivityFeedState.ts',
 ].map((file) => readFileSync(new URL(`../src/app/${file}`, import.meta.url), 'utf8')).join('\n')
-const publicExposureRouteSource = readFileSync(new URL('../src/app/api/public/exposure-queue/route.ts', import.meta.url), 'utf8')
-assert(!homePageSource.includes('|| emptyExposureQueue'))
-assert(!activityPageSource.includes('|| emptyExposureQueue'))
-assert(homepageActivitySource.includes('initialQueue.status') && homepageActivitySource.includes('void refresh()'))
+const publicIncidentsRouteSource = readFileSync(new URL('../src/app/api/public/incidents/route.ts', import.meta.url), 'utf8')
+assert(!homePageSource.includes('|| emptyIncidentFeed'))
+assert(!activityPageSource.includes('|| emptyIncidentFeed'))
+assert(homepageActivitySource.includes('initialFeed.status') && homepageActivitySource.includes('void refresh()'))
 assert(homepageActivitySource.includes('Feed is stale'))
-assert(homepageActivitySource.includes('/api/public/exposure-queue'))
+assert(homepageActivitySource.includes('/api/public/incidents'))
 assert(homepageActivitySource.includes('root: viewportRef.current'))
-assert(homepageActivitySource.includes('setItems((current) => mergeExposureQueueItems(current, nextQueue.items, mode))'))
+assert(homepageActivitySource.includes('setItems((current) => mergeIncidentFeedItems(current, nextFeed.items, mode))'))
 assert(homepageActivitySource.includes('items: cachedItems'))
 assert(homepageActivitySource.includes('nextOffset: hasMore ? cachedItems.length : null'))
-assert(!homepageActivitySource.includes('mergeExposureQueueItems(current, nextQueue.items, mode).slice(0, CACHE_SIZE)'))
+assert(!homepageActivitySource.includes('mergeIncidentFeedItems(current, nextFeed.items, mode).slice(0, CACHE_SIZE)'))
 assert(homepageActivitySource.includes('REFRESH_MS = 300_000'))
-assert(publicExposureRouteSource.includes('private, no-store'))
+assert(publicIncidentsRouteSource.includes('private, no-store'))
 assert(!homepageActivitySource.includes('Latest activity is refreshing'))
-assert(activityClientSource.includes('emptyActivityTitle(status)'))
+assert(activityClientSource.includes('latestActivityEmptyTitle(status)'))
 assert(activityClientSource.includes('Checking live activity.'))
 
-console.log('shared exposure activity contract ok')
+console.log('shared incident feed contract ok')
 
 function waitForBackend(delayMs: number, signal?: AbortSignal | null) {
     return new Promise<void>((resolve, reject) => {

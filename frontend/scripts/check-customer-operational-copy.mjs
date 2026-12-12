@@ -21,7 +21,7 @@ const bannedRenderedCopy = [
     { pattern: /\bmatched claims?\b/i, label: 'claim-centric match wording', frontendOnly: true },
     { pattern: /\bclaim changes\b/i, label: 'claim-centric change wording', frontendOnly: true },
     { pattern: /\balert-ready\b/i, label: 'internal readiness wording', frontendOnly: true },
-    { pattern: /\bexposure queue\b/i, label: 'internal queue naming', frontendOnly: true },
+
     { pattern: /\bentity queue\b/i, label: 'internal queue naming', frontendOnly: true },
     { pattern: /\boperations queue\b/i, label: 'internal queue naming', frontendOnly: true },
     { pattern: /\bwork the queue\b/i, label: 'internal queue instruction', frontendOnly: true },

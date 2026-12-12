@@ -114,14 +114,14 @@ export const contractTasks: TestTask[] = [
         command: [bun, 'scripts/check-service-check-ti-landing.mjs'],
     },
     {
-        id: 'shared-exposure-activity',
-        title: 'Shared exposure activity',
-        command: [bun, 'scripts/check-shared-exposure-activity.ts'],
+        id: 'shared-incident-feed',
+        title: 'Shared incident feed',
+        command: [bun, 'scripts/check-shared-incident-feed.ts'],
     },
     {
-        id: 'exposure-queue-request',
-        title: 'Exposure queue request contract',
-        command: [bun, 'test', 'tests/exposure-queue-request.test.ts'],
+        id: 'incident-feed-request',
+        title: 'Incident feed request contract',
+        command: [bun, 'test', 'tests/incident-feed-request.test.ts'],
     },
     {
         id: 'ti-actor-intelligence',

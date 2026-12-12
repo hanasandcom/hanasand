@@ -1,6 +1,6 @@
 import { isRecord } from '@/utils/isRecord'
 
-export type ExposureQueueItem = {
+export type IncidentFeedItem = {
     id: string
     actor: string
     company: string
@@ -14,7 +14,7 @@ export type ExposureQueueItem = {
     sourceName?: string
 }
 
-export type ExposureQueue = {
+export type IncidentFeed = {
     generatedAt: string
     status: string
     freshness?: {
@@ -41,10 +41,10 @@ export type ExposureQueue = {
         nextOffset?: number | null
         hasMore?: boolean
     }
-    items: ExposureQueueItem[]
+    items: IncidentFeedItem[]
 }
 
-export function exposureQueueFallback(status: 'checking' | 'unavailable', limit: number): ExposureQueue {
+export function incidentFeedFallback(status: 'checking' | 'unavailable', limit: number): IncidentFeed {
     return {
         generatedAt: '',
         status,
@@ -53,10 +53,10 @@ export function exposureQueueFallback(status: 'checking' | 'unavailable', limit:
     }
 }
 
-export function normalizeExposureQueue(value: unknown): ExposureQueue {
+export function normalizeIncidentFeed(value: unknown): IncidentFeed {
     const record = isRecord(value) ? value : {}
     const generatedAt = typeof record.generatedAt === 'string' ? record.generatedAt : ''
-    const items = Array.isArray(record.items) ? record.items.map(normalizeExposureQueueItem).filter((item): item is ExposureQueueItem => Boolean(item)) : []
+    const items = Array.isArray(record.items) ? record.items.map(normalizeIncidentFeedItem).filter((item): item is IncidentFeedItem => Boolean(item)) : []
     const freshnessRecord = isRecord(record.freshness) ? record.freshness : {}
     const schedulerRecord = isRecord(record.scheduler) ? record.scheduler : {}
     const countsRecord = isRecord(record.counts) ? record.counts : {}
@@ -92,7 +92,7 @@ export function normalizeExposureQueue(value: unknown): ExposureQueue {
     }
 }
 
-function normalizeExposureQueueItem(rawItem: unknown): ExposureQueueItem | null {
+function normalizeIncidentFeedItem(rawItem: unknown): IncidentFeedItem | null {
     const item = isRecord(rawItem) ? rawItem : null
     const id = typeof item?.id === 'string' && item.id.trim() ? item.id : null
     const actor = typeof item?.actor === 'string' && item.actor.trim() ? item.actor : null
@@ -124,13 +124,13 @@ function decodeCompanyName(value: string) {
     })
 }
 
-export function mergeExposureQueueItems(current: ExposureQueueItem[], nextItems: ExposureQueueItem[], mode: 'replace' | 'append') {
+export function mergeIncidentFeedItems(current: IncidentFeedItem[], nextItems: IncidentFeedItem[], mode: 'replace' | 'append') {
     return mode === 'append'
         ? dedupeItems([...current, ...nextItems])
         : dedupeItems([...nextItems, ...current])
 }
 
-export function dedupeItems(items: ExposureQueueItem[]) {
+export function dedupeItems(items: IncidentFeedItem[]) {
     const seen = new Set<string>()
     return items.filter((item) => {
         if (seen.has(item.id)) return false

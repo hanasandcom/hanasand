@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Search } from 'lucide-react'
 import LogoutClient from '@/components/logout/logoutClient'
-import { exposureQueueFallback } from './exposureQueue'
+import { incidentFeedFallback } from './incidentFeed'
 import { buildRouteMetadata } from './seo'
 import { homepageFaqs } from './faqData'
 import HomepageActivityFeed from './homepageActivityFeed'
@@ -31,7 +31,7 @@ const solutions = [
 ]
 
 export default function Page() {
-    const exposureQueue = exposureQueueFallback('checking', 10)
+    const incidentFeed = incidentFeedFallback('checking', 10)
 
     return (
         <main className='home-page min-h-full text-ui-text'>
@@ -42,7 +42,7 @@ export default function Page() {
                     <Image src='/lantern-hero.webp' alt='' fill priority unoptimized sizes='(max-width: 768px) 100vw, 68vw' className='object-cover object-center' />
                 </div>
                 <div className='home-hero-glow' aria-hidden='true' />
-                <div className='home-wrap relative grid min-h-[680px] content-center gap-10 px-5 py-20 md:min-h-[760px] md:px-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-0 lg:px-16'>
+                <div className='home-wrap relative grid min-h-170 content-center gap-10 px-5 py-20 md:min-h-190 md:px-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-0 lg:px-16'>
                     <div className='home-hero-copy relative z-10 grid content-center justify-items-start gap-8'>
                         <Link href='/organizations' className='home-monitor-link inline-flex min-h-14 items-center gap-3 rounded-full border px-5 py-3 text-sm font-semibold transition'>
                             <span>Start monitoring</span>
@@ -81,7 +81,7 @@ export default function Page() {
                             Open activity <ArrowRight className='h-4 w-4' />
                         </Link>
                     </div>
-                    <HomepageActivityFeed initialQueue={exposureQueue} />
+                    <HomepageActivityFeed initialFeed={incidentFeed} />
                 </div>
             </section>
 

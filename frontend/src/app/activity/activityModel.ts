@@ -1,4 +1,4 @@
-import type { ExposureQueueItem } from '../exposureQueue'
+import type { IncidentFeedItem } from '../incidentFeed'
 
 export type ActivityFilters = {
     q: string
@@ -15,7 +15,7 @@ export function emptyActivityFilters(): ActivityFilters {
     return { q: '', company: '', actor: '', category: '', size: '', country: '', from: '', to: '' }
 }
 
-export function applyActivityFilters(items: ExposureQueueItem[], filters: ActivityFilters) {
+export function applyActivityFilters(items: IncidentFeedItem[], filters: ActivityFilters) {
     const q = filters.q.trim().toLowerCase()
     const company = filters.company.trim().toLowerCase()
     const actor = filters.actor.trim().toLowerCase()

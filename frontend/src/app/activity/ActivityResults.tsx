@@ -1,10 +1,10 @@
-import type { ExposureQueueItem } from '../exposureQueue'
-import { formatClaimTime } from '../exposureQueue'
+import type { IncidentFeedItem } from '../incidentFeed'
+import { formatClaimTime } from '../incidentFeed'
 import Marquee from '@/components/shared/marquee'
 import { emptyActivityDetail, emptyActivityTitle } from './activityModel'
 
 type Props = {
-    items: ExposureQueueItem[]
+    items: IncidentFeedItem[]
     status: string
     loadingMore: boolean
     nextOffset: number | null
@@ -13,7 +13,7 @@ type Props = {
 
 export function ActivityResults({ items, status, loadingMore, nextOffset, sentinelRef }: Props) {
     return <section className='min-h-0 flex-1 overflow-auto'>
-        <div className='hidden min-w-[76rem] xl:block'>
+        <div className='hidden min-w-304 xl:block'>
             <ActivityTable items={items} status={status} />
         </div>
         <div className='divide-y divide-ui-border bg-ui-panel xl:hidden'>
@@ -45,7 +45,7 @@ function EmptyActivity({ status, className }: { status: string, className: strin
     </div>
 }
 
-function ActivityCard({ item }: { item: ExposureQueueItem }) {
+function ActivityCard({ item }: { item: IncidentFeedItem }) {
     const timestamp = item.claimTime || item.collectedAt
     return <article className='grid min-w-0 gap-3 px-4 py-4 sm:px-6'>
         <div className='flex min-w-0 items-start justify-between gap-3'>
@@ -71,7 +71,7 @@ function ActivityDetail({ label, value }: { label: string, value: string }) {
     </div>
 }
 
-function ActivityRow({ item }: { item: ExposureQueueItem }) {
+function ActivityRow({ item }: { item: IncidentFeedItem }) {
     const timestamp = item.claimTime || item.collectedAt
     return <div className='grid grid-cols-[8rem_minmax(14rem,1fr)_minmax(14rem,1fr)_12rem_10rem_9rem_12rem] items-center gap-3 px-4 py-3 text-sm transition hover:bg-ui-raised md:px-6'>
         <time dateTime={timestamp} className='text-xs font-semibold text-ui-muted'>{formatClaimTime(timestamp)}</time>

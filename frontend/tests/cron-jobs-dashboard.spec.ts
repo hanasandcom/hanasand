@@ -47,7 +47,7 @@ test('cron jobs dashboard renders unified scheduled operations and controls', as
     await expect(page.getByRole('heading', { name: 'DWM source-pack worker' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'DWM alert generation readiness' })).toBeVisible()
     await expect(page.getByText(/Last success/).first()).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'DWM exposure queue collection' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'DWM incident feed collection' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Forgejo standby sync' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Alerts' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Compact density' })).toBeVisible()

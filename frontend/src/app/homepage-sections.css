@@ -24,26 +24,26 @@
   color: var(--ui-primary);
 }
 
-.home-page [data-home-exposure-panel] {
+.home-page [data-home-incident-panel] {
   border-color: var(--ui-border) !important;
   border-radius: 16px;
   background: var(--ui-panel) !important;
   box-shadow: 0 24px 80px var(--ui-shadow) !important;
 }
 
-.home-page [data-home-exposure-panel] [class*='bg-ui-panel'] {
+.home-page [data-home-incident-panel] [class*='bg-ui-panel'] {
   background-color: var(--ui-panel) !important;
 }
 
-.home-page [data-home-exposure-panel] [class*='bg-ui-raised'] {
+.home-page [data-home-incident-panel] [class*='bg-ui-raised'] {
   background-color: var(--ui-raised) !important;
 }
 
-.home-page [data-home-exposure-panel] [class*='text-ui-primary'] {
+.home-page [data-home-incident-panel] [class*='text-ui-primary'] {
   color: var(--ui-primary) !important;
 }
 
-.home-page [data-home-exposure-panel] [class*='text-ui-success'] {
+.home-page [data-home-incident-panel] [class*='text-ui-success'] {
   color: var(--ui-success) !important;
 }
 

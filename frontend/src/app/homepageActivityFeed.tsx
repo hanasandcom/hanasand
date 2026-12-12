@@ -1,33 +1,33 @@
 'use client'
 
 import { useMemo } from 'react'
-import type { ExposureQueue } from './exposureQueue'
+import type { IncidentFeed } from './incidentFeed'
 import { HomepageActivityFeedView } from './homepageActivityFeedView'
 import { useHomepageActivityFeed } from './useHomepageActivityFeed'
 
 type Props = {
-    initialQueue: ExposureQueue
+    initialFeed: IncidentFeed
 }
 
-export default function HomepageActivityFeed({ initialQueue }: Props) {
-    const feed = useHomepageActivityFeed(initialQueue)
-    const visibleItems = useMemo(() => feed.items.slice(0, feed.visibleCount), [feed.items, feed.visibleCount])
-    const total = feed.queue.page?.total ?? feed.queue.counts?.total ?? feed.items.length
+export default function HomepageActivityFeed({ initialFeed }: Props) {
+    const activity = useHomepageActivityFeed(initialFeed)
+    const visibleItems = useMemo(() => activity.items.slice(0, activity.visibleCount), [activity.items, activity.visibleCount])
+    const total = activity.feed.page?.total ?? activity.feed.counts?.total ?? activity.items.length
 
     return (
         <HomepageActivityFeedView
-            queue={feed.queue}
-            items={feed.items}
+            feed={activity.feed}
+            items={activity.items}
             visibleItems={visibleItems}
             total={total}
-            loadingMore={feed.loadingMore}
-            refreshing={feed.refreshing}
-            error={feed.error}
-            visibleCount={feed.visibleCount}
-            nextOffset={feed.nextOffset}
-            sentinelRef={feed.sentinelRef}
-            viewportRef={feed.viewportRef}
-            onRefresh={() => void feed.refresh()}
+            loadingMore={activity.loadingMore}
+            refreshing={activity.refreshing}
+            error={activity.error}
+            visibleCount={activity.visibleCount}
+            nextOffset={activity.nextOffset}
+            sentinelRef={activity.sentinelRef}
+            viewportRef={activity.viewportRef}
+            onRefresh={() => void activity.refresh()}
         />
     )
 }

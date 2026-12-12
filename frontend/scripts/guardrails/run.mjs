@@ -3,7 +3,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import { errors, metadataFile, srcRoot } from './context.mjs'
 import { collectSourceFiles, getJsxTagName, visit } from './sourceUtils.mjs'
-import { validateLegacyBackgroundPatterns, validateMetadata, validateStaticExposureQueue, validateRuntimeDwmDemo, validateAiMetricsCopy } from './structureRules.mjs'
+import { validateLegacyBackgroundPatterns, validateMetadata, validateStaticIncidentFeed, validateRuntimeDwmDemo, validateAiMetricsCopy } from './structureRules.mjs'
 import { validateAnchor, validateClassAttributes, validateTokenString, shouldValidateStringLiteral } from './jsxRules.mjs'
 import { validateBannedPublicCopy } from './contentRules.mjs'
 
@@ -17,7 +17,7 @@ export async function runGuardrails() {
         const kind = filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
         const source = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, kind)
         if (filePath === metadataFile) validateMetadata(filePath, text)
-        validateStaticExposureQueue(filePath, source, text)
+        validateStaticIncidentFeed(filePath, source, text)
         validateRuntimeDwmDemo(filePath, source, text)
         validateAiMetricsCopy(filePath, source, text)
 

@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { dedupeItems, mergeExposureQueueItems, type ExposureQueue } from './exposureQueue'
-import { HOMEPAGE_ACTIVITY_CACHE_KEY, HOMEPAGE_ACTIVITY_CACHE_SIZE, queueAfterFailedInitialCheck, restoreCachedActivity, serializeCachedActivity } from './homepageActivityFeedState'
-import { requestExposureQueue } from './requestExposureQueue'
+import { dedupeItems, mergeIncidentFeedItems, type IncidentFeed } from './incidentFeed'
+import { HOMEPAGE_ACTIVITY_CACHE_KEY, HOMEPAGE_ACTIVITY_CACHE_SIZE, LEGACY_HOMEPAGE_ACTIVITY_CACHE_KEY, feedAfterFailedInitialCheck, restoreCachedActivity, serializeCachedActivity } from './homepageActivityFeedState'
+import { requestIncidents } from './requestIncidents'
 
 const PAGE_SIZE = 10
 const REFRESH_MS = 300_000
 
-export function useHomepageActivityFeed(initialQueue: ExposureQueue) {
-    const [queue, setQueue] = useState(initialQueue)
-    const [items, setItems] = useState(() => dedupeItems(initialQueue.items))
+export function useHomepageActivityFeed(initialFeed: IncidentFeed) {
+    const [feed, setFeed] = useState(initialFeed)
+    const [items, setItems] = useState(() => dedupeItems(initialFeed.items))
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-    const [nextOffset, setNextOffset] = useState<number | null>(() => initialQueue.page?.nextOffset ?? (initialQueue.items.length >= PAGE_SIZE ? initialQueue.items.length : null))
+    const [nextOffset, setNextOffset] = useState<number | null>(() => initialFeed.page?.nextOffset ?? (initialFeed.items.length >= PAGE_SIZE ? initialFeed.items.length : null))
     const [loadingMore, setLoadingMore] = useState(false)
     const [refreshing, setRefreshing] = useState(false)
     const [error, setError] = useState('')
@@ -25,11 +25,11 @@ export function useHomepageActivityFeed(initialQueue: ExposureQueue) {
 
     useEffect(() => {
         try {
-            const cached = window.localStorage.getItem(HOMEPAGE_ACTIVITY_CACHE_KEY)
-            if (!initialQueue.items.length && cached) {
+            const cached = window.localStorage.getItem(HOMEPAGE_ACTIVITY_CACHE_KEY) || window.localStorage.getItem(LEGACY_HOMEPAGE_ACTIVITY_CACHE_KEY)
+            if (!initialFeed.items.length && cached) {
                 const restored = restoreCachedActivity(cached)
                 if (restored) {
-                    setQueue(restored.queue)
+                    setFeed(restored.feed)
                     setItems(restored.items)
                     setNextOffset(restored.nextOffset)
                 }
@@ -38,44 +38,44 @@ export function useHomepageActivityFeed(initialQueue: ExposureQueue) {
             // Storage can be unavailable or contain data from an older version.
         }
         setCacheReady(true)
-    }, [initialQueue.items.length])
+    }, [initialFeed.items.length])
 
     useEffect(() => {
         if (!cacheReady || !items.length) return
         try {
-            const cachedQueue = serializeCachedActivity(queue, items)
-            window.localStorage.setItem(HOMEPAGE_ACTIVITY_CACHE_KEY, JSON.stringify(cachedQueue))
+            const cachedFeed = serializeCachedActivity(feed, items)
+            window.localStorage.setItem(HOMEPAGE_ACTIVITY_CACHE_KEY, JSON.stringify(cachedFeed))
         } catch {
             // Storage quota and privacy settings must not interrupt the live feed.
         }
-    }, [cacheReady, items, queue])
+    }, [cacheReady, items, feed])
 
-    const mergeQueue = useCallback((nextQueue: ExposureQueue, mode: 'replace' | 'append') => {
-        setQueue(nextQueue)
-        setItems((current) => mergeExposureQueueItems(current, nextQueue.items, mode))
-        setNextOffset(nextQueue.page?.nextOffset ?? null)
+    const mergeFeed = useCallback((nextFeed: IncidentFeed, mode: 'replace' | 'append') => {
+        setFeed(nextFeed)
+        setItems((current) => mergeIncidentFeedItems(current, nextFeed.items, mode))
+        setNextOffset(nextFeed.page?.nextOffset ?? null)
     }, [])
 
-    const fetchQueue = useCallback(async (offset = 0, limit = PAGE_SIZE) => {
+    const fetchFeed = useCallback(async (offset = 0, limit = PAGE_SIZE) => {
         const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
-        return requestExposureQueue(params)
+        return requestIncidents(params)
     }, [])
 
     const refresh = useCallback(async () => {
         setRefreshing(true)
         try {
-            const next = await fetchQueue(0, HOMEPAGE_ACTIVITY_CACHE_SIZE)
-            mergeQueue(next, 'replace')
+            const next = await fetchFeed(0, HOMEPAGE_ACTIVITY_CACHE_SIZE)
+            mergeFeed(next, 'replace')
             setError('')
         } catch (reason) {
             if (!itemsRef.current.length) {
                 setError(activityErrorMessage(reason))
-                setQueue((current) => queueAfterFailedInitialCheck(current, itemsRef.current))
+                setFeed((current) => feedAfterFailedInitialCheck(current, itemsRef.current))
             }
         } finally {
             setRefreshing(false)
         }
-    }, [fetchQueue, mergeQueue])
+    }, [fetchFeed, mergeFeed])
 
     const loadMore = useCallback(async () => {
         if (loadingMore) return
@@ -86,8 +86,8 @@ export function useHomepageActivityFeed(initialQueue: ExposureQueue) {
         if (nextOffset === null) return
         setLoadingMore(true)
         try {
-            const next = await fetchQueue(nextOffset)
-            mergeQueue(next, 'append')
+            const next = await fetchFeed(nextOffset)
+            mergeFeed(next, 'append')
             setVisibleCount((current) => current + PAGE_SIZE)
             setError('')
         } catch (reason) {
@@ -95,13 +95,13 @@ export function useHomepageActivityFeed(initialQueue: ExposureQueue) {
         } finally {
             setLoadingMore(false)
         }
-    }, [fetchQueue, loadingMore, mergeQueue, nextOffset, visibleCount])
+    }, [fetchFeed, loadingMore, mergeFeed, nextOffset, visibleCount])
 
     useEffect(() => {
-        if (initialQueue.status === 'checking' || initialQueue.status === 'unavailable') {
+        if (initialFeed.status === 'checking' || initialFeed.status === 'unavailable') {
             void refresh()
         }
-    }, [initialQueue.status, refresh])
+    }, [initialFeed.status, refresh])
 
     useEffect(() => {
         const timer = window.setInterval(() => {
@@ -122,7 +122,7 @@ export function useHomepageActivityFeed(initialQueue: ExposureQueue) {
         return () => observer.disconnect()
     }, [loadMore])
 
-    return { queue, items, visibleCount, nextOffset, loadingMore, refreshing, error, sentinelRef, viewportRef, refresh, loadMore }
+    return { feed, items, visibleCount, nextOffset, loadingMore, refreshing, error, sentinelRef, viewportRef, refresh, loadMore }
 }
 
 function activityErrorMessage(reason: unknown) {

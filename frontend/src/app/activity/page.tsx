@@ -1,29 +1,29 @@
 import type { Metadata } from 'next'
-import { fetchSharedExposureQueue } from '@/utils/dwm/sharedExposureQueue'
+import { fetchSharedIncidentFeed } from '@/utils/dwm/sharedIncidentFeed'
 import { buildRouteMetadata } from '../seo'
 import ActivityClient from './activityClient'
-import { exposureQueueFallback, normalizeExposureQueue, type ExposureQueue } from '../exposureQueue'
+import { incidentFeedFallback, normalizeIncidentFeed, type IncidentFeed } from '../incidentFeed'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = buildRouteMetadata({
     title: 'Activity',
-    description: 'Fullscreen company exposure activity with filters for actor, company, data mentioned, and dates.',
+    description: 'Fullscreen incident activity with filters for actor, company, data mentioned, and dates.',
     path: '/activity',
-    keywords: ['hanasand activity', 'company exposure activity', 'dark web activity filters'],
+    keywords: ['hanasand activity', 'company incident activity', 'dark web activity filters'],
 })
 
 export default async function ActivityPage() {
-    const initialQueue = await loadExposureQueue()
-    return <ActivityClient initialQueue={initialQueue} />
+    const initialFeed = await loadIncidentFeed()
+    return <ActivityClient initialFeed={initialFeed} />
 }
 
-async function loadExposureQueue(): Promise<ExposureQueue> {
+async function loadIncidentFeed(): Promise<IncidentFeed> {
     try {
-        const response = await fetchSharedExposureQueue(new URLSearchParams({ limit: '50', offset: '0' }), { timeoutMs: 8000 })
-        if (!response.ok) return exposureQueueFallback('unavailable', 50)
-        return normalizeExposureQueue(await response.json())
+        const response = await fetchSharedIncidentFeed(new URLSearchParams({ limit: '50', offset: '0' }), { timeoutMs: 8000 })
+        if (!response.ok) return incidentFeedFallback('unavailable', 50)
+        return normalizeIncidentFeed(await response.json())
     } catch {
-        return exposureQueueFallback('unavailable', 50)
+        return incidentFeedFallback('unavailable', 50)
     }
 }
