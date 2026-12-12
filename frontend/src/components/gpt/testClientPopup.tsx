@@ -120,7 +120,11 @@ export default function TestClientPopup({
                                             {message.role}
                                         </div>
                                         <div className='whitespace-pre-wrap wrap-break-word text-sm leading-6'>
-                                            {message.content || (message.pending ? 'Generating...' : '')}
+                                            {typeof message.content === 'string'
+                                                ? message.content || (message.pending ? 'Generating...' : '')
+                                                : message.content.map((part, index) => part.type === 'text'
+                                                    ? <span key={`text-${index}`}>{part.text}</span>
+                                                    : <img key={`image-${index}`} src={part.image_url.url} alt='Image sent with prompt' className='mt-2 max-h-48 rounded-lg' />)}
                                         </div>
                                     </div>
                                 ))

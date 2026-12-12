@@ -52,6 +52,7 @@ export default async function layout({ children }: { children: ReactNode }) {
         <html lang='en' className={theme}>
             <head>
                 <Script src='/device-proof-client.js' strategy='beforeInteractive' />
+                <Script src='/site-session-client.js' strategy='beforeInteractive' />
             </head>
             <body className='h-full w-full max-h-screen max-w-screen overflow-hidden'>
                 <div className='site-atmosphere' />

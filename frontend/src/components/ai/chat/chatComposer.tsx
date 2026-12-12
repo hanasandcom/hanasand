@@ -122,7 +122,7 @@ export function ChatComposer({
                             aria-describedby={blockedReason ? 'ai-composer-blocked-reason' : undefined}
                             title={blockedReason || 'Send (Enter)'}
                             disabled={blocked || promptBusy || awaitingResponse ||
-                !value.trim()}
+                (!value.trim() && !promptFiles?.length)}
                             onClick={onSend}
                             className={[
                                 'mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ui-text text-ui-canvas',

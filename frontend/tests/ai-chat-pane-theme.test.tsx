@@ -51,6 +51,7 @@ test('empty chat keeps the prompt short and the composer primary', () => {
 test('chat composer renders themed, accessible blocked and ready states', () => {
     const blocked = renderToStaticMarkup(<ChatComposer value='' blockedReason='Reviewer mode' awaitingResponse={false} readOnly provider='hanasand' canUseChatGPT={false} isAuthenticated promptPriority='now' promptFiles={null} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
     const ready = renderToStaticMarkup(<ChatComposer value='Review this' blockedReason={null} awaitingResponse={false} readOnly={false} provider='chatgpt' canUseChatGPT isAuthenticated promptPriority='now' promptFiles={null} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
+    const hanasand = renderToStaticMarkup(<ChatComposer value='' blockedReason={null} awaitingResponse={false} readOnly={false} provider='hanasand' canUseChatGPT={false} isAuthenticated promptPriority='now' promptFiles={{ length: 1 } as FileList} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
 
     expect(blocked).toContain('focus-within:border-ui-border focus-within:ring-2 focus-within:ring-ui-border/40')
     expect(blocked).toContain('id="ai-composer-blocked-reason"')
@@ -60,9 +61,32 @@ test('chat composer renders themed, accessible blocked and ready states', () => 
     expect(ready).toContain('aria-label="Send"')
     expect(ready).toContain('aria-label="Assistant for this conversation"')
     expect(ready).toContain('ChatGPT')
+    expect(hanasand).toContain('aria-label="Attach images"')
+    expect(hanasand).toContain('accept="image/jpeg,image/png,image/webp,image/gif"')
+    expect(hanasand).not.toContain('disabled=""')
     expect(ready).toContain('rounded-t-3xl')
     expect(ready).not.toContain('disabled=""')
     expect(`${blocked}${ready}`).not.toMatch(/(?:bg|text)-white|#[\da-f]{3,8}/i)
+})
+
+test('browser tasks render as compact live cards with diagnostics collapsed', () => {
+    const running = renderToStaticMarkup(<ToolMessage
+        message={{ id: 'browser-running', role: 'tool', content: 'Browsing example.com…', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'running', browserUrl: 'https://example.com/page' } }}
+        artifacts={[]}
+    />)
+    expect(running).toContain('Browsing example.com…')
+    expect(running).toContain('animate-pulse')
+    expect(running).toContain('https://example.com/page')
+
+    const complete = renderToStaticMarkup(<ToolMessage
+        message={{ id: 'browser-done', role: 'tool', content: 'Tool browser_task executed for URL: https://example.com/page\nTitle: Example page\nScreenshot: <none>\n\nPage errors:\n<none>\n\nConsole:\n<none>\n\nText excerpt:\nPage text', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'completed' } }}
+        artifacts={[]}
+    />)
+    const compactCard = complete.split('<details')[0]
+    expect(complete).toContain('Example page')
+    expect(complete).toContain('<details')
+    expect(complete).not.toContain('Verification passed')
+    expect(compactCard).not.toContain('Page text')
 })
 
 test('chat header keeps shared hover and primary state tokens', () => {
@@ -135,24 +159,20 @@ test('repository output opens as a right drawer with a mobile close control', ()
     expect(html).toContain('aria-label="Close repository output"')
 })
 
-test('browser verification renders success and issue tones with bounded diagnostics', () => {
+test('browser verification stays compact and keeps diagnostics behind Details', () => {
     const message = (content: string, error = false): AIConversationMessage => ({
         id: 'tool-1', role: 'tool', content, error, createdAt: '2026-10-17T00:00:00Z', metadata: { toolState: 'complete' },
     })
     const passed = renderToStaticMarkup(<ToolMessage message={message('Tool browser_task executed for URL: https://example.test\nTitle: Example\nPage errors:\n<none>\n\nConsole:\n<none>')} artifacts={[{ kind: 'screenshot', title: 'Preview' }]} />)
     const issues = renderToStaticMarkup(<ToolMessage message={message('Tool browser_task executed for URL: https://example.test\nTitle: Example\nPage errors:\nPage error\n\nConsole:\nConsole one\nConsole two\nConsole three\nConsole four\nConsole five')} artifacts={[]} />)
-    const diagnosticList = issues.split('mt-3 space-y-1 text-xs text-current/90')[1]?.split('</div></div></div>')[0] || ''
-
-    expect(passed).toContain('border-ui-success/30 bg-ui-success/10 text-ui-success')
-    expect(passed).toContain('Verification passed')
+    expect(passed).toContain('rounded-2xl border border-ui-border bg-ui-panel')
+    expect(passed).toContain('Page checked')
     expect(passed).toContain('Screenshot captured')
-    expect(issues).toContain('border-ui-warning/30 bg-ui-warning/10 text-ui-warning')
-    expect(issues).toContain('Verification found issues')
+    expect(passed).toContain('<details')
+    expect(issues).toContain('Browser check found issues')
+    expect(issues).toContain('<details')
     expect(issues).toContain('Page error')
-    expect(issues).toContain('5 console messages')
-    expect(diagnosticList.match(/rounded-lg bg-ui-canvas\/20/g)).toHaveLength(4)
-    expect(diagnosticList).toContain('Console three')
-    expect(diagnosticList).not.toContain('Console four')
+    expect(issues).toContain('Console five')
 })
 
 test('transcript keeps errored messages on the danger theme', () => {

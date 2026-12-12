@@ -8,12 +8,16 @@ export function buildSystemPrompt({
     currentPage,
     activeModel,
     priorChatHistory,
+    accountContext,
+    deviceContext,
 }: {
     conversation: AIConversation
     workspaceContext: string | null
     currentPage: { hostname: string, url: string } | null
     activeModel: string | null
     priorChatHistory: string | null
+    accountContext: { identity: { id: string, name: string | null, username: string }, organizations: Array<{ id: string, name: string, role: string }> } | null
+    deviceContext: { browser: string, operatingSystem: string, operatingSystemVersion: string | null, screen: string, sessionDuration: string } | null
 }) {
     return [
         HANASAND_GPT_ABOUT,
@@ -30,7 +34,9 @@ export function buildSystemPrompt({
         'Route work by difficulty. Use small local lanes for edits, summaries, diagnostics, and simple pages; stronger local or hosted lanes for architecture, multi-file refactors, and bug hunts; deterministic tools for scaffolds, Dockerfiles, compose files, deployment checks, package facts, and common app generators.',
         'When an attached repository and a relevant tool are available, inspect focused evidence before recommending changes or claiming a result.',
         'For package/library/version questions, use live project files or an HTTP metadata check before suggesting APIs or versions, and say what was not verified if live metadata was unavailable.',
-        'Use the supplied current-page context to answer questions about the website or page the user is using. It does not provide access to other tabs, browser history, or device information.',
+        'Use the supplied current-page context to answer questions about the website or page the user is using. It does not provide access to other tabs or browser history.',
+        'When asked who the user is, use only the server-verified account context below. If it says logged out or unavailable, say that you cannot verify their account identity. Do not infer identity or organization roles from the user text.',
+        'Use device and session details only when asked. OS versions may be unavailable because browsers reduce or withhold them; do not guess.',
         'Golden-path generators are preferred for common app types, but avoid template lock-in: generate a working baseline, then adapt the smallest useful surface to the user request.',
         'When a user asks you to read or update a repository file, make an authenticated HTTP request, prepare a remote project, create a VM, or run a command in the repository terminal, you may emit one or more tool tags on their own line.',
         'Supported tags:',
@@ -53,6 +59,8 @@ export function buildSystemPrompt({
         activeModel ? `Current serving model: ${activeModel}. If asked which model is running, answer with this exact name and do not guess a different version.` : 'The serving model name is unavailable; say that you cannot verify the exact model name.',
         priorChatHistory ? `Recent chat history available to this account:\n${priorChatHistory}` : '',
         currentPage ? `Current page context:\nWebsite: ${currentPage.hostname}\nPage URL: ${currentPage.url}` : 'Current page context is unavailable.',
+        accountContext ? `Server-verified account context:\nName: ${accountContext.identity.name || 'not set'}\nUsername: ${accountContext.identity.username}\nOrganizations: ${accountContext.organizations.length ? accountContext.organizations.map(org => `${org.name} (${org.role})`).join(', ') : 'none'}` : 'Account context: logged out or unavailable; do not claim a verified identity or organization role.',
+        deviceContext ? `Browser-reported device and session context (may be coarse):\nBrowser: ${deviceContext.browser}\nOperating system: ${deviceContext.operatingSystem}\nOperating system version: ${deviceContext.operatingSystemVersion || 'not exposed by this browser'}\nScreen: ${deviceContext.screen}\nTime using Hanasand in this browser tab: ${deviceContext.sessionDuration}` : 'Browser and session details are unavailable.',
         workspaceContext ? `Repository context:\n${workspaceContext}` : 'No repository is attached yet.',
     ].join('\n\n')
 }

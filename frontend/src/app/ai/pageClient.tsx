@@ -28,6 +28,7 @@ export default function AIPageClient({
     const ai = useAiWorkbench(initialData)
     const [providersByConversation, setProvidersByConversation] = useState<Record<string, AssistantProvider>>({})
     const [mobileChatsOpen, setMobileChatsOpen] = useState(false)
+    const [hanasandFiles, setHanasandFiles] = useState<FileList | null>(null)
     const portal = usePromptPortal(canUseChatGPT, ai.activeConversation)
     const [detailsOpen, setDetailsOpen] = useState(false)
     const showWorkspaceRail = mode !== 'landing'
@@ -49,7 +50,7 @@ export default function AIPageClient({
     }, [])
 
     async function sendPrompt() {
-        if (!usingChatGPT) return ai.sendPrompt(visibleConversation?.messages)
+        if (!usingChatGPT) return ai.sendPrompt(visibleConversation?.messages, hanasandFiles, () => setHanasandFiles(null))
         if (await portal.submit(ai.composer.trim())) ai.setComposer('')
     }
 
@@ -106,7 +107,7 @@ export default function AIPageClient({
                         provider={provider}
                         canUseChatGPT={canUseChatGPT}
                         promptPriority={portal.priority}
-                        promptFiles={portal.files}
+                        promptFiles={usingChatGPT ? portal.files : hanasandFiles}
                         promptBusy={portal.busy}
                         promptError={usingChatGPT ? portal.error : ''}
                         showWorkspaceDetails={showWorkspaceRail}
@@ -115,7 +116,7 @@ export default function AIPageClient({
                         onToggleMobileChats={() => setMobileChatsOpen(previous => !previous)}
                         onProviderChange={changeProvider}
                         onPromptPriorityChange={portal.setPriority}
-                        onPromptFilesChange={portal.setFiles}
+                        onPromptFilesChange={usingChatGPT ? portal.setFiles : setHanasandFiles}
                         onRefreshPrompts={portal.refresh}
                         onEditPrompt={id => { const item = portal.items.find(candidate => candidate.id === id); if (item) portal.edit(item) }}
                         onDeletePrompt={id => mutatePrompt('delete', id)}

@@ -12,11 +12,51 @@ export function useAssistantToolExecution(
         executeAssistantToolsRef.current = async (conversation, message) => {
             const toolCalls = resolveAssistantToolCalls(message.content, conversation)
             if (!toolCalls.length) return
-            for (const toolCall of toolCalls) {
+            const executeToolCall = async (toolCall: typeof toolCalls[number]) => {
+                const toolMessageId = crypto.randomUUID()
+                const browserHost = toolCall.action === 'browser_task' && toolCall.url
+                    ? (() => { try { return new URL(toolCall.url).hostname } catch { return toolCall.url } })()
+                    : null
+                let runningMessage: AIConversationMessage = {
+                    id: toolMessageId,
+                    role: 'tool',
+                    content: browserHost ? `Browsing ${browserHost}…` : `Running ${toolCall.action}…`,
+                    createdAt: new Date().toISOString(),
+                    metadata: {
+                        tool: toolCall.action,
+                        toolState: 'running',
+                        ...(toolCall.action === 'browser_task' ? { browserUrl: toolCall.url } : {}),
+                    },
+                }
+                updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
+                    ? { ...entry, updatedAt: new Date().toISOString(), messages: [...entry.messages, runningMessage] }
+                    : entry))
+                void persistMessage(conversation.id, runningMessage)
                 const latestConversation = conversationsRef.current.find((entry) => entry.id === conversation.id) || conversation
                 let result: Awaited<ReturnType<typeof runToolCallRef.current>>
                 try {
-                    result = await runToolCallRef.current(latestConversation, toolCall)
+                    result = await runToolCallRef.current(latestConversation, toolCall, (event) => {
+                        if (toolCall.action !== 'browser_task') return
+                        const stage = typeof event.stage === 'string' ? event.stage : 'requesting'
+                        const host = typeof event.url === 'string' ? (() => { try { return new URL(event.url as string).hostname } catch { return String(event.url) } })() : browserHost
+                        const label = stage === 'snapshot' ? `Reading ${host || 'page'}` : typeof event.label === 'string' ? event.label : `Browsing ${host || 'page'}`
+                        runningMessage = {
+                            ...runningMessage,
+                            content: `${label}…`,
+                            metadata: {
+                                ...runningMessage.metadata,
+                                browserStage: stage,
+                                ...(host ? { browserHost: host } : {}),
+                                ...(typeof event.url === 'string' ? { browserUrl: event.url } : {}),
+                                ...(typeof event.title === 'string' ? { browserTitle: event.title } : {}),
+                                ...(typeof event.textExcerpt === 'string' ? { browserExcerpt: event.textExcerpt } : {}),
+                            },
+                        }
+                        updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
+                            ? { ...entry, updatedAt: new Date().toISOString(), messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item) }
+                            : entry))
+                        void persistMessage(conversation.id, runningMessage)
+                    })
                 } catch (error) {
                     result = {
                         ok: false,
@@ -24,21 +64,27 @@ export function useAssistantToolExecution(
                     }
                 }
                 const toolMessage: AIConversationMessage = {
-                    id: crypto.randomUUID(),
+                    id: toolMessageId,
                     role: 'tool',
                     content: result.message,
                     error: !result.ok,
                     createdAt: new Date().toISOString(),
                     metadata: {
+                        ...runningMessage.metadata,
                         tool: toolCall.action,
                         toolState: result.ok ? 'completed' : 'error',
                         ...(result.artifacts ? { artifacts: result.artifacts } : {}),
                     },
                 }
                 updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
-                    ? { ...entry, updatedAt: new Date().toISOString(), messages: [...entry.messages, toolMessage] }
+                    ? { ...entry, updatedAt: new Date().toISOString(), messages: entry.messages.map((item) => item.id === toolMessageId ? toolMessage : item) }
                     : entry))
                 void persistMessage(conversation.id, toolMessage)
+            }
+            if (toolCalls.length > 1 && toolCalls.every((toolCall) => toolCall.action === 'browser_task')) {
+                await Promise.all(toolCalls.map(executeToolCall))
+            } else {
+                for (const toolCall of toolCalls) await executeToolCall(toolCall)
             }
         }
     }, [conversationsRef, executeAssistantToolsRef, persistMessage, runToolCallRef, setConversations])

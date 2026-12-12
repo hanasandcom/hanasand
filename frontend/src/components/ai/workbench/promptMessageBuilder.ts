@@ -1,7 +1,7 @@
 import { buildSystemPrompt } from './systemPrompt'
 
 export function buildPromptMessages({
-    conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage, activeModel, conversations,
+    conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage, activeModel, conversations, accountContext, deviceContext, imageDataUrls,
 }: {
     conversation: AIConversation
     contextMessages: AIConversationMessage[]
@@ -11,6 +11,9 @@ export function buildPromptMessages({
     currentPage: { hostname: string, url: string } | null
     activeModel: string
     conversations: AIConversation[]
+    accountContext: { identity: { id: string, name: string | null, username: string }, organizations: Array<{ id: string, name: string, role: string }> } | null
+    deviceContext: { browser: string, operatingSystem: string, operatingSystemVersion: string | null, screen: string, sessionDuration: string } | null
+    imageDataUrls?: string[]
 }) {
     const asksAboutHistory = /\b(earlier|before|previous|history|other chats|last time|what did i ask|hva spurte jeg|i sta|tidligere|forrige samtale)\b/i.test(prompt)
     const priorChatHistory = asksAboutHistory
@@ -21,10 +24,12 @@ export function buildPromptMessages({
         : null
     const history = isDraft ? conversation.messages : contextMessages
     return [
-        { role: 'system' as const, content: buildSystemPrompt({ conversation, workspaceContext, currentPage, activeModel, priorChatHistory }) },
+        { role: 'system' as const, content: buildSystemPrompt({ conversation, workspaceContext, currentPage, activeModel, priorChatHistory, accountContext, deviceContext }) },
         ...history.filter(message => ['user', 'assistant', 'tool'].includes(message.role))
             .filter(message => !(message.role === 'assistant' && ['queued', 'running'].includes(String(message.metadata?.promptPortalStatus))))
             .map(message => ({ role: message.role === 'tool' ? 'assistant' as const : message.role, content: message.content })),
-        { role: 'user' as const, content: prompt },
+        { role: 'user' as const, content: imageDataUrls?.length
+            ? [{ type: 'text' as const, text: prompt || 'Please describe these images.' }, ...imageDataUrls.map(url => ({ type: 'image_url' as const, image_url: { url } }))]
+            : prompt },
     ]
 }

@@ -11,8 +11,8 @@ export function useAssistantToolRunner(
 ) {
     const { runToolCallRef, hydrateShareRef, setShareContents, setStatusNotice } = state
     useEffect(() => {
-        runToolCallRef.current = async (conversation, toolCall) => {
-            const networkResult = await runNetworkTool(toolCall)
+        runToolCallRef.current = async (conversation, toolCall, onProgress) => {
+            const networkResult = await runNetworkTool(toolCall, onProgress)
             if (networkResult) return networkResult
             const workspaceResult = await runWorkspaceTool(conversation, toolCall, {
                 hydrateShare: (shareId) => hydrateShareRef.current(shareId),

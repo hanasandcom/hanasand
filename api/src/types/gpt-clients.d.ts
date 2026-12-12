@@ -85,7 +85,7 @@ type GPT_ChatRole = 'system' | 'user' | 'assistant'
 
 type GPT_ChatMessage = {
     role: GPT_ChatRole
-    content: string
+    content: string | Array<{ type: 'text', text: string } | { type: 'image_url', image_url: { url: string } }>
 }
 
 type GPT_PromptRequest = {

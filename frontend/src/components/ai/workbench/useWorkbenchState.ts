@@ -28,7 +28,7 @@ export function useWorkbenchState({
     const hydrateShareFileRef = useRef<(rootId: string, filePath: string) => Promise<string | null>>(async () => null)
     const handleSocketMessageRef = useRef<(message: GptSocketMessage) => void>(() => {})
     const executeAssistantToolsRef = useRef<(conversation: AIConversation, message: AIConversationMessage) => Promise<void>>(async () => {})
-    const runToolCallRef = useRef<(conversation: AIConversation, toolCall: AiToolCall) => Promise<{ ok: boolean, message: string, artifacts?: AIArtifact[] }>>(async () => ({ ok: false, message: 'Tool unavailable.' }))
+    const runToolCallRef = useRef<(conversation: AIConversation, toolCall: AiToolCall, onProgress?: (event: Record<string, unknown>) => void) => Promise<{ ok: boolean, message: string, artifacts?: AIArtifact[] }>>(async () => ({ ok: false, message: 'Tool unavailable.' }))
     const refreshRuntimeRef = useRef<() => Promise<void>>(async () => {})
     const [clients, setClients] = useState<GPT_Client[]>([])
     const [participants, setParticipants] = useState(initialRuntimeState?.connectedClientCount || 0)

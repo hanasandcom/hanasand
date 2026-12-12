@@ -3,6 +3,8 @@ import { useRef } from 'react'
 import { aiClientRequest } from '@/utils/ai/client'
 import { appendError, buildWorkspaceContext, resolveModelName } from './helpers'
 import { buildPromptMessages } from './promptMessageBuilder'
+import { encodePromptImages } from './imageAttachments'
+import { getAiDeviceContext } from './browserSessionContext'
 import { promoteDraftOnce } from './conversationDraftStorage'
 import { toConversationPayload, updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
@@ -31,9 +33,9 @@ export function usePromptActions(
         await patchConversation(activeConversation.id, { modelStrategy })
     }, [activeConversation, patchConversation])
 
-    const sendPrompt = useCallback(async (contextMessages: AIConversationMessage[] = activeConversation?.messages || []) => {
+    const sendPrompt = useCallback(async (contextMessages: AIConversationMessage[] = activeConversation?.messages || [], files: FileList | null = null, onSubmitted?: () => void) => {
         const prompt = composer.trim()
-        if (!prompt || !activeConversation) return
+        if ((!prompt && !files?.length) || !activeConversation) return
         if (sendingRef.current) return
         if (activeConversation.messages.at(-1)?.pending) {
             setStatusNotice('Wait for the current response to finish before sending another prompt.')
@@ -52,6 +54,7 @@ export function usePromptActions(
         }
         sendingRef.current = true
         try {
+            const imageDataUrls = files?.length ? await encodePromptImages(files) : []
             const isDraft = pendingConversationDraft?.id === activeConversation.id
             const conversation = activeConversation
             const userMessage: AIConversationMessage = {
@@ -60,6 +63,7 @@ export function usePromptActions(
                 content: prompt,
                 createdAt: new Date().toISOString(),
                 modelName: resolvedModel,
+                ...(files?.length ? { metadata: { files: Array.from(files).map(file => ({ name: file.name, type: file.type, size: file.size })) } } : {}),
             }
             const assistantMessage: AIConversationMessage = {
                 id: `${conversation.id}-assistant-${Date.now()}`,
@@ -76,9 +80,12 @@ export function usePromptActions(
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
             }
+            const accountContext = state.isAuthenticated ? await fetchVerifiedAccountContext() : null
+            const deviceContext = await getAiDeviceContext()
             const model = clients.find(client => client.name === resolvedModel)
             const messages = buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
-                activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current })
+                activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
+                accountContext, deviceContext, imageDataUrls })
             const optimisticUpdatedAt = new Date().toISOString()
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
             const optimisticConversation: AIConversation = {
@@ -106,6 +113,7 @@ export function usePromptActions(
                 conversationsRef.current = nextConversations
                 updateConversationState(conversationsRef, setConversations, () => nextConversations)
                 setComposer('')
+                onSubmitted?.()
                 if (isDraft) setPendingConversationDraft(optimisticConversation)
             }
             let promotion: Promise<void> | null = null
@@ -174,6 +182,8 @@ export function usePromptActions(
                     setStatusNotice('Chat history is syncing slowly. The live response was still sent to the model.')
                 })
             }
+        } catch (error) {
+            setStatusNotice(error instanceof Error ? error.message : 'Could not prepare this message.')
         } finally {
             sendingRef.current = false
         }
@@ -182,6 +192,26 @@ export function usePromptActions(
         socketRef, conversationsRef, pendingConversationDraft, setPendingConversationDraft, state.isAuthenticated])
 
     return { setPreferredModel, setModelStrategy, sendPrompt }
+}
+
+async function fetchVerifiedAccountContext() {
+    try {
+        const response = await aiClientRequest('/ai/context', { cache: 'no-store' })
+        if (!response.ok) return null
+        const value = await response.json() as {
+            identity?: { id?: unknown, name?: unknown, username?: unknown }
+            organizations?: Array<{ id?: unknown, name?: unknown, role?: unknown }>
+        }
+        if (typeof value.identity?.id !== 'string' || typeof value.identity.username !== 'string') return null
+        return {
+            identity: { id: value.identity.id, name: typeof value.identity.name === 'string' ? value.identity.name : null, username: value.identity.username },
+            organizations: (value.organizations || []).filter((organization): organization is { id: string, name: string, role: string } => (
+                typeof organization.id === 'string' && typeof organization.name === 'string' && typeof organization.role === 'string'
+            )),
+        }
+    } catch {
+        return null
+    }
 }
 
 export function handoffDraftPrompt<T>(send: () => void, publish: () => void, persist: () => Promise<T>) {

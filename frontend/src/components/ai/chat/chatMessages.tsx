@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, LoaderCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, LoaderCircle, Sparkles } from 'lucide-react'
 
 
 export function EmptyComposerState({ hasReadyModel, isAuthenticated }: { hasReadyModel: boolean, isAuthenticated: boolean }) {
@@ -30,7 +30,43 @@ export function ToolMessage({
     artifacts: AIArtifact[]
 }) {
     const state = typeof message.metadata?.toolState === 'string' ? message.metadata.toolState : 'running'
-    const browserSummary = getBrowserVerificationSummary(message, artifacts)
+    const isBrowserTask = message.metadata?.tool === 'browser_task' || message.content.includes('Tool browser_task executed')
+    const browserSummary = isBrowserTask ? getBrowserVerificationSummary(message, artifacts) : null
+    if (isBrowserTask) {
+        const url = browserSummary?.url || (typeof message.metadata?.browserUrl === 'string' ? message.metadata.browserUrl : null)
+        const host = typeof message.metadata?.browserHost === 'string' ? message.metadata.browserHost : getBrowserHost(url)
+        const title = browserSummary?.title || (typeof message.metadata?.browserTitle === 'string' ? message.metadata.browserTitle : null)
+        const excerpt = typeof message.metadata?.browserExcerpt === 'string' ? message.metadata.browserExcerpt : null
+        const details = state === 'running' ? null : message.content
+        return <div className='max-w-xl'>
+            <div className='overflow-hidden rounded-2xl border border-ui-border bg-ui-panel shadow-sm'>
+                <div className='flex items-center gap-3 p-3'>
+                    <div className='grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-ui-raised text-ui-muted'>
+                        <span className='text-[10px] font-semibold uppercase tracking-wide'>Web</span>
+                    </div>
+                    <div className='min-w-0 flex-1'>
+                        {url ? <a href={url} target='_blank' rel='noreferrer' className='block truncate text-sm font-semibold text-ui-text hover:underline'>{title || host || url}</a> : <div className='truncate text-sm font-semibold text-ui-text'>{title || 'Browser task'}</div>}
+                        <div className='mt-0.5 truncate text-xs text-ui-muted'>{host || url || 'Browser'}</div>
+                    </div>
+                    {state === 'running'
+                        ? <span className='shrink-0 text-ui-primary'><Sparkles className='h-4 w-4 animate-pulse' aria-hidden='true' /></span>
+                        : state === 'error' || browserSummary?.status === 'issues'
+                            ? <AlertTriangle className='h-4 w-4 shrink-0 text-ui-warning' aria-label='Browser task found issues' />
+                            : <CheckCircle2 className='h-4 w-4 shrink-0 text-ui-success' aria-label='Browser task complete' />}
+                </div>
+                <div role='status' className='flex items-center gap-2 border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'>
+                    {state === 'running' ? <Sparkles className='h-3.5 w-3.5 animate-pulse text-ui-primary' aria-hidden='true' /> : null}
+                    <span>{state === 'running' ? message.content : state === 'error' ? 'Browser task failed' : browserSummary?.status === 'issues' ? 'Browser check found issues' : 'Page checked'}</span>
+                    {browserSummary?.hasScreenshot ? <span className='ml-auto'>Screenshot captured</span> : null}
+                </div>
+                {excerpt ? <p className='line-clamp-2 border-t border-ui-border/70 px-3 py-2 text-xs leading-5 text-ui-muted'>{excerpt}</p> : null}
+            </div>
+            {details ? <details className='mt-1 text-xs text-ui-muted'>
+                <summary className='w-fit cursor-pointer list-none rounded px-1 py-0.5 hover:bg-ui-raised hover:text-ui-text [&::-webkit-details-marker]:hidden'>Details</summary>
+                <div className='mt-1 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-ui-border bg-ui-panel p-3 leading-5'>{details}</div>
+            </details> : null}
+        </div>
+    }
     const [label, ...detailParts] = message.content.split('\n\n')
     const detail = detailParts.join('\n\n').trim()
 
@@ -44,7 +80,6 @@ export function ToolMessage({
                         : <CheckCircle2 aria-label='Done' className='h-4 w-4 shrink-0 text-ui-success' />}
                 <span className='min-w-0 truncate'>{label}</span>
             </div>
-            {browserSummary ? <BrowserVerificationCard summary={browserSummary} /> : null}
             {detail ? <details className='group ml-6 text-xs text-ui-muted'>
                 <summary className='w-fit cursor-pointer list-none rounded px-1 py-0.5 hover:bg-ui-raised hover:text-ui-text [&::-webkit-details-marker]:hidden'>Details</summary>
                 <div className='mt-1 whitespace-pre-wrap wrap-break-word border-l border-ui-border pl-3 leading-5'>{detail}</div>
@@ -53,51 +88,9 @@ export function ToolMessage({
     )
 }
 
-function BrowserVerificationCard({
-    summary,
-}: {
-    summary: {
-        status: 'passed' | 'issues'
-        url: string | null
-        title: string | null
-        pageErrors: string[]
-        consoleMessages: string[]
-        hasScreenshot: boolean
-    }
-}) {
-    const issueLines = [...summary.pageErrors, ...summary.consoleMessages].slice(0, 4)
-
-    return (
-        <div className={`rounded-lg border px-4 py-3 ${summary.status === 'passed' ? 'border-ui-success/30 bg-ui-success/10 text-ui-success' : 'border-ui-warning/30 bg-ui-warning/10 text-ui-warning'}`}>
-            <div className='flex items-start gap-3'>
-                <div className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${summary.status === 'passed' ? 'bg-ui-success/15 text-ui-success' : 'bg-ui-warning/15 text-ui-warning'}`}>
-                    {summary.status === 'passed' ? <CheckCircle2 className='h-4 w-4' /> : <AlertTriangle className='h-4 w-4' />}
-                </div>
-                <div className='min-w-0 flex-1'>
-                    <div className='text-[10px] uppercase tracking-[0.18em] text-current/70'>Browser verification</div>
-                    <div className='mt-1 text-sm font-medium'>
-                        {summary.status === 'passed' ? 'Verification passed' : 'Verification found issues'}
-                    </div>
-                    <div className='mt-2 flex flex-wrap gap-2 text-[11px] text-current/80'>
-                        {summary.title ? <span className='rounded-full bg-ui-canvas/20 px-2.5 py-1'>{summary.title}</span> : null}
-                        {summary.url ? <span className='rounded-full bg-ui-canvas/20 px-2.5 py-1'>{summary.url}</span> : null}
-                        <span className='rounded-full bg-ui-canvas/20 px-2.5 py-1'>{summary.hasScreenshot ? 'Screenshot captured' : 'No screenshot'}</span>
-                        <span className='rounded-full bg-ui-canvas/20 px-2.5 py-1'>{summary.pageErrors.length} page error{summary.pageErrors.length === 1 ? '' : 's'}</span>
-                        <span className='rounded-full bg-ui-canvas/20 px-2.5 py-1'>{summary.consoleMessages.length} console message{summary.consoleMessages.length === 1 ? '' : 's'}</span>
-                    </div>
-                    {issueLines.length ? (
-                        <div className='mt-3 space-y-1 text-xs text-current/90'>
-                            {issueLines.map((line, index) => (
-                                <div key={`${line}-${index}`} className='rounded-lg bg-ui-canvas/20 px-2.5 py-2'>
-                                    {line}
-                                </div>
-                            ))}
-                        </div>
-                    ) : null}
-                </div>
-            </div>
-        </div>
-    )
+function getBrowserHost(url: string | null) {
+    if (!url) return null
+    try { return new URL(url).hostname } catch { return url }
 }
 
 function getBrowserVerificationSummary(message: AIConversationMessage, artifacts: AIArtifact[]) {
