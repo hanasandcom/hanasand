@@ -1,9 +1,21 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
-import { analyzeBrowserPage, emptyBrowserPageAnalysis } from './browserTaskAnalysis.ts'
 import { applyAgentActionPolicy } from './agentActionPolicy.ts'
+import { runIsolatedBrowserTask } from './browserTaskRunner.ts'
 
 export default async function browserTaskTool(req: FastifyRequest, res: FastifyReply) {
+    return browserTaskToolHandler(req, res, runIsolatedBrowserTask)
+}
+
+export function createBrowserTaskTool(runBrowserTask: typeof runIsolatedBrowserTask) {
+    return (req: FastifyRequest, res: FastifyReply) => browserTaskToolHandler(req, res, runBrowserTask)
+}
+
+async function browserTaskToolHandler(
+    req: FastifyRequest,
+    res: FastifyReply,
+    runBrowserTask: typeof runIsolatedBrowserTask
+) {
     res.header('Cache-Control', 'no-store, no-cache, max-age=0, must-revalidate')
     res.header('Vary', 'Authorization, Cookie')
 
@@ -47,54 +59,45 @@ export default async function browserTaskTool(req: FastifyRequest, res: FastifyR
     }
 
     const started = performance.now()
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), Math.max(1000, Math.min(timeoutMs, 30000)))
+    const boundedTimeoutMs = Math.max(1000, Math.min(timeoutMs, 30000))
 
     try {
-        emit('progress', { stage: 'requesting', url: target.toString(), label: `Opening ${target.hostname}` })
-        const response = await fetch(target, {
-            headers: {
-                Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5',
-                'User-Agent': 'HanasandAI-BrowserTask/1.0',
-            },
-            signal: controller.signal,
+        emit('progress', { stage: 'requesting', url: target.toString(), label: `Opening ${target.hostname} in an isolated browser` })
+        const authorization = typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined
+        const cookie = typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined
+        const browserResult = await runBrowserTask({
+            url: target,
+            actorId: actorId || '',
+            authorization,
+            cookie,
+            timeoutMs: boundedTimeoutMs,
+            emit,
         })
-        emit('progress', { stage: 'response', url: response.url || target.toString(), status: response.status, label: `Received page from ${target.hostname}` })
-        const text = await response.text()
-        const pageAnalysis = analyzeBrowserPage(text, response.url || target.toString())
-        emit('snapshot', { stage: 'analyzed', url: response.url || target.toString(), title: pageAnalysis.title, textExcerpt: pageAnalysis.textExcerpt, status: response.status })
-        const warnings = [
-            'Fetched browser target without executing client-side JavaScript.',
-            'Screenshot capture is not available in this lightweight server task yet.',
-            'Build, JavaScript interactions, auth, checkout, booking, and dashboard CRUD need a full runner before they can be marked verified.',
-        ]
-
         const result = {
-            ok: response.ok,
-            status: response.status,
-            statusText: response.statusText,
+            ...browserResult,
             elapsed_ms: Math.round(performance.now() - started),
-            url: response.url || target.toString(),
-            ...pageAnalysis,
-            screenshotPath: null,
-            consoleMessages: warnings,
-            pageErrors: response.ok ? [] : [`HTTP ${response.status} ${response.statusText}`],
+            screenshotAvailable: Boolean(browserResult.screenshot),
+            screenshot: undefined,
+            textExcerpt: browserResult.textExcerpt
+                    || 'The isolated browser captured a visual page frame. No rendered text was available.',
         }
         if (wantsProgress) {
             emit('complete', result)
             res.raw.end()
             return
         }
-        return res.status(response.ok ? 200 : 502).send(result)
+        return res.status(browserResult.ok ? 200 : 502).send(result)
     } catch (error) {
         const result = {
             ok: false,
             error: error instanceof Error ? error.message : String(error),
             elapsed_ms: Math.round(performance.now() - started),
             url: target.toString(),
-            ...emptyBrowserPageAnalysis(),
+            title: '',
+            textExcerpt: '',
+            structure: { headings: [], links: [], buttons: [], inputs: [], forms: [], hasViewportMeta: false },
             screenshotPath: null,
-            consoleMessages: ['Fetched browser target without executing client-side JavaScript.'],
+            consoleMessages: [],
             pageErrors: [error instanceof Error ? error.message : String(error)],
         }
         if (wantsProgress) {
@@ -103,8 +106,6 @@ export default async function browserTaskTool(req: FastifyRequest, res: FastifyR
             return
         }
         return res.status(502).send(result)
-    } finally {
-        clearTimeout(timeout)
     }
 }
 

@@ -31,7 +31,7 @@ export function useAssistantToolExecution(
                 updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
                     ? { ...entry, updatedAt: new Date().toISOString(), messages: [...entry.messages, runningMessage] }
                     : entry))
-                void persistMessage(conversation.id, runningMessage)
+                void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
                 const latestConversation = conversationsRef.current.find((entry) => entry.id === conversation.id) || conversation
                 let result: Awaited<ReturnType<typeof runToolCallRef.current>>
                 try {
@@ -50,12 +50,13 @@ export function useAssistantToolExecution(
                                 ...(typeof event.url === 'string' ? { browserUrl: event.url } : {}),
                                 ...(typeof event.title === 'string' ? { browserTitle: event.title } : {}),
                                 ...(typeof event.textExcerpt === 'string' ? { browserExcerpt: event.textExcerpt } : {}),
+                                ...(isBrowserFrame(event.screenshot) ? { browserFrame: event.screenshot } : {}),
                             },
                         }
                         updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
                             ? { ...entry, updatedAt: new Date().toISOString(), messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item) }
                             : entry))
-                        void persistMessage(conversation.id, runningMessage)
+                        void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
                     })
                 } catch (error) {
                     result = {
@@ -79,7 +80,7 @@ export function useAssistantToolExecution(
                 updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
                     ? { ...entry, updatedAt: new Date().toISOString(), messages: entry.messages.map((item) => item.id === toolMessageId ? toolMessage : item) }
                     : entry))
-                void persistMessage(conversation.id, toolMessage)
+                void persistMessage(conversation.id, withoutTransientBrowserFrame(toolMessage))
             }
             if (toolCalls.length > 1 && toolCalls.every((toolCall) => toolCall.action === 'browser_task')) {
                 await Promise.all(toolCalls.map(executeToolCall))
@@ -88,4 +89,18 @@ export function useAssistantToolExecution(
             }
         }
     }, [conversationsRef, executeAssistantToolsRef, persistMessage, runToolCallRef, setConversations])
+}
+
+function isBrowserFrame(value: unknown): value is { encoding: 'jpeg'; image: string; width: number; height: number } {
+    if (!value || typeof value !== 'object') return false
+    const frame = value as Record<string, unknown>
+    return frame.encoding === 'jpeg' && typeof frame.image === 'string'
+        && frame.image.length <= 1_500_000 && typeof frame.width === 'number' && typeof frame.height === 'number'
+}
+
+export function withoutTransientBrowserFrame(message: AIConversationMessage): AIConversationMessage {
+    if (!message.metadata?.browserFrame) return message
+    const metadata = { ...message.metadata }
+    delete metadata.browserFrame
+    return { ...message, metadata }
 }

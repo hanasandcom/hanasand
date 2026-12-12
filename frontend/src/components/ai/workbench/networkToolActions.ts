@@ -69,6 +69,7 @@ export async function runNetworkTool(toolCall: AiToolCall, onProgress?: (event: 
         consoleMessages?: string[]
         pageErrors?: string[]
         error?: string
+        screenshotAvailable?: boolean
     } | null
     const result = formatBrowserTaskResult(payload, toolCall.url)
     return { ...result, ok: response.ok && result.ok }
@@ -81,7 +82,7 @@ function formatBrowserTaskResult(payload: Record<string, unknown> | null, reques
     const message = [
         `Tool browser_task executed for URL: ${payload?.url || requestedUrl || ''}`,
         `Title: ${payload?.title || '<none>'}`,
-        `Screenshot: ${payload?.screenshotPath || '<none>'}`,
+        `Screenshot: ${payload?.screenshotAvailable ? 'captured in live preview' : payload?.screenshotPath || '<none>'}`,
         `Viewport meta: ${structure.hasViewportMeta ? 'present' : 'missing/unknown'}`,
         '', 'Headings:', formatStringList(structure.headings), '', 'Links:', formatLinkList(structure.links),
         '', 'Buttons:', formatStringList(structure.buttons), '', 'Inputs/forms:',

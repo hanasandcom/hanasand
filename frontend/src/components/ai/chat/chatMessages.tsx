@@ -37,13 +37,21 @@ export function ToolMessage({
         const host = typeof message.metadata?.browserHost === 'string' ? message.metadata.browserHost : getBrowserHost(url)
         const title = browserSummary?.title || (typeof message.metadata?.browserTitle === 'string' ? message.metadata.browserTitle : null)
         const excerpt = typeof message.metadata?.browserExcerpt === 'string' ? message.metadata.browserExcerpt : null
+        const frame = readBrowserFrame(message.metadata?.browserFrame)
         const details = state === 'running' ? null : message.content
         return <div className='max-w-xl'>
             <div className='overflow-hidden rounded-2xl border border-ui-border bg-ui-panel shadow-sm'>
+                {frame ? <img
+                    src={`data:image/jpeg;base64,${frame.image}`}
+                    alt={title ? `Live browser preview of ${title}` : 'Live browser page preview'}
+                    className='block aspect-video w-full bg-ui-raised object-contain'
+                    width={frame.width}
+                    height={frame.height}
+                /> : null}
                 <div className='flex items-center gap-3 p-3'>
-                    <div className='grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-ui-raised text-ui-muted'>
+                    {!frame ? <div className='grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-ui-raised text-ui-muted'>
                         <span className='text-[10px] font-semibold uppercase tracking-wide'>Web</span>
-                    </div>
+                    </div> : null}
                     <div className='min-w-0 flex-1'>
                         {url ? <a href={url} target='_blank' rel='noopener noreferrer' className='block truncate text-sm font-semibold text-ui-text hover:underline'>{title || host || url}</a> : <div className='truncate text-sm font-semibold text-ui-text'>{title || 'Browser task'}</div>}
                         <div className='mt-0.5 truncate text-xs text-ui-muted'>{host || url || 'Browser'}</div>
@@ -57,7 +65,7 @@ export function ToolMessage({
                 <div role='status' className='flex items-center gap-2 border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'>
                     {state === 'running' ? <Sparkles className='h-3.5 w-3.5 animate-pulse text-ui-primary' aria-hidden='true' /> : null}
                     <span>{state === 'running' ? message.content : state === 'error' ? 'Browser task failed' : browserSummary?.status === 'issues' ? 'Browser check found issues' : 'Page checked'}</span>
-                    {browserSummary?.hasScreenshot ? <span className='ml-auto'>Screenshot captured</span> : null}
+                    {frame || browserSummary?.hasScreenshot ? <span className='ml-auto'>Screenshot captured</span> : null}
                 </div>
                 {excerpt ? <p className='line-clamp-2 border-t border-ui-border/70 px-3 py-2 text-xs leading-5 text-ui-muted'>{excerpt}</p> : null}
             </div>
@@ -86,6 +94,14 @@ export function ToolMessage({
             </details> : null}
         </div>
     )
+}
+
+function readBrowserFrame(value: unknown): { image: string; width: number; height: number } | null {
+    if (!value || typeof value !== 'object') return null
+    const frame = value as Record<string, unknown>
+    if (frame.encoding !== 'jpeg' || typeof frame.image !== 'string' || frame.image.length > 1_500_000) return null
+    if (typeof frame.width !== 'number' || typeof frame.height !== 'number') return null
+    return { image: frame.image, width: frame.width, height: frame.height }
 }
 
 function getBrowserHost(url: string | null) {
