@@ -7,7 +7,7 @@ import {
     reusePendingConversationDraft,
     writePendingConversationDraft,
 } from '../src/components/ai/workbench/conversationDraftStorage'
-import { handoffDraftPrompt } from '../src/components/ai/workbench/usePromptActions'
+import { handoffDraftPrompt } from '../src/components/ai/workbench/handoffDraftPrompt'
 
 function memoryStorage() {
     const values = new Map<string, string>()
