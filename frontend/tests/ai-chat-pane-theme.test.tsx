@@ -52,7 +52,7 @@ test('chat composer renders themed, accessible blocked and ready states', () => 
     const blocked = renderToStaticMarkup(<ChatComposer value='' blockedReason='Reviewer mode' awaitingResponse={false} readOnly provider='hanasand' canUseChatGPT={false} isAuthenticated promptPriority='now' promptFiles={null} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
     const ready = renderToStaticMarkup(<ChatComposer value='Review this' blockedReason={null} awaitingResponse={false} readOnly={false} provider='chatgpt' canUseChatGPT isAuthenticated promptPriority='now' promptFiles={null} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
 
-    expect(blocked).toContain('focus-within:border-ui-primary')
+    expect(blocked).toContain('focus-within:border-ui-border focus-within:ring-2 focus-within:ring-ui-border/40')
     expect(blocked).toContain('id="ai-composer-blocked-reason"')
     expect(blocked).toContain('aria-describedby="ai-composer-blocked-reason"')
     expect(blocked).toContain('Reviewer mode')
