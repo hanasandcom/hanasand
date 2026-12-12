@@ -1,0 +1,38 @@
+import { expect, test } from 'bun:test'
+import { findRecoverableStaleTurn } from '../src/components/ai/workbench/staleTurnRecovery'
+
+const oldTime = new Date(Date.now() - 5 * 60 * 1000).toISOString()
+const oldTurn = (): AIConversation => ({
+    id: 'conversation-1',
+    title: 'Old question',
+    createdAt: oldTime,
+    updatedAt: oldTime,
+    messages: [
+        { id: 'user-1', role: 'user', content: 'Who am I?', createdAt: oldTime },
+        { id: 'assistant-1', role: 'assistant', content: '', pending: true, createdAt: oldTime },
+    ],
+})
+
+test('recovers only a stale empty assistant placeholder after its user prompt', () => {
+    const turn = findRecoverableStaleTurn(oldTurn())
+    expect(turn?.userMessage.content).toBe('Who am I?')
+    expect(turn?.assistantMessage.id).toBe('assistant-1')
+    expect(turn?.requestId).toBe('resume-assistant-1')
+})
+
+test('does not regenerate a recent, completed, ambiguous, or image-dependent turn', () => {
+    const completed = oldTurn()
+    completed.messages[1] = { ...completed.messages[1], pending: false, content: 'Done' }
+    const partial = oldTurn()
+    partial.messages[1] = { ...partial.messages[1], content: 'Partial answer' }
+    const ambiguous = oldTurn()
+    ambiguous.messages.splice(1, 0, { id: 'tool-1', role: 'tool', content: 'Ran a tool', createdAt: oldTime })
+    const image = oldTurn()
+    image.messages[0] = { ...image.messages[0], metadata: { files: [{ name: 'photo.png' }] } }
+    expect(findRecoverableStaleTurn(oldTurn(), Date.now(), 10 * 60 * 1000)).toBeNull()
+    expect(findRecoverableStaleTurn(completed)).toBeNull()
+    expect(findRecoverableStaleTurn(partial)).toBeNull()
+    expect(findRecoverableStaleTurn(ambiguous)).toBeNull()
+    expect(findRecoverableStaleTurn(image)).toBeNull()
+    expect(findRecoverableStaleTurn(null)).toBeNull()
+})

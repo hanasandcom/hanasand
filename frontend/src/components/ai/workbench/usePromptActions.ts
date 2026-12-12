@@ -10,6 +10,8 @@ import { handoffDraftPrompt } from './handoffDraftPrompt'
 import { promoteDraftOnce } from './conversationDraftStorage'
 import { toConversationPayload, updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
+import type { RecoverableStaleTurn } from './staleTurnRecovery'
+import { appendPromptTurn, createPromptTurnMessages } from './promptTurnMessages'
 
 export function usePromptActions(
     state: WorkbenchState,
@@ -35,11 +37,11 @@ export function usePromptActions(
         await patchConversation(activeConversation.id, { modelStrategy })
     }, [activeConversation, patchConversation])
 
-    const sendPrompt = useCallback(async (contextMessages: AIConversationMessage[] = activeConversation?.messages || [], files: FileList | null = null, onSubmitted?: () => void) => {
-        const prompt = composer.trim()
+    const sendPrompt = useCallback(async (contextMessages: AIConversationMessage[] = activeConversation?.messages || [], files: FileList | null = null, onSubmitted?: () => void, recovery?: RecoverableStaleTurn) => {
+        const prompt = (recovery?.userMessage.content || composer).trim()
         if ((!prompt && !files?.length) || !activeConversation) return
         if (sendingRef.current) return
-        if (activeConversation.messages.at(-1)?.pending) {
+        if (activeConversation.messages.at(-1)?.pending && activeConversation.messages.at(-1)?.id !== recovery?.assistantMessage.id) {
             setStatusNotice('Wait for the current response to finish before sending another prompt.')
             return
         }
@@ -59,22 +61,7 @@ export function usePromptActions(
             const imageDataUrls = files?.length ? await encodePromptImages(files) : []
             const isDraft = pendingConversationDraft?.id === activeConversation.id
             const conversation = activeConversation
-            const userMessage: AIConversationMessage = {
-                id: crypto.randomUUID(),
-                role: 'user',
-                content: prompt,
-                createdAt: new Date().toISOString(),
-                modelName: resolvedModel,
-                ...(files?.length ? { metadata: { files: Array.from(files).map(file => ({ name: file.name, type: file.type, size: file.size })) } } : {}),
-            }
-            const assistantMessage: AIConversationMessage = {
-                id: `${conversation.id}-assistant-${Date.now()}`,
-                role: 'assistant',
-                content: '',
-                pending: true,
-                createdAt: new Date().toISOString(),
-                modelName: resolvedModel,
-            }
+            const { userMessage, assistantMessage } = createPromptTurnMessages(conversation.id, prompt, resolvedModel, files, recovery)
             const workspaceContext = await buildWorkspaceContext(
                 conversation, importedRepos, shareContents, shareTrees, shareFileContents
             )
@@ -95,12 +82,13 @@ export function usePromptActions(
                 activeModel: resolvedModel,
                 title: optimisticTitle,
                 updatedAt: optimisticUpdatedAt,
-                messages: [...conversation.messages, userMessage, assistantMessage],
+                messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {
                 socket.send(JSON.stringify({
                     type: 'prompt_request',
                     conversationId: conversation.id,
+                    ...(recovery ? { requestId: recovery.requestId } : {}),
                     clientName: resolvedModel,
                     messages,
                     maxTokens: 1024,

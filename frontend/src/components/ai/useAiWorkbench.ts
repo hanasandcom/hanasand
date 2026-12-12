@@ -12,6 +12,7 @@ import { useDeploymentActions } from './workbench/useDeploymentActions'
 import { useCollaborationActions } from './workbench/useCollaborationActions'
 import { useReleaseActions } from './workbench/useReleaseActions'
 import { usePromptActions } from './workbench/usePromptActions'
+import { useStaleTurnRecovery } from './workbench/useStaleTurnRecovery'
 import { useAssistantMessagePersistence } from './workbench/useAssistantMessagePersistence'
 import { useAssistantToolExecution } from './workbench/useAssistantToolExecution'
 import { useAssistantToolRunner } from './workbench/useAssistantToolRunner'
@@ -58,6 +59,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
     const rollbackRelease = useReleaseActions(state)
 
     const { setPreferredModel, setModelStrategy, sendPrompt } = usePromptActions(state, activeConversation, patchConversation, persistMessage)
+    useStaleTurnRecovery(state, activeConversation, sendPrompt)
 
     const persistAssistantMessageFromEvent = useAssistantMessagePersistence(state, persistMessage)
 
