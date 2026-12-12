@@ -1,3 +1,6 @@
+# Default project is the Hanasand website, its API and database only.
+# Independent services such as monitoring and public status have their own
+# Compose projects and are not included in a normal `docker compose up`.
 include:
   - path: ./docker-compose.api.yml
 
