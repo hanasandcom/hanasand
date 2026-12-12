@@ -45,7 +45,7 @@ export function ToolMessage({
                         <span className='text-[10px] font-semibold uppercase tracking-wide'>Web</span>
                     </div>
                     <div className='min-w-0 flex-1'>
-                        {url ? <a href={url} target='_blank' rel='noreferrer' className='block truncate text-sm font-semibold text-ui-text hover:underline'>{title || host || url}</a> : <div className='truncate text-sm font-semibold text-ui-text'>{title || 'Browser task'}</div>}
+                        {url ? <a href={url} target='_blank' rel='noopener noreferrer' className='block truncate text-sm font-semibold text-ui-text hover:underline'>{title || host || url}</a> : <div className='truncate text-sm font-semibold text-ui-text'>{title || 'Browser task'}</div>}
                         <div className='mt-0.5 truncate text-xs text-ui-muted'>{host || url || 'Browser'}</div>
                     </div>
                     {state === 'running'
