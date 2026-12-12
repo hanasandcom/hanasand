@@ -10,7 +10,6 @@ export const publicRoutes = [
     '/pricing',
     '/privacy',
     '/findings',
-    '/status',
     '/terms',
     '/ti',
 ]

@@ -43,8 +43,6 @@ export default function Header({
         setRecentUsers(readRecentUsers())
     }, [id, token])
 
-    if (pathname === '/status') return null
-
     if (isAiWorkbench) {
         return (
             <div

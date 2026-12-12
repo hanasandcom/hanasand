@@ -1,12 +1,6 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk007 = [
     {
-        id: 'route:/upload',
-        title: 'Upload',
-        detail: 'Page · /upload',
-        href: '/upload',
-    },
-    {
         id: 'route:/user',
         title: 'User',
         detail: 'Page · /user',
