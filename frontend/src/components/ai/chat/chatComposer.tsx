@@ -90,7 +90,7 @@ export function ChatComposer({
                 <div
                     className={[
                         'rounded-3xl border border-ui-border bg-ui-panel shadow-lg shadow-black/10 transition',
-                        'focus-within:border-ui-primary/60 focus-within:ring-2 focus-within:ring-ui-primary/15',
+                        'focus-within:border-ui-border focus-within:ring-2 focus-within:ring-ui-border/40',
                     ].join(' ')}
                 >
                     <div className='flex items-end gap-2 px-3 pt-2'>
@@ -100,11 +100,7 @@ export function ChatComposer({
                             value={value}
                             onChange={(event) => onChange(event.target.value)}
                             onKeyDown={(event) => {
-                                if (
-                                    event.key === 'Enter' &&
-                  (event.metaKey || event.ctrlKey) &&
-                  !event.nativeEvent.isComposing
-                                ) {
+                                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                                     event.preventDefault()
                                     onSend()
                                 }
@@ -124,7 +120,7 @@ export function ChatComposer({
                             type='button'
                             aria-label='Send'
                             aria-describedby={blockedReason ? 'ai-composer-blocked-reason' : undefined}
-                            title={blockedReason || 'Send (Ctrl/Command+Enter)'}
+                            title={blockedReason || 'Send (Enter)'}
                             disabled={blocked || promptBusy || awaitingResponse ||
                 !value.trim()}
                             onClick={onSend}

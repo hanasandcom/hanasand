@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import { AppConfirmDialog, AppPromptDialog } from '@/components/ui/appDialog'
-import conversationTitle from '@/utils/ai/conversationTitle'
 import { workspaceRepositoryId } from '@/components/ai/workbench/workspaceMetadata'
 import { ChatConversationRow } from './chatConversationRow'
 
@@ -35,7 +34,6 @@ export function ConversationList({
     setStatusNotice: (notice: string | null) => void
     archived?: boolean
 }) {
-    const [renamingConversation, setRenamingConversation] = useState<AIConversation | null>(null)
     const [deletingConversation, setDeletingConversation] = useState<AIConversation | null>(null)
     const [labelPrompt, setLabelPrompt] = useState<LabelPrompt>(null)
     const labels = useMemo(() => ({
@@ -57,17 +55,6 @@ export function ConversationList({
 
     return (
         <>
-            <AppPromptDialog
-                open={Boolean(renamingConversation)}
-                title='Rename chat'
-                label='Chat name'
-                initialValue={renamingConversation ? conversationTitle(renamingConversation.title) : ''}
-                onCancel={() => setRenamingConversation(null)}
-                onConfirm={(title) => {
-                    if (renamingConversation) onRenameConversation(renamingConversation.id, title)
-                    setRenamingConversation(null)
-                }}
-            />
             <AppPromptDialog
                 open={Boolean(labelPrompt)}
                 title={labelPrompt?.kind === 'project' ? 'Move to project' : 'Move to section'}
@@ -104,7 +91,7 @@ export function ConversationList({
                         onArchive={onArchiveConversation}
                         onSelect={onSelectConversation}
                         onPatch={onPatchConversation}
-                        onRename={setRenamingConversation}
+                        onRename={(chat, title) => onRenameConversation(chat.id, title)}
                         onDelete={setDeletingConversation}
                         onBranch={onBranchConversation}
                         onLabel={(chat, kind) => setLabelPrompt({
