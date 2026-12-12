@@ -148,7 +148,6 @@ export const productTasks: TestTask[] = [
     { id: 'health-check-sorting', title: 'Health check column sorting', command: [bun, 'test', 'tests/health-check-sorting.test.ts'] },
     { id: 'automation-status-pill', title: 'Automation status pill rendering contract', command: [bun, 'test', 'tests/automation-status-pill.test.tsx'] },
     { id: 'terminal-viewer-output', title: 'Shared terminal output normalization', command: [bun, 'test', 'tests/terminal-viewer-output.test.ts'] },
-    { id: 'status-history', title: 'Public status history evidence and incident links', command: [bun, 'test', 'tests/status-history.test.ts'] },
     { id: 'public-status-copy', title: 'Public status label and incident copy', command: [bun, 'test', 'tests/public-status-copy.test.ts'] },
     { id: 'automation-draft', title: 'Automation draft defaults and validation', command: [bun, 'test', 'tests/automation-draft.test.ts'] },
     { id: 'vm-member-access', title: 'Member VM creation and host telemetry permissions', command: [bun, 'scripts/check-vm-member-access.mjs'], requires: 'playwright' },

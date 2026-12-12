@@ -14,7 +14,6 @@ export function loadThemeSources(frontendRoot) {
         cookieSettings: readFileSync(path.join(frontendRoot, 'src/app/cookie-settings/pageClient.tsx'), 'utf8'),
         darkwebIndex: readCluster(frontendRoot, 'src/app/ti/darkweb/index'),
         publicHeader: readFileSync(path.join(frontendRoot, 'src/components/header/header.tsx'), 'utf8'),
-        statusClient: readFileSync(path.join(frontendRoot, 'src/app/status/pageClient.tsx'), 'utf8'),
         subscriptionPage: readCluster(frontendRoot, 'src/app/dashboard/subscription'),
         tiActivityPage: readFileSync(path.join(frontendRoot, 'src/app/dashboard/ti/activity/page.tsx'), 'utf8'),
         errorNotice: readFileSync(path.join(frontendRoot, 'src/components/error/errorNotice.tsx'), 'utf8'),

@@ -1,7 +1,7 @@
 import { assertDarkThemeSurface } from './darkThemeSurfaceAssertions.mjs'
 
 export function checkDarkThemeCorePages(sources, violations) {
-    const { cookieSettings, darkwebIndex, publicHeader, statusClient, subscriptionPage, tiActivityPage } = sources
+    const { cookieSettings, darkwebIndex, publicHeader, subscriptionPage, tiActivityPage } = sources
     assertDarkThemeSurface({
         source: cookieSettings,
         requiredClasses: [
@@ -50,23 +50,6 @@ export function checkDarkThemeCorePages(sources, violations) {
         missingClassPrefix: 'public header should use shared palette class ',
         bannedColorPattern: /\b(?:bg|text|border)-\[#|\b(?:bg|text|border)-(?:white|black)\//g,
         bannedColorMessage: 'public header should not use one-off hex or white/black opacity Tailwind colors after palette migration',
-    }, violations)
-
-    assertDarkThemeSurface({
-        source: statusClient,
-        requiredClasses: [
-            'bg-ui-panel',
-            'bg-ui-raised',
-            'border-ui-border',
-            'text-ui-text',
-            'text-ui-muted',
-            'text-ui-primary',
-            'text-ui-success',
-            'text-ui-warning',
-        ],
-        missingClassPrefix: 'public status page should use shared palette class ',
-        bannedColorPattern: /\b(?:bg|text|border|ring|outline)-\[#|\b(?:bg|text|border|ring|outline)-(?:white|black)\//g,
-        bannedColorMessage: 'public status page should not use one-off color Tailwind utilities after palette migration',
     }, violations)
 
     assertDarkThemeSurface({

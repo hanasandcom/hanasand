@@ -54,11 +54,6 @@ export const contractTasks: TestTask[] = [
         command: [bun, 'scripts/check-dashboard-sidebar-shell.mjs'],
     },
     {
-        id: 'status-traffic',
-        title: 'Status traffic contract',
-        command: [bun, 'scripts/check-status-traffic.mjs'],
-    },
-    {
         id: 'article-fallback',
         title: 'Article fallback contract',
         command: [bun, 'scripts/check-article-fallback.mjs'],

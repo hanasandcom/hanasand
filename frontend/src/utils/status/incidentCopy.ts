@@ -67,24 +67,3 @@ export function simpleStatusText(text: string): string {
 
     return text
 }
-
-export function statusHeadline(status: Pick<ServiceStatus, 'overall' | 'checks'>): string {
-    const affected = new Map<string, 'down' | 'degraded'>()
-    for (const check of status.checks) {
-        if (check.status !== 'down' && check.status !== 'degraded') continue
-        const name = /dark[- ]web monitoring/i.test(check.service) ? 'Dark web monitoring'
-            : /API health/i.test(check.check_name) ? 'API'
-                : /public website/i.test(check.check_name) ? 'Website'
-                    : /processing backlog/i.test(check.check_name) ? 'Threat intelligence processing' : check.check_name
-        affected.set(name, affected.get(name) === 'down' ? 'down' : check.status)
-    }
-    if (affected.size > 0 && affected.size <= 2) {
-        const entries = [...affected]
-        const state = (value: string) => value === 'down' ? 'unavailable' : 'degraded'
-        return entries.every(([, value]) => value === entries[0][1])
-            ? join(entries.map(([name]) => name)) + (entries.length === 1 ? ' is ' : ' are ') + state(entries[0][1])
-            : join(entries.map(([name, value]) => name + ' is ' + state(value)))
-    }
-    return status.overall === 'up' ? 'Everything operational' : status.overall === 'unknown' ? 'Monitoring unavailable'
-        : status.overall === 'down' ? 'Service interruption' : 'Some systems degraded'
-}
