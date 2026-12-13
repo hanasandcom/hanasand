@@ -84,6 +84,7 @@ export async function runNetworkTool(toolCall: AiToolCall, onProgress?: (event: 
             url: toolCall.url,
             timeoutMs: toolCall.timeoutMs,
             captureScreenshot: toolCall.captureScreenshot,
+            actions: toolCall.actions,
         }),
     })
     if (response.headers.get('content-type')?.includes('text/event-stream')) {

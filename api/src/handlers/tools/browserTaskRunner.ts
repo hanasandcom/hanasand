@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
+import type { BrowserTaskAction } from './browserTaskActions.ts'
 
 type BrowserRunnerOptions = {
     url: URL
@@ -7,6 +8,7 @@ type BrowserRunnerOptions = {
     authorization?: string
     cookie?: string
     timeoutMs: number
+    actions?: BrowserTaskAction[]
     emit: (event: 'progress' | 'snapshot', data: Record<string, unknown>) => void
     socketFactory?: (url: string, options: WebSocket.ClientOptions) => WebSocket
 }
@@ -26,7 +28,7 @@ type BrowserRunResult = {
 }
 
 export async function runIsolatedBrowserTask({
-    url, actorId, authorization, cookie, timeoutMs, emit, socketFactory,
+    url, actorId, authorization, cookie, timeoutMs, actions = [], emit, socketFactory,
 }: BrowserRunnerOptions): Promise<BrowserRunResult> {
     const started = performance.now()
     const browserApi = (process.env.HANASAND_BROWSER_API_INTERNAL_URL || 'ws://browser-api:8080').replace(/\/$/, '')
@@ -52,6 +54,11 @@ export async function runIsolatedBrowserTask({
     let latestScreenshot: BrowserRunResult['screenshot'] = null
     let lastEmittedFrameAt = 0
     let emittedFrameCount = 0
+    let actionIndex = 0
+    let actionSequenceStarted = false
+    let lastActionAt = 0
+    let lastFrameAt = 0
+    let actionTimer: ReturnType<typeof setTimeout> | undefined
     const pageErrors: string[] = []
     const consoleMessages: string[] = []
     let finished = false
@@ -65,6 +72,7 @@ export async function runIsolatedBrowserTask({
     const finish = (ok: boolean, error?: string) => {
         if (finished) return
         finished = true
+        clearTimeout(actionTimer)
         if (error) pageErrors.push(error)
         try {
             if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'end' }))
@@ -89,6 +97,27 @@ export async function runIsolatedBrowserTask({
         latestScreenshot ? undefined : 'Isolated browser did not capture a page frame before timeout.'
     ), timeoutMs)
 
+    const runNextAction = () => {
+        if (finished) return
+        const action = actions[actionIndex]
+        if (!action) {
+            if (actions.length && latestScreenshot) {
+                actionTimer = setTimeout(() => {
+                    if (lastFrameAt >= lastActionAt) finish(true)
+                }, 1100)
+            }
+            return
+        }
+        actionIndex += 1
+        const label = `Scrolling ${safeHost(currentUrl)} (${actionIndex}/${actions.length})`
+        emit('progress', { stage: 'scrolling', url: currentUrl, label })
+        if (socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'wheel', x: 640, y: 400, deltaX: 0, deltaY: action.deltaY }))
+            lastActionAt = Date.now()
+        }
+        actionTimer = setTimeout(runNextAction, 1100)
+    }
+
     socket.on('open', () => {
         socket.send(JSON.stringify({
             type: 'start',
@@ -109,6 +138,10 @@ export async function runIsolatedBrowserTask({
         if (eventUrl) currentUrl = eventUrl
         if (type === 'ready') {
             emit('progress', { stage: 'ready', url: currentUrl, label: `Browser opened ${new URL(currentUrl).hostname}` })
+            if (actions.length && !actionSequenceStarted) {
+                actionSequenceStarted = true
+                runNextAction()
+            }
         } else if (type === 'status') {
             const state = typeof event.state === 'string' ? event.state : 'working'
             emit('progress', { stage: state, url: currentUrl, label: labelForBrowserState(state, currentUrl) })
@@ -128,6 +161,7 @@ export async function runIsolatedBrowserTask({
                 width: typeof event.width === 'number' ? event.width : 1280,
                 height: typeof event.height === 'number' ? event.height : 800,
             }
+            lastFrameAt = Date.now()
             if (status === 0) {
                 status = 200
                 statusText = 'Rendered by isolated browser'
@@ -136,6 +170,9 @@ export async function runIsolatedBrowserTask({
             if (emittedFrameCount === 0 || now - lastEmittedFrameAt >= 900) {
                 emit('snapshot', {
                     stage: 'frame',
+                    label: actions.length && lastActionAt && Date.now() - lastActionAt < 1800
+                        ? `Page preview after scrolling ${safeHost(currentUrl)}`
+                        : `Viewing ${title || safeHost(currentUrl)}`,
                     url: currentUrl,
                     title,
                     textExcerpt,
@@ -151,7 +188,12 @@ export async function runIsolatedBrowserTask({
         } else if (type === 'ended' && !finished) {
             finish(Boolean(latestScreenshot), latestScreenshot ? undefined : 'Browser session ended before a page frame was captured.')
         }
-        if (latestScreenshot && (type === 'frame' || type === 'live_frame') && Date.now() >= deadline - timeoutMs + 2500) {
+        if (actions.length && actionIndex === actions.length && lastActionAt
+            && lastFrameAt >= lastActionAt && Date.now() - lastActionAt >= 700) {
+            finish(true)
+        }
+        if (!actions.length && latestScreenshot && (type === 'frame' || type === 'live_frame')
+            && Date.now() >= deadline - timeoutMs + 2500) {
             finish(true)
         }
     })
@@ -173,11 +215,16 @@ export async function runIsolatedBrowserTask({
         return await result
     } finally {
         clearTimeout(timeout)
+        clearTimeout(actionTimer)
         if (!finished) {
             finished = true
             try { socket.close() } catch { /* Socket is already closed. */ }
         }
     }
+}
+
+function safeHost(value: string) {
+    try { return new URL(value).hostname } catch { return 'page' }
 }
 
 function cookieToken(cookie: string | undefined, name: string) {

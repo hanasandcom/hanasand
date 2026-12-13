@@ -37,8 +37,14 @@ export function ToolMessage({
         const host = typeof message.metadata?.browserHost === 'string' ? message.metadata.browserHost : getBrowserHost(url)
         const title = browserSummary?.title || (typeof message.metadata?.browserTitle === 'string' ? message.metadata.browserTitle : null)
         const excerpt = typeof message.metadata?.browserExcerpt === 'string' ? message.metadata.browserExcerpt : null
+        const activity = typeof message.metadata?.browserActivity === 'string' ? message.metadata.browserActivity : null
         const frame = readBrowserFrame(message.metadata?.browserFrame)
         const details = state === 'running' ? null : message.content
+        const statusLabel = state === 'running'
+            ? message.content
+            : state === 'error'
+                ? 'Browser task failed'
+                : browserSummary?.status === 'issues' ? 'Browser check found issues' : 'Page checked'
         return <div className='max-w-xl'>
             <div className='overflow-hidden rounded-2xl border border-ui-border bg-ui-panel shadow-sm'>
                 {frame ? <img
@@ -59,12 +65,26 @@ export function ToolMessage({
                     {state === 'running'
                         ? <span className='shrink-0 text-ui-primary'><Sparkles className='h-4 w-4 animate-pulse' aria-hidden='true' /></span>
                         : state === 'error' || browserSummary?.status === 'issues'
-                            ? <AlertTriangle className='h-4 w-4 shrink-0 text-ui-warning' aria-label='Browser task found issues' />
+                            ? <AlertTriangle
+                                className='h-4 w-4 shrink-0 text-ui-warning'
+                                aria-label='Browser task found issues'
+                            />
                             : <CheckCircle2 className='h-4 w-4 shrink-0 text-ui-success' aria-label='Browser task complete' />}
                 </div>
-                <div role='status' className='flex items-center gap-2 border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'>
+                <div
+                    role='status'
+                    aria-live='polite'
+                    className='flex items-center gap-2 border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'
+                >
                     {state === 'running' ? <Sparkles className='h-3.5 w-3.5 animate-pulse text-ui-primary' aria-hidden='true' /> : null}
-                    <span>{state === 'running' ? message.content : state === 'error' ? 'Browser task failed' : browserSummary?.status === 'issues' ? 'Browser check found issues' : 'Page checked'}</span>
+                    <span className='min-w-0 flex-1'>
+                        <span className='block'>{statusLabel}</span>
+                        {state === 'running' && activity ? (
+                            <span className='mt-0.5 block truncate text-[11px] text-ui-muted/80'>
+                                {activity}
+                            </span>
+                        ) : null}
+                    </span>
                     {frame || browserSummary?.hasScreenshot ? <span className='ml-auto'>Screenshot captured</span> : null}
                 </div>
                 {excerpt ? <p className='line-clamp-2 border-t border-ui-border/70 px-3 py-2 text-xs leading-5 text-ui-muted'>{excerpt}</p> : null}

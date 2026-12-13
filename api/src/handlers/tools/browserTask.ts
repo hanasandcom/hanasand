@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import { applyAgentActionPolicy } from './agentActionPolicy.ts'
 import { runIsolatedBrowserTask } from './browserTaskRunner.ts'
+import { normalizeBrowserTaskActions } from './browserTaskActions.ts'
 
 export default async function browserTaskTool(req: FastifyRequest, res: FastifyReply) {
     return browserTaskToolHandler(req, res, runIsolatedBrowserTask)
@@ -24,11 +25,15 @@ async function browserTaskToolHandler(
         return res.status(401).send({ error: 'Unauthorized.' })
     }
 
-    const { url, timeoutMs = 12000 } = req.body as {
+    const { url, timeoutMs, actions: rawActions } = req.body as {
         url?: string
         timeoutMs?: number
         captureScreenshot?: boolean
+        actions?: unknown
     } ?? {}
+
+    const actionsResult = normalizeBrowserTaskActions(rawActions)
+    if ('error' in actionsResult) return res.status(400).send({ error: actionsResult.error })
 
     const targetResult = parseBrowserTaskTarget(url)
     if ('error' in targetResult) return res.status(400).send({ error: targetResult.error })
@@ -59,7 +64,11 @@ async function browserTaskToolHandler(
     }
 
     const started = performance.now()
-    const boundedTimeoutMs = Math.max(1000, Math.min(timeoutMs, 30000))
+    const defaultTimeoutMs = actionsResult.actions.length ? 20_000 : 12_000
+    const requestedTimeoutMs = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs)
+        ? timeoutMs
+        : defaultTimeoutMs
+    const boundedTimeoutMs = Math.max(1000, Math.min(requestedTimeoutMs, 30000))
 
     try {
         emit('progress', { stage: 'requesting', url: target.toString(), label: `Opening ${target.hostname} in an isolated browser` })
@@ -71,6 +80,7 @@ async function browserTaskToolHandler(
             authorization,
             cookie,
             timeoutMs: boundedTimeoutMs,
+            actions: actionsResult.actions,
             emit,
         })
         const result = {

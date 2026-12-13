@@ -25,6 +25,7 @@ export type AiToolCall = {
     command?: string
     timeoutMs?: number
     captureScreenshot?: boolean
+    actions?: Array<{ type: 'scroll', deltaY: number }>
     query?: string
     conversationId?: string
     limit?: number

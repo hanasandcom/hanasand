@@ -25,9 +25,10 @@ test('live browser image frames stay in UI state and are excluded from persisted
 test('browser card renders the live runner JPEG frame inline', () => {
     const html = renderToStaticMarkup(<ToolMessage
         message={{
-            id: 'browser-frame', role: 'tool', content: 'Navigating to example.com…', createdAt: '2026-12-12T12:00:00Z',
+            id: 'browser-frame', role: 'tool', content: 'Browsing example.com…', createdAt: '2026-12-12T12:00:00Z',
             metadata: {
                 tool: 'browser_task', toolState: 'running', browserUrl: 'https://example.com/',
+                browserActivity: 'Page preview after scrolling example.com',
                 browserFrame: { encoding: 'jpeg', image: 'ZmFrZQ==', width: 640, height: 400 },
             },
         }}
@@ -35,4 +36,31 @@ test('browser card renders the live runner JPEG frame inline', () => {
     />)
     expect(html).toContain('src="data:image/jpeg;base64,ZmFrZQ=="')
     expect(html).toContain('Live browser page preview')
+    expect(html).toContain('Browsing example.com…')
+    expect(html).toContain('Page preview after scrolling example.com')
+})
+
+test('concurrent browser tasks render separate live page frames and site labels', () => {
+    const cards = [
+        { id: 'browser-one', url: 'https://example.com/', host: 'example.com', image: 'ZmFrZTE=' },
+        { id: 'browser-two', url: 'https://example.org/', host: 'example.org', image: 'ZmFrZTI=' },
+    ].map((item) => <ToolMessage
+        key={item.id}
+        message={{
+            id: item.id, role: 'tool', content: `Browsing ${item.host}…`, createdAt: '2026-12-12T12:00:00Z',
+            metadata: {
+                tool: 'browser_task', toolState: 'running', browserUrl: item.url,
+                browserActivity: `Viewing ${item.host}`, browserFrame: {
+                    encoding: 'jpeg', image: item.image, width: 640, height: 400,
+                },
+            },
+        }}
+        artifacts={[]}
+    />)
+    const html = renderToStaticMarkup(<>{cards}</>)
+
+    expect(html).toContain('src="data:image/jpeg;base64,ZmFrZTE="')
+    expect(html).toContain('src="data:image/jpeg;base64,ZmFrZTI="')
+    expect(html).toContain('Browsing example.com…')
+    expect(html).toContain('Browsing example.org…')
 })

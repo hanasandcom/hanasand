@@ -38,18 +38,27 @@ export function useAssistantToolExecution(
                     result = await runToolCallRef.current(latestConversation, toolCall, (event) => {
                         if (toolCall.action !== 'browser_task') return
                         const stage = typeof event.stage === 'string' ? event.stage : 'requesting'
-                        const host = typeof event.url === 'string' ? (() => { try { return new URL(event.url as string).hostname } catch { return String(event.url) } })() : browserHost
-                        const label = stage === 'snapshot' ? `Reading ${host || 'page'}` : typeof event.label === 'string' ? event.label : `Browsing ${host || 'page'}`
+                        const eventUrl = typeof event.url === 'string'
+                            ? event.url
+                            : typeof event.target === 'string' ? event.target : undefined
+                        const host = eventUrl ? browserHostForUrl(eventUrl) : browserHost
+                        const activity = typeof event.label === 'string'
+                            ? event.label
+                            : stage === 'frame'
+                                ? event.title ? `Viewing ${String(event.title)}` : `Updating page preview on ${host || 'page'}`
+                                : `Loading ${host || 'page'}`
                         runningMessage = {
                             ...runningMessage,
-                            content: `${label}…`,
+                            content: `Browsing ${host || 'page'}…`,
                             metadata: {
                                 ...runningMessage.metadata,
                                 browserStage: stage,
+                                browserActivity: activity,
                                 ...(host ? { browserHost: host } : {}),
-                                ...(typeof event.url === 'string' ? { browserUrl: event.url } : {}),
+                                ...(eventUrl ? { browserUrl: eventUrl } : {}),
                                 ...(typeof event.title === 'string' ? { browserTitle: event.title } : {}),
                                 ...(typeof event.textExcerpt === 'string' ? { browserExcerpt: event.textExcerpt } : {}),
+                                ...(typeof event.capturedAt === 'string' ? { browserCapturedAt: event.capturedAt } : {}),
                                 ...(isBrowserFrame(event.screenshot) ? { browserFrame: event.screenshot } : {}),
                             },
                         }
@@ -89,6 +98,10 @@ export function useAssistantToolExecution(
             }
         }
     }, [conversationsRef, executeAssistantToolsRef, persistMessage, runToolCallRef, setConversations])
+}
+
+function browserHostForUrl(url: string) {
+    try { return new URL(url).hostname } catch { return url }
 }
 
 function isBrowserFrame(value: unknown): value is { encoding: 'jpeg'; image: string; width: number; height: number } {
