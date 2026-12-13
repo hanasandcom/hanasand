@@ -13,6 +13,10 @@ export type AiToolCall = {
         | 'create_vm'
         | 'create_project'
         | 'run_terminal_command'
+        | 'list_my_vms'
+        | 'list_hosts'
+        | 'inspect_host'
+        | 'run_host_task'
     shareId?: string
     path?: string
     content?: string
@@ -30,4 +34,6 @@ export type AiToolCall = {
     conversationId?: string
     limit?: number
     projectFiles?: Array<{ path: string, content: string }>
+    host?: string
+    task?: string
 }

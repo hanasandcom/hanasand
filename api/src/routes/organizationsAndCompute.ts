@@ -1,5 +1,6 @@
 import assignVmOrganization from '../handlers/vms/organization.ts'
 import getHostOverview from '../handlers/hostOverview.ts'
+import handleAiAgentTools from '../handlers/aiAgentTools.ts'
 import proxyIdentityRequest from '../utils/identityProxy.ts'
 import { identityProxyRouteConfig } from '../utils/identityProxyPolicy.ts'
 import getCertificate from '../handlers/certificates/get.ts'
@@ -69,6 +70,7 @@ import { getOrganizationPrivacy, postOrganizationPrivacy } from '../handlers/org
 import type { FastifyInstance } from 'fastify'
 
 export function registerOrganizationsAndComputeRoutes(fastify: FastifyInstance) {
+    fastify.post('/internal/ai-agent-tools', handleAiAgentTools)
     // Organizations
     fastify.get('/auth/login-form.js', { config: identityProxyRouteConfig }, proxyIdentityRequest)
     fastify.get('/management/organizations', { config: identityProxyRouteConfig }, proxyIdentityRequest)

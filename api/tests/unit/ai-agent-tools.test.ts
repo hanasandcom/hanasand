@@ -1,0 +1,110 @@
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test'
+import Fastify from 'fastify'
+import type { AgentTargetVmRow } from '../../src/utils/vms/agentTargetQuery.ts'
+
+const vm: AgentTargetVmRow = {
+    name: 'member-vm', owner: 'owner', created_by: 'owner', organization_id: null, access_users: ['viewer'],
+    status: 'RUNNING', type: 'virtual-machine', architecture: 'x86_64', created: '2026-01-01', last_used: '',
+    config_image_description: 'Ubuntu', limits_cpu: '2', limits_memory: '2GiB',
+    device_eth0_ipv4_address: '192.0.2.10', last_checked: '',
+}
+const sshCalls: Array<{ target: unknown, command: string }> = []
+const activeActors = new Set(['viewer', 'editor'])
+
+mock.module('#db', () => ({
+    default: async (sql: string, params?: unknown[]) => {
+        if (sql.includes('SELECT id FROM users')) {
+            return { rows: activeActors.has(String(params?.[0])) ? [{ id: params?.[0] }] : [] }
+        }
+        if (sql.includes('vm_user_has_access(v.name, $1)')) {
+            return { rows: String(params?.[0]) === 'viewer' ? [vm] : [] }
+        }
+        return { rows: [] }
+    },
+}))
+mock.module('#utils/auth/internalToken.ts', () => ({
+    default: (req: any) => req.headers.authorization === 'Bearer internal-test-key',
+}))
+mock.module('#utils/auth/organizationPageAccess.ts', () => ({
+    hasHanasandInternalPageAccess: async (actorId: string) => actorId === 'editor',
+}))
+mock.module('#utils/recovery.ts', () => ({ recoveryReadOnly: () => false }))
+mock.module('#utils/vms/status.ts', () => ({ withLiveVmStatuses: async (rows: AgentTargetVmRow[]) => rows }))
+mock.module('#utils/hostSshTransport.ts', () => ({
+    hostConsoleNames: ['inspur', 'ovh'],
+    inspectHost: async (id: string) => ({
+        id, name: id === 'inspur' ? 'Inspur' : 'OVH', status: 'online',
+        hostname: 'worker', operatingSystem: 'Linux', address: 'hidden', username: 'hidden',
+    }),
+    targetFor: (name: string) => ({ name }),
+    runSshCommand: async (target: unknown, command: string) => {
+        sshCalls.push({ target, command })
+        return 'release deployed'
+    },
+}))
+
+const { default: handleAiAgentTools, buildAgentHostTaskCommand } = await import('../../src/handlers/aiAgentTools.ts')
+const app = Fastify()
+app.post('/internal/ai-agent-tools', handleAiAgentTools)
+
+beforeEach(() => { sshCalls.length = 0 })
+afterAll(() => app.close())
+
+function request(body: Record<string, unknown>, authorization = 'Bearer internal-test-key') {
+    return app.inject({
+        method: 'POST',
+        url: '/internal/ai-agent-tools',
+        headers: { authorization },
+        payload: body,
+    })
+}
+
+test('internal AI bridge requires its service credential and an active actor', async () => {
+    const missing = await request({ actorId: 'editor', action: 'list_hosts' }, '')
+    expect(missing.statusCode).toBe(403)
+
+    const inactive = await request({ actorId: 'deleted', action: 'list_vms' })
+    expect(inactive.statusCode).toBe(404)
+})
+
+test('VM inventory only returns targets accessible to the signed actor', async () => {
+    const response = await request({ actorId: 'viewer', action: 'list_vms' })
+    expect(response.statusCode).toBe(200)
+    expect(response.json().vms.map((target: { id: string }) => target.id)).toEqual(['member-vm'])
+    expect(JSON.stringify(response.json())).not.toContain('accessUsers')
+    expect(JSON.stringify(response.json())).not.toContain('Internal VM control')
+})
+
+test('host inventory requires owner/editor access and strips connection details', async () => {
+    const denied = await request({ actorId: 'viewer', action: 'list_hosts' })
+    expect(denied.statusCode).toBe(403)
+
+    const allowed = await request({ actorId: 'editor', action: 'list_hosts' })
+    expect(allowed.statusCode).toBe(200)
+    expect(allowed.json().hosts[0]).toEqual({
+        id: 'inspur', name: 'Inspur', status: 'online', hostname: 'worker', operatingSystem: 'Linux',
+    })
+    expect(JSON.stringify(allowed.json())).not.toContain('hidden')
+})
+
+test('production deploy is a fixed Inspur task and always preserves the port 3000 upstream', async () => {
+    const command = buildAgentHostTaskCommand('redeploy_hanasand_production')
+    expect(command).toContain('git branch --show-current')
+    expect(command).toContain('= main')
+    expect(command).toContain('docker compose --project-name hanasand up --build -d frontend api')
+    expect(command).toContain('/home/hanasand/ops/scripts/hanasand/frontend-upstream.py')
+    expect((command.match(/= 3000/g) || [])).toHaveLength(2)
+    expect(command).toContain('frontend)" = 3000')
+    expect(command).not.toContain('candidate')
+    expect(buildAgentHostTaskCommand('run arbitrary shell')).toBeNull()
+
+    const response = await request({
+        actorId: 'editor', action: 'run_host_task', host: 'inspur',
+        task: 'redeploy_hanasand_production',
+    })
+    expect(response.statusCode).toBe(200)
+    expect(response.headers['content-type']).toContain('application/x-ndjson')
+    expect(response.body).toContain('"type":"complete"')
+    expect(sshCalls).toHaveLength(1)
+    expect(sshCalls[0].command).toBe(command)
+})

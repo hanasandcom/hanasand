@@ -14,13 +14,17 @@ export function useAssistantToolExecution(
             if (!toolCalls.length) return
             const executeToolCall = async (toolCall: typeof toolCalls[number]) => {
                 const toolMessageId = crypto.randomUUID()
+                const hostTask = toolCall.action === 'run_host_task'
+                let lastProgressPersistAt = 0
                 const browserHost = toolCall.action === 'browser_task' && toolCall.url
                     ? (() => { try { return new URL(toolCall.url).hostname } catch { return toolCall.url } })()
                     : null
                 let runningMessage: AIConversationMessage = {
                     id: toolMessageId,
                     role: 'tool',
-                    content: browserHost ? `Browsing ${browserHost}…` : `Running ${toolCall.action}…`,
+                    content: browserHost
+                        ? `Browsing ${browserHost}…`
+                        : hostTask ? 'Deploying Hanasand on Inspur…' : `Running ${toolCall.action}…`,
                     createdAt: new Date().toISOString(),
                     metadata: {
                         tool: toolCall.action,
@@ -36,6 +40,38 @@ export function useAssistantToolExecution(
                 let result: Awaited<ReturnType<typeof runToolCallRef.current>>
                 try {
                     result = await runToolCallRef.current(latestConversation, toolCall, (event) => {
+                        if (hostTask) {
+                            const message = typeof event.message === 'string' ? event.message : ''
+                            const stage = typeof event.stage === 'string' ? event.stage : 'running'
+                            const chunk = typeof event.text === 'string' ? event.text : ''
+                            const previous = typeof runningMessage.metadata?.hostTaskOutput === 'string'
+                                ? runningMessage.metadata.hostTaskOutput
+                                : ''
+                            const hostTaskOutput = `${previous}${chunk}`.slice(-4000)
+                            runningMessage = {
+                                ...runningMessage,
+                                content: `Deploying Hanasand on Inspur… ${message || stage}\n\n${hostTaskOutput}`,
+                                metadata: {
+                                    ...runningMessage.metadata,
+                                    hostTaskStage: stage,
+                                    hostTaskOutput,
+                                },
+                            }
+                            updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => {
+                                if (entry.id !== conversation.id) return entry
+                                return {
+                                    ...entry,
+                                    updatedAt: new Date().toISOString(),
+                                    messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item),
+                                }
+                            }))
+                            const now = Date.now()
+                            if (now - lastProgressPersistAt >= 1000) {
+                                lastProgressPersistAt = now
+                                void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
+                            }
+                            return
+                        }
                         if (toolCall.action !== 'browser_task') return
                         const stage = typeof event.stage === 'string' ? event.stage : 'requesting'
                         const eventUrl = typeof event.url === 'string'

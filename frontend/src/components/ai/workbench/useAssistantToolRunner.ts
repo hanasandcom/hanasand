@@ -3,6 +3,7 @@ import { runNetworkTool } from './networkToolActions'
 import { runWorkspaceTool } from './workspaceToolActions'
 import postVM from '@/utils/vms/fetch/postVM'
 import type { WorkbenchState } from './useWorkbenchState'
+import { runInfrastructureTool } from './infrastructureTools'
 
 export function useAssistantToolRunner(
     state: WorkbenchState,
@@ -12,6 +13,8 @@ export function useAssistantToolRunner(
     const { runToolCallRef, hydrateShareRef, setShareContents, setStatusNotice } = state
     useEffect(() => {
         runToolCallRef.current = async (conversation, toolCall, onProgress) => {
+            const infrastructureResult = await runInfrastructureTool(toolCall, conversation.id, onProgress)
+            if (infrastructureResult) return infrastructureResult
             const networkResult = await runNetworkTool(toolCall, onProgress)
             if (networkResult) return networkResult
             const workspaceResult = await runWorkspaceTool(conversation, toolCall, {

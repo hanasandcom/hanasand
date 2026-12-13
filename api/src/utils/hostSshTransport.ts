@@ -54,7 +54,16 @@ function sshArguments(target: HostTarget, allocateTerminal: boolean) {
     ]
 }
 
-export async function runSshCommand(target: HostTarget, command: string, input: string) {
+export async function runSshCommand(
+    target: HostTarget,
+    command: string,
+    input: string,
+    options: {
+        timeoutMs?: number
+        maxOutputBytes?: number
+        onOutput?: (chunk: string) => void
+    } = {},
+) {
     await verifySshFiles()
     return new Promise<string>((resolve, reject) => {
         const child = spawn(process.env.HOST_CONSOLE_SSH_BINARY || 'ssh', [...sshArguments(target, false), command], {
@@ -73,9 +82,13 @@ export async function runSshCommand(target: HostTarget, command: string, input: 
         const timeout = setTimeout(() => {
             child.kill('SIGTERM')
             finish(new Error('Host SSH update timed out for ' + target.name + '.'))
-        }, 15000)
+        }, options.timeoutMs || 15000)
         child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-2000) })
-        child.stdout.on('data', chunk => { stdout = (stdout + chunk.toString()).slice(-2048) })
+        child.stdout.on('data', chunk => {
+            const text = chunk.toString()
+            stdout = (stdout + text).slice(-(options.maxOutputBytes || 2048))
+            options.onOutput?.(text)
+        })
         child.on('error', error => finish(error))
         child.on('close', code => finish(code === 0 ? undefined : new Error('Host SSH update failed for ' + target.name + ': ' + stderr.trim())))
         child.stdin.on('error', () => {})
