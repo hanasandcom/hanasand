@@ -123,7 +123,12 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
         const outputLimit = 32_000
         const sendEvent = (event: Record<string, unknown>) => {
             if (req.raw.destroyed || res.raw.destroyed) return
-            res.raw.write(`${JSON.stringify(event)}\n`)
+            res.raw.write(`${JSON.stringify({
+                toolTargetType: 'host',
+                toolTargetId: host,
+                toolTargetName: 'Inspur',
+                ...event,
+            })}\n`)
         }
         res.hijack()
         res.raw.writeHead(200, {

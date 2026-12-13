@@ -55,6 +55,10 @@ export function useAssistantToolExecution(
                                     ...runningMessage.metadata,
                                     hostTaskStage: stage,
                                     hostTaskOutput,
+                                    toolTargetType: event.toolTargetType || 'host',
+                                    toolTargetId: event.toolTargetId || 'inspur',
+                                    toolTargetName: event.toolTargetName || 'Inspur',
+                                    ...(Array.isArray(event.toolTargets) ? { toolTargets: event.toolTargets } : {}),
                                 },
                             }
                             updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => {
@@ -70,6 +74,32 @@ export function useAssistantToolExecution(
                                 lastProgressPersistAt = now
                                 void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
                             }
+                            return
+                        }
+                        if (['list_my_vms', 'list_hosts', 'inspect_host'].includes(toolCall.action)) {
+                            runningMessage = {
+                                ...runningMessage,
+                                content: typeof event.toolDetail === 'string'
+                                    ? `${toolCall.action}\n\n${event.toolDetail}`
+                                    : `Running ${toolCall.action}…`,
+                                metadata: {
+                                    ...runningMessage.metadata,
+                                    toolState: typeof event.toolState === 'string' ? event.toolState : 'running',
+                                    ...(event.toolTargetType ? { toolTargetType: event.toolTargetType } : {}),
+                                    ...(event.toolTargetId ? { toolTargetId: event.toolTargetId } : {}),
+                                    ...(event.toolTargetName ? { toolTargetName: event.toolTargetName } : {}),
+                                    ...(Array.isArray(event.toolTargets) ? { toolTargets: event.toolTargets } : {}),
+                                },
+                            }
+                            updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => {
+                                if (entry.id !== conversation.id) return entry
+                                return {
+                                    ...entry,
+                                    updatedAt: new Date().toISOString(),
+                                    messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item),
+                                }
+                            }))
+                            void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
                             return
                         }
                         if (toolCall.action !== 'browser_task') return

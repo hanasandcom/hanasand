@@ -24,6 +24,18 @@ type GptSocketMessage = {
     toolLabel?: string
     toolState?: 'running' | 'completed' | 'error'
     toolDetail?: string | null
+    toolTargetType?: 'vm' | 'host' | 'repository'
+    toolTargetId?: string
+    toolTargetName?: string
+    toolTargets?: Array<{
+        id: string
+        name: string
+        type?: 'vm' | 'host' | 'repository'
+        targetType?: 'vm' | 'host' | 'repository'
+        state?: string
+        output?: string
+        detail?: string
+    }>
 }
 
 type GPT_ChatMessage = {

@@ -74,7 +74,15 @@ function applyToolProgress(conversation: AIConversation, message: GptSocketMessa
         role: 'tool',
         content: message.toolDetail ? `${message.toolLabel}\n\n${message.toolDetail}` : message.toolLabel || '',
         createdAt: existingIndex >= 0 ? messages[existingIndex].createdAt : new Date().toISOString(),
-        metadata: { toolId: message.toolId, toolState: message.toolState || 'running', agentTool: true },
+        metadata: {
+            toolId: message.toolId,
+            toolState: message.toolState || 'running',
+            agentTool: true,
+            ...(message.toolTargetType ? { toolTargetType: message.toolTargetType } : {}),
+            ...(message.toolTargetId ? { toolTargetId: message.toolTargetId } : {}),
+            ...(message.toolTargetName ? { toolTargetName: message.toolTargetName } : {}),
+            ...(message.toolTargets ? { toolTargets: message.toolTargets } : {}),
+        },
     }
     if (existingIndex >= 0) messages[existingIndex] = { ...messages[existingIndex], ...toolMessage }
     else messages.push(toolMessage)

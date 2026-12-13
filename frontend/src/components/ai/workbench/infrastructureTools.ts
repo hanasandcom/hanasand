@@ -24,7 +24,32 @@ export async function runInfrastructureTool(
         return { ok: false, message: error.error || 'Host inventory request failed.' }
     }
     if (action !== 'run_host_task' || !response.body) {
-        return { ok: true, message: JSON.stringify(await response.json(), null, 2) }
+        const result = await response.json() as Record<string, unknown>
+        const targetType = action === 'list_vms' ? 'vm' : 'host'
+        const targetKey = action === 'list_vms' ? 'vms' : 'hosts'
+        const targetValue = action === 'inspect_host' ? result.host : result[targetKey]
+        const targetRows = Array.isArray(targetValue) ? targetValue : targetValue ? [targetValue] : []
+        const toolTargets = targetRows.flatMap((value) => {
+            if (!value || typeof value !== 'object') return []
+            const row = value as Record<string, unknown>
+            if (typeof row.id !== 'string' || typeof row.name !== 'string') return []
+            return [{
+                id: row.id,
+                name: row.name,
+                type: targetType,
+                state: String(row.status || 'available'),
+                detail: JSON.stringify(row),
+            }]
+        })
+        onProgress?.({
+            toolState: 'completed',
+            toolDetail: `Found ${toolTargets.length} ${targetType}${toolTargets.length === 1 ? '' : 's'}.`,
+            toolTargetType: toolTargets.length === 1 ? targetType : undefined,
+            toolTargetId: toolTargets.length === 1 ? toolTargets[0].id : undefined,
+            toolTargetName: toolTargets.length === 1 ? toolTargets[0].name : undefined,
+            toolTargets,
+        })
+        return { ok: true, message: JSON.stringify(result, null, 2) }
     }
 
     const reader = response.body.getReader()
