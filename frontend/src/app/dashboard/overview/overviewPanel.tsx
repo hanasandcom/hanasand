@@ -44,9 +44,7 @@ export default function DwmOverviewPanel({ organizationId, state, openCases }: {
     return <section className='rounded-lg border border-ui-border bg-ui-panel p-4 shadow-sm' aria-label={scopeLabel}>
         <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
             <div>
-                <p className='text-xs font-semibold uppercase tracking-[0.08em] text-ui-primary'>{scopeLabel}</p>
                 <h2 className='mt-1 text-base font-semibold text-ui-text'>Monitoring overview</h2>
-                <p className='mt-1 text-sm text-ui-muted'>What Hanasand found for the terms you are watching.</p>
             </div>
             <Link href={overviewHref} className='inline-flex h-9 w-fit items-center gap-2 rounded-md border border-ui-border bg-ui-raised px-3 text-sm font-semibold text-ui-text transition hover:border-ui-primary'><Radar className='h-4 w-4 text-ui-primary' />Open monitoring</Link>
         </div>
