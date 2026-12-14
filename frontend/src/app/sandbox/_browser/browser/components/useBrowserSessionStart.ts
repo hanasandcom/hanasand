@@ -56,7 +56,7 @@ export function useBrowserSessionStart(options: BrowserSessionStartOptions) {
     const startRun = useCallback(async function startRun(override?: BrowserRunOverride) {
         const url = normalizeTarget(override?.target ?? target)
         if (!url) return
-        let sessionDuration = quota?.sessionSeconds || 90
+        let sessionDuration: number
         try {
             const browserSession = await ensureBrowserIdentitySession()
             const requestedDuration = browserSession?.user?.id
