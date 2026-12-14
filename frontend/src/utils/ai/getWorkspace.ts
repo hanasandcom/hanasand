@@ -19,6 +19,7 @@ export async function getAiWorkspace({
                 id,
             },
             cache: 'no-store',
+            signal: AbortSignal.timeout(5000),
         })
     } catch {
         return emptyWorkspace('unavailable')

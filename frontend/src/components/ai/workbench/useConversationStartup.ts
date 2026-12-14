@@ -27,6 +27,7 @@ export function useConversationStartup(state: WorkbenchState) {
     }, [conversations, conversationsRef])
 
     useEffect(() => {
+        if (!state.workspaceLoaded) return
         if (typeof window === 'undefined') {
             setConversationDraftRestored(true)
             return
@@ -77,7 +78,11 @@ export function useConversationStartup(state: WorkbenchState) {
             setResumeNotice({ message: notice.message, conversationId: notice.conversationId, workspaceId: notice.workspaceId })
         }
         setConversationDraftRestored(true)
-    }, [conversationsRef, initialConversationId, initialRuntimeState, pendingConversationDraftRef, setActiveConversationId, setConversationDraftRestored, setPendingConversationDraft, setResumeNotice])
+    }, [
+        conversationsRef, initialConversationId, initialRuntimeState, pendingConversationDraftRef,
+        setActiveConversationId, setConversationDraftRestored, setPendingConversationDraft,
+        setResumeNotice, state.workspaceLoaded,
+    ])
 
     useEffect(() => {
         if (typeof window === 'undefined' || !activeConversationId) return
@@ -126,7 +131,10 @@ export function useConversationStartup(state: WorkbenchState) {
     }, [conversationsRef, isAuthenticated, pendingConversationDraftRef, setConversations])
 
     useEffect(() => {
-        if (!state.conversationDraftRestored || bootstrappedRef.current || initialWorkspaceUnavailable || conversationsRef.current.some((conversation) => !conversation.archivedAt)) return
+        if (
+            !state.workspaceLoaded || !state.conversationDraftRestored || bootstrappedRef.current
+            || initialWorkspaceUnavailable || conversationsRef.current.some((conversation) => !conversation.archivedAt)
+        ) return
         bootstrappedRef.current = true
         if (pendingConversationDraftRef.current) {
             setActiveConversationId(pendingConversationDraftRef.current.id)
@@ -134,7 +142,11 @@ export function useConversationStartup(state: WorkbenchState) {
         }
         const timer = setTimeout(() => void createNewConversationRef.current(), 0)
         return () => clearTimeout(timer)
-    }, [bootstrappedRef, conversationsRef, createNewConversationRef, initialWorkspaceUnavailable, pendingConversationDraftRef, setActiveConversationId, state.conversationDraftRestored])
+    }, [
+        bootstrappedRef, conversationsRef, createNewConversationRef, initialWorkspaceUnavailable,
+        pendingConversationDraftRef, setActiveConversationId, state.conversationDraftRestored,
+        state.workspaceLoaded,
+    ])
 
     return { createNewConversation, promotePendingDraft }
 }

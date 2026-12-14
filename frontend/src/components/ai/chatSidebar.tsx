@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { MessageSquarePlus, Search, SquareArrowOutUpRight } from 'lucide-react'
+import { MessageSquarePlus, PanelLeftClose, Search, SquareArrowOutUpRight } from 'lucide-react'
 import { ConversationList } from './chat/chatConversationList'
 
 type ChatSidebarProps = {
@@ -21,6 +21,7 @@ type ChatSidebarProps = {
     onPatchConversation: (id: string, patch: Partial<AIConversation>) => void
     onBranchConversation: (conversation: AIConversation) => void
     setStatusNotice: (notice: string | null) => void
+    onClose?: () => void
 }
 
 export default function ChatSidebar(props: ChatSidebarProps) {
@@ -40,6 +41,7 @@ export default function ChatSidebar(props: ChatSidebarProps) {
         onPatchConversation,
         onBranchConversation,
         setStatusNotice,
+        onClose,
     } = props
     const [showArchived, setShowArchived] = useState(false)
     const [searchOpen, setSearchOpen] = useState(false)
@@ -57,6 +59,16 @@ export default function ChatSidebar(props: ChatSidebarProps) {
                     <Link href='/s' aria-label='Open context' className='grid h-9 w-9 place-items-center rounded-lg text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text'>
                         <SquareArrowOutUpRight className='h-4 w-4' />
                     </Link>
+                    {onClose ? <button
+                        type='button'
+                        aria-label='Close chats sidebar'
+                        title='Close sidebar'
+                        onClick={onClose}
+                        className={[
+                            'grid h-9 w-9 place-items-center rounded-lg',
+                            'text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text',
+                        ].join(' ')}
+                    ><PanelLeftClose className='h-4 w-4' /></button> : null}
                 </div>
             </div>
 

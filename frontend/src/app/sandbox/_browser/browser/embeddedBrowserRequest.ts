@@ -14,3 +14,7 @@ export function embeddedBrowserRequest() {
 export function embeddedSessionTimeout() {
     return embeddedBrowserRequest()?.timeoutSeconds
 }
+
+export function shouldReplaceBrowserHistory(search: string) {
+    return new URLSearchParams(search).get('embed') !== '1'
+}

@@ -10,10 +10,10 @@ export function useAssistantToolRunner(
     scaffoldStarter: (template: 'nextjs_docker', projectName?: string | null, targetShareId?: string | null, projectFiles?: Array<{ path: string, content: string }>) => Promise<{ files: Array<{ path: string, content: string }> } | void>,
     runTerminalCommand: (shareId: string, command: string, timeoutMs?: number) => Promise<{ ok: boolean, output: string }>
 ) {
-    const { runToolCallRef, hydrateShareRef, setShareContents, setStatusNotice } = state
+    const { runToolCallRef, hydrateShareRef, setShareContents, setStatusNotice, isAuthenticated } = state
     useEffect(() => {
         runToolCallRef.current = async (conversation, toolCall, onProgress) => {
-            const infrastructureResult = await runInfrastructureTool(toolCall, conversation.id, onProgress)
+            const infrastructureResult = await runInfrastructureTool(toolCall, conversation.id, onProgress, isAuthenticated)
             if (infrastructureResult) return infrastructureResult
             const networkResult = await runNetworkTool(toolCall, onProgress)
             if (networkResult) return networkResult
@@ -27,5 +27,5 @@ export function useAssistantToolRunner(
             })
             return workspaceResult || { ok: false, message: `Tool failed: unsupported action ${toolCall.action}.` }
         }
-    }, [hydrateShareRef, runToolCallRef, scaffoldStarter, setShareContents, runTerminalCommand, setStatusNotice])
+    }, [hydrateShareRef, isAuthenticated, runToolCallRef, scaffoldStarter, setShareContents, runTerminalCommand, setStatusNotice])
 }

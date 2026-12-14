@@ -5,10 +5,15 @@ import { EmptyComposerState, ToolMessage } from './chatMessages'
 import { MarkdownBlock } from './chatMarkdown'
 import { ThinkingIndicator } from './ThinkingIndicator'
 
-export function ChatTranscript({ conversation, scrollRef, isThinking, onEditPrompt, onDeletePrompt, onMovePrompt, onPreview }: {
+export function ChatTranscript({
+    conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
+    onEditPrompt, onDeletePrompt, onMovePrompt, onPreview,
+}: {
     conversation: AIConversation | null
     scrollRef: RefObject<HTMLDivElement | null>
     isThinking: boolean
+    suggestions: string[]
+    onSelectSuggestion: (suggestion: string) => void
     onEditPrompt: (id: string) => void
     onDeletePrompt: (id: string) => void
     onMovePrompt: (id: string, direction: 'up' | 'down') => void
@@ -17,7 +22,9 @@ export function ChatTranscript({ conversation, scrollRef, isThinking, onEditProm
     const hasPendingAssistant = Boolean(conversation?.messages.some(message => message.role === 'assistant' && message.pending))
     return <div ref={scrollRef} className='min-h-0 w-full max-w-full overflow-y-auto px-4 py-8 md:px-8 xl:px-16'>
         <div className='mx-auto w-full max-w-4xl space-y-6'>
-            {!conversation?.messages.length ? <EmptyComposerState /> : conversation.messages.map(message => {
+            {!conversation?.messages.length ? (
+                <EmptyComposerState suggestions={suggestions} onSelectSuggestion={onSelectSuggestion} />
+            ) : conversation.messages.map(message => {
                 const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
                 return <article key={message.id} aria-label={message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'} className={`max-w-3xl ${message.role === 'user' ? 'ml-auto rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text' : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : message.role === 'tool' ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted' : 'text-ui-text'}`}>
                     {message.role === 'user' ? <>

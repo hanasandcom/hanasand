@@ -9,5 +9,6 @@ export type AIWorkbenchInitialData = {
     initialRuntimeState: AIRuntimeState | null
     isAuthenticated: boolean
     initialWorkspaceUnavailable?: boolean
+    initialWorkspaceLoaded?: boolean
     initialConversationId?: string | null
 }

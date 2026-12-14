@@ -4,6 +4,7 @@ import { runHistoryValue, sanitizeHistory, persistHistory } from '../historyData
 import { streamUrlForPath, historyApiPath } from '../browserSetup'
 import type { BrowserSocketMessageContext } from './browserSocketMessageTypes'
 import { getOrCreateBrowserClientId } from '../browserClientId'
+import { shouldReplaceBrowserHistory } from '../embeddedBrowserRequest'
 
 export function handleBrowserConnectionMessage(context: BrowserSocketMessageContext) {
     const { payload, socket, runState, override, id, url, runNetwork, socketRef, receivedEvidenceRef, recoveryDeadlineRef, replaceSandbox, refreshRunStats, pushEvent, setSocketState, setStreamUrl, setCaptures, setStreamStats, setRunTiming, setClockNow, setCapacity, setHistory, setQuota, setSessionState, setRunBlocker } = context
@@ -54,7 +55,7 @@ export function handleBrowserConnectionMessage(context: BrowserSocketMessageCont
             .then(payload => {
                 const runs = sanitizeHistory(payload?.runs)
                 const stored = runs.find(run => run.id === id)
-                if (stored?.resultId && socketRef.current === socket) {
+                if (stored?.resultId && socketRef.current === socket && shouldReplaceBrowserHistory(window.location.search)) {
                     setHistory(persistHistory(runs))
                     window.history.replaceState(null, '', `/sandbox/${stored.resultId}`)
                 }

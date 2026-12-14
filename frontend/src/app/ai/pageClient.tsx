@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import ChatPane from '@/components/ai/chatPane'
 import { ChatGPTQueueControls } from '@/components/ai/chat/chatGPTQueueControls'
@@ -30,13 +30,15 @@ export default function AIPageClient({
     const router = useRouter()
     const pathname = usePathname()
     const ai = useAiWorkbench(initialData)
+    const { hydrateWorkspace, isAuthenticated, setStatusNotice } = ai
     const [mobileChatsOpen, setMobileChatsOpen] = useState(false)
-    const portal = usePromptPortal(canUseChatGPT, ai.activeConversation)
+    const [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
+    const portal = usePromptPortal(chatGPTEnabled, ai.activeConversation)
     const [detailsOpen, setDetailsOpen] = useState(false)
     const showWorkspaceRail = mode !== 'landing'
     const activeConversationId = ai.activeConversation?.id || ''
     const { provider, preferences, setPreferences, changeProvider } = useConversationProvider(activeConversationId)
-    const usingChatGPT = canUseChatGPT && provider === 'chatgpt'
+    const usingChatGPT = chatGPTEnabled && provider === 'chatgpt'
     const visibleConversation = useMemo(() => {
         if (!ai.activeConversation || !portal.chatGPTConversation) return ai.activeConversation
         return {
@@ -45,7 +47,49 @@ export default function AIPageClient({
         }
     }, [ai.activeConversation, portal.chatGPTConversation])
     const adapterState = resolveChatRequestAdapterState(ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length)
+    const queuedPrompts = useMemo(() => usingChatGPT
+        ? portal.queueOrder.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length }))
+        : ai.queuedPrompts.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length })),
+    [ai.queuedPrompts, portal.queueOrder, usingChatGPT])
     useAiReconnectSignal(ai.statusNotice)
+    useEffect(() => {
+        if (!isAuthenticated || initialData.initialWorkspaceLoaded !== false) return
+        const controller = new AbortController()
+        void fetch('/api/ai/workspace', { cache: 'no-store', signal: controller.signal })
+            .then(async response => {
+                if (response.status === 401) {
+                    const returnPath = pathname || '/ai'
+                    router.replace(`/login?path=${encodeURIComponent(returnPath)}&expired=true`)
+                    return null
+                }
+                if (!response.ok) throw new Error('Your workspace could not be loaded yet.')
+                return response.json() as Promise<{
+                    workspace: AIWorkspaceBundle
+                    shares: Share[]
+                    canUseChatGPT: boolean
+                }>
+            })
+            .then(payload => {
+                if (!payload || controller.signal.aborted) return
+                hydrateWorkspace(payload.workspace, payload.shares)
+                setChatGPTEnabled(payload.canUseChatGPT)
+            })
+            .catch(() => {
+                if (controller.signal.aborted) return
+                setStatusNotice('Your workspace is taking longer to load. You can keep chatting while it finishes.')
+                hydrateWorkspace({
+                    authStatus: 'unavailable',
+                    conversations: [],
+                    repositories: [],
+                    deployments: [],
+                    releases: [],
+                    deployQuota: null,
+                    ownershipSummary: null,
+                    runtimeState: null,
+                }, [])
+            })
+        return () => controller.abort()
+    }, [hydrateWorkspace, initialData.initialWorkspaceLoaded, isAuthenticated, pathname, router, setStatusNotice])
     useChatGPTToolExecution(
         usingChatGPT,
         ai.activeConversation,
@@ -61,9 +105,25 @@ export default function AIPageClient({
         if (!adapterState.modelAvailable) return
         return ai.sendPrompt(visibleConversation?.messages, portal.files, () => portal.setFiles(null))
     }
-    function mutatePrompt(action: 'edit' | 'delete' | 'reorder', id: string, extra: Record<string, unknown> = {}) {
+    function mutatePrompt(action: 'edit' | 'delete' | 'reorder' | 'prioritize', id: string, extra: Record<string, unknown> = {}) {
         const item = portal.items.find(candidate => candidate.id === id)
         if (item) void portal.mutate(action, item, extra)
+    }
+    function moveQueuedPrompt(id: string, direction: 'up' | 'down') {
+        if (usingChatGPT) mutatePrompt('reorder', id, { direction })
+        else ai.moveQueuedPrompt(id, direction)
+    }
+    function editQueuedPrompt(id: string, prompt: string) {
+        if (usingChatGPT) mutatePrompt('edit', id, { prompt })
+        else ai.editQueuedPrompt(id, prompt)
+    }
+    function deleteQueuedPrompt(id: string) {
+        if (usingChatGPT) mutatePrompt('delete', id)
+        else ai.deleteQueuedPrompt(id)
+    }
+    function sendQueuedPromptNext(id: string) {
+        if (usingChatGPT) mutatePrompt('prioritize', id)
+        else ai.sendQueuedPromptNext(id)
     }
     function selectConversation(id: string) {
         ai.selectConversation(id)
@@ -95,7 +155,9 @@ export default function AIPageClient({
                     </div>
                     <ChatPane
                         activeConversation={visibleConversation}
+                        importedRepos={ai.importedRepos}
                         composer={ai.composer}
+                        queuedPrompts={queuedPrompts}
                         isAuthenticated={initialData.isAuthenticated}
                         {...adapterState}
                         participants={ai.participants}
@@ -115,6 +177,10 @@ export default function AIPageClient({
                         onDeletePrompt={id => mutatePrompt('delete', id)}
                         onMovePrompt={(id, direction) => mutatePrompt('reorder', id, { direction })}
                         onComposerChange={ai.setComposer}
+                        onMoveQueuedPrompt={moveQueuedPrompt}
+                        onEditQueuedPrompt={editQueuedPrompt}
+                        onDeleteQueuedPrompt={deleteQueuedPrompt}
+                        onSendQueuedPromptNext={sendQueuedPromptNext}
                         onSend={sendPrompt}
                     />
                     {showWorkspaceRail ? (
@@ -175,7 +241,6 @@ export default function AIPageClient({
                         </>
                     ) : null}
                 </div>
-
                 {mobileChatsOpen ? <div className='absolute inset-0 z-40 lg:hidden'>
                     <button type='button' aria-label='Close chats' onClick={() => setMobileChatsOpen(false)} className='absolute inset-0 bg-ui-scrim/60' />
                     <div className='absolute inset-y-0 left-0 w-[min(19rem,85vw)] shadow-2xl'>
@@ -184,6 +249,7 @@ export default function AIPageClient({
                             onNewConversation={() => { void ai.createNewConversation(); setMobileChatsOpen(false) }}
                             onSelectConversation={selectFromSidebar}
                             onBranchConversation={branchChat}
+                            onClose={() => setMobileChatsOpen(false)}
                         />
                     </div>
                 </div> : null}

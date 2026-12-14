@@ -7,11 +7,12 @@ export function useAssistantToolExecution(
     state: WorkbenchState,
     persistMessage: (conversationId: string, message: AIConversationMessage) => Promise<void>
 ) {
-    const { executeAssistantToolsRef, runToolCallRef, conversationsRef, setConversations } = state
+    const { executeAssistantToolsRef, continueAfterToolResultsRef, runToolCallRef, conversationsRef, setConversations } = state
     useEffect(() => {
         executeAssistantToolsRef.current = async (conversation, message) => {
             const toolCalls = resolveAssistantToolCalls(message.content, conversation)
             if (!toolCalls.length) return
+            const results: Array<{ action: string, ok: boolean, message: string }> = []
             const executeToolCall = async (toolCall: typeof toolCalls[number]) => {
                 const toolMessageId = crypto.randomUUID()
                 const hostTask = toolCall.action === 'run_host_task'
@@ -156,14 +157,16 @@ export function useAssistantToolExecution(
                     ? { ...entry, updatedAt: new Date().toISOString(), messages: entry.messages.map((item) => item.id === toolMessageId ? toolMessage : item) }
                     : entry))
                 void persistMessage(conversation.id, withoutTransientBrowserFrame(toolMessage))
+                results.push({ action: toolCall.action, ok: result.ok, message: result.message })
             }
             if (toolCalls.length > 1 && toolCalls.every((toolCall) => toolCall.action === 'browser_task')) {
                 await Promise.all(toolCalls.map(executeToolCall))
             } else {
                 for (const toolCall of toolCalls) await executeToolCall(toolCall)
             }
+            await continueAfterToolResultsRef.current(conversation.id, results)
         }
-    }, [conversationsRef, executeAssistantToolsRef, persistMessage, runToolCallRef, setConversations])
+    }, [continueAfterToolResultsRef, conversationsRef, executeAssistantToolsRef, persistMessage, runToolCallRef, setConversations])
 }
 
 function browserHostForUrl(url: string) {

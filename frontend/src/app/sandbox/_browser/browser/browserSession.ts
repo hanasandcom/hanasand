@@ -1,4 +1,4 @@
-import { browserApiBase, identityApiBase } from './browserSetup'
+import { browserApiBase, identityApiBase, productionBrowserApiBase, setActiveBrowserApiBase } from './browserSetup'
 
 type BrowserSession = {
     user?: { id?: string; name?: string } | null
@@ -18,7 +18,7 @@ function cookieValue(name: string) {
 }
 
 async function readBrowserSession() {
-    const response = await fetch(`${browserApiBase}/browser/session`, {
+    const response = await fetchBrowserApi('/browser/session', {
         credentials: 'include',
         cache: 'no-store',
     })
@@ -43,7 +43,7 @@ async function validateIdentitySession(id: string, token: string) {
 }
 
 async function establishBrowserApiSession(id: string, token: string) {
-    const response = await fetch(`${browserApiBase}/browser/session`, {
+    const response = await fetchBrowserApi('/browser/session', {
         method: 'POST',
         credentials: 'include',
         cache: 'no-store',
@@ -54,6 +54,19 @@ async function establishBrowserApiSession(id: string, token: string) {
         throw new Error('Browser could not establish a session from your signed-in Identity account.')
     }
     if (!response.ok) throw new Error('Could not establish your Browser session.')
+}
+
+async function fetchBrowserApi(path: string, init: RequestInit) {
+    try {
+        return await fetch(`${browserApiBase}${path}`, init)
+    } catch {
+        if (browserApiBase === productionBrowserApiBase) throw new Error('The Browser service could not be reached.')
+        // Local AI development often has no Browser API process. Retry against
+        // the production Browser service so the embedded panel still works.
+        const response = await fetch(`${productionBrowserApiBase}${path}`, init)
+        setActiveBrowserApiBase(productionBrowserApiBase)
+        return response
+    }
 }
 
 async function establishBrowserIdentitySession() {

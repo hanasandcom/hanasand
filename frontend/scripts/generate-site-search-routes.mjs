@@ -56,6 +56,7 @@ const nonSearchableRoutes = new Set([
     '/dashboard/projects',
     '/dashboard/shares',
     '/sandbox/report',
+    '/sandbox/embed',
     '/game/shop/order',
 ])
 const profilePagePath = appRoutes.find(([, canonical]) => canonical === '/ti/profiles')?.[0]

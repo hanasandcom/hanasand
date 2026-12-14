@@ -7,7 +7,7 @@ export function useAssistantMessagePersistence(
     state: WorkbenchState,
     persistMessage: (conversationId: string, message: AIConversationMessage) => Promise<void>
 ) {
-    const { conversationsRef, setConversations, executeAssistantToolsRef, setStatusNotice } = state
+    const { conversationsRef, setConversations, executeAssistantToolsRef, drainQueuedPromptsRef, setStatusNotice } = state
     return useCallback(async (message: GptSocketMessage) => {
         if (message.type !== 'prompt_complete' && message.type !== 'prompt_error') return
         if (!message.conversationId) return
@@ -40,12 +40,12 @@ export function useAssistantMessagePersistence(
             return { ...entry, updatedAt: new Date().toISOString(), messages }
         }))
         if (message.type === 'prompt_complete') {
-            void executeAssistantToolsRef.current(conversation, { ...assistantMessage, content: rawContent }).catch(() => {
-                setStatusNotice('The model answered, but the local tool run could not be started.')
-            })
-        }
+            void executeAssistantToolsRef.current(conversation, { ...assistantMessage, content: rawContent })
+                .catch(() => setStatusNotice('The model answered, but the local tool run could not be started.'))
+                .finally(() => drainQueuedPromptsRef.current(conversation.id))
+        } else drainQueuedPromptsRef.current(conversation.id)
         void persistMessage(message.conversationId, assistantMessage).catch(() => {
             setStatusNotice('Chat history is syncing slowly. The live response is still available.')
         })
-    }, [conversationsRef, executeAssistantToolsRef, persistMessage, setConversations, setStatusNotice])
+    }, [conversationsRef, drainQueuedPromptsRef, executeAssistantToolsRef, persistMessage, setConversations, setStatusNotice])
 }

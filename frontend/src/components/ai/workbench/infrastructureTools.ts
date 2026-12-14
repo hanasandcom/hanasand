@@ -12,16 +12,23 @@ export async function runInfrastructureTool(
     tool: AiToolCall,
     conversationId: string,
     onProgress?: (event: Record<string, unknown>) => void,
+    isAuthenticated = true,
 ) {
     const action = ACTION_BY_TOOL[tool.action]
     if (!action) return null
+    if (!isAuthenticated) {
+        return { ok: false, message: 'You appear to be signed out. Sign in to your Hanasand account to access hosts and virtual machines.' }
+    }
     const response = await aiClientRequest('/ai/agent-tools', {
         method: 'POST',
         body: JSON.stringify({ action, host: tool.host, task: tool.task, conversationId }),
     })
     if (!response.ok) {
         const error = await response.json().catch(() => ({})) as { error?: string }
-        return { ok: false, message: error.error || 'Host inventory request failed.' }
+        const message = response.status === 401 || response.status === 403
+            ? 'You appear to be signed out or your session has expired. Sign in to access hosts and virtual machines.'
+            : error.error || 'Host inventory request failed.'
+        return { ok: false, message }
     }
     if (action !== 'run_host_task' || !response.body) {
         const result = await response.json() as Record<string, unknown>

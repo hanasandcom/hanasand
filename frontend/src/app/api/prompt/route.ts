@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
     if (body?.action === 'edit') return mutateQueuedPrompt(body, 'edit')
     if (body?.action === 'delete') return mutateQueuedPrompt(body, 'delete')
     if (body?.action === 'reorder') return mutateQueuedPrompt(body, 'reorder')
+    if (body?.action === 'prioritize') return mutateQueuedPrompt(body, 'prioritize')
     return NextResponse.json({ ok: false, error: 'Unsupported prompt portal action.' }, { status: 400 })
 }
 
@@ -129,7 +130,7 @@ function parsePromptContext(raw: string): { context: PromptPortalContextMessage[
     return { context }
 }
 
-async function mutateQueuedPrompt(body: Record<string, unknown>, action: 'edit' | 'delete' | 'reorder') {
+async function mutateQueuedPrompt(body: Record<string, unknown>, action: 'edit' | 'delete' | 'reorder' | 'prioritize') {
     const state = await readPromptPortalState()
     const conversationId = String(body.conversationId || '').trim()
     if (!/^[a-z0-9-]{1,100}$/i.test(conversationId)) return NextResponse.json({ ok: false, error: 'Choose a valid conversation.' }, { status: 400 })
@@ -146,8 +147,12 @@ async function mutateQueuedPrompt(body: Record<string, unknown>, action: 'edit' 
         item.prompt = prompt
     } else if (action === 'delete') {
         state.items = state.items.filter(candidate => candidate.id !== item.id)
-    } else {
-        const queued = state.items.filter(candidate => candidate.status === 'queued' && (candidate.threadId === threadId || (!candidate.threadId && candidate.conversationId === conversationId))).sort(comparePromptItems)
+    } else if (action === 'reorder') {
+        const queued = state.items
+            .filter(candidate => candidate.status === 'queued' && (
+                candidate.threadId === threadId || (!candidate.threadId && candidate.conversationId === conversationId)
+            ))
+            .sort(comparePromptItems)
         const index = queued.findIndex(candidate => candidate.id === item.id)
         const target = queued[index + (body.direction === 'down' ? 1 : -1)]
         if (target) {
@@ -157,6 +162,21 @@ async function mutateQueuedPrompt(body: Record<string, unknown>, action: 'edit' 
             item.createdAt = target.createdAt
             target.createdAt = createdAt
             target.priority = priority
+        }
+    } else {
+        const queued = state.items
+            .filter(candidate => candidate.status === 'queued' && (
+                candidate.threadId === threadId || (!candidate.threadId && candidate.conversationId === conversationId)
+            ))
+            .sort(comparePromptItems)
+        const first = queued[0]
+        if (first && first.id !== item.id) {
+            const priority = item.priority
+            const createdAt = item.createdAt
+            item.priority = first.priority
+            item.createdAt = first.createdAt
+            first.priority = priority
+            first.createdAt = createdAt
         }
     }
 

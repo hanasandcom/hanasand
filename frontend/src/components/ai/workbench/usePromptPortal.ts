@@ -79,7 +79,11 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
         return true
     }, [chatGPTConversation, conversation, conversationId, files, priority, threadId])
 
-    const mutate = useCallback(async (action: 'edit' | 'delete' | 'reorder', item: PromptPortalItem, extra: Record<string, unknown> = {}) => {
+    const mutate = useCallback(async (
+        action: 'edit' | 'delete' | 'reorder' | 'prioritize',
+        item: PromptPortalItem,
+        extra: Record<string, unknown> = {},
+    ) => {
         setBusy(true)
         setError('')
         const response = await fetch('/api/prompt', {

@@ -4,6 +4,7 @@ import { useShareWorkspaceState } from './useShareWorkspaceState'
 import { clearPendingConversationDraft, readComposerDraft, readPendingConversationDraft, writeComposerDraft, writePendingConversationDraft } from './conversationDraftStorage'
 import type { AiToolCall } from './aiToolTypes'
 import type { AIWorkbenchInitialData } from './initialData'
+import type { QueuedPrompt } from './promptQueue'
 
 export function useWorkbenchState({
     initialConversations,
@@ -15,6 +16,7 @@ export function useWorkbenchState({
     initialShares,
     initialRuntimeState,
     initialWorkspaceUnavailable = false,
+    initialWorkspaceLoaded = true,
     isAuthenticated,
     initialConversationId = null,
 }: AIWorkbenchInitialData) {
@@ -28,6 +30,8 @@ export function useWorkbenchState({
     const hydrateShareFileRef = useRef<(rootId: string, filePath: string) => Promise<string | null>>(async () => null)
     const handleSocketMessageRef = useRef<(message: GptSocketMessage) => void>(() => {})
     const executeAssistantToolsRef = useRef<(conversation: AIConversation, message: AIConversationMessage) => Promise<void>>(async () => {})
+    const continueAfterToolResultsRef = useRef<ContinueAfterToolResults>(async () => {})
+    const drainQueuedPromptsRef = useRef<(conversationId: string) => void>(() => {})
     const runToolCallRef = useRef<(conversation: AIConversation, toolCall: AiToolCall, onProgress?: (event: Record<string, unknown>) => void) => Promise<{ ok: boolean, message: string, artifacts?: AIArtifact[] }>>(async () => ({ ok: false, message: 'Tool unavailable.' }))
     const refreshRuntimeRef = useRef<() => Promise<void>>(async () => {})
     const [clients, setClients] = useState<GPT_Client[]>([])
@@ -39,8 +43,10 @@ export function useWorkbenchState({
     const [runtimeSnapshot, setRuntimeSnapshot] = useState<AIRuntimeState | null>(initialRuntimeState)
     const [aiApiAvailable, setAiApiAvailable] = useState(isAuthenticated)
     const [conversations, setConversations] = useState<AIConversation[]>(initialConversations)
+    const [workspaceLoaded, setWorkspaceLoaded] = useState(initialWorkspaceLoaded)
     const [activeConversationId, setActiveConversationIdState] = useState<string | null>(initialConversationId || initialConversations[0]?.id || null)
     const [composer, setComposer] = useState('')
+    const [queuedPromptsByConversation, setQueuedPromptsByConversation] = useState<Record<string, QueuedPrompt[]>>({})
     const activeConversationIdRef = useRef(activeConversationId)
     const composerRef = useRef(composer)
     const pendingConversationDraftRef = useRef<AIConversation | null>(null)
@@ -91,7 +97,7 @@ export function useWorkbenchState({
     const [deployPending, setDeployPending] = useState(false)
     const [releases, setReleases] = useState<AIRelease[]>(initialReleases)
     const [deployQuota, setDeployQuota] = useState<AIDeployQuota | null>(initialDeployQuota)
-    const [ownershipSummary] = useState<AIOwnershipSummary | null>(initialOwnershipSummary)
+    const [ownershipSummary, setOwnershipSummary] = useState<AIOwnershipSummary | null>(initialOwnershipSummary)
     const [rollbackPendingId, setRollbackPendingId] = useState<string | null>(null)
     const [availableVmTargets, setAvailableVmTargets] = useState<AgentVmTarget[]>([])
     const [resumeNotice, setResumeNotice] = useState<{
@@ -105,17 +111,20 @@ export function useWorkbenchState({
     return {
         socketRef, reconnectTimerRef, shouldReconnectRef, bootstrappedRef, conversationsRef,
         createNewConversationRef, hydrateShareRef, hydrateShareFileRef, handleSocketMessageRef,
-        executeAssistantToolsRef, runToolCallRef, refreshRuntimeRef, clients, setClients,
+        executeAssistantToolsRef, continueAfterToolResultsRef, drainQueuedPromptsRef,
+        runToolCallRef, refreshRuntimeRef, clients, setClients,
         participants, setParticipants, isConnected, setIsConnected, statusNotice, setStatusNotice,
         runtimeSnapshot, setRuntimeSnapshot, aiApiAvailable, setAiApiAvailable, conversations,
         setConversations, activeConversationId, setActiveConversationId, composer, setComposer: setComposerText,
+        workspaceLoaded, setWorkspaceLoaded,
+        queuedPromptsByConversation, setQueuedPromptsByConversation,
         pendingConversationDraft, pendingConversationDraftRef, setPendingConversationDraft,
         conversationDraftRestored, setConversationDraftRestored,
         search, setSearch, importInput, setImportInput, githubToken, setGitHubToken, importError,
         setImportError, importPending, setImportPending, collaborationError, setCollaborationError,
         collaboratorPending, setCollaboratorPending, syncingRepoId, setSyncingRepoId, importedRepos,
         setImportedRepos, deployments, setDeployments, deployPending, setDeployPending, releases,
-        setReleases, deployQuota, setDeployQuota, ownershipSummary, rollbackPendingId,
+        setReleases, deployQuota, setDeployQuota, ownershipSummary, setOwnershipSummary, rollbackPendingId,
         setRollbackPendingId, availableVmTargets, setAvailableVmTargets, resumeNotice, setResumeNotice,
         currentUserId, isAuthenticated, initialRuntimeState, initialConversationId,
         initialWorkspaceUnavailable,
@@ -124,3 +133,7 @@ export function useWorkbenchState({
 }
 
 export type WorkbenchState = ReturnType<typeof useWorkbenchState>
+type ContinueAfterToolResults = (
+    conversationId: string,
+    results: Array<{ action: string, ok: boolean, message: string }>
+) => Promise<void>

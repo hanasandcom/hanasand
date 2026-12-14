@@ -26,6 +26,26 @@ import { useWorkspaceHydration } from './workbench/useWorkspaceHydration'
 export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
     const state = useWorkbenchState(initialData)
 
+    const {
+        conversationsRef, setConversations, setImportedRepos, setDeployments, setReleases,
+        setDeployQuota, setOwnershipSummary, setRuntimeSnapshot, setShares, setWorkspaceLoaded,
+    } = state
+    const hydrateWorkspace = useCallback((workspace: AIWorkspaceBundle, shares: Share[]) => {
+        conversationsRef.current = workspace.conversations
+        setConversations(workspace.conversations)
+        setImportedRepos(workspace.repositories)
+        setDeployments(workspace.deployments)
+        setReleases(workspace.releases)
+        setDeployQuota(workspace.deployQuota)
+        setOwnershipSummary(workspace.ownershipSummary)
+        setRuntimeSnapshot(workspace.runtimeState)
+        setShares(shares)
+        setWorkspaceLoaded(true)
+    }, [
+        conversationsRef, setConversations, setDeployments, setDeployQuota, setImportedRepos,
+        setOwnershipSummary, setReleases, setRuntimeSnapshot, setShares, setWorkspaceLoaded,
+    ])
+
 
     const markUnauthorized = useWorkbenchApiAccess(state)
     const { createNewConversation } = useConversationStartup(state)
@@ -57,7 +77,10 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
 
     const rollbackRelease = useReleaseActions(state)
 
-    const { setPreferredModel, setModelStrategy, sendPrompt } = usePromptActions(state, activeConversation, patchConversation, persistMessage)
+    const {
+        setPreferredModel, setModelStrategy, sendPrompt, queuedPrompts,
+        moveQueuedPrompt, editQueuedPrompt, deleteQueuedPrompt, sendQueuedPromptNext,
+    } = usePromptActions(state, activeConversation, patchConversation, persistMessage)
     useStaleTurnRecovery(state, activeConversation, sendPrompt)
 
     const persistAssistantMessageFromEvent = useAssistantMessagePersistence(state, persistMessage)
@@ -73,6 +96,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
 
     return {
         activeConversation,
+        hydrateWorkspace,
         activeConversationId: resolvedActiveConversationId,
         allConversations: state.conversations,
         activeDeployments,
@@ -82,6 +106,11 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         attachShare,
         clients: state.clients,
         composer: state.composer,
+        queuedPrompts,
+        moveQueuedPrompt,
+        editQueuedPrompt,
+        deleteQueuedPrompt,
+        sendQueuedPromptNext,
         collaborationError: state.collaborationError,
         collaboratorPending: state.collaboratorPending,
         createNewConversation,

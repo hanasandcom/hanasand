@@ -10,11 +10,13 @@ export function PageChatSidebar({
     onNewConversation,
     onSelectConversation,
     onBranchConversation,
+    onClose,
 }: {
     ai: Workbench
     onNewConversation: () => void
     onSelectConversation: (id: string) => void
     onBranchConversation: (conversation: AIConversation) => void
+    onClose?: () => void
 }) {
     return <ChatSidebar
         activeConversationId={ai.activeConversationId}
@@ -32,5 +34,6 @@ export function PageChatSidebar({
         onPatchConversation={ai.patchConversation}
         onBranchConversation={onBranchConversation}
         setStatusNotice={ai.setStatusNotice}
+        onClose={onClose}
     />
 }

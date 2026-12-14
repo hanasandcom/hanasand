@@ -7,10 +7,13 @@ import { ChatComposer } from './chat/chatComposer'
 import { ChatHeader } from './chat/chatHeader'
 import { ChatTranscript } from './chat/chatTranscript'
 import type { ReactNode } from 'react'
+import type { QueuedPromptDisplay } from './workbench/promptQueue'
 
 type ChatPaneProps = {
     activeConversation: AIConversation | null
+    importedRepos: AIImportedRepo[]
     composer: string
+    queuedPrompts: QueuedPromptDisplay[]
     isAuthenticated: boolean
     composerAwaitingResponse: boolean
     isThinking: boolean
@@ -19,6 +22,10 @@ type ChatPaneProps = {
     participants: number
     readOnly?: boolean
     onComposerChange: (value: string) => void
+    onMoveQueuedPrompt: (id: string, direction: 'up' | 'down') => void
+    onEditQueuedPrompt: (id: string, prompt: string) => void
+    onDeleteQueuedPrompt: (id: string) => void
+    onSendQueuedPromptNext: (id: string) => void
     onSend: () => void
     provider: 'hanasand' | 'chatgpt'
     canUseChatGPT: boolean
@@ -38,11 +45,12 @@ type ChatPaneProps = {
 }
 
 export default function ChatPane({
-    activeConversation, composer, isAuthenticated, readOnly = false, provider, canUseChatGPT,
+    activeConversation, importedRepos, composer, queuedPrompts, isAuthenticated, readOnly = false, provider, canUseChatGPT,
     composerAwaitingResponse, isThinking, blockedReason, modelAvailable, promptFiles, promptBusy,
     promptError, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
     onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
     onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend,
+    onMoveQueuedPrompt, onEditQueuedPrompt, onDeleteQueuedPrompt, onSendQueuedPromptNext,
 }: ChatPaneProps) {
     const scrollRef = useRef<HTMLDivElement | null>(null)
     const [showArtifacts, setShowArtifacts] = useState(false)
@@ -68,6 +76,8 @@ export default function ChatPane({
                     conversation={activeConversation}
                     scrollRef={scrollRef}
                     isThinking={isThinking}
+                    suggestions={buildSuggestions(importedRepos)}
+                    onSelectSuggestion={(suggestion) => onComposerChange(suggestion)}
                     onEditPrompt={onEditPrompt}
                     onDeletePrompt={onDeletePrompt}
                     onMovePrompt={onMovePrompt}
@@ -88,6 +98,7 @@ export default function ChatPane({
                 canUseChatGPT={canUseChatGPT}
                 isAuthenticated={isAuthenticated}
                 promptFiles={promptFiles}
+                queuedPrompts={queuedPrompts}
                 promptBusy={promptBusy}
                 promptError={promptError}
                 requestControls={requestControls}
@@ -95,8 +106,20 @@ export default function ChatPane({
                 onPromptFilesChange={onPromptFilesChange}
                 onChange={onComposerChange}
                 onSend={onSend}
+                onMoveQueuedPrompt={onMoveQueuedPrompt}
+                onEditQueuedPrompt={onEditQueuedPrompt}
+                onDeleteQueuedPrompt={onDeleteQueuedPrompt}
+                onSendQueuedPromptNext={onSendQueuedPromptNext}
             />
         </section>
         <ArtifactPreviewOverlay artifact={previewArtifact} onClose={() => setPreviewArtifact(null)} />
     </Fragment>
+}
+
+function buildSuggestions(repositories: AIImportedRepo[]) {
+    const hasHanasand = repositories.some((repository) => /(^|[\/-])hanasand([\/-]|$)/i.test(repository.fullName)
+        || repository.name.toLowerCase() === 'hanasand')
+    if (hasHanasand) return ['Ask about cybersecurity', 'Ask about Threat Intelligence', 'Redeploy Hanasand']
+    if (repositories.length) return [`Review ${repositories[0].name}`, 'Ask about cybersecurity', 'Ask about Threat Intelligence']
+    return ['Ask about cybersecurity', 'Ask about Threat Intelligence']
 }

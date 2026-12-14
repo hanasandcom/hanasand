@@ -27,6 +27,7 @@ export default async function layout({ children }: { children: ReactNode }) {
     const themeCookie = Cookies.get('theme')?.value
     const theme = themeCookie === 'light' ? 'light' : 'dark'
     const path = Headers.get('x-current-path') || ''
+    const isAiPage = path === '/ai' || path.startsWith('/ai/')
     const tokenValue = Cookies.get('access_token')?.value || ''
     const username = token && id && tokenValue ? id : ''
     const initialMode =
@@ -56,64 +57,66 @@ export default async function layout({ children }: { children: ReactNode }) {
             </head>
             <body className='h-full w-full max-h-screen max-w-screen overflow-hidden'>
                 <div className='site-atmosphere' />
-                <WorkspaceProvider
-                    initial={readWorkspace(
-                        Cookies.get(WORKSPACE_COOKIE)?.value,
-                        impersonatingId || id,
-                    )}
-                    enabled={token}
-                    serviceAccount={id.startsWith('svc_')}
-                >
-                    <MobileNavigation enabled={Boolean(id && token)}>
-                        {token && id && tokenValue ? (
-                            <Suspense
-                                fallback={
-                                    <Header token={token} id={id} username={id} path={path} />
+                {path === '/sandbox/embed' ? children : (
+                    <WorkspaceProvider
+                        initial={readWorkspace(
+                            Cookies.get(WORKSPACE_COOKIE)?.value,
+                            impersonatingId || id,
+                        )}
+                        enabled={token}
+                        serviceAccount={id.startsWith('svc_')}
+                    >
+                        <MobileNavigation enabled={Boolean(id && token)}>
+                            {token && id && tokenValue && !isAiPage ? (
+                                <Suspense
+                                    fallback={
+                                        <Header token={token} id={id} username={id} path={path} />
+                                    }
+                                >
+                                    <AuthorizedHeader id={id} tokenValue={tokenValue} path={path} />
+                                </Suspense>
+                            ) : (
+                                <Header token={token} id={id} username={username} path={path} />
+                            )}
+                            <DetachedBoxHost />
+                            <RouteFrame
+                                serverPath={path}
+                                token={token}
+                                sidebar={
+                                    id && token && !isAiPage ? (
+                                        <Suspense
+                                            fallback={
+                                                <DashboardSidebar
+                                                    {...sidebarProps}
+                                                    canManageOrganizations={false}
+                                                    canViewInternalPages={false}
+                                                />
+                                            }
+                                        >
+                                            <AuthorizedSidebar {...sidebarProps} />
+                                        </Suspense>
+                                    ) : (
+                                        <DashboardSidebar
+                                            {...sidebarProps}
+                                            canManageOrganizations={false}
+                                            canViewInternalPages={false}
+                                        />
+                                    )
+                                }
+                                banner={
+                                    impersonatingId ? (
+                                        <ImpersonationBanner
+                                            id={impersonatingId}
+                                            name={impersonatingName}
+                                        />
+                                    ) : null
                                 }
                             >
-                                <AuthorizedHeader id={id} tokenValue={tokenValue} path={path} />
-                            </Suspense>
-                        ) : (
-                            <Header token={token} id={id} username={username} path={path} />
-                        )}
-                        <DetachedBoxHost />
-                        <RouteFrame
-                            serverPath={path}
-                            token={token}
-                            sidebar={
-                                id && token ? (
-                                    <Suspense
-                                        fallback={
-                                            <DashboardSidebar
-                                                {...sidebarProps}
-                                                canManageOrganizations={false}
-                                                canViewInternalPages={false}
-                                            />
-                                        }
-                                    >
-                                        <AuthorizedSidebar {...sidebarProps} />
-                                    </Suspense>
-                                ) : (
-                                    <DashboardSidebar
-                                        {...sidebarProps}
-                                        canManageOrganizations={false}
-                                        canViewInternalPages={false}
-                                    />
-                                )
-                            }
-                            banner={
-                                impersonatingId ? (
-                                    <ImpersonationBanner
-                                        id={impersonatingId}
-                                        name={impersonatingName}
-                                    />
-                                ) : null
-                            }
-                        >
-                            {children}
-                        </RouteFrame>
-                    </MobileNavigation>
-                </WorkspaceProvider>
+                                {children}
+                            </RouteFrame>
+                        </MobileNavigation>
+                    </WorkspaceProvider>
+                )}
             </body>
         </html>
     )

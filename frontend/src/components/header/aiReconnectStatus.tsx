@@ -19,7 +19,7 @@ export function AIReconnectStatus({ active }: { active: boolean }) {
         aria-label='Reconnecting to Hanasand GPT'
         className='flex items-center gap-1.5 text-xs text-ui-muted'
     >
-        <svg viewBox='0 0 24 24' aria-hidden='true' className='-translate-y-0.5 h-5 w-5 text-[#ff0000]'>
+        <svg viewBox='0 0 24 24' aria-hidden='true' className='-translate-y-0.5 h-5 w-5 text-[#e02020]'>
             <path
                 d='M9 16a4 4 0 0 1 6 0'
                 className={visibleBars >= 1 ? 'fill-none stroke-current' : 'fill-none stroke-ui-border'}

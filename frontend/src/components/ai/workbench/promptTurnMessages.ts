@@ -4,7 +4,7 @@ export function createPromptTurnMessages(
     conversationId: string,
     prompt: string,
     modelName: string,
-    files: FileList | null,
+    files: FileList | File[] | null,
     recovery?: RecoverableStaleTurn
 ) {
     const now = new Date().toISOString()

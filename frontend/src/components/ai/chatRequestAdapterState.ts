@@ -7,9 +7,9 @@ export function resolveChatRequestAdapterState(
     const portalPending = Boolean(conversation?.messages.some(message => message.pending && typeof message.metadata?.promptPortalId === 'string'))
     const hanasandPending = Boolean(conversation?.messages.at(-1)?.pending && typeof conversation?.messages.at(-1)?.metadata?.promptPortalId !== 'string')
     const waiting = usingChatGPT ? portalPending : hanasandPending
-    const isThinking = waiting || !usingChatGPT && (
-        conversation?.metrics?.status === 'preparing' || conversation?.metrics?.status === 'generating'
-    )
+    // Runtime health/model status can change during background polling. Only a
+    // pending response to this conversation should show a user-facing spinner.
+    const isThinking = waiting
     const hasReadyModel = usingChatGPT || connected && clientCount > 0
     const readOnly = conversation?.collaboration?.role === 'reviewer'
     const blockedReason = readOnly ? 'Reviewer mode: you can inspect this repository but cannot send prompts.'

@@ -2,13 +2,29 @@ import { AlertTriangle, CheckCircle2, LoaderCircle } from 'lucide-react'
 import { ThinkingIndicator } from './ThinkingIndicator'
 
 
-export function EmptyComposerState() {
+export function EmptyComposerState({ suggestions = [], onSelectSuggestion }: {
+    suggestions?: string[]
+    onSelectSuggestion?: (suggestion: string) => void
+}) {
     return (
         <div className='flex h-full min-h-[28rem] items-center justify-center'>
             <div className='max-w-xl text-center'>
                 <h2 className='text-2xl font-medium tracking-tight text-ui-text sm:text-3xl'>
                     What can I help with?
                 </h2>
+                {suggestions.length ? <div className='mt-5 flex flex-wrap justify-center gap-2'>
+                    {suggestions.map((suggestion) => (
+                        <button
+                            key={suggestion}
+                            type='button'
+                            onClick={() => onSelectSuggestion?.(suggestion)}
+                            className={[
+                                'rounded-full border border-ui-border px-3 py-1.5 text-sm text-ui-muted',
+                                'transition hover:bg-ui-raised hover:text-ui-text',
+                            ].join(' ')}
+                        >{suggestion}</button>
+                    ))}
+                </div> : null}
             </div>
         </div>
     )

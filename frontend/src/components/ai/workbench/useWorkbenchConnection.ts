@@ -9,46 +9,101 @@ export function useWorkbenchConnection(state: WorkbenchState) {
     const { socketRef, reconnectTimerRef, shouldReconnectRef, setIsConnected, setStatusNotice, handleSocketMessageRef } = state
     useEffect(() => {
         shouldReconnectRef.current = true
+        const endpoints = [...new Set([
+            `${config.url.api_client_wss}/client/ws/gpt${state.isAuthenticated ? '' : '?guest=1'}`,
+            `${config.url.api_client_wss_fallback}/client/ws/gpt${state.isAuthenticated ? '' : '?guest=1'}`,
+        ])]
+        let endpointAttempt = 0
+        let failureCount = 0
+        let noticeTimer: ReturnType<typeof setTimeout> | undefined
         const connect = () => {
-            const guestSuffix = state.isAuthenticated ? '' : '?guest=1'
-            const ws = createWorkbenchSocket(`${config.url.api_client_wss}/client/ws/gpt${guestSuffix}`)
+            if (!shouldReconnectRef.current) return
+            const ws = createWorkbenchSocket(endpoints[endpointAttempt % endpoints.length])
+            endpointAttempt += 1
             socketRef.current = ws
+            let reconnectScheduled = false
+            let authenticationBlocked = false
+            const scheduleReconnect = () => {
+                if (reconnectScheduled || authenticationBlocked || !shouldReconnectRef.current) return
+                reconnectScheduled = true
+                setIsConnected(false)
+                if (!noticeTimer) {
+                    noticeTimer = setTimeout(() => {
+                        noticeTimer = undefined
+                        if (shouldReconnectRef.current) setStatusNotice('Connection lost. Reconnecting…')
+                    }, 2500)
+                }
+                if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
+                const delay = Math.min(1000 * 2 ** failureCount++, 10000)
+                reconnectTimerRef.current = setTimeout(() => {
+                    reconnectTimerRef.current = null
+                    connect()
+                }, delay)
+            }
+            const openTimeout = setTimeout(() => {
+                if (ws.readyState === WebSocket.CONNECTING) ws.close()
+                scheduleReconnect()
+            }, 8000)
             ws.onopen = () => {
+                clearTimeout(openTimeout)
+                if (ws !== socketRef.current || !shouldReconnectRef.current) { ws.close(); return }
                 const token = getCookie('access_token') || ''
                 const id = getCookie('id') || ''
-                const shouldAuthenticate = state.isAuthenticated
-                setIsConnected(!shouldAuthenticate)
-                setStatusNotice(null)
-                if (!shouldAuthenticate) return
-                if (!token || !id) {
-                    setStatusNotice('Sign in again to connect securely to AI.')
+                if (!state.isAuthenticated) {
+                    failureCount = 0
+                    setIsConnected(true)
+                    setStatusNotice(null)
+                    clearTimeout(noticeTimer)
+                    noticeTimer = undefined
                     return
                 }
-                const proofUrl = `${config.url.api_client_wss.replace(/^ws/, 'http')}/client/ws/gpt`
-                    .replace(/^http:/, 'https:')
+                if (!token || !id) {
+                    authenticationBlocked = true
+                    setStatusNotice('Sign in again to connect securely to AI.')
+                    ws.close()
+                    return
+                }
+                const proofUrl = ws.url.replace(/^ws/, 'http').replace(/^http:/, 'https:')
                 void createDeviceProof(token, 'GET', proofUrl).then(proof => {
                     if (ws.readyState !== WebSocket.OPEN) return
                     ws.send(JSON.stringify({ type: 'auth', id, token, dpop: proof.proof }))
-                }).catch(() => setStatusNotice('Secure AI authentication could not be established.'))
+                }).catch(() => {
+                    if (ws !== socketRef.current) return
+                    authenticationBlocked = true
+                    setStatusNotice('Secure AI authentication could not be established.')
+                    ws.close()
+                })
             }
             ws.onclose = () => {
+                clearTimeout(openTimeout)
+                if (ws !== socketRef.current) return
                 setIsConnected(false)
                 socketRef.current = null
-                if (!shouldReconnectRef.current) return
-                setStatusNotice('Connection lost. Reconnecting…')
-                reconnectTimerRef.current = setTimeout(connect, 2000)
+                scheduleReconnect()
             }
-            ws.onerror = () => setIsConnected(false)
+            ws.onerror = () => {
+                if (ws !== socketRef.current) return
+                setIsConnected(false)
+                if (ws.readyState === WebSocket.CLOSED) scheduleReconnect()
+            }
             ws.onmessage = (event) => {
+                if (ws !== socketRef.current) return
                 try {
                     const message = JSON.parse(event.data) as GptSocketMessage & { type?: string }
                     if (message.type === 'auth_ok') {
+                        failureCount = 0
                         setIsConnected(true)
+                        setStatusNotice(null)
+                        clearTimeout(noticeTimer)
+                        noticeTimer = undefined
                         return
                     }
                     if (message.type === 'auth_error') {
+                        authenticationBlocked = true
                         setIsConnected(false)
                         setStatusNotice(message.error || 'Secure AI authentication failed.')
+                        clearTimeout(noticeTimer)
+                        noticeTimer = undefined
                         return
                     }
                     handleSocketMessageRef.current(message)
@@ -60,7 +115,10 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         connect()
         return () => {
             shouldReconnectRef.current = false
+            if (noticeTimer) clearTimeout(noticeTimer)
+            noticeTimer = undefined
             if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
+            reconnectTimerRef.current = null
             socketRef.current?.close()
         }
     }, [handleSocketMessageRef, reconnectTimerRef, setIsConnected, setStatusNotice, shouldReconnectRef, socketRef, state.isAuthenticated])

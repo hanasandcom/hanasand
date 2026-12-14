@@ -5,8 +5,14 @@ export const historyStorageKey = 'hanasand:browser:history:v1'
 export const statsStorageKey = 'hanasand:browser:stats:v1'
 export const clientIdStorageKey = 'hanasand:browser:client-id:v1'
 export const max60FpsStreamPixels = 1280 * 720
-const configuredBrowserApiBase = (process.env.NEXT_PUBLIC_BROWSER_API_URL || (process.env.NODE_ENV === 'production' ? 'https://browsers.hanasand.com/api' : 'http://localhost:8080/api')).replace(/\/$/, '')
+export const productionBrowserApiBase = 'https://browsers.hanasand.com/api'
+const localBrowserApiBase = 'http://localhost:8080/api'
+const configuredBrowserApiBase = (
+    process.env.NEXT_PUBLIC_BROWSER_API_URL ||
+    (process.env.NODE_ENV === 'production' ? productionBrowserApiBase : localBrowserApiBase)
+).replace(/\/$/, '')
 const configuredBrowserWs = process.env.NEXT_PUBLIC_BROWSER_WS || ''
+let activeBrowserApiBase = configuredBrowserApiBase
 export function browserApiBaseForOrigin(_origin: string, configured = configuredBrowserApiBase) {
     // Browser owns this API origin. Identity cookies are scoped to the shared
     // hanasand.com domain, so the normal site's Sandbox can call it directly.
@@ -15,6 +21,13 @@ export function browserApiBaseForOrigin(_origin: string, configured = configured
 export function browserBrokerBaseForOrigin(origin: string, apiBase: string, configured = configuredBrowserWs) {
     void origin
     return configured || `${apiBase.replace(/^http/i, 'ws')}/ws/browser`
+}
+export function setActiveBrowserApiBase(apiBase: string) {
+    activeBrowserApiBase = apiBase.replace(/\/$/, '')
+}
+export function activeBrowserBrokerBase() {
+    const customWebSocket = activeBrowserApiBase === configuredBrowserApiBase ? configuredBrowserWs : ''
+    return browserBrokerBaseForOrigin(typeof window === 'undefined' ? '' : window.location.origin, activeBrowserApiBase, customWebSocket)
 }
 export const browserApiBase = typeof window === 'undefined'
     ? configuredBrowserApiBase
@@ -37,7 +50,9 @@ export const defaultProfiles: SandboxProfile[] = [
 
 export function browserViewportForStream(width: number, height: number) {
     const requestedWidth = Number.isFinite(width) ? Math.max(320, Math.min(2400, Math.round(width))) : 1280
-    const requestedHeight = Number.isFinite(height) ? Math.max(320, Math.min(2160, Math.round(height))) : Math.round(requestedWidth * 9 / 16)
+    const requestedHeight = Number.isFinite(height)
+        ? Math.max(320, Math.min(2160, Math.round(height)))
+        : Math.round(requestedWidth * 9 / 16)
     const scale = Math.min(1, Math.sqrt(max60FpsStreamPixels / (requestedWidth * requestedHeight)))
     return {
         width: Math.max(320, Math.floor(requestedWidth * scale / 2) * 2),
@@ -59,7 +74,9 @@ export const browserFingerprints: BrowserFingerprint[] = [
     {
         id: 'iphone-17-safari',
         label: 'iPhone 17 Safari',
-        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) ' +
+            'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 ' +
+            'Safari/604.1',
         width: 393,
         height: 852,
         locale: 'en-US',
