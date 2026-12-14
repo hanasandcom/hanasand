@@ -15,6 +15,7 @@ import { useChatGPTToolExecution } from '@/components/ai/workbench/useChatGPTToo
 import { useConversationProvider } from '@/components/ai/workbench/useConversationProvider'
 import { branchChatWithProvider } from '@/components/ai/workbench/branchConversation'
 import { mergeConversationMessages } from '@/components/ai/workbench/providerSelection'
+import { useAiReconnectSignal } from '@/components/ai/workbench/useAiReconnectSignal'
 
 type AIPageMode = 'landing' | 'workspace' | 'compact'
 
@@ -44,7 +45,7 @@ export default function AIPageClient({
         }
     }, [ai.activeConversation, portal.chatGPTConversation])
     const adapterState = resolveChatRequestAdapterState(ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length)
-
+    useAiReconnectSignal(ai.statusNotice)
     useChatGPTToolExecution(
         usingChatGPT,
         ai.activeConversation,
@@ -52,39 +53,34 @@ export default function AIPageClient({
         ai.executeAssistantToolMessage,
         ai.setStatusNotice
     )
-
     async function sendPrompt() {
         if (usingChatGPT) {
             if (await portal.submit(ai.composer.trim())) ai.setComposer('')
             return
         }
+        if (!adapterState.modelAvailable) return
         return ai.sendPrompt(visibleConversation?.messages, portal.files, () => portal.setFiles(null))
     }
-
     function mutatePrompt(action: 'edit' | 'delete' | 'reorder', id: string, extra: Record<string, unknown> = {}) {
         const item = portal.items.find(candidate => candidate.id === id)
         if (item) void portal.mutate(action, item, extra)
     }
-
     function selectConversation(id: string) {
         ai.selectConversation(id)
         if (mode === 'workspace' && pathname !== `/ai/${id}`) {
             router.push(`/ai/${id}`)
         }
     }
-
     function selectFromSidebar(id: string) {
         selectConversation(id)
         setMobileChatsOpen(false)
     }
-
     const branchChat = (conversation: AIConversation) => branchChatWithProvider(
         conversation, provider, preferences, setPreferences, ai.setStatusNotice, (path) => router.push(path),
     )
     const requestControls = usingChatGPT
         ? <ChatGPTQueueControls priority={portal.priority} onPriorityChange={portal.setPriority} onRefresh={portal.refresh} />
         : null
-
     return (
         <div className='h-full enterprise-console relative w-full overflow-hidden bg-ui-canvas text-ui-text'>
             <div className='flex h-full min-h-0 flex-col'>
@@ -97,7 +93,6 @@ export default function AIPageClient({
                             onBranchConversation={branchChat}
                         />
                     </div>
-
                     <ChatPane
                         activeConversation={visibleConversation}
                         composer={ai.composer}
@@ -122,13 +117,24 @@ export default function AIPageClient({
                         onComposerChange={ai.setComposer}
                         onSend={sendPrompt}
                     />
-
-                    {showWorkspaceRail && detailsOpen ? (
+                    {showWorkspaceRail ? (
                         <>
-                            <button type='button' aria-label='Close repository details' onClick={() => setDetailsOpen(false)} className='absolute inset-0 z-30 bg-ui-scrim/60 lg:hidden' />
-                            <div className='absolute right-0 top-0 z-40 h-fit max-h-[calc(100dvh-5rem)] min-h-0 w-[min(22rem,100%)] min-w-0 self-start overflow-hidden p-2 shadow-2xl lg:relative lg:inset-auto lg:z-auto lg:col-span-1 lg:h-full lg:max-h-none lg:w-full lg:p-0 lg:shadow-none'>
+                            {detailsOpen ? <button
+                                type='button'
+                                aria-label='Close repository details'
+                                onClick={() => setDetailsOpen(false)}
+                                className='absolute inset-0 z-30 bg-ui-scrim/60 lg:hidden'
+                            /> : null}
+                            <div className={[
+                                detailsOpen ? '' : 'hidden',
+                                'absolute right-0 top-0 z-40 h-fit max-h-[calc(100dvh-5rem)] min-h-0',
+                                'w-[min(22rem,100%)] min-w-0 self-start overflow-hidden p-2 shadow-2xl',
+                                'lg:relative lg:inset-auto lg:z-auto lg:col-span-1 lg:h-full lg:max-h-none',
+                                'lg:w-full lg:p-0 lg:shadow-none',
+                            ].join(' ')}>
                                 <WorkspacePane
                                     activeConversation={ai.activeConversation}
+                                    isAuthenticated={initialData.isAuthenticated}
                                     importedRepos={ai.importedRepos}
                                     importInput={ai.importInput}
                                     githubToken={ai.githubToken}

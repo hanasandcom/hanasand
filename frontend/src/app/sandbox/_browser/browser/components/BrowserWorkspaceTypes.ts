@@ -12,6 +12,7 @@ export type BrowserRunOverride = {
 }
 
 export type BrowserWorkspaceProps = {
+    embedded?: boolean
     loadingBrowser: boolean
     startupStage: number
     runStartedAt: number | null

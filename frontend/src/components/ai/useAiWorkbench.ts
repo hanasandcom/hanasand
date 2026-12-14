@@ -44,7 +44,6 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         (shareId: string, command: string, timeoutMs?: number) => executeTerminalCommand(state.shares, shareId, command, timeoutMs),
         [state.shares]
     )
-
     const { attachShare, attachRepo, selectRepoFile, selectShareFile } = useWorkspaceAttachmentActions(state, activeConversation, patchConversation)
     const { importRepo, refreshRepo, revokeRepoCredential } = useRepositoryManagement(state, activeConversation, attachRepo)
 

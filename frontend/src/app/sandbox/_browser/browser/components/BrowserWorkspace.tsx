@@ -14,9 +14,22 @@ import { providerDetail } from '../browserProviderData'
 import { queueCopy } from '../browserValues'
 import { scrollRouteFrameToTop } from '../browserSetup'
 import type { BrowserWorkspaceProps } from './BrowserWorkspaceTypes'
+import { EmbeddedBrowserWorkspace } from './EmbeddedBrowserWorkspace'
 
 export function BrowserWorkspace(props: BrowserWorkspaceProps) {
-    const { loadingBrowser, startupStage, runStartedAt, clockNow, normalizedTarget, capacity, stopRun, activeSandboxTab, sessionState, socketState, selectedProfile, toolCaptures, remoteTabUrls, activeUrl, siteNetwork, selectSandboxTab, runTiming, runRemainingSeconds, paidBrowserPlan, extendRun, exportReport, captures, currentRunId, shareStatus, saveReport, resetRun, shareUrl, setShareStatus, shareError, setShareError, runMetrics, reportOpen, setReportOpen, summary, checksWithoutVerdict, reviewChecksOpen, setReviewChecksOpen, startRun, stoppedRunRef, stoppedEarlyRef, runIsActive, runBlocker, viewportRef, streamUrl, viewportFrame, fallbackInteractive, keyBrowserFrame, streamRef, streamHasFrame, streamNeedsGesture, activeTool, activeToolCapture, activeViewportImage, imageRef, waitingSeconds, waitingForFrame, consoleEvents } = props
+    const {
+        embedded, loadingBrowser, startupStage, runStartedAt, clockNow, normalizedTarget, capacity,
+        stopRun, activeSandboxTab, sessionState, socketState, selectedProfile, toolCaptures,
+        remoteTabUrls, activeUrl, siteNetwork, selectSandboxTab, runTiming, runRemainingSeconds,
+        paidBrowserPlan, extendRun, exportReport, captures, currentRunId, shareStatus, saveReport,
+        resetRun, shareUrl, setShareStatus, shareError, setShareError, runMetrics, reportOpen,
+        setReportOpen, summary, checksWithoutVerdict, reviewChecksOpen, setReviewChecksOpen,
+        startRun, stoppedRunRef, stoppedEarlyRef, runIsActive, runBlocker, viewportRef,
+        streamUrl, viewportFrame, fallbackInteractive, keyBrowserFrame, streamRef,
+        streamHasFrame, streamNeedsGesture, activeTool, activeToolCapture, activeViewportImage,
+        imageRef, waitingSeconds, waitingForFrame, consoleEvents,
+    } = props
+    if (embedded) return <EmbeddedBrowserWorkspace {...props} />
     return (
         <main className='relative min-h-app-viewport overflow-x-hidden bg-ui-canvas text-ui-text'>
             {loadingBrowser ? <BrowserLoading stage={startupStage} elapsed={runStartedAt ? Math.max(0, Math.floor((clockNow - runStartedAt) / 1000)) : 0} target={normalizedTarget} queuePosition={capacity?.queuePosition} onCancel={stopRun} /> : null}

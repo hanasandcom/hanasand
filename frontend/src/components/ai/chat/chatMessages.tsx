@@ -1,22 +1,13 @@
-import Link from 'next/link'
 import { AlertTriangle, CheckCircle2, LoaderCircle, Sparkles } from 'lucide-react'
 
 
-export function EmptyComposerState({ hasReadyModel, isAuthenticated }: { hasReadyModel: boolean, isAuthenticated: boolean }) {
+export function EmptyComposerState() {
     return (
         <div className='flex h-full min-h-[28rem] items-center justify-center'>
             <div className='max-w-xl text-center'>
                 <h2 className='text-2xl font-medium tracking-tight text-ui-text sm:text-3xl'>
                     What can I help with?
                 </h2>
-                {!hasReadyModel ? (
-                    <div className='mt-4 flex flex-wrap justify-center gap-2 text-xs text-ui-muted'>
-                        <Link href='/s' className='inline-flex min-h-8 items-center rounded-lg border border-ui-border bg-ui-panel px-3 py-1.5 font-semibold transition-colors hover:bg-ui-raised hover:text-ui-text'>
-                            Open context
-                        </Link>
-                        {!isAuthenticated ? <Link href='/login' className='inline-flex min-h-8 items-center rounded-lg border border-ui-border bg-ui-panel px-3 py-1.5 font-semibold transition-colors hover:bg-ui-raised hover:text-ui-text'>Sign in to save chats and keep history</Link> : null}
-                    </div>
-                ) : null}
             </div>
         </div>
     )

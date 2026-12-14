@@ -13,7 +13,10 @@ export function resolveChatRequestAdapterState(
     const hasReadyModel = usingChatGPT || connected && clientCount > 0
     const readOnly = conversation?.collaboration?.role === 'reviewer'
     const blockedReason = readOnly ? 'Reviewer mode: you can inspect this repository but cannot send prompts.'
-        : !conversation ? usingChatGPT ? 'Preparing conversation…' : 'Starting a chat…'
-            : !hasReadyModel ? 'Hanasand GPT is unavailable right now.' : null
-    return { composerAwaitingResponse: !usingChatGPT && waiting, isThinking, hasReadyModel, readOnly, blockedReason }
+        : !conversation ? usingChatGPT ? 'Preparing conversation…' : null
+            : null
+    return {
+        composerAwaitingResponse: !usingChatGPT && waiting, isThinking, hasReadyModel,
+        modelAvailable: hasReadyModel, readOnly, blockedReason,
+    }
 }

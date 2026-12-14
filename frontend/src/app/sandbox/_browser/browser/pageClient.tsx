@@ -1,5 +1,4 @@
 'use client'
-
 import { BrowserControlSocket } from './controlSocket'
 import BrowserReportPageClient from './report/pageClient'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -23,11 +22,10 @@ import { useBrowserSessionActions } from './components/useBrowserSessionActions'
 import { useBrowserSessionStart } from './components/useBrowserSessionStart'
 import { useBrowserViewportInput } from './components/useBrowserViewportInput'
 import { useBrowserStreamMonitor } from './components/useBrowserStreamMonitor'
-
+import { embeddedBrowserRequest, embeddedSessionTimeout } from './embeddedBrowserRequest'
 export default function BrowserPageClient({ initialData, resultId, resultRunId }: { initialData: BrowserInitialData; resultId?: string; resultRunId?: string }) {
-    const [formReady, setFormReady] = useState(false)
-    const [target, setTarget] = useState('')
-    const [sessionState, setSessionState] = useState<SessionState>('prompt')
+    const [formReady, setFormReady] = useState(false); const [embedded, setEmbedded] = useState(false)
+    const [target, setTarget] = useState(''); const [sessionState, setSessionState] = useState<SessionState>('prompt')
     const [socketState, setSocketState] = useState<SocketState>('closed')
     const [profiles, setProfiles] = useState<SandboxProfile[]>(defaultProfiles)
     const [selectedProfileId, setSelectedProfileId] = useState(defaultProfiles[0].id)
@@ -38,21 +36,18 @@ export default function BrowserPageClient({ initialData, resultId, resultRunId }
     const [customLocale, setCustomLocale] = useState(browserFingerprints[0].locale)
     const [customTimezoneId, setCustomTimezoneId] = useState(browserFingerprints[0].timezoneId)
     const [customPlatform, setCustomPlatform] = useState(browserFingerprints[0].platform)
-    const [captures, setCaptures] = useState<Capture[]>([])
-    const [reportOpen, setReportOpen] = useState(false)
+    const [captures, setCaptures] = useState<Capture[]>([]); const [reportOpen, setReportOpen] = useState(false)
     const [activeImage, setActiveImage] = useState<string | null>(null)
     const [streamUrl, setStreamUrl] = useState('')
     const [streamHasFrame, setStreamHasFrame] = useState(false)
     const [streamNeedsGesture, setStreamNeedsGesture] = useState(false)
     const [streamFrame, setStreamFrame] = useState<{ width: number; height: number } | null>(null)
     const [streamStats, setStreamStats] = useState<StreamStats>({})
-    const receivedEvidenceRef = useRef(false)
-    const stoppedRunRef = useRef(false)
+    const receivedEvidenceRef = useRef(false); const stoppedRunRef = useRef(false)
     const stoppedEarlyRef = useRef(false)
     const streamRef = useRef<HTMLIFrameElement | null>(null)
     useBrowserStreamMonitor({ streamUrl, streamRef, receivedEvidenceRef, setStreamHasFrame, setStreamFrame, setStreamNeedsGesture, setStreamStats })
-    const [runTiming, setRunTiming] = useState<RunTiming | null>(null)
-    const [clockNow, setClockNow] = useState(Date.now())
+    const [runTiming, setRunTiming] = useState<RunTiming | null>(null); const [clockNow, setClockNow] = useState(Date.now())
     const [runStartedAt, setRunStartedAt] = useState<number | null>(null)
     const [activeFrame, setActiveFrame] = useState<{ width: number; height: number }>({ width: 1280, height: 720 })
     const [activeUrl, setActiveUrl] = useState('')
@@ -76,10 +71,8 @@ export default function BrowserPageClient({ initialData, resultId, resultRunId }
     const [runStats, setRunStats] = useState<BrowserRunStats | null>(() => initialData.stats)
     const [historyReady, setHistoryReady] = useState(() => initialData.history.length > 0)
     const [showStoredResult, setShowStoredResult] = useState(Boolean(resultId))
-    const [resultClientId, setResultClientId] = useState('')
-    useEffect(() => { setResultClientId(getOrCreateBrowserClientId()) }, [])
-    const [currentRunId, setCurrentRunId] = useState('')
-    const [quickRun, setQuickRun] = useState(false)
+    const [resultClientId, setResultClientId] = useState(''); useEffect(() => { setResultClientId(getOrCreateBrowserClientId()) }, [])
+    const [currentRunId, setCurrentRunId] = useState(''); const [quickRun, setQuickRun] = useState(false)
     const [shareStatus, setShareStatus] = useState('')
     const [shareUrl, setShareUrl] = useState('')
     const [shareError, setShareError] = useState('')
@@ -87,7 +80,7 @@ export default function BrowserPageClient({ initialData, resultId, resultRunId }
     const replacementRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const recoveryDeadlineRef = useRef(0)
     const recoveryAttemptsRef = useRef(0)
-
+    const embeddedStartRef = useRef(false)
     const normalizedTarget = useMemo(() => normalizeTarget(target), [target])
     const selectedProfile = useMemo(() => (quota?.advancedAnalysis ? profiles : defaultProfiles).find(profile => profile.id === selectedProfileId) || defaultProfiles[0], [profiles, selectedProfileId, quota?.advancedAnalysis])
     const selectedFingerprint = useMemo(() => browserFingerprints.find(item => item.id === fingerprintId) || browserFingerprints[0], [fingerprintId])
@@ -122,7 +115,6 @@ export default function BrowserPageClient({ initialData, resultId, resultRunId }
     const paidBrowserPlan = Boolean(quota?.paid)
     const { applyFingerprint, saveProfile, deleteProfile, addToolToSelectedProfile, removeToolFromSelectedProfile } = useBrowserProfileActions({ profiles, setProfiles, selectedProfile, selectedProfileId, setSelectedProfileId, customProfileName, setCustomProfileName, customToolName, setCustomToolName, customToolUrl, setCustomToolUrl, setFingerprintId, setCustomUserAgent, setCustomViewportWidth, setCustomViewportHeight, setCustomLocale, setCustomTimezoneId, setCustomPlatform })
     const { refreshHistory, refreshRunStats, deleteHistory, shareFinding } = useBrowserHistoryActions({ initialStats: initialData.stats, history, setHistory, setHistoryReady, setQuota, setQuotaStatus, setRunStats })
-
     const runIsActive = sessionState === 'queued' || sessionState === 'connecting' || sessionState === 'live'
     const clockIsActive = Boolean((runStartedAt && runIsActive) || (runTiming && sessionState === 'live'))
     const metricEvent = sessionState === 'ended' ? stoppedRunRef.current ? 'Stopped' : 'Completed' : sessionState === 'failed' ? 'Failed' : compactBrowserEvent(events[0] || sessionStateLabel(sessionState))
@@ -138,18 +130,15 @@ export default function BrowserPageClient({ initialData, resultId, resultRunId }
     const fallbackInteractive = sessionState === 'live' && socketState === 'open' && !streamUrl && !activeTool && Boolean(activeViewportImage)
     const waitingForFrame = runIsActive && !activeViewportImage && !streamUrl
     const waitingSeconds = runStartedAt && runIsActive && waitingForFrame ? Math.floor((clockNow - runStartedAt) / 1000) : 0
-
     useEffect(() => {
         setFormReady(true)
     }, [])
-
     useEffect(() => {
         if (!clockIsActive) return
         setClockNow(Date.now())
         const timer = window.setInterval(() => setClockNow(Date.now()), 1000)
         return () => window.clearInterval(timer)
     }, [runIsActive, runStartedAt, runTiming, sessionState])
-
     const pushEvent = useCallback((event: string) => {
         setEvents(current => [event, ...current].slice(0, 8))
     }, [])
@@ -162,26 +151,50 @@ export default function BrowserPageClient({ initialData, resultId, resultRunId }
             return next
         })
     }, [])
-
     useBrowserProfileSync({ profiles, setProfiles, profilesLoaded, setProfilesLoaded, profileSyncEnabled, setProfileSyncEnabled, setProfileSyncState, activeSandboxTab, setActiveSandboxTab, selectedProfile })
-
     useEffect(() => () => {
         if (replacementRef.current) clearTimeout(replacementRef.current)
         socketRef.current?.close()
         socketRef.current = null
     }, [])
-
-    const startRun = useBrowserSessionStart({ target, setTarget, selectedProfile, browserMetadata, quota, socketRef, replacementRef, recoveryDeadlineRef, recoveryAttemptsRef, receivedEvidenceRef, stoppedRunRef, stoppedEarlyRef, setShowStoredResult, setQuickRun, setSelectedProfileId, setCurrentRunId, setShareStatus, setShareUrl, setShareError, setCaptures, setConsoleEvents, setProviderConsoleEvents, setActiveImage, setReportOpen, setStartupStage, setRunBlocker, setStreamUrl, setStreamHasFrame, setStreamStats, setRunTiming, setRunStartedAt, setActiveUrl, setRemoteTabUrls, setActiveSandboxTab, setCapacity, setSessionState, setSocketState, setClockNow, setHistory, setQuota, setActiveFrame, pushEvent, pushConsoleEvent, refreshRunStats })
-
+    const startRun = useBrowserSessionStart({
+        target, setTarget, selectedProfile, browserMetadata, quota, sessionTimeoutSeconds: embeddedSessionTimeout(),
+        socketRef, replacementRef, recoveryDeadlineRef, recoveryAttemptsRef, receivedEvidenceRef, stoppedRunRef,
+        stoppedEarlyRef, setShowStoredResult, setQuickRun, setSelectedProfileId, setCurrentRunId,
+        setShareStatus, setShareUrl, setShareError, setCaptures, setConsoleEvents, setProviderConsoleEvents,
+        setActiveImage, setReportOpen, setStartupStage, setRunBlocker, setStreamUrl, setStreamHasFrame,
+        setStreamStats, setRunTiming, setRunStartedAt, setActiveUrl, setRemoteTabUrls, setActiveSandboxTab,
+        setCapacity, setSessionState, setSocketState, setClockNow, setHistory, setQuota, setActiveFrame,
+        pushEvent, pushConsoleEvent, refreshRunStats,
+    })
+    useEffect(() => {
+        if (!formReady || embeddedStartRef.current) return
+        const request = embeddedBrowserRequest()
+        if (!request) return
+        embeddedStartRef.current = true
+        setEmbedded(true)
+        setTarget(request.target)
+        startRun({ target: request.target })
+    }, [formReady, startRun])
     const { viewportRef, imageRef, keyBrowserFrame } = useBrowserViewportInput({ activeFrame, fallbackInteractive, socketRef })
     const { selectSandboxTab, extendRun, stopRun, resetRun } = useBrowserSessionActions({ runIsActive, selectedProfile, toolCaptures, normalizedTarget, setActiveSandboxTab, setReportOpen, socketRef, setSessionState, setSocketState, setStreamUrl, setStreamHasFrame, setCaptures, setRunBlocker, setActiveImage, setStreamStats, setRunTiming, setRunStartedAt, setActiveUrl, setCapacity, pushEvent, quickRun, setQuickRun, stoppedRunRef, stoppedEarlyRef, runStartedAt, replacementRef, setShowStoredResult })
-
     const landingProps = { formReady, target, setTarget, normalizedTarget, startRun: () => startRun(), capacity, runStats, customUserAgent, customViewportWidth, customViewportHeight, streamResolution: { width: browserMetadata.width, height: browserMetadata.height }, customLocale, customTimezoneId, customPlatform, activeUserAgentLabel, setCustomUserAgent, setCustomViewportWidth, setCustomViewportHeight, setCustomLocale, setCustomTimezoneId, setCustomPlatform, applyFingerprint, paidBrowserPlan, profiles, selectedProfile, setSelectedProfileId, deleteProfile, profileSyncState, customProfileName, setCustomProfileName, saveProfile, customToolName, customToolUrl, setCustomToolName, setCustomToolUrl, addToolToSelectedProfile, removeToolFromSelectedProfile, history, quota, quotaStatus, historyReady, deleteHistory, retryHistory: refreshHistory, shareFinding, resultClientId }
-
     if (showStoredResult && resultId) return <BrowserReportPageClient initialRun={resultRunId} resultId={resultId} clientId={resultClientId} onRerun={(url, quick) => startRun({ target: url, quick })} />
-
-    if (sessionState === 'prompt') return <BrowserLanding {...landingProps} />
-
-    const workspaceProps = { loadingBrowser, startupStage, runStartedAt, clockNow, normalizedTarget, capacity, stopRun, activeSandboxTab, sessionState, socketState, selectedProfile, toolCaptures, remoteTabUrls, activeUrl, siteNetwork, selectSandboxTab, runTiming, runRemainingSeconds, paidBrowserPlan, extendRun, exportReport, captures, currentRunId, shareStatus, saveReport, resetRun, shareUrl, setShareStatus, shareError, setShareError, runMetrics, reportOpen, setReportOpen, summary, checksWithoutVerdict, reviewChecksOpen, setReviewChecksOpen, startRun, stoppedRunRef, stoppedEarlyRef, runIsActive, runBlocker, viewportRef, streamUrl, viewportFrame, fallbackInteractive, keyBrowserFrame, streamRef, streamHasFrame, streamNeedsGesture, activeTool, activeToolCapture, activeViewportImage, imageRef, waitingSeconds, waitingForFrame, consoleEvents }
+    if (sessionState === 'prompt') return embedded
+        ? <div className='grid min-h-40 place-items-center text-sm text-ui-muted'>Starting browser…</div>
+        : <BrowserLanding {...landingProps} />
+    const workspaceProps = {
+        embedded, loadingBrowser, startupStage, runStartedAt, clockNow, normalizedTarget, capacity,
+        stopRun, activeSandboxTab, sessionState, socketState, selectedProfile,
+        toolCaptures, remoteTabUrls, activeUrl, siteNetwork, selectSandboxTab, runTiming,
+        runRemainingSeconds, paidBrowserPlan, extendRun, exportReport, captures, currentRunId,
+        shareStatus, saveReport, resetRun, shareUrl, setShareStatus, shareError, setShareError,
+        runMetrics, reportOpen, setReportOpen, summary, checksWithoutVerdict,
+        reviewChecksOpen, setReviewChecksOpen, startRun, stoppedRunRef, stoppedEarlyRef,
+        runIsActive, runBlocker, viewportRef, streamUrl, viewportFrame, fallbackInteractive,
+        keyBrowserFrame, streamRef, streamHasFrame, streamNeedsGesture, activeTool,
+        activeToolCapture, activeViewportImage, imageRef, waitingSeconds, waitingForFrame,
+        consoleEvents,
+    }
     return <BrowserWorkspace {...workspaceProps} />
 }

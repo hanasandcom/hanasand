@@ -15,17 +15,56 @@ import { ensureBrowserIdentitySession } from '../browserSession'
 type Setter<T> = Dispatch<SetStateAction<T>>
 type BrowserMetadata = { userAgent: string; width: number; height: number; locale: string; timezoneId: string; platform: string; isMobile?: boolean; hasTouch?: boolean }
 type BrowserSessionStartOptions = {
-    target: string; setTarget: Setter<string>; selectedProfile: SandboxProfile; browserMetadata: BrowserMetadata; quota: BrowserQuota | null; socketRef: MutableRefObject<BrowserControlSocket | null>; replacementRef: MutableRefObject<ReturnType<typeof setTimeout> | null>; recoveryDeadlineRef: MutableRefObject<number>; recoveryAttemptsRef: MutableRefObject<number>; receivedEvidenceRef: MutableRefObject<boolean>; stoppedRunRef: MutableRefObject<boolean>; stoppedEarlyRef: MutableRefObject<boolean>
-    setShowStoredResult: Setter<boolean>; setQuickRun: Setter<boolean>; setSelectedProfileId: Setter<string>; setCurrentRunId: Setter<string>; setShareStatus: Setter<string>; setShareUrl: Setter<string>; setShareError: Setter<string>; setCaptures: Setter<Capture[]>; setConsoleEvents: Setter<string[]>; setProviderConsoleEvents: Setter<string[]>; setActiveImage: Setter<string | null>; setReportOpen: Setter<boolean>; setStartupStage: Setter<number>; setRunBlocker: Setter<string>; setStreamUrl: Setter<string>; setStreamHasFrame: Setter<boolean>; setStreamStats: Setter<StreamStats>; setRunTiming: Setter<RunTiming | null>; setRunStartedAt: Setter<number | null>; setActiveUrl: Setter<string>; setRemoteTabUrls: Setter<Record<string, string>>; setActiveSandboxTab: Setter<string>; setCapacity: Setter<SandboxCapacity | null>; setSessionState: Setter<SessionState>; setSocketState: Setter<SocketState>; setClockNow: Setter<number>; setHistory: Setter<BrowserRunHistory[]>; setQuota: Setter<BrowserQuota | null>; setActiveFrame: Setter<{ width: number; height: number }>; pushEvent: (event: string) => void; pushConsoleEvent: (event: string, provider?: boolean) => void; refreshRunStats: () => Promise<void>
+    sessionTimeoutSeconds?: number
+    target: string; setTarget: Setter<string>; selectedProfile: SandboxProfile
+    browserMetadata: BrowserMetadata; quota: BrowserQuota | null
+    socketRef: MutableRefObject<BrowserControlSocket | null>
+    replacementRef: MutableRefObject<ReturnType<typeof setTimeout> | null>
+    recoveryDeadlineRef: MutableRefObject<number>; recoveryAttemptsRef: MutableRefObject<number>
+    receivedEvidenceRef: MutableRefObject<boolean>; stoppedRunRef: MutableRefObject<boolean>
+    stoppedEarlyRef: MutableRefObject<boolean>
+    setShowStoredResult: Setter<boolean>; setQuickRun: Setter<boolean>
+    setSelectedProfileId: Setter<string>; setCurrentRunId: Setter<string>
+    setShareStatus: Setter<string>; setShareUrl: Setter<string>; setShareError: Setter<string>
+    setCaptures: Setter<Capture[]>; setConsoleEvents: Setter<string[]>
+    setProviderConsoleEvents: Setter<string[]>; setActiveImage: Setter<string | null>
+    setReportOpen: Setter<boolean>; setStartupStage: Setter<number>; setRunBlocker: Setter<string>
+    setStreamUrl: Setter<string>; setStreamHasFrame: Setter<boolean>; setStreamStats: Setter<StreamStats>
+    setRunTiming: Setter<RunTiming | null>; setRunStartedAt: Setter<number | null>
+    setActiveUrl: Setter<string>; setRemoteTabUrls: Setter<Record<string, string>>
+    setActiveSandboxTab: Setter<string>; setCapacity: Setter<SandboxCapacity | null>
+    setSessionState: Setter<SessionState>; setSocketState: Setter<SocketState>
+    setClockNow: Setter<number>; setHistory: Setter<BrowserRunHistory[]>
+    setQuota: Setter<BrowserQuota | null>; setActiveFrame: Setter<{ width: number; height: number }>
+    pushEvent: (event: string) => void
+    pushConsoleEvent: (event: string, provider?: boolean) => void
+    refreshRunStats: () => Promise<void>
 }
 
 export function useBrowserSessionStart(options: BrowserSessionStartOptions) {
-    const { target, setTarget, selectedProfile, browserMetadata, quota, socketRef, replacementRef, recoveryDeadlineRef, recoveryAttemptsRef, receivedEvidenceRef, stoppedRunRef, stoppedEarlyRef, setShowStoredResult, setQuickRun, setSelectedProfileId, setCurrentRunId, setShareStatus, setShareUrl, setShareError, setCaptures, setConsoleEvents, setProviderConsoleEvents, setActiveImage, setReportOpen, setStartupStage, setRunBlocker, setStreamUrl, setStreamHasFrame, setStreamStats, setRunTiming, setRunStartedAt, setActiveUrl, setRemoteTabUrls, setActiveSandboxTab, setCapacity, setSessionState, setSocketState, setClockNow, setHistory, setQuota, setActiveFrame, pushEvent, pushConsoleEvent, refreshRunStats } = options
+    const {
+        target, setTarget, selectedProfile, browserMetadata, quota, sessionTimeoutSeconds,
+        socketRef, replacementRef, recoveryDeadlineRef, recoveryAttemptsRef,
+        receivedEvidenceRef, stoppedRunRef, stoppedEarlyRef, setShowStoredResult, setQuickRun,
+        setSelectedProfileId, setCurrentRunId, setShareStatus, setShareUrl, setShareError,
+        setCaptures, setConsoleEvents, setProviderConsoleEvents, setActiveImage, setReportOpen,
+        setStartupStage, setRunBlocker, setStreamUrl, setStreamHasFrame, setStreamStats,
+        setRunTiming, setRunStartedAt, setActiveUrl, setRemoteTabUrls, setActiveSandboxTab,
+        setCapacity, setSessionState, setSocketState, setClockNow, setHistory, setQuota,
+        setActiveFrame, pushEvent, pushConsoleEvent, refreshRunStats,
+    } = options
     const startRun = useCallback(async function startRun(override?: BrowserRunOverride) {
         const url = normalizeTarget(override?.target ?? target)
         if (!url) return
+        let sessionDuration = quota?.sessionSeconds || 90
         try {
-            await ensureBrowserIdentitySession()
+            const browserSession = await ensureBrowserIdentitySession()
+            const requestedDuration = browserSession?.user?.id
+                ? Math.min(sessionTimeoutSeconds || 0, 28_800)
+                : Math.min(sessionTimeoutSeconds || 600, 600)
+            sessionDuration = sessionTimeoutSeconds
+                ? Math.max(60, requestedDuration)
+                : quota?.sessionSeconds || 90
         } catch (error) {
             setRunBlocker(error instanceof Error ? error.message : 'Could not use your current Identity session in Browser.')
             setSessionState('failed')
@@ -38,7 +77,7 @@ export function useBrowserSessionStart(options: BrowserSessionStartOptions) {
             setQuickRun(Boolean(override?.quick))
             if (override?.quick) setSelectedProfileId('triage-default')
             recoveryAttemptsRef.current = 0
-            recoveryDeadlineRef.current = Date.now() + (quota?.sessionSeconds || 90) * 1000
+            recoveryDeadlineRef.current = Date.now() + sessionDuration * 1000
             scrollRouteFrameToTop('auto')
         }
         const id = sessionId()
@@ -144,6 +183,9 @@ export function useBrowserSessionStart(options: BrowserSessionStartOptions) {
             handleBrowserStatusMessage(context)
 
         }
-    }, [browserMetadata, pushConsoleEvent, pushEvent, refreshRunStats, selectedProfile.tools, quota?.advancedAnalysis, quota?.sessionSeconds, target])
+    }, [
+        browserMetadata, pushConsoleEvent, pushEvent, refreshRunStats, selectedProfile.tools,
+        quota?.advancedAnalysis, quota?.sessionSeconds, sessionTimeoutSeconds, target,
+    ])
     return startRun
 }

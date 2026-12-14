@@ -28,6 +28,7 @@ const config = {
         auth: process.env.FRONTEND_AUTH_API || internalApiUrl,
         api_wss: process.env.NEXT_PUBLIC_API_WS || 'wss://api.hanasand.com/api/ws',
         api_client_wss: publicAiWebsocketUrl || toWsUrl(resolveApiUrl()),
+        api_client_wss_fallback: process.env.NEXT_PUBLIC_AI_API_WS_FALLBACK || 'wss://api.hanasand.com/api',
         cdn_wss: process.env.NEXT_PUBLIC_CDN_WS || toWsUrl(resolveCdnUrl()).replace(/\/api$/, '/api/ws'),
         cdn: resolveCdnUrl(),
         internal: process.env.NEXT_PUBLIC_INTERNAL_API || process.env.INTERNAL_API || internalApiUrl,

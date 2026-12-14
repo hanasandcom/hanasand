@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 export function ChatComposer({
     value,
     blockedReason,
+    modelAvailable,
     awaitingResponse,
     readOnly,
     provider,
@@ -24,6 +25,7 @@ export function ChatComposer({
 }: {
     value: string;
     blockedReason: string | null;
+    modelAvailable: boolean;
     awaitingResponse: boolean;
     readOnly: boolean;
     provider: 'hanasand' | 'chatgpt';
@@ -39,7 +41,7 @@ export function ChatComposer({
     onSend: () => void;
 }) {
     const textareaRef = useRef<HTMLTextAreaElement>(null)
-    const blocked = Boolean(blockedReason)
+    const blocked = Boolean(blockedReason) || !modelAvailable
 
     useEffect(() => {
         const textarea = textareaRef.current
@@ -54,13 +56,13 @@ export function ChatComposer({
                 {!isAuthenticated
                     ? (
                         <p className='mb-2 text-center text-xs text-ui-muted'>
-                            Sign in to save chats and keep your history on other devices.{' '}
                             <Link
                                 href='/login'
-                                className='font-medium text-ui-text underline underline-offset-2'
+                                className='font-medium text-ui-muted underline underline-offset-2 hover:text-ui-text'
                             >
                                 Sign in
                             </Link>
+                            {' '}to save chats and keep your history on other devices.
                         </p>
                     )
                     : null}
@@ -117,7 +119,7 @@ export function ChatComposer({
                             type='button'
                             aria-label='Send'
                             aria-describedby={blockedReason ? 'ai-composer-blocked-reason' : undefined}
-                            title={blockedReason || 'Send (Enter)'}
+                            title={blockedReason || (!modelAvailable ? 'Reconnecting…' : 'Send (Enter)')}
                             disabled={blocked || promptBusy || awaitingResponse ||
                 (!value.trim() && !promptFiles?.length)}
                             onClick={onSend}

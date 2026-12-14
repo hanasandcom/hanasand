@@ -5,11 +5,9 @@ import { EmptyComposerState, ToolMessage } from './chatMessages'
 import { MarkdownBlock } from './chatMarkdown'
 import { ThinkingIndicator } from './ThinkingIndicator'
 
-export function ChatTranscript({ conversation, scrollRef, hasReadyModel, isAuthenticated, isThinking, onEditPrompt, onDeletePrompt, onMovePrompt, onPreview }: {
+export function ChatTranscript({ conversation, scrollRef, isThinking, onEditPrompt, onDeletePrompt, onMovePrompt, onPreview }: {
     conversation: AIConversation | null
     scrollRef: RefObject<HTMLDivElement | null>
-    hasReadyModel: boolean
-    isAuthenticated: boolean
     isThinking: boolean
     onEditPrompt: (id: string) => void
     onDeletePrompt: (id: string) => void
@@ -19,7 +17,7 @@ export function ChatTranscript({ conversation, scrollRef, hasReadyModel, isAuthe
     const hasPendingAssistant = Boolean(conversation?.messages.some(message => message.role === 'assistant' && message.pending))
     return <div ref={scrollRef} className='min-h-0 w-full max-w-full overflow-y-auto px-4 py-8 md:px-8 xl:px-16'>
         <div className='mx-auto w-full max-w-4xl space-y-6'>
-            {!conversation?.messages.length ? <EmptyComposerState hasReadyModel={hasReadyModel} isAuthenticated={isAuthenticated} /> : conversation.messages.map(message => {
+            {!conversation?.messages.length ? <EmptyComposerState /> : conversation.messages.map(message => {
                 const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
                 return <article key={message.id} aria-label={message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'} className={`max-w-3xl ${message.role === 'user' ? 'ml-auto rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text' : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : message.role === 'tool' ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted' : 'text-ui-text'}`}>
                     {message.role === 'user' ? <>

@@ -14,8 +14,8 @@ type ChatPaneProps = {
     isAuthenticated: boolean
     composerAwaitingResponse: boolean
     isThinking: boolean
-    hasReadyModel: boolean
     blockedReason: string | null
+    modelAvailable: boolean
     participants: number
     readOnly?: boolean
     onComposerChange: (value: string) => void
@@ -39,7 +39,7 @@ type ChatPaneProps = {
 
 export default function ChatPane({
     activeConversation, composer, isAuthenticated, readOnly = false, provider, canUseChatGPT,
-    composerAwaitingResponse, isThinking, hasReadyModel, blockedReason, promptFiles, promptBusy,
+    composerAwaitingResponse, isThinking, blockedReason, modelAvailable, promptFiles, promptBusy,
     promptError, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
     onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
     onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend,
@@ -64,7 +64,15 @@ export default function ChatPane({
         <section className='relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden'>
             <ChatHeader conversation={activeConversation} isThinking={isThinking} showWorkspaceDetails={showWorkspaceDetails} workspaceDetailsOpen={workspaceDetailsOpen} onToggleWorkspaceDetails={onToggleWorkspaceDetails} onToggleMobileChats={onToggleMobileChats} showArtifacts={showArtifacts} latestArtifacts={latestArtifacts} onToggleArtifacts={() => setShowArtifacts(previous => !previous)} />
             <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
-                <ChatTranscript conversation={activeConversation} scrollRef={scrollRef} hasReadyModel={hasReadyModel} isAuthenticated={isAuthenticated} isThinking={isThinking} onEditPrompt={onEditPrompt} onDeletePrompt={onDeletePrompt} onMovePrompt={onMovePrompt} onPreview={setPreviewArtifact} />
+                <ChatTranscript
+                    conversation={activeConversation}
+                    scrollRef={scrollRef}
+                    isThinking={isThinking}
+                    onEditPrompt={onEditPrompt}
+                    onDeletePrompt={onDeletePrompt}
+                    onMovePrompt={onMovePrompt}
+                    onPreview={setPreviewArtifact}
+                />
                 {showArtifacts ? <>
                     <div aria-hidden='true' onClick={() => setShowArtifacts(false)} className='absolute inset-0 z-20 bg-ui-scrim/40 xl:hidden' />
                     <ArtifactSidebar groups={groupedArtifacts} onPreview={setPreviewArtifact} onClose={() => setShowArtifacts(false)} />
@@ -73,6 +81,7 @@ export default function ChatPane({
             <ChatComposer
                 value={composer}
                 blockedReason={blockedReason}
+                modelAvailable={modelAvailable}
                 awaitingResponse={composerAwaitingResponse}
                 readOnly={readOnly}
                 provider={provider}

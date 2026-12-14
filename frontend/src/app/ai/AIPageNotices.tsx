@@ -31,13 +31,14 @@ export function AIPageNotices({
         return () => window.clearTimeout(timeout)
     }, [resumeNotice])
 
-    if (!statusNotice && !resumeNotice) return null
+    const visibleStatusNotice = statusNotice === 'Connection lost. Reconnecting…' ? null : statusNotice
+    if (!visibleStatusNotice && !resumeNotice) return null
 
     return (
         <div className='pointer-events-none absolute right-4 top-20 z-20 grid w-[min(32rem,calc(100%-2rem))] gap-3'>
-            {statusNotice ? (
+            {visibleStatusNotice ? (
                 <div className='pointer-events-auto rounded-lg border border-ui-warning/30 bg-ui-panel/95 px-4 py-3 text-sm text-ui-warning shadow-md backdrop-blur-xl'>
-                    {statusNotice}
+                    {visibleStatusNotice}
                 </div>
             ) : null}
 
