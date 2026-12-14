@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [
+    "index.ts",
+    "test-runner-execution.ts",
+    "test-runner-policy.ts",
+    "test-runner-tasks.ts"
+  ]
+}

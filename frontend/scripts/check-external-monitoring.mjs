@@ -12,7 +12,10 @@ let automation = null
 let keyCount = 0
 const api = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, 'http://127.0.0.1')
-    const json = (body, status = 200) => { response.writeHead(status, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(body)) }
+    const json = (body, status = 200) => {
+        response.writeHead(status, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify(body))
+    }
     if (pathname === '/api/automations' && request.method === 'POST') {
         const chunks = []
         for await (const chunk of request) chunks.push(chunk)
@@ -35,7 +38,7 @@ const api = createServer(async (request, response) => {
 api.listen(0, '127.0.0.1')
 await once(api, 'listening')
 const apiUrl = `http://127.0.0.1:${api.address().port}/api`
-const dev = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-p', String(port)], {
+const dev = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-p', String(port)], {
     env: { ...process.env, FRONTEND_INTERNAL_API: apiUrl, NEXT_PUBLIC_API: apiUrl, FRONTEND_AUTH_API: apiUrl,
         NEXT_TELEMETRY_DISABLED: '1' }, stdio: 'inherit', windowsHide: true,
 })
@@ -47,10 +50,16 @@ try {
         await delay(500)
     }
     const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
-    browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : existsSync(edge) ? { executablePath: edge } : {}) })
+    const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+        || (existsSync(edge) ? edge : undefined)
+    browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) })
     const context = await browser.newContext({ extraHTTPHeaders: { 'x-hanasand-render-proof-auth': 'local-dashboard-render-proof' } })
-    await context.addCookies(Object.entries({ id: 'dashboard-render-proof-user', access_token: 'local-dashboard-render-proof-token', roles: '[]' })
-        .map(([name, value]) => ({ name, value, url: base })))
+    const cookies = {
+        id: 'dashboard-render-proof-user',
+        access_token: 'local-dashboard-render-proof-token',
+        roles: '[]',
+    }
+    await context.addCookies(Object.entries(cookies).map(([name, value]) => ({ name, value, url: base })))
     const page = await context.newPage()
     page.setDefaultTimeout(10_000)
     const errors = []
@@ -76,7 +85,7 @@ try {
     assert.equal(await page.getByLabel('Source ID', { exact: true }).getAttribute('readonly'), '')
     assert.equal(await page.getByRole('combobox', { name: /^Type\b/ }).isDisabled(), true)
     assert.deepEqual(errors, [])
-    console.log('External monitoring UI passed: source setup, awaiting-reading state, sender key creation and replacement, and fixed source identity.')
+    console.log('External monitoring UI passed: source setup, sender keys, and fixed source identity.')
 } finally {
     if (browser) await browser.close()
     if (dev.exitCode === null) {

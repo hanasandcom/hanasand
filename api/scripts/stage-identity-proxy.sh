@@ -54,9 +54,15 @@ import sys,json,ipaddress
 proposed=ipaddress.ip_network(sys.argv[1])
 networks=json.load(open(sys.argv[2]))
 routes=json.load(open(sys.argv[3]))
-current=[ipaddress.ip_network(c['Subnet'],strict=False) for n in networks for c in ((n.get('IPAM') or {}).get('Config') or []) if c.get('Subnet')]
+current = [
+ ipaddress.ip_network(c['Subnet'], strict=False)
+ for n in networks
+ for c in ((n.get('IPAM') or {}).get('Config') or [])
+ if c.get('Subnet')
+]
 current.extend(ipaddress.ip_network(r['dst'],strict=False) for r in routes if r.get('dst') and r['dst'] not in ('default','0.0.0.0/0'))
-assert not any(proposed.overlaps(x) for x in current if x.version==proposed.version), 'Stage subnet overlaps an existing Docker network or host route'
+overlaps = any(proposed.overlaps(item) for item in current if item.version == proposed.version)
+assert not overlaps, 'Stage subnet overlaps an existing Docker network or host route'
 print('phase=subnet-confirmed-unused-docker-and-host-routes')
 PY
 }
@@ -116,7 +122,10 @@ cmp "$root/api/bun.lock" "$stage_root/built-bun.lock"
 phase "phase=private-runtime-ready source=$expected digest=$core_image lock-unchanged=true candidate=$expected"
 assert_unused_subnet
 docker network create --internal --label "$label=$owner" --subnet "$subnet" "$network" >/dev/null
-docker run -d --name "$db" --label "$label=$owner" --network "$network" --tmpfs /var/lib/postgresql/data -e POSTGRES_DB=core_organization_proof_test -e POSTGRES_USER=synthetic -e POSTGRES_PASSWORD=synthetic-local-only postgres:15-alpine >/dev/null
+docker run -d --name "$db" --label "$label=$owner" --network "$network" \
+ --tmpfs /var/lib/postgresql/data \
+ -e POSTGRES_DB=core_organization_proof_test -e POSTGRES_USER=synthetic \
+ -e POSTGRES_PASSWORD=synthetic-local-only postgres:15-alpine >/dev/null
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
  if docker exec "$db" pg_isready -U synthetic -d core_organization_proof_test >/dev/null 2>&1; then break; fi
  sleep 1
@@ -125,11 +134,22 @@ phase 'phase=run-exact-candidate-real-identity-proof-tests'
 docker run --rm --name "$runner" --label "$label=$owner" --network "$network" --user "$(id -u):$(id -g)" \
  -v "$stage_root/identity:/identity:ro" \
  -w /app -e RUN_CORE_ORGANIZATION_PROOF_STAGE=1 -e CORE_ORGANIZATION_PROOF_STAGE_ID="$stage_id" -e AUTH_SERVICE_ONLY=1 -e API_HTTP_ONLY=1 \
- -e DB_HOST="$db" -e DB_POOL_HOST="$db" -e DB_PORT=5432 -e DB_POOL_PORT=5432 -e DB=core_organization_proof_test -e DB_NAME=core_organization_proof_test \
- -e DB_USER=synthetic -e DB_PASSWORD=synthetic-local-only -e VM_API_TOKEN=synthetic-local-only -e HANASAND_IDENTITY_SERVICE_TOKEN=synthetic-local-only -e DB_MAX_CONN=6 \
- "$core_image" bun test /app/tests/identity-proxy-postgres.test.ts
+ -e DB_HOST="$db" -e DB_POOL_HOST="$db" -e DB_PORT=5432 -e DB_POOL_PORT=5432 \
+ -e DB=core_organization_proof_test -e DB_NAME=core_organization_proof_test \
+ -e DB_USER=synthetic -e DB_PASSWORD=synthetic-local-only -e VM_API_TOKEN=synthetic-local-only \
+ -e HANASAND_IDENTITY_SERVICE_TOKEN=synthetic-local-only -e DB_MAX_CONN=6 \
+ "$core_image" bun test /app/tests/database/identity-proxy-postgres.test.ts
 cleanup
-for name in "$db" "$runner" "$extract" "$pin"; do if docker inspect "$name" >/dev/null 2>&1; then echo 'Stage cleanup verification failed' >&2; exit 1; fi; done
-if docker network inspect "$network" >/dev/null 2>&1 || docker image inspect "$runtime_tag" >/dev/null 2>&1; then echo 'Stage network/image cleanup verification failed' >&2; exit 1; fi
+for name in "$db" "$runner" "$extract" "$pin"; do
+ if docker inspect "$name" >/dev/null 2>&1; then
+  echo 'Stage cleanup verification failed' >&2
+  exit 1
+ fi
+done
+if docker network inspect "$network" >/dev/null 2>&1 || \
+ docker image inspect "$runtime_tag" >/dev/null 2>&1; then
+ echo 'Stage network/image cleanup verification failed' >&2
+ exit 1
+fi
 phase 'phase=stage-passed-cleanup-absence-verified'
 tail -n 6 "$stage_root/stage.log" >&3

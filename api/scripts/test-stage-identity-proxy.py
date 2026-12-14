@@ -19,7 +19,7 @@ import unittest
 
 SCRIPT = Path(__file__).with_name('stage-identity-proxy.sh')
 SOURCE = SCRIPT.read_text()
-GUARD = SCRIPT.parent.parent / 'tests/identity-proxy-postgres.test.ts'
+GUARD = SCRIPT.parent.parent / 'tests/database/identity-proxy-postgres.test.ts'
 
 
 def command(prefix):
@@ -118,8 +118,11 @@ class StagePreflight(unittest.TestCase):
             'COPY api/package.json api/bun.lock api/bunfig.toml ./',
             'RUN bun install --frozen-lockfile',
             'COPY api/ ./',
-            'RUN find /app -path /app/node_modules -prune -o -exec chmod a+rX {} + && test -s /app/tests/identity-proxy-postgres.test.ts',
-            'CMD ["bun", "test", "/app/tests/identity-proxy-postgres.test.ts"]'
+            (
+                'RUN find /app -path /app/node_modules -prune -o -exec chmod a+rX {} +'
+                ' && test -s /app/tests/database/identity-proxy-postgres.test.ts'
+            ),
+            'CMD ["bun", "test", "/app/tests/database/identity-proxy-postgres.test.ts"]'
         ])
 
     def test_private_clone_modes_become_readable_in_image(self):
@@ -157,7 +160,7 @@ class StagePreflight(unittest.TestCase):
         self.assertEqual(database[database.index('--network') + 1], '$network')
         self.assertEqual(database[database.index('--tmpfs') + 1], '/var/lib/postgresql/data')
         self.assertEqual(runner[runner.index('--network') + 1], '$network')
-        self.assertEqual(runner[-3:], ['bun', 'test', '/app/tests/identity-proxy-postgres.test.ts'])
+        self.assertEqual(runner[-3:], ['bun', 'test', '/app/tests/database/identity-proxy-postgres.test.ts'])
         for args in (database, runner):
             for forbidden in ('-p', '--publish', '--privileged', '--env-file', '--volumes-from'):
                 self.assertNotIn(forbidden, args)
@@ -180,7 +183,9 @@ class StagePreflight(unittest.TestCase):
   'image inspect -f {{.Id}} configured-identity-tag')
    test "$tag_present" = yes || return 1
    echo sha256:cached ;;
-  'image inspect -f {{index .Config.Labels "org.opencontainers.image.revision"}} sha256:original'|'image inspect -f {{index .Config.Labels "org.opencontainers.image.revision"}} sha256:cached') echo "$cached_revision" ;;
+  'image inspect -f {{index .Config.Labels "org.opencontainers.image.revision"}} sha256:original'|\
+  'image inspect -f {{index .Config.Labels "org.opencontainers.image.revision"}} sha256:cached')
+   echo "$cached_revision" ;;
   *) echo "Unexpected fake Docker invocation: $*" >&2; return 1 ;;
  esac
 }

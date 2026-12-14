@@ -15,7 +15,7 @@ export async function installEnsureSchemaTables(
     tables: readonly string[],
     { temporary = false }: { temporary?: boolean } = {},
 ) {
-    const schemaDirectory = new URL('../src/utils/db/', callerUrl)
+    const schemaDirectory = new URL('../../src/utils/db/', callerUrl)
     const schema = readdirSync(schemaDirectory)
         .filter(name => name.endsWith('.ts'))
         .sort()

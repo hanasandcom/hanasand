@@ -18,7 +18,7 @@ import unittest
 
 SCRIPT = Path(__file__).with_name('stage-logs-timeout.sh')
 SOURCE = SCRIPT.read_text()
-GUARD = SCRIPT.parent.parent / 'tests/log-skipped-count-postgres.test.ts'
+GUARD = SCRIPT.parent.parent / 'tests/unit/log-skipped-count-postgres.test.ts'
 
 
 def command(prefix):
@@ -118,14 +118,14 @@ class StagePreflight(unittest.TestCase):
             'RUN bun install --frozen-lockfile',
             'COPY --chown=bun:bun api/ ./',
             'USER bun',
-            'RUN test -r /app/tests/log-skipped-count-postgres.test.ts && test -r /app/package.json',
-            'CMD ["bun", "test", "/app/tests/log-skipped-count-postgres.test.ts"]'
+            'RUN test -r /app/tests/unit/log-skipped-count-postgres.test.ts && test -r /app/package.json',
+            'CMD ["bun", "test", "/app/tests/unit/log-skipped-count-postgres.test.ts"]'
         ])
 
     def test_private_source_is_owned_by_nonroot_runner_without_dependency_chmod(self):
         dockerfile = (SCRIPT.parent.parent / 'Dockerfile.logs-timeout-stage').read_text()
         self.assertIn('COPY --chown=bun:bun api/ ./', dockerfile)
-        self.assertIn('USER bun\nRUN test -r /app/tests/log-skipped-count-postgres.test.ts', dockerfile)
+        self.assertIn('USER bun\nRUN test -r /app/tests/unit/log-skipped-count-postgres.test.ts', dockerfile)
         self.assertNotIn('chmod', dockerfile)
         self.assertNotIn('node_modules', dockerfile)
 
@@ -136,7 +136,7 @@ class StagePreflight(unittest.TestCase):
         self.assertEqual(database[database.index('--tmpfs') + 1], '/var/lib/postgresql/data:rw,nosuid,noexec,size=256m')
         self.assertEqual(database[-2:], ['$postgres_image', '>/dev/null'])
         self.assertEqual(runner[runner.index('--network') + 1], '$network')
-        self.assertEqual(runner[-3:], ['bun', 'test', '/app/tests/log-skipped-count-postgres.test.ts'])
+        self.assertEqual(runner[-3:], ['bun', 'test', '/app/tests/unit/log-skipped-count-postgres.test.ts'])
         for args in (database, runner):
             for forbidden in ('-p', '--publish', '--privileged', '--env-file', '--volumes-from', '--mount', '--volume'):
                 self.assertNotIn(forbidden, args)

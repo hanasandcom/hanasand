@@ -1,0 +1,215 @@
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+
+const calls: Array<{ path: string, options?: { method?: string; body?: unknown } }> = []
+let created: Record<string, unknown> | undefined
+const cachedAliases = new Set<string>()
+let cs2SnapshotAvailable = false
+mock.module('../../src/constants.ts', () => ({ default: { lxd_image_server: 'https://images.example', lxd_image_alias: '24.04', lxd_socket_path: '/tmp/lxd.sock' } }))
+mock.module('../../src/utils/db.ts', () => ({ default: async () => ({ rows: [] }) }))
+
+const { lxdProjectPath, provisionLocalLxdInstance, setLxdRequestForTest, setVmDetailsWriterForTest } = await import('../../src/utils/vms/lxd.ts')
+const { waitForLxdOperation } = await import('../../src/utils/vms/lxdOperations.ts')
+const resetRequest = setLxdRequestForTest(async (path, options) => {
+    calls.push({ path, options })
+    if (path.startsWith('/1.0/instances/') && path.endsWith('/state') && options?.method === 'PUT') {
+        return { status_code: 200, status: 'Success', metadata: {}, operation: '/1.0/operations/start' }
+    }
+    if (path === '/1.0/profiles/default') return { status_code: 200, status: 'Success', metadata: { devices: { root: { type: 'disk', path: '/', pool: 'test-pool' } } } }
+    if (path.startsWith('/1.0/images/aliases/')) {
+        if (!cachedAliases.has(decodeURIComponent(path.split('/').pop() || ''))) throw new Error('LXD returned 404')
+        return { status_code: 200, status: 'Success', metadata: { name: path.split('/').pop() } }
+    }
+    if (path === '/1.0/instances/original-cs2/snapshots/clean') {
+        if (!cs2SnapshotAvailable) throw new Error('LXD returned 404')
+        return { status_code: 200, status: 'Success', metadata: { name: 'clean' } }
+    }
+    if (path.startsWith('/1.0/instances/') && path.endsWith('/state')) {
+        return { status_code: 200, status: 'Success', metadata: { status: 'Running' } }
+    }
+    if (path.startsWith('/1.0/instances/')) {
+        if (!created) throw new Error('LXD returned 404')
+        return { status_code: 200, status: 'Success', metadata: created }
+    }
+    if (path === '/1.0/instances' && options?.method === 'POST') {
+        const body = options.body as Record<string, unknown>
+        created = { name: body.name, status: 'Running', type: 'virtual-machine', config: body.config, devices: {}, profiles: ['default'], architecture: 'x86_64' }
+        return { status_code: 202, status: 'Accepted', metadata: {}, operation: '/1.0/operations/create' }
+    }
+    if (path.includes('/1.0/operations/')) return { status_code: 200, status: 'Success', metadata: { status_code: 200, status: 'Success' } }
+    return { status_code: 200, status: 'Success', metadata: { pending: [], running: [] } }
+})
+const resetWriter = setVmDetailsWriterForTest(async () => {})
+beforeEach(() => { calls.length = 0; created = undefined; cachedAliases.clear(); cs2SnapshotAvailable = false })
+afterAll(() => { resetRequest(); resetWriter() })
+
+test('LXD project scoping preserves other query parameters and replaces stale project values', () => {
+    expect(lxdProjectPath('/1.0/instances?recursion=1', 'hanasand-vm-stage')).toBe('/1.0/instances?recursion=1&project=hanasand-vm-stage')
+    expect(lxdProjectPath('/1.0/instances/foo?project=default', 'hanasand-vm-stage')).toBe('/1.0/instances/foo?project=hanasand-vm-stage')
+    expect(lxdProjectPath('/1.0/instances/foo', '')).toBe('/1.0/instances/foo')
+})
+
+test('LXD project scoping is retained when waiting on an operation URL', async () => {
+    let requestedPath = ''
+    await waitForLxdOperation(async path => {
+        requestedPath = path
+        return { status_code: 200, status: 'Success', metadata: { status_code: 200, status: 'Success' } }
+    }, '/1.0/operations/example?project=hanasand-vm-stage', 30)
+    expect(requestedPath).toBe('/1.0/operations/example/wait?project=hanasand-vm-stage&timeout=30')
+})
+
+test('LXD keeps waiting when a copy long-poll hits a transient deadline', async () => {
+    let attempts = 0
+    const result = await waitForLxdOperation(async () => {
+        attempts += 1
+        if (attempts === 1) throw new Error('context deadline exceeded')
+        return { status_code: 200, status: 'Success', metadata: { status_code: 200, status: 'Success' } }
+    }, '/1.0/operations/copy', 60)
+    expect(attempts).toBe(2)
+    expect(result?.metadata).toMatchObject({ status: 'Success' })
+})
+
+test.serial('LXD creates a full VM with the selected resources, Docker setup, and cloud-init user data', async () => {
+    await provisionLocalLxdInstance('configured-vm', {
+        os: 'ubuntu-26.04',
+        resources: { cpu: '4', memory: '8GiB', disk: '40GiB' },
+        services: ['nodejs', 'docker'],
+        aptPackages: ['ripgrep'],
+    })
+
+    const create = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')
+    const body = create?.options?.body as { type: string; config: Record<string, string>; devices: Record<string, { pool: string; size: string }>; source: { alias: string } }
+    expect(body.type).toBe('virtual-machine')
+    expect(body.source.alias).toBe('26.04')
+    expect(body.config['limits.cpu']).toBe('4')
+    expect(body.config['limits.memory']).toBe('8GiB')
+    expect(body.devices.root.size).toBe('40GiB')
+    expect(body.devices.root.pool).toBe('test-pool')
+    expect(body.config['security.nesting']).toBeUndefined()
+    expect(body.config['security.syscalls.intercept.mknod']).toBeUndefined()
+    expect(body.config['security.syscalls.intercept.setxattr']).toBeUndefined()
+    expect(body.config['user.hanasand.setup_plan']).toMatch(/^[a-f0-9]{64}$/)
+    expect(body.config['user.hanasand.setup_plan']).toBe(createHash('sha256').update(JSON.stringify({ os: 'ubuntu-26.04', resources: { cpu: '4', memory: '8GiB', disk: '40GiB' }, services: ['docker', 'nodejs'], aptPackages: ['ripgrep'] })).digest('hex'))
+    expect(body.config['cloud-init.user-data']).toContain('https://nodejs.org/dist/')
+    expect(body.config['cloud-init.user-data']).toContain('SHASUMS256.txt')
+    expect(body.config['cloud-init.user-data']).toContain('apt_packages+=( \'ripgrep\' )')
+})
+
+test.serial('LXD uses a preloaded local image when one is available', async () => {
+    cachedAliases.add('hanasand-ubuntu-24.04-vm')
+    await provisionLocalLxdInstance('cached-vm', { os: 'ubuntu-24.04' })
+    const source = (calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as { source: Record<string, string> }).source
+    expect(source).toEqual({ type: 'image', alias: 'hanasand-ubuntu-24.04-vm' })
+})
+
+test.serial('CS2 creation copies the installed VM snapshot when available', async () => {
+    cs2SnapshotAvailable = true
+    await provisionLocalLxdInstance('cached-cs2', {
+        os: 'ubuntu-24.04', resources: { cpu: '4', memory: '8GiB', disk: '100GiB' }, services: ['game-cs2'],
+    })
+    const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as {
+        source: Record<string, unknown>; config: Record<string, string>
+    }
+    expect(body.source).toEqual({ type: 'copy', source: 'original-cs2/clean', instance_only: true })
+    expect(body.config['cloud-init.user-data']).toContain('Counter-Strike 2')
+})
+
+test.serial('Kali requires its verified local VM image and disables Secure Boot', async () => {
+    const options = { os: 'kali' as const, resources: { cpu: '4', memory: '8GiB', disk: '40GiB' } }
+    await expect(provisionLocalLxdInstance('kali-vm', options)).rejects.toThrow('not cached on this host')
+    cachedAliases.add('kali-vm')
+    await provisionLocalLxdInstance('kali-vm', options)
+    const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as { type: string; source: Record<string, string>; config: Record<string, string> }
+    expect(body.type).toBe('virtual-machine')
+    expect(body.source).toEqual({ type: 'image', alias: 'kali-vm' })
+    expect(body.config['security.secureboot']).toBe('false')
+})
+
+test.serial('Rocky Linux uses its supported image alias and installs Docker and Nginx with DNF', async () => {
+    await provisionLocalLxdInstance('rocky-vm', {
+        os: 'rocky-9',
+        resources: { cpu: '5', memory: '10GiB', disk: '40GiB' },
+        services: ['docker', 'nginx', 'website'],
+        websiteHtml: '<!doctype html><title>Hei</title>',
+    })
+
+    const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as {
+        config: Record<string, string>
+        source: { server: string; alias: string }
+    }
+    expect(body.source).toMatchObject({ server: 'https://images.lxd.canonical.com', alias: 'rockylinux/9/cloud' })
+    expect(body.config['limits.cpu']).toBe('5')
+    expect(body.config['limits.memory']).toBe('10GiB')
+    expect(body.config['cloud-init.user-data']).toContain('docker_rpm_release=rhel')
+    expect(body.config['cloud-init.user-data']).toContain('docker_rpm_release=fedora')
+    expect(body.config['cloud-init.user-data']).toContain('dnf install -y')
+    expect(body.config['cloud-init.user-data']).toContain('/usr/share/nginx/html/index.html')
+    expect(body.config['cloud-init.user-data']).toContain('if [[ \'true\' == \'true\' ]]')
+})
+
+test.serial('Fedora Server and AlmaLinux use published cloud image aliases', async () => {
+    calls.length = 0
+    created = undefined
+    await provisionLocalLxdInstance('fedora-vm', { os: 'fedora-44', services: ['docker'] })
+    const fedora = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as { source: { server: string; alias: string } }
+    expect(fedora.source).toMatchObject({ server: 'https://images.lxd.canonical.com', alias: 'fedora/44/cloud' })
+
+    calls.length = 0
+    created = undefined
+    await provisionLocalLxdInstance('alma-vm', { os: 'almalinux-9', services: ['postgresql'] })
+    const alma = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as { source: { server: string; alias: string } }
+    expect(alma.source).toMatchObject({ server: 'https://images.lxd.canonical.com', alias: 'almalinux/9/cloud' })
+})
+
+test.serial('LXD applies a valid custom CPU and memory allocation to the instance limits', async () => {
+    await provisionLocalLxdInstance('custom-vm', {
+        os: 'ubuntu-24.04',
+        resources: { cpu: '10', memory: '64GiB', disk: '100GiB' },
+        services: [],
+    })
+
+    const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as {
+        config: Record<string, string>
+        devices: Record<string, { size: string }>
+    }
+    expect(body.config['limits.cpu']).toBe('10')
+    expect(body.config['limits.memory']).toBe('64GiB')
+    expect(body.devices.root.size).toBe('100GiB')
+})
+
+test.serial('empty AI package lists keep the existing setup hash stable', async () => {
+    const options = { os: 'ubuntu-24.04' as const, resources: { cpu: '2' as const, memory: '4GiB' as const, disk: '20GiB' as const }, services: ['nodejs' as const, 'postgresql' as const] }
+    const legacyHash = createHash('sha256').update(JSON.stringify({ ...options, services: [...options.services].sort() })).digest('hex')
+    created = { name: 'configured-vm', status: 'Running', type: 'virtual-machine', config: { 'user.hanasand.setup_plan': legacyHash }, devices: {}, profiles: ['default'] }
+
+    await provisionLocalLxdInstance('configured-vm', { ...options, aptPackages: [] })
+    expect(calls.some(call => call.path === '/1.0/instances/configured-vm' && call.options?.method === 'PATCH')).toBe(false)
+})
+
+test.serial('an existing VM rejects a different provisioning plan instead of silently ignoring it', async () => {
+    created = { name: 'configured-vm', status: 'Running', type: 'virtual-machine', config: { 'user.hanasand.setup_plan': 'old-plan' }, devices: {}, profiles: ['default'] }
+
+    await expect(provisionLocalLxdInstance('configured-vm', { os: 'ubuntu-24.04', resources: { cpu: '1', memory: '2GiB', disk: '10GiB' }, services: [] }))
+        .rejects.toThrow('different setup plan')
+})
+
+test.serial('an existing VM without setup metadata reports selected services as an error', async () => {
+    created = { name: 'configured-vm', status: 'Running', type: 'virtual-machine', config: {}, devices: {}, profiles: ['default'] }
+    const response = await provisionLocalLxdInstance('configured-vm', { services: ['nodejs'] }).catch(error => error as Error)
+
+    expect(response.message).toContain('cannot apply the selected services')
+    expect(calls.some(call => call.path === '/1.0/instances/configured-vm/state' && call.options?.method === 'PUT')).toBe(false)
+    expect(calls.find(call => call.path === '/1.0/instances/configured-vm' && call.options?.method === 'PATCH')?.options?.body).toMatchObject({
+        config: { 'user.hanasand.provisioning_state': expect.stringContaining('cannot apply the selected services') },
+    })
+})
+
+test.serial('LXD refuses to reuse a legacy container as a VM and leaves it untouched', async () => {
+    created = { name: 'hei2', status: 'Stopped', type: 'container', config: { 'user.hanasand.setup_plan': 'old-plan' }, devices: {}, profiles: ['default'] }
+
+    await expect(provisionLocalLxdInstance('hei2', { os: 'rocky-9', services: ['docker', 'nginx', 'website'] }))
+        .rejects.toThrow('existing LXD instance is a container, not a virtual machine')
+    expect(calls.some(call => call.path === '/1.0/instances/hei2/state' && call.options?.method === 'PUT')).toBe(false)
+    expect(calls.some(call => call.path === '/1.0/instances/hei2' && call.options?.method === 'PATCH')).toBe(false)
+    expect(calls.some(call => call.path === '/1.0/instances' && call.options?.method === 'POST')).toBe(false)
+})

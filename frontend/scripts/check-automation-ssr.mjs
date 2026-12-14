@@ -4,8 +4,18 @@ import { chromium } from '@playwright/test'
 const base = 'http://127.0.0.1:3018'
 let mode = 'data'
 const requests = []
-const runs = Array.from({ length: 125 }, (_, index) => ({ id: `run-${index}`, automationId: 'monitor', status: 'completed', warning: false, result: `Check ${index}`, startedAt: new Date(Date.UTC(2026, 0, 1, 12) - index * 60000).toISOString() }))
-const automation = { id: 'monitor', name: 'Server rendered monitor', prompt: 'Availability check', status: 'active', actionType: 'agent_prompt', targetUrl: 'https://example.com', monitoringType: 'fetch', intervalMinutes: 1, lastStatus: 'completed', runCount: 125, uptime: 99.2, timezone: 'UTC', notificationDestinations: [], history: [{ id: 'recent', started_at: runs[0].startedAt, status: 'completed', warning: false }] }
+const runs = Array.from({ length: 125 }, (_, index) => ({
+    id: `run-${index}`, automationId: 'monitor', status: 'completed', warning: false,
+    result: `Check ${index}`,
+    startedAt: new Date(Date.UTC(2026, 0, 1, 12) - index * 60000).toISOString(),
+}))
+const automation = {
+    id: 'monitor', name: 'Server rendered monitor', prompt: 'Availability check',
+    status: 'active', actionType: 'agent_prompt', targetUrl: 'https://example.com',
+    monitoringType: 'fetch', intervalMinutes: 1, lastStatus: 'completed',
+    runCount: 125, uptime: 99.2, timezone: 'UTC', notificationDestinations: [],
+    history: [{ id: 'recent', started_at: runs[0].startedAt, status: 'completed', warning: false }],
+}
 const api = Bun.serve({ port: 0, fetch(request) {
     const url = new URL(request.url)
     if (!url.pathname.startsWith('/api/automations')) return Response.json({})
@@ -17,9 +27,20 @@ const api = Bun.serve({ port: 0, fetch(request) {
     if (url.pathname.endsWith('/automations')) return Response.json({ automations: mode === 'empty' ? [] : [automation] })
     const offset = Number(url.searchParams.get('cursor') || 0)
     const filtered = url.searchParams.has('from') ? runs.slice(0, 2) : runs
-    return Response.json({ automation, runs: filtered.slice(offset, offset + 50), total: filtered.length, nextCursor: offset + 50 < filtered.length ? String(offset + 50) : null })
+    return Response.json({
+        automation, runs: filtered.slice(offset, offset + 50), total: filtered.length,
+        nextCursor: offset + 50 < filtered.length ? String(offset + 50) : null,
+    })
 } })
-const dev = Bun.spawn(['bun', '--bun', 'next', 'dev', '--webpack', '-p', '3018'], { env: { ...process.env, FRONTEND_INTERNAL_API: `${api.url}api`, NEXT_DIST_DIR: '.next/automation-ssr' }, stdout: 'ignore', stderr: 'inherit' })
+const dev = Bun.spawn(['bun', '--bun', 'next', 'dev', '-p', '3018'], {
+    env: {
+        ...process.env,
+        FRONTEND_INTERNAL_API: `${api.url}api`,
+        NEXT_DIST_DIR: '.next/automation-ssr',
+    },
+    stdout: 'ignore',
+    stderr: 'inherit',
+})
 let browser
 try {
     for (let attempt = 0; attempt < 120; attempt++) {
@@ -29,10 +50,26 @@ try {
     }
     browser = await chromium.launch({ headless: true })
     async function context(javaScriptEnabled, compact = false) {
-        const context = await browser.newContext({ javaScriptEnabled: true, timezoneId: 'America/Los_Angeles', extraHTTPHeaders: { 'x-hanasand-render-proof-auth': 'local-dashboard-render-proof' } })
+        const context = await browser.newContext({
+            javaScriptEnabled: true,
+            timezoneId: 'America/Los_Angeles',
+            extraHTTPHeaders: { 'x-hanasand-render-proof-auth': 'local-dashboard-render-proof' },
+        })
         // Allow inline server-stream delivery, but block all application/hydration code.
         if (!javaScriptEnabled) await context.route('**/_next/static/**/*.js', route => route.abort())
-        await context.addCookies(Object.entries({ id: 'dashboard-render-proof-user', access_token: 'local-dashboard-render-proof-token', impersonation_token: 'test-impersonation', dashboard_view_mode: compact ? 'compact' : 'normal', dashboard_navigation: encodeURIComponent(JSON.stringify({ id: 'dashboard-render-proof-user', expanded: { Automation: true, Settings: true, Pinned: true }, pinned: ['/automation/health'] })) }).map(([name, value]) => ({ name, value, url: base })))
+        const navigation = {
+            id: 'dashboard-render-proof-user',
+            expanded: { Automation: true, Settings: true, Pinned: true },
+            pinned: ['/automation/health'],
+        }
+        const cookies = {
+            id: 'dashboard-render-proof-user',
+            access_token: 'local-dashboard-render-proof-token',
+            impersonation_token: 'test-impersonation',
+            dashboard_view_mode: compact ? 'compact' : 'normal',
+            dashboard_navigation: encodeURIComponent(JSON.stringify(navigation)),
+        }
+        await context.addCookies(Object.entries(cookies).map(([name, value]) => ({ name, value, url: base })))
         return context
     }
     const noJS = await context(false)
@@ -63,7 +100,11 @@ try {
     const hydrated = await live.newPage()
     const errors = []
     hydrated.on('pageerror', error => errors.push(error.message))
-    hydrated.on('console', message => { if (message.type() === 'error' && /hydration|didn't match/i.test(message.text())) errors.push(message.text()) })
+    hydrated.on('console', message => {
+        if (message.type() === 'error' && /hydration|didn't match/i.test(message.text())) {
+            errors.push(message.text())
+        }
+    })
     await hydrated.goto(base + '/automation')
     await hydrated.getByRole('button', { name: 'Filter checks by time' }).click()
     assert(await hydrated.getByText('(50/125)').isVisible())
@@ -84,7 +125,10 @@ try {
     await page.reload()
     assert.equal(await page.getByRole('button', { name: 'Settings', exact: true }).getAttribute('aria-expanded'), 'false')
     assert.deepEqual(errors, [])
-    console.log('Automation SSR passed: jobs, history, empty/error states, all three routes, sidebar cookies, compact mode, hydration across timezones, filters, and pagination.')
+    console.log(
+        'Automation SSR passed: jobs, history, empty/error states, all three routes, '
+        + 'sidebar cookies, compact mode, hydration across timezones, filters, and pagination.',
+    )
 } finally {
     await browser?.close()
     dev.kill()

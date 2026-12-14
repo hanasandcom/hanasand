@@ -67,7 +67,7 @@ if (measureResponseTime) {
         stdout: 'ignore', stderr: 'inherit',
     })
 } else {
-    server = Bun.spawn(['bun', '--bun', 'next', 'dev', '--webpack', '-p', '3019'], {
+    server = Bun.spawn(['bun', '--bun', 'next', 'dev', '-p', '3019'], {
         env: { ...serverEnv, NEXT_DIST_DIR: '.next/dashboard-hydration-test' },
         stdout: 'ignore', stderr: 'inherit',
     })
@@ -116,13 +116,19 @@ try {
             const samples = []
             for (let sample = 0; sample < 3; sample++) samples.push(await firstByteMs(route.path))
             const median = samples.sort((a, b) => a - b)[1]
-            assert(median < 20, `${route.path} TTFB was ${median.toFixed(1)}ms (samples: ${samples.map(value => value.toFixed(1)).join(', ')})`)
+            assert(
+                median < 20,
+                `${route.path} TTFB was ${median.toFixed(1)}ms (samples: ${samples.map(value => value.toFixed(1)).join(', ')})`,
+            )
             console.log(`${route.path}: first byte ${first.toFixed(1)}ms, warm median ${median.toFixed(1)}ms`)
         }
     }
 
     browser = await chromium.launch({ headless: true })
-    const context = await browser.newContext({ timezoneId: 'America/Los_Angeles', extraHTTPHeaders: { 'x-hanasand-render-proof-auth': 'local-dashboard-render-proof' } })
+    const context = await browser.newContext({
+        timezoneId: 'America/Los_Angeles',
+        extraHTTPHeaders: { 'x-hanasand-render-proof-auth': 'local-dashboard-render-proof' },
+    })
     await context.addCookies(Object.entries({
         id: 'dashboard-render-proof-user', access_token: 'local-dashboard-render-proof-token',
         dashboard_view_mode: 'normal',
@@ -156,7 +162,8 @@ try {
     await checkVmInventoryUx(page, base)
 
     assert.deepEqual(errors, [])
-    console.log(`Dashboard hydration passed in UTC server and America/Los_Angeles browser timezones${measureResponseTime ? ' with first-byte timing under 20ms' : ''}.`)
+    const timingNote = measureResponseTime ? ' with first-byte timing under 20ms' : ''
+    console.log(`Dashboard hydration passed in UTC server and America/Los_Angeles browser timezones${timingNote}.`)
 } finally {
     await browser?.close()
     server.kill()

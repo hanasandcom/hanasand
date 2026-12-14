@@ -15,7 +15,7 @@ export async function startManagementApp(root: string, apiBase: string): Promise
     const appRoot = prepareIsolatedNextRoot(root)
     const nextProcess = spawn(process.execPath, [
         path.join(appRoot, 'node_modules/next/dist/bin/next'),
-        'dev', '--webpack', '--hostname', '127.0.0.1', '--port', String(appPort),
+        'dev', '--hostname', '127.0.0.1', '--port', String(appPort),
     ], {
         cwd: appRoot,
         env: { ...process.env, FRONTEND_INTERNAL_API: apiBase, NEXT_PUBLIC_API: apiBase, PORT: String(appPort) },

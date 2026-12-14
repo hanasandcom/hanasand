@@ -14,12 +14,35 @@ const api = Bun.serve({
         if (pathname.startsWith('/api/auth/token/')) return Response.json({ name: 'Member' })
         if (pathname === '/api/vms' || pathname === '/api/vm/metrics') return Response.json([])
         if (pathname === '/api/vms/dashboard-render-proof-empty-user') return Response.json([])
-        if (pathname === '/api/vms/dashboard-render-proof-stalled-user') return new Response(new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('[]')) } }), { headers: { 'content-type': 'application/json' } })
-        if (pathname === '/api/vms/dashboard-render-proof-stalled-error-user') return new Response(new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('[]')) } }), { status: 404, headers: { 'content-type': 'application/json' } })
-        if (pathname.startsWith('/api/vms/')) return Response.json([{ name: 'my-machine', owner: 'dashboard-render-proof-user', status: 'stopped', access_users: [], can_assign_organization: true }])
+        const stalledVm = new ReadableStream({
+            start(controller) {
+                controller.enqueue(new TextEncoder().encode('[]'))
+            },
+        })
+        if (pathname === '/api/vms/dashboard-render-proof-stalled-user') {
+            return new Response(stalledVm, { headers: { 'content-type': 'application/json' } })
+        }
+        if (pathname === '/api/vms/dashboard-render-proof-stalled-error-user') {
+            return new Response(stalledVm, { status: 404, headers: { 'content-type': 'application/json' } })
+        }
+        if (pathname.startsWith('/api/vms/')) {
+            return Response.json([{
+                name: 'my-machine', owner: 'dashboard-render-proof-user',
+                status: 'stopped', access_users: [], can_assign_organization: true,
+            }])
+        }
         if (pathname === '/status') {
-            writeFileSync(`${scratch}/state.json`, JSON.stringify({ updatedAt: new Date().toISOString(), compute: { memoryTotalBytes: 123 }, sites: { inspur: { compute: { diskFreeBytes: 456 } } } }))
-            return Response.json({ mode: 'normal', readOnly: false, services: [], compute: { memory: 123 }, sites: { inspur: { compute: { memory: 123 } } }, replicaEligibility: { memory: 123 } })
+            const state = {
+                updatedAt: new Date().toISOString(),
+                compute: { memoryTotalBytes: 123 },
+                sites: { inspur: { compute: { diskFreeBytes: 456 } } },
+            }
+            writeFileSync(`${scratch}/state.json`, JSON.stringify(state))
+            return Response.json({
+                mode: 'normal', readOnly: false, services: [], compute: { memory: 123 },
+                sites: { inspur: { compute: { memory: 123 } } },
+                replicaEligibility: { memory: 123 },
+            })
         }
         return Response.json({})
     }
@@ -32,7 +55,12 @@ const env = {
     PLAYWRIGHT_MANAGED_SERVERS: '0', PLAYWRIGHT_BASE_URL: 'http://127.0.0.1:3267',
     VM_FIXTURE_API: api.url.toString().replace(/\/$/, '')
 }
-const dev = Bun.spawn(['bun', '--bun', 'next', 'dev', '--webpack', '-p', '3267'], { cwd: frontend, env, stdout: Bun.file(`${scratch}/dev.log`), stderr: Bun.file(`${scratch}/dev-error.log`) })
+const dev = Bun.spawn(['bun', '--bun', 'next', 'dev', '-p', '3267'], {
+    cwd: frontend,
+    env,
+    stdout: Bun.file(`${scratch}/dev.log`),
+    stderr: Bun.file(`${scratch}/dev-error.log`),
+})
 try {
     let ready = false
     for (let attempt = 0; attempt < 120; attempt++) {

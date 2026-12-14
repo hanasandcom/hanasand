@@ -1,7 +1,11 @@
 import { readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { classifyUnitTest } from './test-runner-policy.ts'
+import {
+    classifyUnitTest,
+    unitTestCategories,
+    type UnitTestCategory,
+} from './test-runner-policy.ts'
 
 export type TestTask = {
     id: string
@@ -9,6 +13,8 @@ export type TestTask = {
     command: string[]
     env?: Record<string, string>
     requires?: 'server' | 'database' | 'network' | 'playwright'
+    category?: UnitTestCategory
+    testPath?: string
     requiresPostgresFilterPort?: boolean
     guardProductionSmoke?: boolean
     inlineModule?: string
@@ -53,7 +59,14 @@ const coreTasks: TestTask[] = [
 ]
 
 const environmentTasks: TestTask[] = [
-    { ...scriptTask('generated-builds', 'Build generated projects with their declared dependencies', 'check-generated-builds.ts'), requires: 'network' },
+    {
+        ...scriptTask(
+            'generated-builds',
+            'Build generated projects with their declared dependencies',
+            'check-generated-builds.ts',
+        ),
+        requires: 'network',
+    },
     guardedTask('rate-limits', 'Rate-limit API smoke', 'smoke-rate-limits.mjs', 'database'),
     guardedTask('notes', 'Notes API smoke', 'smoke-notes.mjs', 'database'),
     guardedTask('vm-targets', 'VM target smoke', 'smoke-vm-agent-targets.mjs', 'database'),
@@ -62,21 +75,39 @@ const environmentTasks: TestTask[] = [
 ]
 
 export async function discoverTestTasks(): Promise<TestTask[]> {
-    const unitTasks: TestTask[] = (await readdir(path.join(scriptDir, '../tests')))
-        .filter(file => /\.test\.(ts|mjs)$/.test(file))
-        .sort()
-        .map(file => {
-            const classification = classifyUnitTest(file)
-            return {
-                id: file.replace(/\.test\.(ts|mjs)$/, ''),
-                title: `API behavior: ${file}`,
-                command: [bun, 'test', `tests/${file}`],
-                ...(classification.requiresDatabase ? { requires: 'database' as const } : {}),
-                ...(classification.requiresPostgresFilterPort ? { requiresPostgresFilterPort: true } : {}),
-            }
-        })
+    const testsRoot = path.join(scriptDir, '../tests')
+    const suites = await discoverUnitTestSuites(testsRoot)
+    const unitTasks = suites.map(testPath => {
+        const classification = classifyUnitTest(testPath)
+        const file = path.posix.basename(testPath)
+        const category = testPath.split('/')[0] as UnitTestCategory
+        return {
+            id: file.replace(/\.test\.(ts|mjs)$/, ''),
+            title: `API behavior: ${testPath}`,
+            command: [bun, 'test', `tests/${testPath}`],
+            category,
+            testPath,
+            ...(classification.requiresDatabase ? { requires: 'database' as const } : {}),
+            ...(classification.requiresPostgresFilterPort ? { requiresPostgresFilterPort: true } : {}),
+        }
+    })
     const playwrightTasks = await discoverPlaywrightTasks()
     return [...coreTasks, ...unitTasks, ...environmentTasks, ...playwrightTasks]
+}
+
+export async function discoverUnitTestSuites(root: string, relative = ''): Promise<string[]> {
+    if (relative && !unitTestCategories.includes(relative.split('/')[0] as UnitTestCategory)) {
+        return []
+    }
+
+    const entries = await readdir(path.join(root, relative), { withFileTypes: true })
+    const paths: string[] = []
+    for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+        const child = path.posix.join(relative, entry.name)
+        if (entry.isDirectory()) paths.push(...await discoverUnitTestSuites(root, child))
+        else if (entry.isFile() && /\.test\.(ts|mjs)$/.test(entry.name)) paths.push(child)
+    }
+    return paths
 }
 
 export function parseSelectedTaskIds(args: string[]) {

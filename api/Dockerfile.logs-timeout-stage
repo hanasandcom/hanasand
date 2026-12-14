@@ -8,5 +8,5 @@ RUN bun install --frozen-lockfile
 # Preserve private clone permissions without recursive dependency copy-ups.
 COPY --chown=bun:bun api/ ./
 USER bun
-RUN test -r /app/tests/log-skipped-count-postgres.test.ts && test -r /app/package.json
-CMD ["bun", "test", "/app/tests/log-skipped-count-postgres.test.ts"]
+RUN test -r /app/tests/unit/log-skipped-count-postgres.test.ts && test -r /app/package.json
+CMD ["bun", "test", "/app/tests/unit/log-skipped-count-postgres.test.ts"]
