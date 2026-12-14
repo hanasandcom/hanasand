@@ -36,7 +36,7 @@ test('browser card renders the live runner JPEG frame inline', () => {
     />)
     expect(html).toContain('src="data:image/jpeg;base64,ZmFrZQ=="')
     expect(html).toContain('Live browser page preview')
-    expect(html).toContain('Browsing example.com…')
+    expect(html).toContain('aria-label="Browsing example.com"')
     expect(html).toContain('Page preview after scrolling example.com')
 })
 
@@ -61,6 +61,6 @@ test('concurrent browser tasks render separate live page frames and site labels'
 
     expect(html).toContain('src="data:image/jpeg;base64,ZmFrZTE="')
     expect(html).toContain('src="data:image/jpeg;base64,ZmFrZTI="')
-    expect(html).toContain('Browsing example.com…')
-    expect(html).toContain('Browsing example.org…')
+    expect(html).toContain('aria-label="Browsing example.com"')
+    expect(html).toContain('aria-label="Browsing example.org"')
 })

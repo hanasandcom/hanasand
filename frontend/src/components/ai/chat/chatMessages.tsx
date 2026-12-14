@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, LoaderCircle, Sparkles } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, LoaderCircle } from 'lucide-react'
+import { ThinkingIndicator } from './ThinkingIndicator'
 
 
 export function EmptyComposerState() {
@@ -53,8 +54,7 @@ export function ToolMessage({
                         {url ? <a href={url} target='_blank' rel='noopener noreferrer' className='block truncate text-sm font-semibold text-ui-text hover:underline'>{title || host || url}</a> : <div className='truncate text-sm font-semibold text-ui-text'>{title || 'Browser task'}</div>}
                         <div className='mt-0.5 truncate text-xs text-ui-muted'>{host || url || 'Browser'}</div>
                     </div>
-                    {state === 'running'
-                        ? <span className='shrink-0 text-ui-primary'><Sparkles className='h-4 w-4 animate-pulse' aria-hidden='true' /></span>
+                    {state === 'running' ? null
                         : state === 'error' || browserSummary?.status === 'issues'
                             ? <AlertTriangle
                                 className='h-4 w-4 shrink-0 text-ui-warning'
@@ -62,21 +62,16 @@ export function ToolMessage({
                             />
                             : <CheckCircle2 className='h-4 w-4 shrink-0 text-ui-success' aria-label='Browser task complete' />}
                 </div>
-                <div
-                    role='status'
-                    aria-live='polite'
-                    className='flex items-center gap-2 border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'
-                >
-                    {state === 'running' ? <Sparkles className='h-3.5 w-3.5 animate-pulse text-ui-primary' aria-hidden='true' /> : null}
-                    <span className='min-w-0 flex-1'>
-                        <span className='block'>{statusLabel}</span>
-                        {state === 'running' && activity ? (
-                            <span className='mt-0.5 block truncate text-[11px] text-ui-muted/80'>
-                                {activity}
-                            </span>
-                        ) : null}
-                    </span>
-                    {frame || browserSummary?.hasScreenshot ? <span className='ml-auto'>Screenshot captured</span> : null}
+                <div className='border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'>
+                    <div className='flex items-center gap-2'>
+                        {state === 'running'
+                            ? <ThinkingIndicator label={`Browsing ${host || 'page'}`} />
+                            : <span role='status' className='min-w-0 flex-1'>{statusLabel}</span>}
+                        {frame || browserSummary?.hasScreenshot ? <span className='ml-auto'>Screenshot captured</span> : null}
+                    </div>
+                    {state === 'running' && activity ? <span className='mt-0.5 block truncate text-[11px] text-ui-muted/80'>
+                        {activity}
+                    </span> : null}
                 </div>
                 {excerpt ? <p className='line-clamp-2 border-t border-ui-border/70 px-3 py-2 text-xs leading-5 text-ui-muted'>{excerpt}</p> : null}
             </div>

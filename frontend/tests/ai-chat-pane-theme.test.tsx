@@ -84,8 +84,9 @@ test('browser tasks render as compact live cards with diagnostics collapsed', ()
         message={{ id: 'browser-running', role: 'tool', content: 'Browsing example.com…', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'running', browserUrl: 'https://example.com/page' } }}
         artifacts={[]}
     />)
-    expect(running).toContain('Browsing example.com…')
-    expect(running).toContain('animate-pulse')
+    expect(running).toContain('aria-label="Browsing example.com"')
+    expect(running).toContain('<span>Browsing example.com')
+    expect(running).toContain('lucide-sparkles')
     expect(running).toContain('https://example.com/page')
 
     const complete = renderToStaticMarkup(<ToolMessage
