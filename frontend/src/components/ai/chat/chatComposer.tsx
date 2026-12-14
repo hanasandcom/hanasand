@@ -1,13 +1,11 @@
-import { ArrowDown, ArrowUp, Check, ChevronDown, FastForward, LoaderCircle, Pencil, Trash2, X } from 'lucide-react'
+import { ArrowUp, ChevronDown, LoaderCircle } from 'lucide-react'
 import ChatComposerAttachments from './chatComposerAttachments'
 import { ThinkingIndicator } from './ThinkingIndicator'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { QueuedPromptDisplay } from '../workbench/promptQueue'
-
-const queueActionButtonClass =
-    'grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ui-muted hover:bg-ui-raised hover:text-ui-text'
+import { QueuedPromptList } from './QueuedPromptList'
 
 export function ChatComposer({
     value,
@@ -55,8 +53,6 @@ export function ChatComposer({
     onSendQueuedPromptNext: (id: string) => void;
 }) {
     const textareaRef = useRef<HTMLTextAreaElement>(null)
-    const [editingQueueId, setEditingQueueId] = useState<string | null>(null)
-    const [editingQueuePrompt, setEditingQueuePrompt] = useState('')
     const blocked = Boolean(blockedReason) || !modelAvailable
 
     useEffect(() => {
@@ -102,115 +98,13 @@ export function ChatComposer({
                         </p>
                     )
                     : null}
-                {queuedPrompts.length ? <ol
-                    aria-label='Queued messages'
-                    className='mb-2 max-h-32 space-y-1.5 overflow-y-auto'
-                >{queuedPrompts.map((queued, index) => <li
-                    key={queued.id}
-                    className='flex items-center gap-1.5 rounded-xl border border-ui-border bg-ui-panel px-2 py-1.5 text-xs'
-                >
-                    <span className='w-5 shrink-0 text-center text-ui-muted'>{index + 1}</span>
-                    {editingQueueId === queued.id ? <>
-                        <input
-                            autoFocus
-                            aria-label='Edit queued message'
-                            value={editingQueuePrompt}
-                            onChange={(event) => setEditingQueuePrompt(event.target.value)}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter') {
-                                    event.preventDefault()
-                                    onEditQueuedPrompt(queued.id, editingQueuePrompt)
-                                    setEditingQueueId(null)
-                                }
-                                if (event.key === 'Escape') setEditingQueueId(null)
-                            }}
-                            className={[
-                                'min-w-0 flex-1 rounded-lg border border-ui-border bg-ui-canvas px-2 py-1',
-                                'text-ui-text outline-none focus:border-ui-border/80',
-                            ].join(' ')}
-                        />
-                        <button
-                            type='button'
-                            aria-label='Save queued message'
-                            title='Save'
-                            onClick={() => {
-                                onEditQueuedPrompt(queued.id, editingQueuePrompt)
-                                setEditingQueueId(null)
-                            }}
-                            className={queueActionButtonClass}
-                        >
-                            <Check className='h-3.5 w-3.5' />
-                        </button>
-                        <button
-                            type='button'
-                            aria-label='Cancel editing queued message'
-                            title='Cancel'
-                            onClick={() => setEditingQueueId(null)}
-                            className={queueActionButtonClass}
-                        >
-                            <X className='h-3.5 w-3.5' />
-                        </button>
-                    </> : <>
-                        <span className='min-w-0 flex-1 truncate text-ui-text' title={queued.prompt}>
-                            {queued.prompt || 'Image message'}
-                            {queued.attachmentCount ? (
-                                <span className='ml-1 text-ui-muted'>
-                                    · {queued.attachmentCount} image{queued.attachmentCount === 1 ? '' : 's'}
-                                </span>
-                            ) : null}
-                        </span>
-                        <button
-                            type='button'
-                            aria-label={`Move queued message ${index + 1} up`}
-                            title='Move up'
-                            disabled={index === 0}
-                            onClick={() => onMoveQueuedPrompt(queued.id, 'up')}
-                            className={`${queueActionButtonClass} disabled:opacity-30`}
-                        >
-                            <ArrowUp className='h-3.5 w-3.5' />
-                        </button>
-                        <button
-                            type='button'
-                            aria-label={`Move queued message ${index + 1} down`}
-                            title='Move down'
-                            disabled={index === queuedPrompts.length - 1}
-                            onClick={() => onMoveQueuedPrompt(queued.id, 'down')}
-                            className={`${queueActionButtonClass} disabled:opacity-30`}
-                        >
-                            <ArrowDown className='h-3.5 w-3.5' />
-                        </button>
-                        <button
-                            type='button'
-                            aria-label='Edit queued message'
-                            title='Edit'
-                            onClick={() => {
-                                setEditingQueueId(queued.id)
-                                setEditingQueuePrompt(queued.prompt)
-                            }}
-                            className={queueActionButtonClass}
-                        >
-                            <Pencil className='h-3.5 w-3.5' />
-                        </button>
-                        <button
-                            type='button'
-                            aria-label='Send this message next'
-                            title='Send next, after the current reply'
-                            onClick={() => onSendQueuedPromptNext(queued.id)}
-                            className={queueActionButtonClass}
-                        >
-                            <FastForward className='h-3.5 w-3.5' />
-                        </button>
-                        <button
-                            type='button'
-                            aria-label='Delete queued message'
-                            title='Delete'
-                            onClick={() => onDeleteQueuedPrompt(queued.id)}
-                            className={`${queueActionButtonClass} hover:text-ui-danger`}
-                        >
-                            <Trash2 className='h-3.5 w-3.5' />
-                        </button>
-                    </>}
-                </li>)}</ol> : null}
+                <QueuedPromptList
+                    queuedPrompts={queuedPrompts}
+                    onMove={onMoveQueuedPrompt}
+                    onEdit={onEditQueuedPrompt}
+                    onDelete={onDeleteQueuedPrompt}
+                    onSendNext={onSendQueuedPromptNext}
+                />
                 <div
                     className={[
                         'rounded-3xl border border-ui-border bg-ui-panel shadow-lg shadow-black/10 transition',

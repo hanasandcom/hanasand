@@ -42,7 +42,7 @@ mock.module('@/utils/ai/getWorkspace', () => ({
         }
     },
 }))
-mock.module('../src/app/ai/pageClient', () => ({
+mock.module('../src/app/ai/AIWorkspaceClientLoader', () => ({
     default: (props: Record<string, unknown>) => {
         receivedProps.push(props)
         return createElement('div', { 'data-ai-workspace': 'ready' })
@@ -116,17 +116,16 @@ test('all workspace routes pass the same server data and preserve route selectio
     expect(renderToStaticMarkup(await AIPage())).toContain('data-ai-workspace="ready"')
     const indexProps = currentProps()
     expect(indexProps).toEqual({
-        initialConversations: [{ id: 'conversation-1' }],
-        initialRepositories: [{ id: 'repository-1' }],
-        initialDeployments: [{ id: 'deployment-1' }],
-        initialReleases: [{ id: 'release-1' }],
-        initialDeployQuota: { available: 2 },
-        initialOwnershipSummary: { owned: 1 },
-        initialShares: [{ id: 'share-1' }],
-        initialRuntimeState: { state: 'ready' },
+        initialConversations: [],
+        initialRepositories: [],
+        initialDeployments: [],
+        initialReleases: [],
+        initialDeployQuota: null,
+        initialOwnershipSummary: null,
+        initialShares: [],
+        initialRuntimeState: null,
         isAuthenticated: true,
-        initialWorkspaceUnavailable: false,
-        canUseChatGPT: false,
+        initialWorkspaceLoaded: false,
         mode: 'workspace',
     })
 
@@ -153,8 +152,7 @@ test('conversation params and cookies resolve in parallel; missing auth skips sh
     resolveParams({ id: 'conversation-3' })
     renderToStaticMarkup(await page)
 
-    expect(calls.map(call => call.name)).toEqual(['cookies', 'workspace'])
-    expect(calls.at(-1)?.value).toEqual({ id: 'user-2', token: undefined })
+    expect(calls.map(call => call.name)).toEqual(['cookies'])
     expect(currentProps().isAuthenticated).toBe(false)
     expect(currentProps().initialShares).toEqual([])
     expect(currentProps().initialConversationId).toBe('conversation-3')
