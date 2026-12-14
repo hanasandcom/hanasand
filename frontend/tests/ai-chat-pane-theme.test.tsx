@@ -8,7 +8,6 @@ import { ChatHeader } from '../src/components/ai/chat/chatHeader'
 import { ChatTranscript } from '../src/components/ai/chat/chatTranscript'
 import { ToolMessage } from '../src/components/ai/chat/chatMessages'
 import { WorkspacePrimaryAction } from '../src/components/ai/workbenchPaneDisplay'
-
 const noPreview = () => {}
 const composerProps = {
     value: '', blockedReason: null, modelAvailable: true, awaitingResponse: false, readOnly: false,
@@ -19,11 +18,9 @@ const composerProps = {
     onMoveQueuedPrompt: () => {}, onEditQueuedPrompt: () => {}, onDeleteQueuedPrompt: () => {},
     onSendQueuedPromptNext: () => {},
 }
-
 function renderComposer(overrides: Partial<Parameters<typeof ChatComposer>[0]> = {}) {
     return renderToStaticMarkup(<ChatComposer {...composerProps} {...overrides} />)
 }
-
 test('empty chat keeps the prompt short and the composer primary', () => {
     const html = renderToStaticMarkup(<ChatPane
         activeConversation={null}
@@ -65,12 +62,10 @@ test('empty chat keeps the prompt short and the composer primary', () => {
     expect(html).not.toContain('Ask Hanasand to inspect context')
     expect(html).not.toContain('Attach the relevant context')
 })
-
 test('chat composer renders themed, accessible blocked and ready states', () => {
     const blocked = renderComposer({ blockedReason: 'Reviewer mode', readOnly: true })
     const ready = renderComposer({ value: 'Review this', provider: 'chatgpt', canUseChatGPT: true })
     const hanasand = renderComposer({ promptFiles: { length: 1 } as FileList })
-
     expect(blocked).toContain('focus-within:border-ui-border focus-within:ring-2 focus-within:ring-ui-border/40')
     expect(blocked).toContain('id="ai-composer-blocked-reason"')
     expect(blocked).toContain('aria-describedby="ai-composer-blocked-reason"')
@@ -86,7 +81,6 @@ test('chat composer renders themed, accessible blocked and ready states', () => 
     expect(ready).not.toContain('disabled=""')
     expect(`${blocked}${ready}`).not.toMatch(/(?:bg|text)-white|#[\da-f]{3,8}/i)
 })
-
 test('browser tasks render as compact live cards with diagnostics collapsed', () => {
     const running = renderToStaticMarkup(<ToolMessage
         message={{ id: 'browser-running', role: 'tool', content: 'Browsing example.com…', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'running', browserUrl: 'https://example.com/page' } }}
@@ -96,7 +90,6 @@ test('browser tasks render as compact live cards with diagnostics collapsed', ()
     expect(running).toContain('<span>Browsing example.com')
     expect(running).toContain('lucide-sparkles')
     expect(running).toContain('https://example.com/page')
-
     const complete = renderToStaticMarkup(<ToolMessage
         message={{ id: 'browser-done', role: 'tool', content: 'Tool browser_task executed for URL: https://example.com/page\nTitle: Example page\nScreenshot: <none>\n\nPage errors:\n<none>\n\nConsole:\n<none>\n\nText excerpt:\nPage text', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'completed' } }}
         artifacts={[]}
@@ -107,7 +100,6 @@ test('browser tasks render as compact live cards with diagnostics collapsed', ()
     expect(complete).not.toContain('Verification passed')
     expect(compactCard).not.toContain('Page text')
 })
-
 test('chat header keeps shared hover and primary state tokens', () => {
     const html = renderToStaticMarkup(<ChatHeader conversation={null} isThinking showWorkspaceDetails={false} workspaceDetailsOpen={false} onToggleWorkspaceDetails={() => {}} onToggleMobileChats={() => {}} showArtifacts={false} latestArtifacts={[]} onToggleArtifacts={() => {}} />)
 
