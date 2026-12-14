@@ -26,7 +26,7 @@ export function usePromptActions(
         importedRepos, shareContents, shareTrees, shareFileContents, setStatusNotice,
         pendingConversationDraft, setPendingConversationDraft,
         continueAfterToolResultsRef,
-        drainQueuedPromptsRef, queuedPromptsByConversation, setQueuedPromptsByConversation,
+        queuedPromptsByConversation, setQueuedPromptsByConversation,
     } = state
     const sendingRef = useRef(false)
     const draftPromotionsRef = useRef(new Map<string, Promise<void>>())

@@ -117,7 +117,7 @@ export default function ChatPane({
 }
 
 function buildSuggestions(repositories: AIImportedRepo[]) {
-    const hasHanasand = repositories.some((repository) => /(^|[\/-])hanasand([\/-]|$)/i.test(repository.fullName)
+    const hasHanasand = repositories.some((repository) => /(^|[/-])hanasand([/-]|$)/i.test(repository.fullName)
         || repository.name.toLowerCase() === 'hanasand')
     if (hasHanasand) return ['Ask about cybersecurity', 'Ask about Threat Intelligence', 'Redeploy Hanasand']
     if (repositories.length) return [`Review ${repositories[0].name}`, 'Ask about cybersecurity', 'Ask about Threat Intelligence']
