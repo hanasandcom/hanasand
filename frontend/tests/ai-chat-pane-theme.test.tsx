@@ -10,6 +10,17 @@ import { ToolMessage } from '../src/components/ai/chat/chatMessages'
 import { WorkspacePrimaryAction } from '../src/components/ai/workbenchPaneDisplay'
 
 const noPreview = () => {}
+const composerProps = {
+    value: '', blockedReason: null, modelAvailable: true, awaitingResponse: false, readOnly: false,
+    provider: 'hanasand' as const, canUseChatGPT: false, isAuthenticated: true, promptPriority: 'now',
+    promptFiles: null, promptBusy: false, promptError: '', onProviderChange: () => {},
+    onPromptPriorityChange: () => {}, onPromptFilesChange: () => {}, onRefreshPrompts: () => {},
+    onChange: () => {}, onSend: () => {},
+}
+
+function renderComposer(overrides: Partial<Parameters<typeof ChatComposer>[0]> = {}) {
+    return renderToStaticMarkup(<ChatComposer {...composerProps} {...overrides} />)
+}
 
 test('empty chat keeps the prompt short and the composer primary', () => {
     const html = renderToStaticMarkup(<ChatPane
@@ -48,9 +59,9 @@ test('empty chat keeps the prompt short and the composer primary', () => {
 })
 
 test('chat composer renders themed, accessible blocked and ready states', () => {
-    const blocked = renderToStaticMarkup(<ChatComposer value='' blockedReason='Reviewer mode' awaitingResponse={false} readOnly provider='hanasand' canUseChatGPT={false} isAuthenticated promptPriority='now' promptFiles={null} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
-    const ready = renderToStaticMarkup(<ChatComposer value='Review this' blockedReason={null} awaitingResponse={false} readOnly={false} provider='chatgpt' canUseChatGPT isAuthenticated promptPriority='now' promptFiles={null} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
-    const hanasand = renderToStaticMarkup(<ChatComposer value='' blockedReason={null} awaitingResponse={false} readOnly={false} provider='hanasand' canUseChatGPT={false} isAuthenticated promptPriority='now' promptFiles={{ length: 1 } as FileList} promptBusy={false} promptError='' onProviderChange={() => {}} onPromptPriorityChange={() => {}} onPromptFilesChange={() => {}} onRefreshPrompts={() => {}} onChange={() => {}} onSend={() => {}} />)
+    const blocked = renderComposer({ blockedReason: 'Reviewer mode', readOnly: true })
+    const ready = renderComposer({ value: 'Review this', provider: 'chatgpt', canUseChatGPT: true })
+    const hanasand = renderComposer({ promptFiles: { length: 1 } as FileList })
 
     expect(blocked).toContain('focus-within:border-ui-border focus-within:ring-2 focus-within:ring-ui-border/40')
     expect(blocked).toContain('id="ai-composer-blocked-reason"')
