@@ -13,9 +13,11 @@ const noPreview = () => {}
 const composerProps = {
     value: '', blockedReason: null, modelAvailable: true, awaitingResponse: false, readOnly: false,
     provider: 'hanasand' as const, canUseChatGPT: false, isAuthenticated: true, promptPriority: 'now',
-    promptFiles: null, promptBusy: false, promptError: '', onProviderChange: () => {},
+    promptFiles: null, queuedPrompts: [], promptBusy: false, promptError: '', onProviderChange: () => {},
     onPromptPriorityChange: () => {}, onPromptFilesChange: () => {}, onRefreshPrompts: () => {},
     onChange: () => {}, onSend: () => {},
+    onMoveQueuedPrompt: () => {}, onEditQueuedPrompt: () => {}, onDeleteQueuedPrompt: () => {},
+    onSendQueuedPromptNext: () => {},
 }
 
 function renderComposer(overrides: Partial<Parameters<typeof ChatComposer>[0]> = {}) {
@@ -25,9 +27,11 @@ function renderComposer(overrides: Partial<Parameters<typeof ChatComposer>[0]> =
 test('empty chat keeps the prompt short and the composer primary', () => {
     const html = renderToStaticMarkup(<ChatPane
         activeConversation={null}
+        importedRepos={[]}
         composer=''
         isAuthenticated
         composerAwaitingResponse={false}
+        queuedPrompts={[]}
         isThinking={false}
         hasReadyModel={false}
         blockedReason='Starting a chat…'
@@ -43,6 +47,10 @@ test('empty chat keeps the prompt short and the composer primary', () => {
         onEditPrompt={() => {}}
         onDeletePrompt={() => {}}
         onMovePrompt={() => {}}
+        onMoveQueuedPrompt={() => {}}
+        onEditQueuedPrompt={() => {}}
+        onDeleteQueuedPrompt={() => {}}
+        onSendQueuedPromptNext={() => {}}
         showWorkspaceDetails={false}
         workspaceDetailsOpen={false}
         onToggleWorkspaceDetails={() => {}}
