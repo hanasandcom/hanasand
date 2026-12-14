@@ -1,5 +1,4 @@
 'use client'
-
 import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import ChatPane from '@/components/ai/chatPane'
@@ -47,7 +46,9 @@ export default function AIPageClient({
             messages: mergeConversationMessages(ai.activeConversation.messages, portal.chatGPTConversation.messages),
         }
     }, [ai.activeConversation, portal.chatGPTConversation])
-    const adapterState = resolveChatRequestAdapterState(ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length)
+    const adapterState = resolveChatRequestAdapterState(
+        ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length, ai.statusNotice,
+    )
     const queuedPrompts = useMemo(() => usingChatGPT
         ? portal.queueOrder.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length }))
         : ai.queuedPrompts.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length })),
@@ -193,7 +194,6 @@ export default function AIPageClient({
                     resumeNotice={ai.resumeNotice}
                     onDismissResumeNotice={() => ai.setResumeNotice(null)}
                 />}
-
             </div>
         </div>
     )

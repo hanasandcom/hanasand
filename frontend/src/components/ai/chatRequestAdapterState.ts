@@ -2,7 +2,8 @@ export function resolveChatRequestAdapterState(
     conversation: AIConversation | null,
     usingChatGPT: boolean,
     connected: boolean,
-    clientCount: number
+    clientCount: number,
+    statusNotice: string | null = null
 ) {
     const portalPending = Boolean(conversation?.messages.some(message => message.pending && typeof message.metadata?.promptPortalId === 'string'))
     const hanasandPending = Boolean(conversation?.messages.at(-1)?.pending && typeof conversation?.messages.at(-1)?.metadata?.promptPortalId !== 'string')
@@ -13,8 +14,11 @@ export function resolveChatRequestAdapterState(
     const hasReadyModel = usingChatGPT || connected && clientCount > 0
     const readOnly = conversation?.collaboration?.role === 'reviewer'
     const blockedReason = readOnly ? 'Reviewer mode: you can inspect this repository but cannot send prompts.'
-        : !conversation ? usingChatGPT ? 'Preparing conversation…' : null
-            : null
+        : !usingChatGPT && !connected
+            ? statusNotice === 'Connection lost. Reconnecting…'
+                ? 'Disconnected from Hanasand GPT. Reconnecting…'
+                : statusNotice || 'Connecting to Hanasand GPT…'
+            : !usingChatGPT && clientCount === 0 ? 'Connected, waiting for a Hanasand GPT model…' : null
     return {
         composerAwaitingResponse: !usingChatGPT && waiting, isThinking, hasReadyModel,
         modelAvailable: hasReadyModel, readOnly, blockedReason,

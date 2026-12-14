@@ -33,10 +33,7 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
         if (!enabled || !conversationId) return
         const response = await fetch(`/api/prompt?threadId=${encodeURIComponent(threadId)}&conversationId=${encodeURIComponent(conversationId)}`, { cache: 'no-store' }).catch(() => null)
         const payload = await response?.json().catch(() => null)
-        if (!response?.ok) {
-            setError(payload?.error?.message || 'Could not load ChatGPT activity.')
-            return
-        }
+        if (!response?.ok) return
         if (payload?.items) { setState(payload); setError('') }
     }, [conversationId, enabled, threadId])
 
