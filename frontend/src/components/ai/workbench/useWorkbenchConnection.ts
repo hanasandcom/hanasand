@@ -23,6 +23,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             socketRef.current = ws
             let reconnectScheduled = false
             let authenticationBlocked = false
+            let authTimeout: ReturnType<typeof setTimeout> | undefined
             const scheduleReconnect = () => {
                 if (reconnectScheduled || authenticationBlocked || !shouldReconnectRef.current) return
                 reconnectScheduled = true
@@ -63,11 +64,20 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                     ws.close()
                     return
                 }
+                authTimeout = setTimeout(() => {
+                    if (ws !== socketRef.current || ws.readyState !== WebSocket.OPEN) return
+                    setStatusNotice('AI sign-in timed out. Reconnecting…')
+                    setIsConnected(false)
+                    ws.close()
+                    scheduleReconnect()
+                }, 7000)
                 const proofUrl = ws.url.replace(/^ws/, 'http').replace(/^http:/, 'https:')
                 void createDeviceProof(token, 'GET', proofUrl).then(proof => {
                     if (ws.readyState !== WebSocket.OPEN) return
                     ws.send(JSON.stringify({ type: 'auth', id, token, dpop: proof.proof }))
                 }).catch(() => {
+                    if (authTimeout) clearTimeout(authTimeout)
+                    authTimeout = undefined
                     if (ws !== socketRef.current) return
                     authenticationBlocked = true
                     setStatusNotice('Secure AI authentication could not be established.')
@@ -76,6 +86,8 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             }
             ws.onclose = () => {
                 clearTimeout(openTimeout)
+                if (authTimeout) clearTimeout(authTimeout)
+                authTimeout = undefined
                 if (ws !== socketRef.current) return
                 setIsConnected(false)
                 socketRef.current = null
@@ -91,6 +103,8 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                 try {
                     const message = JSON.parse(event.data) as GptSocketMessage & { type?: string }
                     if (message.type === 'auth_ok') {
+                        if (authTimeout) clearTimeout(authTimeout)
+                        authTimeout = undefined
                         failureCount = 0
                         setIsConnected(true)
                         setStatusNotice(null)
@@ -99,6 +113,8 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                         return
                     }
                     if (message.type === 'auth_error') {
+                        if (authTimeout) clearTimeout(authTimeout)
+                        authTimeout = undefined
                         authenticationBlocked = true
                         setIsConnected(false)
                         setStatusNotice(message.error || 'Secure AI authentication failed.')
