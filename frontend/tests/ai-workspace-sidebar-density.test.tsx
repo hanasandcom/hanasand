@@ -55,14 +55,15 @@ test('repository drawer shows only the selected section instead of stacking ever
 
     expect(html).toContain('aria-selected="true"')
     expect(html).toContain('aria-labelledby="repository-tab-repositories"')
-    expect(html).toContain('Add a repository')
+    expect(html).toContain('Connect to GitHub')
+    expect(html).toContain('Add a repository (optional)')
     expect(html).not.toContain('REPOSITORIES')
     expect(html).not.toContain('Review access')
     expect(html).not.toContain('Run launch check')
     expect(html).not.toContain('Launch report')
 })
 
-test('empty repository panel shows both actions without a duplicate empty card', () => {
+test('empty repository panel offers GitHub connection and optional actions', () => {
     const html = renderToStaticMarkup(createElement(WorkspaceRepositoryPanel, {
         importedRepos: [], initialShares: [], activeConversation: null, activeRepoId: null, syncingRepoId: null,
         selectedRepoFilePath: null, activeTreePaths: [], selectedContent: null, recentPaths: [], lastChangedPath: null,
@@ -72,12 +73,13 @@ test('empty repository panel shows both actions without a duplicate empty card',
         onSelectRepoFile: noop, onSelectShareFile: noop,
     }))
 
-    expect(html).toContain('Attach repository')
+    expect(html).toContain('Connect to GitHub')
+    expect(html).toContain('GitHub username')
+    expect(html).toContain('Add a repository (optional)')
+    expect(html).toContain('Private repository access (optional)')
     expect(html).toContain('Create repository')
-    expect(html).toContain('aria-pressed="true"')
     expect(html).not.toContain('No repositories yet')
     expect(html).not.toContain('Shares')
-    expect(html).not.toContain('workspace-repository-name')
 })
 
 test('access panel reports seat usage once', () => {

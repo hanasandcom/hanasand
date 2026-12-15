@@ -1,8 +1,7 @@
-import { useState } from 'react'
 import { RefreshCcw } from 'lucide-react'
-import ErrorNotice from '@/components/error/errorNotice'
-import { Stat, WorkspacePrimaryAction, WorkspaceResourceCard, formatActivityTime } from './workbenchPaneDisplay'
+import { Stat, WorkspaceResourceCard, formatActivityTime } from './workbenchPaneDisplay'
 import { WorkspaceFileButton } from './workspaceFileButton'
+import { GitHubRepositoryConnect } from './githubRepositoryConnect'
 
 export function WorkspaceRepositoryPanel({ importedRepos, initialShares, activeConversation, activeRepoId, syncingRepoId, selectedRepoFilePath, activeTreePaths, selectedContent, recentPaths, lastChangedPath, importInput, githubToken, importError, importPending, onAttachRepo, onAttachShare, onImportInputChange, onGitHubTokenChange, onImportRepo, onCreateRepository, onRevokeRepoCredential, onRefreshRepo, onSelectRepoFile, onSelectShareFile }: {
     importedRepos: AIImportedRepo[]
@@ -23,44 +22,29 @@ export function WorkspaceRepositoryPanel({ importedRepos, initialShares, activeC
     onAttachShare: (id: string) => void | Promise<void>
     onImportInputChange: (value: string) => void
     onGitHubTokenChange: (value: string) => void
-    onImportRepo: () => void | Promise<void>
+    onImportRepo: (inputOverride?: string) => void | Promise<void>
     onCreateRepository: (name: string) => unknown | Promise<unknown>
     onRevokeRepoCredential: (id: string) => void | Promise<void>
     onRefreshRepo: (id: string) => void | Promise<void>
     onSelectRepoFile: (path: string) => void | Promise<void>
     onSelectShareFile: (path: string) => void | Promise<void>
 }) {
-    const [repositoryName, setRepositoryName] = useState('')
-    const [action, setAction] = useState<'attach' | 'create'>('attach')
     const repoShareIds = new Set(importedRepos.map(repo => repo.id))
     const standaloneFiles = initialShares.filter(file => !repoShareIds.has(file.id))
     const availableCount = importedRepos.length + standaloneFiles.length
 
     return <section aria-label='Repository actions' className='min-w-0 space-y-3'>
-        <div className='flex items-center justify-between gap-2'>
-            <h3 className='text-sm font-medium text-ui-text'>Add a repository</h3>
-            <span className='shrink-0 text-xs text-ui-muted'>{availableCount} available</span>
-        </div>
-        <div className='grid min-w-0 grid-cols-2 gap-2'>
-            <button type='button' aria-pressed={action === 'attach'} onClick={() => setAction('attach')} className={`rounded-lg px-2 py-2 text-xs font-semibold outline transition-colors ${action === 'attach' ? 'bg-ui-primary/12 text-ui-primary outline-ui-primary/20' : 'bg-ui-raised text-ui-muted outline-ui-border hover:text-ui-text'}`}>Attach repository</button>
-            <button type='button' aria-pressed={action === 'create'} onClick={() => setAction('create')} className={`rounded-lg px-2 py-2 text-xs font-semibold outline transition-colors ${action === 'create' ? 'bg-ui-primary/12 text-ui-primary outline-ui-primary/20' : 'bg-ui-raised text-ui-muted outline-ui-border hover:text-ui-text'}`}>Create repository</button>
-        </div>
-
-        {action === 'attach' ? <form className='grid min-w-0 content-start gap-2' onSubmit={event => { event.preventDefault(); void onImportRepo() }}>
-            <label htmlFor='workspace-repository-url' className='text-xs font-medium text-ui-text'>Repository URL</label>
-            <input id='workspace-repository-url' value={importInput} onChange={event => onImportInputChange(event.target.value)} placeholder='owner/repo or repository URL' className='min-w-0 w-full rounded-lg bg-ui-raised px-3 py-2 text-sm text-ui-text outline outline-ui-border placeholder:text-ui-muted' />
-            <WorkspacePrimaryAction type='submit' disabled={importPending} className='w-full min-w-0 text-xs'>{importPending ? 'Attaching…' : 'Attach repository'}</WorkspacePrimaryAction>
-            <details className='rounded-lg bg-ui-raised px-3 py-2 text-xs text-ui-muted outline outline-ui-border'>
-                <summary className='cursor-pointer font-medium text-ui-text'>Private repository access (optional)</summary>
-                <input aria-label='GitHub token for a private repository (optional)' value={githubToken} onChange={event => onGitHubTokenChange(event.target.value)} placeholder='GitHub token' type='password' autoComplete='off' spellCheck={false} className='mt-2 min-w-0 w-full rounded-lg bg-ui-panel px-3 py-2 text-sm text-ui-text outline outline-ui-border placeholder:text-ui-muted' />
-                <p className='mt-2'>The token is sent with this request and cleared after it succeeds.</p>
-            </details>
-            {importError ? <div><ErrorNotice compact message={importError} /></div> : null}
-        </form> : <form className='grid min-w-0 content-start gap-2' onSubmit={event => { event.preventDefault(); if (repositoryName.trim()) void onCreateRepository(repositoryName.trim()) }}>
-            <label htmlFor='workspace-repository-name' className='text-xs font-medium text-ui-text'>Repository name</label>
-            <input id='workspace-repository-name' value={repositoryName} onChange={event => setRepositoryName(event.target.value)} placeholder='Repository name' className='min-w-0 w-full rounded-lg bg-ui-raised px-3 py-2 text-sm text-ui-text outline outline-ui-border placeholder:text-ui-muted' />
-            <WorkspacePrimaryAction type='submit' disabled={!repositoryName.trim()} hover className='w-full min-w-0 text-xs'>Create repository</WorkspacePrimaryAction>
-        </form>}
+        <GitHubRepositoryConnect
+            availableCount={availableCount}
+            importInput={importInput}
+            githubToken={githubToken}
+            importError={importError}
+            importPending={importPending}
+            onImportInputChange={onImportInputChange}
+            onGitHubTokenChange={onGitHubTokenChange}
+            onImportRepo={onImportRepo}
+            onCreateRepository={onCreateRepository}
+        />
 
         {availableCount ? <div className='min-w-0 space-y-2 border-t border-ui-border/70 pt-3'>
             <>

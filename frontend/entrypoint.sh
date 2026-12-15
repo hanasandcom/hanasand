@@ -9,9 +9,12 @@ for asset_set in buildings characters enemy-structures villages; do
   fi
 done
 
-for asset_set in buildings characters enemy-structures villages; do
-  rm -rf "/app/public/$asset_set"
-  ln -s "$game_art_root/$asset_set" "/app/public/$asset_set"
+for public_root in /app/public /app/frontend/public; do
+  mkdir -p "$public_root"
+  for asset_set in buildings characters enemy-structures villages; do
+    rm -rf "$public_root/$asset_set"
+    ln -s "$game_art_root/$asset_set" "$public_root/$asset_set"
+  done
 done
 
 # Starts varnish. Keep the cache modest so the Next.js server has headroom inside
@@ -19,4 +22,5 @@ done
 varnishd -a :3000 -f /etc/varnish/default.vcl -s malloc,256m -p thread_pool_min=50 -p thread_pool_max=4000 &
 
 # Starts frontend
+cd /app/frontend
 HOSTNAME=0.0.0.0 PORT="${PORT:-3001}" bun server.js

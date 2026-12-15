@@ -87,9 +87,10 @@ async function establishBrowserIdentitySession() {
     // case Browser can use the session only if its API verifies those cookies.
     const session = await readBrowserSession()
     if (session?.user?.id && (!identityId || session.user.id === identityId)) return session
-    if (identityId || identityToken) {
-        throw new Error('Your Hanasand session is incomplete. Refresh the page or sign in again.')
-    }
+    // A logged-out page can retain only one of Identity's readable cookies
+    // (for example, after a partial logout or session expiry). If Browser's
+    // own session endpoint did not verify a user above, keep the anonymous
+    // browser path available instead of blocking guest tabs entirely.
     return { user: null }
 }
 
