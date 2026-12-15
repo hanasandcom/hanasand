@@ -11,6 +11,12 @@ import { deliverDiscordWebhookFile, redactSecretBearingText } from './alerts/dis
 
 export const isServiceStatusCheck = (automation: Pick<AutomationRow, 'target_url'>) => /^https:\/\/(?:api\.)?hanasand\.com\/api\/status\?/.test(automation.target_url || '')
 
+export function isRootStorageThresholdCheck(automation: Pick<AutomationRow, 'target_url' | 'monitoring_type' | 'json_rule'>) {
+    const path = automation.json_rule?.path.replace(/^hosts\.ovhcloud\./, 'host.')
+    return automation.target_url === 'system:metrics' && automation.monitoring_type === 'json'
+        && (path === 'host.storageTargets.regular.usedPercent' || path === 'host.storageTargets.regular.usedInodesPercent')
+}
+
 export function monitoringIssueFingerprint(automation: Pick<AutomationRow, 'target_url' | 'monitoring_type' | 'json_rule'>, kind: string, message: string) {
     const targetUrl = monitoringTargetIdentity(automation.target_url)
     if (automation.monitoring_type === 'push') return createHash('sha256').update(JSON.stringify(['push', targetUrl, kind])).digest('hex')
@@ -40,9 +46,10 @@ export function monitoringIssueFingerprint(automation: Pick<AutomationRow, 'targ
 
 export async function claimMonitoringNotification(automation: AutomationRow, issue: string, destination: string) {
     return withTransaction(async query => {
-        if (isServiceStatusCheck(automation) || isIntelHealthCheck(automation)) {
-            // Share the daily allowance across changing severity and legacy duplicate
-            // cases. Serialize the check and reservation across worker processes.
+        if (isServiceStatusCheck(automation) || isIntelHealthCheck(automation) || isRootStorageThresholdCheck(automation)) {
+            // Share the daily allowance across changing details and duplicate cases before
+            // they merge. Root storage checks run every minute. Serialize reservations
+            // across worker processes.
             await query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [monitoringScope(automation)])
             const recent = await query(`SELECT 1 FROM monitoring_issue_notifications n JOIN monitoring_issues i ON i.id=n.issue_id
                 WHERE n.destination=$2 AND n.next_attempt_at>NOW() AND (i.automation_id=$1 OR EXISTS (
