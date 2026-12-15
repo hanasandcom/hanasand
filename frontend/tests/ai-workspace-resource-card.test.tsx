@@ -24,8 +24,8 @@ test('repository panel associates selected styling with imported and file-backed
     expect(repositoryHtml).not.toContain('Shares')
     expect(repositoryHtml).toContain('for="workspace-repository-url"')
     expect(repositoryHtml).toContain('Create repository')
-    expect(repositoryHtml).not.toContain('workspace-repository-name')
-    expect(repositoryHtml.match(/type="submit"/g)).toHaveLength(1)
+    expect(repositoryHtml).toContain('workspace-repository-name')
+    expect(repositoryHtml.match(/type="submit"/g)).toHaveLength(3)
     expect(repositoryHtml).toContain('aria-label="GitHub token for a private repository (optional)"')
 })
 

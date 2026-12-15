@@ -45,14 +45,15 @@ export function useRepositoryManagement(
         }, ...prev.filter((entry) => entry.id !== repo.id)])
     }
 
-    const importRepo = useCallback(async () => {
-        if (!importInput.trim()) return
+    const importRepo = useCallback(async (inputOverride?: string) => {
+        const repositoryInput = (inputOverride ?? importInput).trim()
+        if (!repositoryInput) return
         setImportPending(true)
         setImportError(null)
         let pendingRepo: AIImportedRepo | null = null
         try {
             setStatusNotice(null)
-            const imported = await importGitHubRepository(importInput, undefined, githubToken)
+            const imported = await importGitHubRepository(repositoryInput, undefined, githubToken)
             const existing = importedRepos.find((repo) => repo.fullName === imported.fullName
                 && repo.branch === imported.branch && repo.sourcePath === imported.sourcePath)
             const repo = existing ? { ...imported, id: existing.id } : imported

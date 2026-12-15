@@ -69,12 +69,12 @@ test('replaces a stale Browser session with the verified current Identity user',
     expect(requests[2]?.init?.method).toBe('POST')
 })
 
-test('does not treat partial Identity cookies as a guest session', async () => {
+test('allows guest browser sessions when partial Identity cookies do not authenticate a user', async () => {
     for (const cookie of ['id=current-user', 'access_token=current-identity-token']) {
         Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie } })
         globalThis.fetch = asFetch((async () => Response.json({ user: null })))
 
-        await expect(ensureBrowserIdentitySession()).rejects.toThrow('Your Hanasand session is incomplete.')
+        expect(await ensureBrowserIdentitySession()).toEqual({ user: null })
     }
 })
 

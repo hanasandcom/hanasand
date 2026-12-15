@@ -26,8 +26,8 @@ test('site atmosphere layer stays inside the viewport', async () => {
     const block = source.match(/\.site-atmosphere\s*\{[^}]+\}/)?.[0] || ''
     const afterBlock = source.match(/\.site-atmosphere::after\s*\{[^}]+\}/)?.[0] || ''
 
-    expect(block).toContain('inline-size: 100vw;')
-    expect(block).toContain('block-size: 100vh;')
+    expect(block).toContain('inline-size: 100%;')
+    expect(block).toContain('block-size: 100dvh;')
     expect(block).toContain('contain: strict;')
     expect(afterBlock).toContain('inset: 0;')
     expect(afterBlock).not.toContain('inset: -')
