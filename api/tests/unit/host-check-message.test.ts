@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { hostCheckMessage, hostMetricsDataWarning, isHostMetricsDataWarning } from '../../src/utils/hostCheckMessage.ts'
+import { hostCheckMessage, hostMetricsDataWarning, isHostMetricsDataWarning, isHostThresholdMessage } from '../../src/utils/hostCheckMessage.ts'
 import { monitoringIssueFingerprint } from '../../src/utils/monitoringIssues.ts'
 import { evaluateJsonRule } from '../../src/utils/jsonMonitoring.ts'
 import type { JsonRule } from '../../src/utils/jsonMonitoring.ts'
@@ -53,6 +53,27 @@ test('OVH temperature accepts readings through 60°C and alerts above it', () =>
         expect(exceeded).toBe(temperature > 60)
         expect(hostCheckMessage(rule, observed, exceeded)).toBe(`Temperature is ${temperature > 60 ? 'high' : 'normal'}: ${temperature}°C (alert above 60°C).${temperature > 60 ? ' Check cooling and sustained CPU/GPU load.' : ''}`)
     }
+})
+
+test('storage target readings update one stable case as percentages change', () => {
+    const scopes = ['regular', 'collector', 'lxd'] as const
+    const metrics = ['usedPercent', 'usedInodesPercent'] as const
+    const identities = new Set<string>()
+    for (const scope of scopes) {
+        for (const metric of metrics) {
+            const rule: JsonRule = { path: `host.storageTargets.${scope}.${metric}`, operator: 'gt', aggregate: 'first', value: 30 }
+            const monitor = { target_url: 'system:metrics', monitoring_type: 'json' as const, json_rule: rule }
+            const first = hostCheckMessage(rule, 71.72, true)!
+            const later = hostCheckMessage(rule, 69.5, true)!
+            expect(isHostThresholdMessage(first)).toBe(true)
+            expect(monitoringIssueFingerprint(monitor, 'failure', first)).toBe(monitoringIssueFingerprint(monitor, 'failure', later))
+            const legacy = `Inspur ${scope === 'regular' ? 'root filesystem' : scope === 'collector' ? 'log collector storage' : 'LXD storage'} ${metric === 'usedPercent' ? 'space' : 'inodes'}: current used ${metric === 'usedInodesPercent' ? 'inodes ' : ''}percent is 71.72, above the alert limit of 30. Check Inspur host load and the processes using it.`
+            expect(isHostThresholdMessage(legacy)).toBe(true)
+            expect(monitoringIssueFingerprint(monitor, 'failure', legacy)).toBe(monitoringIssueFingerprint(monitor, 'failure', first))
+            identities.add(monitoringIssueFingerprint(monitor, 'failure', first))
+        }
+    }
+    expect(identities.size).toBe(6)
 })
 
 test('missing or unusable host telemetry is clearly a monitor-data warning', () => {

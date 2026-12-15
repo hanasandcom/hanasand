@@ -7,6 +7,15 @@ const usageNames: Record<string, string> = {
     'host.storage.*.usedPercent': 'Storage',
 }
 
+const storageTargetNames: Record<string, string> = {
+    'host.storageTargets.regular.usedPercent': 'root filesystem space',
+    'host.storageTargets.regular.usedInodesPercent': 'root filesystem inodes',
+    'host.storageTargets.collector.usedPercent': 'log collector storage space',
+    'host.storageTargets.collector.usedInodesPercent': 'log collector storage inodes',
+    'host.storageTargets.lxd.usedPercent': 'LXD storage space',
+    'host.storageTargets.lxd.usedInodesPercent': 'LXD storage inodes',
+}
+
 const hostMetricNames: Record<string, string> = {
     'host.memoryPercent': 'RAM',
     'host.cpuPercent': 'CPU',
@@ -38,6 +47,16 @@ export function hostMetricsDataWarning(monitorName: string, error: unknown): str
 export function hostCheckMessage(rule: JsonRule, observed: unknown, failed: boolean, inverted = false): string | null {
     if (inverted || typeof observed !== 'number' || !Number.isFinite(observed)) return null
     const path = rule.path.replace(/^hosts\.ovhcloud\./, 'host.')
+    const storageTargetName = storageTargetNames[path]
+    if (storageTargetName && rule.operator === 'gt' && rule.aggregate === 'first' && typeof rule.value === 'number') {
+        if (!failed) return `Inspur ${storageTargetName} is normal: ${observed}% used (alert at ${rule.value}%).`
+        const action = path.includes('.collector.')
+            ? 'Compact the log queue and check its retention policy.'
+            : path.includes('.lxd.')
+                ? 'Check guest storage use and remove only confirmed unused data.'
+                : 'Find the directories using space or inodes and compact or remove stale data.'
+        return `Inspur ${storageTargetName} is high: ${observed}% used (alert limit ${rule.value}%). ${action}`
+    }
     const name = usageNames[path]
     if (name && rule.operator === 'gt' && rule.aggregate === 'max' && typeof rule.value === 'number') {
         if (!failed) return `${name} usage is normal: ${observed}% used (alert at ${rule.value}%).`
@@ -62,5 +81,6 @@ export function hostCheckMessage(rule: JsonRule, observed: unknown, failed: bool
 }
 
 export function isHostThresholdMessage(message: string): boolean {
-    return /^(?:(?:RAM|CPU|GPU|Storage) usage|Temperature|Power usage) is high: /.test(message)
+    return /^(?:(?:RAM|CPU|GPU|Storage) usage|Temperature|Power usage|Inspur (?:root filesystem|log collector storage|LXD storage) (?:space|inodes)) is high: /.test(message)
+        || /^Inspur (?:root filesystem|log collector storage|LXD storage) (?:space|inodes): current used (?:inodes )?percent is \d+(?:\.\d+)?, above the alert limit of \d+(?:\.\d+)?\./.test(message)
 }
