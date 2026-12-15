@@ -4,6 +4,7 @@ import { createWorkbenchSocket } from './workbenchSocket'
 import type { WorkbenchState } from './useWorkbenchState'
 import { getCookie } from '@/utils/cookies/cookies'
 import { createDeviceProof } from '@/utils/auth/deviceProof'
+import { refreshClientSession } from '@/utils/auth/refreshClientSession'
 
 export function useWorkbenchConnection(state: WorkbenchState) {
     const { socketRef, reconnectTimerRef, shouldReconnectRef, setIsConnected, setStatusNotice, handleSocketMessageRef } = state
@@ -15,7 +16,13 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         ])]
         let endpointAttempt = 0
         let failureCount = 0
+        let sessionRecoveryUsed = false
         let noticeTimer: ReturnType<typeof setTimeout> | undefined
+        const redirectToSignIn = () => {
+            if (typeof window === 'undefined') return
+            const chatPath = `${window.location.pathname}${window.location.search}`
+            window.location.assign(`/login?path=${encodeURIComponent(chatPath)}&expired=true`)
+        }
         const connect = () => {
             if (!shouldReconnectRef.current) return
             const ws = createWorkbenchSocket(endpoints[endpointAttempt % endpoints.length])
@@ -23,7 +30,36 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             socketRef.current = ws
             let reconnectScheduled = false
             let authenticationBlocked = false
+            let authRecoveryStarted = false
             let authTimeout: ReturnType<typeof setTimeout> | undefined
+            const recoverSession = () => {
+                if (authRecoveryStarted || !shouldReconnectRef.current) return
+                if (sessionRecoveryUsed) {
+                    setIsConnected(false)
+                    setStatusNotice('Secure AI authentication failed. Reconnecting…')
+                    if (ws.readyState === WebSocket.OPEN) ws.close()
+                    scheduleReconnect()
+                    return
+                }
+                authRecoveryStarted = true
+                sessionRecoveryUsed = true
+                authenticationBlocked = true
+                if (authTimeout) clearTimeout(authTimeout)
+                authTimeout = undefined
+                setIsConnected(false)
+                setStatusNotice('Refreshing your Hanasand session…')
+                void refreshClientSession().then(result => {
+                    if (!shouldReconnectRef.current) return
+                    if (result === 'expired') {
+                        redirectToSignIn()
+                        return
+                    }
+                    authenticationBlocked = false
+                    if (result === 'refreshed') failureCount = 0
+                    if (ws.readyState === WebSocket.OPEN) ws.close()
+                    scheduleReconnect()
+                })
+            }
             const scheduleReconnect = () => {
                 if (reconnectScheduled || authenticationBlocked || !shouldReconnectRef.current) return
                 reconnectScheduled = true
@@ -59,17 +95,17 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                     return
                 }
                 if (!token || !id) {
-                    authenticationBlocked = true
-                    setStatusNotice('Sign in again to connect securely to AI.')
-                    ws.close()
+                    redirectToSignIn()
+                    return
+                }
+                const expiresAt = Date.parse(getCookie('session_expires_at') || '')
+                if (Number.isFinite(expiresAt) && expiresAt <= Date.now() + 30_000) {
+                    recoverSession()
                     return
                 }
                 authTimeout = setTimeout(() => {
                     if (ws !== socketRef.current || ws.readyState !== WebSocket.OPEN) return
-                    setStatusNotice('AI sign-in timed out. Reconnecting…')
-                    setIsConnected(false)
-                    ws.close()
-                    scheduleReconnect()
+                    recoverSession()
                 }, 7000)
                 const proofUrl = ws.url.replace(/^ws/, 'http').replace(/^http:/, 'https:')
                 void createDeviceProof(token, 'GET', proofUrl).then(proof => {
@@ -106,6 +142,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                         if (authTimeout) clearTimeout(authTimeout)
                         authTimeout = undefined
                         failureCount = 0
+                        sessionRecoveryUsed = false
                         setIsConnected(true)
                         setStatusNotice(null)
                         clearTimeout(noticeTimer)
@@ -115,11 +152,9 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                     if (message.type === 'auth_error') {
                         if (authTimeout) clearTimeout(authTimeout)
                         authTimeout = undefined
-                        authenticationBlocked = true
-                        setIsConnected(false)
-                        setStatusNotice(message.error || 'Secure AI authentication failed.')
                         clearTimeout(noticeTimer)
                         noticeTimer = undefined
+                        recoverSession()
                         return
                     }
                     handleSocketMessageRef.current(message)
