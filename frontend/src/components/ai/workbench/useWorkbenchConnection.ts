@@ -35,10 +35,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             const recoverSession = () => {
                 if (authRecoveryStarted || !shouldReconnectRef.current) return
                 if (sessionRecoveryUsed) {
-                    setIsConnected(false)
-                    setStatusNotice('Secure AI authentication failed. Reconnecting…')
-                    if (ws.readyState === WebSocket.OPEN) ws.close()
-                    scheduleReconnect()
+                    redirectToSignIn()
                     return
                 }
                 authRecoveryStarted = true
@@ -55,7 +52,12 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                         return
                     }
                     authenticationBlocked = false
-                    if (result === 'refreshed') failureCount = 0
+                    if (result === 'unavailable') {
+                        sessionRecoveryUsed = false
+                        setStatusNotice('Couldn’t refresh your Hanasand session. Retrying…')
+                    } else {
+                        failureCount = 0
+                    }
                     if (ws.readyState === WebSocket.OPEN) ws.close()
                     scheduleReconnect()
                 })
