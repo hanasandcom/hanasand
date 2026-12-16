@@ -61,6 +61,7 @@ export async function runIsolatedBrowserTask({
     let actionSequenceStarted = false
     let lastActionAt = 0
     let lastFrameAt = 0
+    let admissionError: string | undefined
     let actionTimer: ReturnType<typeof setTimeout> | undefined
     const pageErrors: string[] = []
     const consoleMessages: string[] = []
@@ -150,6 +151,7 @@ export async function runIsolatedBrowserTask({
             }
         } else if (type === 'status') {
             const state = typeof event.state === 'string' ? event.state : 'working'
+            admissionError = messageForAdmissionState(state) || admissionError
             emit('progress', { stage: state, url: currentUrl, label: labelForBrowserState(state, currentUrl) })
         } else if (type === 'console' && typeof event.text === 'string') {
             consoleMessages.push(event.text.slice(0, 500))
@@ -194,7 +196,8 @@ export async function runIsolatedBrowserTask({
         } else if (type === 'error') {
             finish(false, typeof event.message === 'string' ? event.message : 'The isolated browser reported an error.')
         } else if (type === 'ended' && !finished) {
-            finish(Boolean(latestScreenshot), latestScreenshot ? undefined : 'Browser session ended before a page frame was captured.')
+            finish(Boolean(latestScreenshot), latestScreenshot ? undefined : admissionError
+                || 'Browser session ended before a page frame was captured.')
         }
         if (actions.length && actionIndex === actions.length && lastActionAt
             && lastFrameAt >= lastActionAt && Date.now() - lastActionAt >= 700) {
@@ -249,6 +252,13 @@ function collectDownloadedText(value: unknown, files: Map<string, { fileName: st
         files.set(key, { fileName: file.fileName.slice(0, 200), textContent })
         remainingChars -= textContent.length
     }
+}
+
+function messageForAdmissionState(state: string) {
+    if (state === 'chat_concurrency_limit') return 'This chat already has ten browser tabs open.'
+    if (state === 'concurrency_limit') return 'This user already has fifty browser tabs open.'
+    if (state === 'quota_exhausted') return 'This browser identity has reached its daily browser limit.'
+    return undefined
 }
 
 function safeHost(value: string) {

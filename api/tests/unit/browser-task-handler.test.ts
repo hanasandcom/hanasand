@@ -7,6 +7,7 @@ const realBrowserTaskRunner = await import('../../src/handlers/tools/browserTask
 let policyCalls = 0
 let authenticated = true
 let expectedActorId = 'browser-task-test'
+let guestQuotaReleases = 0
 
 mock.module('#utils/auth/tokenWrapper.ts', () => ({
     default: async () => ({ valid: authenticated, id: authenticated ? 'browser-task-test' : undefined }),
@@ -16,6 +17,14 @@ mock.module('../../src/handlers/tools/agentActionPolicy.ts', () => ({
         policyCalls += 1
         return null
     },
+}))
+mock.module('../../src/handlers/tools/guestBrowserTaskQuota.ts', () => ({
+    isGuestBrowserIdentifier: (value: unknown) => typeof value === 'string'
+        && /^[0-9a-f-]{36}$/i.test(value),
+    reserveGuestBrowserTask: async () => ({
+        acquired: true,
+        release: async () => { guestQuotaReleases += 1 },
+    }),
 }))
 const { createBrowserTaskTool } = await import('../../src/handlers/tools/browserTask.ts')
 const browserTaskTool = createBrowserTaskTool(async ({ emit, actorId }) => {
@@ -33,11 +42,24 @@ const browserTaskTool = createBrowserTaskTool(async ({ emit, actorId }) => {
         consoleMessages: [], pageErrors: [], downloadedFiles: [],
     }
 })
+const guestBrowserTaskTool = createBrowserTaskTool(async ({ actorId, clientId, chatId, authorization, cookie }) => {
+    expect(actorId).toBe('')
+    expect(clientId).toBe('00000000-0000-4000-8000-000000000002')
+    expect(chatId).toBe('00000000-0000-4000-8000-000000000003')
+    expect(authorization).toBeUndefined()
+    expect(cookie).toBeUndefined()
+    return {
+        ok: true, status: 200, statusText: 'Rendered by isolated browser', elapsed_ms: 20,
+        url: 'https://example.com/', title: 'Guest rendered page', textExcerpt: 'Guest page content',
+        screenshotPath: null, screenshot: null, consoleMessages: [], pageErrors: [],
+    }
+})
 
 afterEach(() => {
     authenticated = true
     expectedActorId = 'browser-task-test'
     policyCalls = 0
+    guestQuotaReleases = 0
 })
 
 for (const [url, error] of [
@@ -55,14 +77,13 @@ for (const [url, error] of [
     })
 }
 
-test('browser task allows guests for a chat-scoped isolated session', async () => {
+test('anonymous browser tasks require stable browser and chat IDs', async () => {
     authenticated = false
-    expectedActorId = ''
-    const { statusCode, body } = await runTool({ url: 'https://example.com/' })
+    const { statusCode, body } = await runTool({ url: 'https://example.com/' }, {}, guestBrowserTaskTool)
 
-    expect(statusCode).toBe(200)
-    expect(body).toMatchObject({ ok: true, title: 'Rendered page' })
-    expect(policyCalls).toBe(1)
+    expect(statusCode).toBe(401)
+    expect(body).toEqual({ error: 'Unauthorized.' })
+    expect(policyCalls).toBe(0)
 })
 
 test('browser task rejects invalid credentials instead of falling back to guest', async () => {
@@ -75,6 +96,24 @@ test('browser task rejects invalid credentials instead of falling back to guest'
     expect(statusCode).toBe(401)
     expect(body).toEqual({ error: 'Unauthorized.' })
     expect(policyCalls).toBe(0)
+})
+
+test('guest browser tasks use the anonymous browser ID and release their quota lease', async () => {
+    authenticated = false
+    const { statusCode, body } = await runTool({
+        url: 'https://example.com/',
+        conversationId: '00000000-0000-4000-8000-000000000003',
+        browserClientId: '00000000-0000-4000-8000-000000000002',
+    }, {
+        'x-hanasand-browser-client-id': '00000000-0000-4000-8000-000000000002',
+        'x-hanasand-browser-chat-id': '00000000-0000-4000-8000-000000000003',
+        authorization: 'Bearer expired-token',
+        cookie: 'id=guest-conversion; access_token=expired-token',
+    }, guestBrowserTaskTool)
+
+    expect(statusCode).toBe(200)
+    expect((body as { title?: string }).title).toBe('Guest rendered page')
+    expect(guestQuotaReleases).toBe(1)
 })
 
 test('isolated runner forwards Identity context and streams changing browser frames', async () => {
@@ -202,7 +241,11 @@ test('browser task streams real browser navigation and visual frame progress', a
     expect(stream.slice(stream.lastIndexOf('event: complete'))).not.toContain('ZmFrZQ==')
 })
 
-async function runTool(body: Record<string, unknown>, headers: Record<string, string> = {}) {
+async function runTool(
+    body: Record<string, unknown>,
+    headers: Record<string, string> = {},
+    tool = browserTaskTool
+) {
     let statusCode: number | undefined
     let responseBody: unknown
     const reply = {
@@ -217,7 +260,7 @@ async function runTool(body: Record<string, unknown>, headers: Record<string, st
         },
     }
 
-    await browserTaskTool({
+    await tool({
         body: {
             conversationId: 'b27905c6-9ace-47ca-a13d-4a0c738d18a7',
             browserClientId: '9ace4798-6ca1-4e3a-9341-3dd2db908733',

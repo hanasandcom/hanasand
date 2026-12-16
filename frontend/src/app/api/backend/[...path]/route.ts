@@ -6,6 +6,7 @@ import { cookies } from 'next/headers'
 import config from '@/config'
 import { authCookieOptions, setAuthCookie } from '@/utils/proxy/authResponses'
 import { applyOrganizationId, backendTargetBase } from '@/utils/proxy/backendTarget'
+import { isGuestBrowserTask } from '@/utils/proxy/guestBrowserTask'
 import { vmCreateProxyTimeoutMs, vmCreateTimeoutMessage, vmLifecycleProxyTimeoutMs, vmSetupPlanProxyTimeoutMs } from '@/utils/vms/proxyTimeout'
 
 type Context = {
@@ -41,9 +42,13 @@ async function handler(req: NextRequest, context: Context) {
     const params = await context.params
     const pathSegments = params.path || []
     if (pathSegments[0] === 'browser' || pathSegments[0] === 'browser-stream') return NextResponse.json({ error: 'Browser is served by the standalone Browsers API.' }, { status: 410 })
-    const anonymousAllowed = (pathSegments[0] === 'logs' && pathSegments[1] === 'metrics' && pathSegments[2] === 'public')
-        || (req.method === 'POST' && pathSegments.join('/') === 'tools/browser/task')
-    if ((!token || !id) && !anonymousAllowed) {
+    const anonymousAllowed = pathSegments[0] === 'logs' && pathSegments[1] === 'metrics' && pathSegments[2] === 'public'
+    const guestBrowserTask = isGuestBrowserTask(
+        pathSegments,
+        req.headers.get('x-hanasand-browser-client-id'),
+        req.headers.get('x-hanasand-browser-chat-id')
+    )
+    if ((!token || !id) && !anonymousAllowed && !guestBrowserTask) {
         return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
     }
 

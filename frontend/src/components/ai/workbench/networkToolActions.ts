@@ -1,8 +1,13 @@
 import { aiClientRequest } from '@/utils/ai/client'
 import { getOrCreateBrowserClientId } from '@/app/sandbox/_browser/browser/browserClientId'
 import type { AiToolCall } from './aiToolTypes'
+import { parseBrowserTaskEvent } from './parseBrowserTaskEvent'
 
-export async function runNetworkTool(toolCall: AiToolCall, conversationId: string, onProgress?: (event: Record<string, unknown>) => void) {
+export async function runNetworkTool(
+    toolCall: AiToolCall,
+    conversationId: string,
+    onProgress?: (event: Record<string, unknown>) => void
+) {
     if (toolCall.action === 'list_my_chats' || toolCall.action === 'search_my_chats') {
         const query = toolCall.action === 'search_my_chats' ? String(toolCall.query || '').trim() : ''
         if (toolCall.action === 'search_my_chats' && !query) {
@@ -80,7 +85,12 @@ export async function runNetworkTool(toolCall: AiToolCall, conversationId: strin
     if (toolCall.action !== 'browser_task' || !toolCall.url) return null
     const response = await aiClientRequest('/tools/browser/task', {
         method: 'POST',
-        headers: { Accept: 'text/event-stream' },
+        headers: {
+            Accept: 'text/event-stream',
+            'X-Hanasand-Browser-Client-Id': getOrCreateBrowserClientId(),
+            'X-Hanasand-Browser-Chat-Id': conversationId,
+        },
+        signal: AbortSignal.timeout(36_000),
         body: JSON.stringify({
             url: toolCall.url,
             conversationId,
@@ -97,18 +107,21 @@ export async function runNetworkTool(toolCall: AiToolCall, conversationId: strin
         let payload: Record<string, unknown> | null = null
         while (reader) {
             const { value, done } = await reader.read()
-            if (done) break
-            buffer += decoder.decode(value, { stream: true })
+            buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
+            buffer = buffer.replace(/\r\n/g, '\n')
             const events = buffer.split('\n\n')
             buffer = events.pop() || ''
             for (const rawEvent of events) {
-                const eventName = rawEvent.match(/^event: (.+)$/m)?.[1]
-                const dataLine = rawEvent.match(/^data: (.+)$/m)?.[1]
-                if (!dataLine) continue
-                const data = JSON.parse(dataLine) as Record<string, unknown>
-                if (eventName === 'progress' || eventName === 'snapshot') onProgress?.(data)
-                if (eventName === 'complete' || eventName === 'error') payload = data
+                const parsed = parseBrowserTaskEvent(rawEvent)
+                if (!parsed) continue
+                if (parsed.name === 'progress' || parsed.name === 'snapshot') onProgress?.(parsed.data)
+                if (parsed.name === 'complete' || parsed.name === 'error') payload = parsed.data
             }
+            if (done) break
+        }
+        if (buffer.trim()) {
+            const parsed = parseBrowserTaskEvent(buffer)
+            if (parsed?.name === 'complete' || parsed?.name === 'error') payload = parsed.data
         }
         if (!payload) throw new Error('Browser task stream ended before a result arrived.')
         const result = formatBrowserTaskResult(payload, toolCall.url)
@@ -134,8 +147,11 @@ export async function runNetworkTool(toolCall: AiToolCall, conversationId: strin
         screenshotAvailable?: boolean
         downloadedFiles?: Array<{ fileName?: string, textContent?: string }>
     } | null
+    if (!response.ok) {
+        return { ok: false, message: payload?.error || `Browser task failed (${response.status}).` }
+    }
     const result = formatBrowserTaskResult(payload, toolCall.url)
-    return { ...result, ok: response.ok && result.ok }
+    return result
 }
 
 function boundedChatCount(value?: number) {
@@ -166,16 +182,7 @@ function formatBrowserTaskResult(payload: Record<string, unknown> | null, reques
             `--- ${String(file.fileName).slice(0, 200)} ---\n${String(file.textContent).slice(0, 64_000)}`
         ))] : []),
     ].join('\n')
-    return {
-        ok: payload?.ok !== false,
-        message,
-        artifacts: [{
-            kind: 'link',
-            title: typeof payload?.title === 'string' ? payload.title : 'Browser target',
-            url: typeof payload?.url === 'string' ? payload.url : requestedUrl,
-            content: typeof payload?.textExcerpt === 'string' ? payload.textExcerpt : null,
-        }] satisfies AIArtifact[],
-    }
+    return { ok: payload?.ok !== false, message }
 }
 
 function formatStringList(items: string[] | undefined) {

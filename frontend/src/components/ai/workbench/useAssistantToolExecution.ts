@@ -20,6 +20,14 @@ export function useAssistantToolExecution(
                 const memoryAction = isCoreMemoryAction(toolCall.action)
                 const hostTask = toolCall.action === 'run_host_task'
                 let lastProgressPersistAt = 0
+                let persistQueue = Promise.resolve()
+                const queuePersist = (persistedMessage: AIConversationMessage) => {
+                    persistQueue = persistQueue
+                        .catch(() => undefined)
+                        .then(() => persistMessage(conversation.id, persistedMessage))
+                        .then(() => undefined)
+                    return persistQueue
+                }
                 const browserHost = toolCall.action === 'browser_task' && toolCall.url
                     ? (() => { try { return new URL(toolCall.url).hostname } catch { return toolCall.url } })()
                     : null
@@ -40,7 +48,7 @@ export function useAssistantToolExecution(
                     updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
                         ? { ...entry, updatedAt: new Date().toISOString(), messages: [...entry.messages, runningMessage] }
                         : entry))
-                    void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
+                    void queuePersist(withoutTransientBrowserFrame(runningMessage))
                 }
                 const latestConversation = conversationsRef.current.find((entry) => entry.id === conversation.id) || conversation
                 let result: Awaited<ReturnType<typeof runToolCallRef.current>>
@@ -78,7 +86,7 @@ export function useAssistantToolExecution(
                             const now = Date.now()
                             if (now - lastProgressPersistAt >= 1000) {
                                 lastProgressPersistAt = now
-                                void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
+                                void queuePersist(withoutTransientBrowserFrame(runningMessage))
                             }
                             return
                         }
@@ -105,7 +113,7 @@ export function useAssistantToolExecution(
                                     messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item),
                                 }
                             }))
-                            void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
+                            void queuePersist(withoutTransientBrowserFrame(runningMessage))
                             return
                         }
                         if (toolCall.action !== 'browser_task') return
@@ -137,7 +145,6 @@ export function useAssistantToolExecution(
                         updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
                             ? { ...entry, updatedAt: new Date().toISOString(), messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item) }
                             : entry))
-                        void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
                     })
                 } catch (error) {
                     result = {
@@ -167,7 +174,7 @@ export function useAssistantToolExecution(
                         ? entry.messages.map((item) => item.id === toolMessageId ? toolMessage : item)
                         : [...entry.messages, toolMessage] }
                 }))
-                void persistMessage(conversation.id, withoutTransientBrowserFrame(toolMessage))
+                void queuePersist(withoutTransientBrowserFrame(toolMessage))
                 results.push({ action: toolCall.action, ok: result.ok, message: result.message,
                     ...(result.memoryChange ? { memoryChange: result.memoryChange } : {}) })
             }
