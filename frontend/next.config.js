@@ -84,37 +84,22 @@ const nextConfig = {
             { source: '/findings/watchlists', destination: '/watchlists', permanent: true },
             {
                 source: '/ti/enrichment',
-                destination: 'https://ti.hanasand.com/dashboard/ti/enrichment',
+                destination: '/dashboard/ti/enrichment',
                 permanent: true,
             },
             {
                 source: '/ti/profiles',
-                destination: 'https://ti.hanasand.com/dashboard/ti/enrichment',
+                destination: '/dashboard/ti/enrichment',
                 permanent: true,
             },
             {
                 source: '/ti/domains/:path*',
-                destination: 'https://ti.hanasand.com/dashboard/ti/sources',
+                destination: '/dashboard/ti/sources',
                 permanent: true,
             },
             {
                 source: '/dashboard/ti/domains/:path*',
-                destination: 'https://ti.hanasand.com/dashboard/ti/sources',
-                permanent: true,
-            },
-            {
-                source: '/ti/:path*',
-                destination: 'https://ti.hanasand.com/ti/:path*',
-                permanent: true,
-            },
-            {
-                source: '/dashboard/ti/:path*',
-                destination: 'https://ti.hanasand.com/dashboard/ti/:path*',
-                permanent: true,
-            },
-            {
-                source: '/api/openapi/ti',
-                destination: 'https://ti.hanasand.com/api/openapi/ti',
+                destination: '/dashboard/ti/sources',
                 permanent: true,
             },
             { source: '/cases/MON-:number', destination: '/cases/HA-:number', permanent: true },
