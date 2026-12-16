@@ -106,8 +106,8 @@ test('anonymous backend proxy access is limited to POST browser tasks', async ()
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
-                'x-browser-client-id': '8a687dac-ec95-4c9f-8fd6-083662519739',
-                'x-browser-chat-id': '310af45e-b129-4aa9-9a62-6bbd34ce9361',
+                'x-hanasand-browser-client-id': '8a687dac-ec95-4c9f-8fd6-083662519739',
+                'x-hanasand-browser-chat-id': '310af45e-b129-4aa9-9a62-6bbd34ce9361',
             },
             body: JSON.stringify({ url: 'https://example.com' }),
         })
