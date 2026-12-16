@@ -81,7 +81,7 @@ test('chat composer renders themed, accessible blocked and ready states', () => 
     expect(ready).not.toContain('disabled=""')
     expect(`${blocked}${ready}`).not.toMatch(/(?:bg|text)-white|#[\da-f]{3,8}/i)
 })
-test('browser tasks render as compact live cards with diagnostics collapsed', () => {
+test('browser tasks render as compact live cards without a separate details panel', () => {
     const running = renderToStaticMarkup(<ToolMessage
         message={{ id: 'browser-running', role: 'tool', content: 'Browsing example.com…', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'running', browserUrl: 'https://example.com/page' } }}
         artifacts={[]}
@@ -94,11 +94,10 @@ test('browser tasks render as compact live cards with diagnostics collapsed', ()
         message={{ id: 'browser-done', role: 'tool', content: 'Tool browser_task executed for URL: https://example.com/page\nTitle: Example page\nScreenshot: <none>\n\nPage errors:\n<none>\n\nConsole:\n<none>\n\nText excerpt:\nPage text', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'completed' } }}
         artifacts={[]}
     />)
-    const compactCard = complete.split('<details')[0]
     expect(complete).toContain('Example page')
-    expect(complete).toContain('<details')
+    expect(complete).not.toContain('<details')
     expect(complete).not.toContain('Verification passed')
-    expect(compactCard).not.toContain('Page text')
+    expect(complete).not.toContain('Page text')
 })
 test('chat header keeps shared hover and primary state tokens', () => {
     const html = renderToStaticMarkup(<ChatHeader conversation={null} isThinking showWorkspaceDetails={false} workspaceDetailsOpen={false} onToggleWorkspaceDetails={() => {}} onToggleMobileChats={() => {}} showArtifacts={false} latestArtifacts={[]} onToggleArtifacts={() => {}} />)
@@ -170,20 +169,23 @@ test('repository output opens as a right drawer with a mobile close control', ()
     expect(html).toContain('aria-label="Close repository output"')
 })
 
-test('browser verification stays compact and keeps diagnostics behind Details', () => {
+test('browser verification preview omits redundant status and page description text', () => {
     const message = (content: string, error = false): AIConversationMessage => ({
-        id: 'tool-1', role: 'tool', content, error, createdAt: '2026-10-17T00:00:00Z', metadata: { toolState: 'complete' },
+        id: 'tool-1', role: 'tool', content, error, createdAt: '2026-10-17T00:00:00Z', metadata: {
+            toolState: 'complete', browserExcerpt: 'This domain is documentation only.',
+        },
     })
     const passed = renderToStaticMarkup(<ToolMessage message={message('Tool browser_task executed for URL: https://example.test\nTitle: Example\nPage errors:\n<none>\n\nConsole:\n<none>')} artifacts={[{ kind: 'screenshot', title: 'Preview' }]} />)
     const issues = renderToStaticMarkup(<ToolMessage message={message('Tool browser_task executed for URL: https://example.test\nTitle: Example\nPage errors:\nPage error\n\nConsole:\nConsole one\nConsole two\nConsole three\nConsole four\nConsole five')} artifacts={[]} />)
     expect(passed).toContain('rounded-2xl border border-ui-border bg-ui-panel')
-    expect(passed).toContain('Page checked')
-    expect(passed).toContain('Screenshot captured')
-    expect(passed).toContain('<details')
-    expect(issues).toContain('Browser check found issues')
-    expect(issues).toContain('<details')
-    expect(issues).toContain('Page error')
-    expect(issues).toContain('Console five')
+    expect(passed).not.toContain('Page checked')
+    expect(passed).not.toContain('Screenshot captured')
+    expect(passed).not.toContain('This domain is documentation only.')
+    expect(passed).not.toContain('<details')
+    expect(issues).toContain('Browser task found issues')
+    expect(issues).not.toContain('<details')
+    expect(issues).not.toContain('Page error')
+    expect(issues).not.toContain('Console five')
 })
 
 test('transcript keeps errored messages on the danger theme', () => {

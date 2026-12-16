@@ -32,27 +32,19 @@ export function EmptyComposerState({ suggestions = [], onSelectSuggestion }: {
 
 export function ToolMessage({
     message,
-    artifacts,
 }: {
     message: AIConversationMessage
     artifacts: AIArtifact[]
 }) {
     const state = typeof message.metadata?.toolState === 'string' ? message.metadata.toolState : 'running'
     const isBrowserTask = message.metadata?.tool === 'browser_task' || message.content.includes('Tool browser_task executed')
-    const browserSummary = isBrowserTask ? getBrowserVerificationSummary(message, artifacts) : null
+    const browserSummary = isBrowserTask ? getBrowserVerificationSummary(message) : null
     if (isBrowserTask) {
         const url = browserSummary?.url || (typeof message.metadata?.browserUrl === 'string' ? message.metadata.browserUrl : null)
         const host = typeof message.metadata?.browserHost === 'string' ? message.metadata.browserHost : getBrowserHost(url)
         const title = browserSummary?.title || (typeof message.metadata?.browserTitle === 'string' ? message.metadata.browserTitle : null)
-        const excerpt = typeof message.metadata?.browserExcerpt === 'string' ? message.metadata.browserExcerpt : null
         const activity = typeof message.metadata?.browserActivity === 'string' ? message.metadata.browserActivity : null
         const frame = readBrowserFrame(message.metadata?.browserFrame)
-        const details = state === 'running' ? null : message.content
-        const statusLabel = state === 'running'
-            ? message.content
-            : state === 'error'
-                ? 'Browser task failed'
-                : browserSummary?.status === 'issues' ? 'Browser check found issues' : 'Page checked'
         return <div className='max-w-xl'>
             <div className='overflow-hidden rounded-2xl border border-ui-border bg-ui-panel shadow-sm'>
                 {frame ? <img
@@ -78,23 +70,13 @@ export function ToolMessage({
                             />
                             : <CheckCircle2 className='h-4 w-4 shrink-0 text-ui-success' aria-label='Browser task complete' />}
                 </div>
-                <div className='border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'>
-                    <div className='flex items-center gap-2'>
-                        {state === 'running'
-                            ? <ThinkingIndicator label={`Browsing ${host || 'page'}`} />
-                            : <span role='status' className='min-w-0 flex-1'>{statusLabel}</span>}
-                        {frame || browserSummary?.hasScreenshot ? <span className='ml-auto'>Screenshot captured</span> : null}
-                    </div>
-                    {state === 'running' && activity ? <span className='mt-0.5 block truncate text-[11px] text-ui-muted/80'>
+                {state === 'running' ? <div className='border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'>
+                    <ThinkingIndicator label={`Browsing ${host || 'page'}`} />
+                    {activity ? <span className='mt-0.5 block truncate text-[11px] text-ui-muted/80'>
                         {activity}
                     </span> : null}
-                </div>
-                {excerpt ? <p className='line-clamp-2 border-t border-ui-border/70 px-3 py-2 text-xs leading-5 text-ui-muted'>{excerpt}</p> : null}
+                </div> : null}
             </div>
-            {details ? <details className='mt-1 text-xs text-ui-muted'>
-                <summary className='w-fit cursor-pointer list-none rounded px-1 py-0.5 hover:bg-ui-raised hover:text-ui-text [&::-webkit-details-marker]:hidden'>Details</summary>
-                <div className='mt-1 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-ui-border bg-ui-panel p-3 leading-5'>{details}</div>
-            </details> : null}
         </div>
     }
     const [label, ...detailParts] = message.content.split('\n\n')
@@ -131,7 +113,7 @@ function getBrowserHost(url: string | null) {
     try { return new URL(url).hostname } catch { return url }
 }
 
-function getBrowserVerificationSummary(message: AIConversationMessage, artifacts: AIArtifact[]) {
+function getBrowserVerificationSummary(message: AIConversationMessage) {
     if (!message.content.includes('Tool browser_task executed')) {
         return null
     }
@@ -141,15 +123,12 @@ function getBrowserVerificationSummary(message: AIConversationMessage, artifacts
     const title = lines.find((line) => line.startsWith('Title: '))?.replace('Title: ', '') || null
     const pageErrors = extractBrowserSection(message.content, 'Page errors:')
     const consoleMessages = extractBrowserSection(message.content, 'Console:')
-    const hasScreenshot = artifacts.some((artifact) => artifact.kind === 'screenshot')
-
     return {
         status: (pageErrors.length || consoleMessages.length || message.error ? 'issues' : 'passed') as 'issues' | 'passed',
         url,
         title,
         pageErrors,
         consoleMessages,
-        hasScreenshot,
     }
 }
 
