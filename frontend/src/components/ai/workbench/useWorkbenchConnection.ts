@@ -23,6 +23,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         let sessionRecoveryInProgress = false
         let refreshedSessionRetryPending = false
         let noticeTimer: ReturnType<typeof setTimeout> | undefined
+        const clearNoticeTimer = () => { if (noticeTimer) clearTimeout(noticeTimer); noticeTimer = undefined }
         const redirectToSignIn = () => {
             if (typeof window === 'undefined') return
             window.location.assign(`/login?path=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}&expired=true`)
@@ -37,7 +38,6 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             let authRecoveryStarted = false
             let authTimeout: ReturnType<typeof setTimeout> | undefined
             const clearAuthTimeout = () => { if (authTimeout) clearTimeout(authTimeout); authTimeout = undefined }
-            const clearNoticeTimer = () => { if (noticeTimer) clearTimeout(noticeTimer); noticeTimer = undefined }
             const recoverSession = () => {
                 if (authRecoveryStarted || !shouldReconnectRef.current) return
                 if (refreshedSessionRetryPending || sessionRecoveryAttempts >= 2) {
