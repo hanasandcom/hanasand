@@ -23,11 +23,6 @@ export function isStagingLocalAuthUiEnabled(value = process.env.HANASAND_STAGING
     return value === '1'
 }
 
-export function isLocalLoginUiEnabled(host: string | null | undefined) {
-    return (isStagingLocalAuthUiEnabled() && !isLoopbackHost(host)) ||
-        (process.env.NODE_ENV === 'development' && isLoopbackHost(host))
-}
-
 export function isLoopbackHost(host: string | null | undefined) {
     if (!host) return false
     const value = host.split(',')[0].trim()
