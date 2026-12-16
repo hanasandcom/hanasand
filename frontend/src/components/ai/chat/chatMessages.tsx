@@ -1,6 +1,4 @@
 import { AlertTriangle, CheckCircle2, LoaderCircle } from 'lucide-react'
-import { ThinkingIndicator } from './ThinkingIndicator'
-
 
 export function EmptyComposerState({ suggestions = [], onSelectSuggestion }: {
     suggestions?: string[]

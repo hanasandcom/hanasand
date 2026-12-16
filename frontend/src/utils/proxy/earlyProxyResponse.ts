@@ -44,10 +44,6 @@ export function earlyProxyResponse(req: NextRequest): NextResponse | null {
 function authEntryResponse(req: NextRequest): NextResponse | null {
     if (!['GET', 'HEAD'].includes(req.method)) return null
     const pathname = req.nextUrl.pathname
-    const signingUp =
-        pathname === '/signup' ||
-        pathname === '/register' ||
-        (pathname === '/login' && req.nextUrl.searchParams.get('mode') === 'signup')
     if (!['/login', '/signup', '/register'].includes(pathname)) return null
     const page =
         pathname === '/login' && req.nextUrl.searchParams.get('mode') !== 'signup'
