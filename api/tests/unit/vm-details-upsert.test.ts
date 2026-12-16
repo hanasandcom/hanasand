@@ -9,6 +9,7 @@ mock.module('#db', () => ({
     default: async (sql: string, params: unknown[] = []) => {
         queries.push({ sql, params })
         if (sql === 'SELECT name FROM vms;') return { rows: vmNames.map(name => ({ name })) }
+        if (sql.includes('INSERT INTO vm_details')) return { rows: [{ name: 'vm-details-row', last_checked: params.at(-1) }] }
         return { rows: [{ name: 'vm-details-row' }] }
     },
 }))
@@ -56,7 +57,7 @@ function upsertCall() {
 test('internal VM details endpoint preserves input conversions, order, timestamp, and returned row', async () => {
     const response = await app.inject({ method: 'POST', url: '/vm-details', payload: postBody() })
     expect(response.statusCode).toBe(201)
-    expect(response.json()).toEqual({ name: 'vm-details-row' })
+    expect(response.json().name).toBe('vm-details-row')
 
     const { params } = upsertCall()
     expect(params.slice(0, 6)).toEqual(['posted-vm', 'RUNNING', 'container', 'x86_64', 'created', 'used'])
@@ -69,6 +70,11 @@ test('internal VM details endpoint preserves input conversions, order, timestamp
     expect(params[29]).toBe(false)
     expect(params.slice(30, 32)).toEqual(['vm description', ['default']])
     expect(Date.parse(String(params[32]))).not.toBeNaN()
+    const shutdownWrite = queries.find(query => query.sql.includes('UPDATE vms v SET powered_off_at'))
+    expect(shutdownWrite?.sql).toContain('WHEN LOWER($2) = \'stopped\'')
+    expect(shutdownWrite?.params[0]).toBe('posted-vm')
+    expect(shutdownWrite?.params[1]).toBe('RUNNING')
+    expect(Date.parse(String(shutdownWrite?.params[2]))).not.toBeNaN()
 })
 
 test('internal VM details endpoint rejects missing fields before writing', async () => {

@@ -19,6 +19,11 @@ export default async function ensureVmLifecycleSchema() {
     await run(`UPDATE vms SET owner = 'eirikhanasand', created_by = 'eirikhanasand',
         created_at = TIMESTAMPTZ '2026-08-01 00:00:00+00'
         WHERE owner = 'ownerless'`)
+    await run(`UPDATE vms v SET powered_off_at = d.last_checked
+        FROM vm_details d
+        WHERE v.name = d.name AND v.owner = 'anonymous' AND v.deleted_at IS NULL
+          AND v.powered_off_at IS NULL AND LOWER(d.status) = 'stopped'
+          AND d.last_checked <= NOW() - INTERVAL '24 hours'`)
     await backfillVmHostAssignments(resolveVmHostId(), run)
     await ensureConstraint(run, 'vm_details', 'vm_details_name_fkey', 'FOREIGN KEY (name) REFERENCES vms(name) ON UPDATE CASCADE ON DELETE CASCADE',
         'ALTER TABLE vm_details DROP CONSTRAINT IF EXISTS vm_details_name_fkey; ALTER TABLE vm_details ADD CONSTRAINT vm_details_name_fkey FOREIGN KEY (name) REFERENCES vms(name) ON DELETE CASCADE ON UPDATE CASCADE')

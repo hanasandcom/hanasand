@@ -67,8 +67,10 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
         `, [id, nextStatus]).catch((error) => {
                 req.log.warn({ err: error, id, action }, 'Unable to update cached VM status after action.')
             })
-            await run(`UPDATE vms SET powered_off_at = CASE WHEN $2 = 'stopped'
-                THEN COALESCE(powered_off_at, NOW()) ELSE NULL END WHERE name = $1`, [id, nextStatus]).catch((error) => {
+            await run(`UPDATE vms SET powered_off_at = CASE
+                WHEN $2 = 'stopped' AND owner = 'anonymous' THEN COALESCE(powered_off_at, NOW())
+                WHEN $2 <> 'stopped' THEN NULL
+                ELSE powered_off_at END WHERE name = $1`, [id, nextStatus]).catch((error) => {
                 req.log.warn({ err: error, id, action }, 'Unable to update VM power-off time.')
             })
 

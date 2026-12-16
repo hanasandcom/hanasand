@@ -55,18 +55,17 @@ export default async function postVMDetails(req: FastifyRequest, res: FastifyRep
             ON CONFLICT (name) DO NOTHING
         `, [details.name])
 
-        await run(`UPDATE vms v SET powered_off_at = CASE
-            WHEN LOWER($2) = 'stopped' THEN COALESCE(v.powered_off_at, d.last_checked, NOW())
-            ELSE NULL END
-            FROM vm_details d
-            WHERE v.name = $1 AND d.name = v.name AND v.owner = 'anonymous' AND v.deleted_at IS NULL`, [details.name, details.status])
-
         const result = await writeVmDetails({
             ...details,
             ephemeral: details.ephemeral === 'true',
             stateful: details.stateful === 'true',
             last_checked: new Date().toISOString(),
         })
+
+        await run(`UPDATE vms v SET powered_off_at = CASE
+            WHEN LOWER($2) = 'stopped' THEN COALESCE(v.powered_off_at, $3::timestamptz, NOW())
+            ELSE NULL END
+            WHERE v.name = $1 AND v.owner = 'anonymous' AND v.deleted_at IS NULL`, [details.name, details.status, result.rows[0]?.last_checked])
 
         return res.status(201).send(result.rows[0])
     } catch (error) {
