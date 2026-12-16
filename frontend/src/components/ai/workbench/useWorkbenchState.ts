@@ -3,6 +3,7 @@ import { getCookie } from 'hanasand/cookies'
 import { useShareWorkspaceState } from './useShareWorkspaceState'
 import { clearPendingConversationDraft, readComposerDraft, readPendingConversationDraft, writeComposerDraft, writePendingConversationDraft } from './conversationDraftStorage'
 import type { AiToolCall } from './aiToolTypes'
+import type { AiMemoryChange } from './aiToolTypes'
 import type { AIWorkbenchInitialData } from './initialData'
 import type { QueuedPrompt } from './promptQueue'
 
@@ -32,7 +33,13 @@ export function useWorkbenchState({
     const executeAssistantToolsRef = useRef<(conversation: AIConversation, message: AIConversationMessage) => Promise<void>>(async () => {})
     const continueAfterToolResultsRef = useRef<ContinueAfterToolResults>(async () => {})
     const drainQueuedPromptsRef = useRef<(conversationId: string) => void>(() => {})
-    const runToolCallRef = useRef<(conversation: AIConversation, toolCall: AiToolCall, onProgress?: (event: Record<string, unknown>) => void) => Promise<{ ok: boolean, message: string, artifacts?: AIArtifact[] }>>(async () => ({ ok: false, message: 'Tool unavailable.' }))
+    const runToolCallRef = useRef<(
+        conversation: AIConversation,
+        toolCall: AiToolCall,
+        onProgress?: (event: Record<string, unknown>) => void
+    ) => Promise<{ ok: boolean, message: string, artifacts?: AIArtifact[], memoryChange?: AiMemoryChange }>>(
+        async () => ({ ok: false, message: 'Tool unavailable.' })
+    )
     const refreshRuntimeRef = useRef<() => Promise<void>>(async () => {})
     const [clients, setClients] = useState<GPT_Client[]>([])
     const [participants, setParticipants] = useState(initialRuntimeState?.connectedClientCount || 0)
@@ -135,5 +142,5 @@ export function useWorkbenchState({
 export type WorkbenchState = ReturnType<typeof useWorkbenchState>
 type ContinueAfterToolResults = (
     conversationId: string,
-    results: Array<{ action: string, ok: boolean, message: string }>
+    results: Array<{ action: string, ok: boolean, message: string, memoryChange?: AiMemoryChange }>
 ) => Promise<void>

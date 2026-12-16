@@ -2,12 +2,13 @@ import { useCallback } from 'react'
 import { resolveModelName } from './helpers'
 import { updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
+import type { AiMemoryChange } from './aiToolTypes'
 
 export function useToolResultContinuation(state: WorkbenchState,
     persistMessage: (conversationId: string, message: AIConversationMessage) => Promise<void>) {
     const { clients, conversationsRef, setConversations, socketRef } = state
     return useCallback(async (conversationId: string,
-        results: Array<{ action: string, ok: boolean, message: string }>) => {
+        results: Array<{ action: string, ok: boolean, message: string, memoryChange?: AiMemoryChange }>) => {
         const conversation = conversationsRef.current.find((entry) => entry.id === conversationId)
         if (!conversation || !results.length) return
         const socket = socketRef.current
@@ -20,6 +21,7 @@ export function useToolResultContinuation(state: WorkbenchState,
             const fallback: AIConversationMessage = {
                 id: crypto.randomUUID(), role: 'assistant', content: answer, error: true,
                 createdAt: new Date().toISOString(), modelName: model,
+                metadata: memoryChangesMetadata(results),
             }
             updateConversationState(conversationsRef, setConversations, (previous) => previous.map((entry) => entry.id === conversationId
                 ? { ...entry, updatedAt: new Date().toISOString(), messages: [...entry.messages, fallback] }
@@ -30,6 +32,7 @@ export function useToolResultContinuation(state: WorkbenchState,
         const assistantMessage: AIConversationMessage = {
             id: crypto.randomUUID(), role: 'assistant', content: '', pending: true,
             createdAt: new Date().toISOString(), modelName: model,
+            metadata: memoryChangesMetadata(results),
         }
         const systemMessage = [
             'Continue the current user request using the completed tool results in the conversation.',
@@ -64,4 +67,9 @@ export function useToolResultContinuation(state: WorkbenchState,
             void persistMessage(conversationId, errorAnswer)
         }
     }, [clients, conversationsRef, persistMessage, setConversations, socketRef, state.isAuthenticated])
+}
+
+function memoryChangesMetadata(results: Array<{ memoryChange?: AiMemoryChange }>) {
+    const memoryChanges = results.flatMap((result) => result.memoryChange ? [result.memoryChange] : [])
+    return memoryChanges.length ? { memoryChanges } : undefined
 }

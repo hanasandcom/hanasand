@@ -4,6 +4,7 @@ import { runWorkspaceTool } from './workspaceToolActions'
 import postVM from '@/utils/vms/fetch/postVM'
 import type { WorkbenchState } from './useWorkbenchState'
 import { runInfrastructureTool } from './infrastructureTools'
+import { runCoreMemoryTool } from './coreMemoryTools'
 
 export function useAssistantToolRunner(
     state: WorkbenchState,
@@ -13,6 +14,8 @@ export function useAssistantToolRunner(
     const { runToolCallRef, hydrateShareRef, setShareContents, setStatusNotice, isAuthenticated } = state
     useEffect(() => {
         runToolCallRef.current = async (conversation, toolCall, onProgress) => {
+            const memoryResult = await runCoreMemoryTool(toolCall)
+            if (memoryResult) return memoryResult
             const infrastructureResult = await runInfrastructureTool(toolCall, conversation.id, onProgress, isAuthenticated)
             if (infrastructureResult) return infrastructureResult
             const networkResult = await runNetworkTool(toolCall, onProgress)

@@ -1,12 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PromptPortalItem, PromptPortalPublicState } from '@/utils/promptPortal/store'
 import { comparePromptItems } from '@/utils/promptPortal/ordering'
 import { promptThreadId } from '@/utils/promptPortal/threadId'
 import { serializePromptContext } from '@/utils/promptPortal/context'
 import { validatePromptImages } from './imageAttachments'
-import { stripToolTags } from './toolTags'
+import {
+    promptImageCacheLifetimeMs,
+    readCachedPromptImages,
+    writeCachedPromptImages,
+} from './promptImageCache'
+import { createFileList, portalMessages } from './promptPortalMessages'
 
 const emptyState: PromptPortalPublicState = { items: [] }
 
@@ -14,12 +19,76 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
     const [state, setState] = useState(emptyState)
     const [priority, setPriority] = useState<'now' | 'next'>('next')
     const [files, setFiles] = useState<FileList | null>(null)
+    const [filesExpireAt, setFilesExpireAt] = useState<number | null>(null)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     const conversationId = conversation?.id || ''
+    const filesRef = useRef<FileList | null>(null)
+    const cacheReadId = useRef(0)
+    const cacheWriteId = useRef(0)
+    const cacheWriteQueue = useRef<Promise<unknown>>(Promise.resolve())
+    const previousConversationId = useRef(conversationId)
     const threadId = conversationId ? promptThreadId(conversationId) : ''
     const pending = useMemo(() => state.items.filter(item => item.status === 'queued' || item.status === 'running').sort(comparePromptItems), [state.items])
     const queueOrder = useMemo(() => pending.filter(item => item.status === 'queued'), [pending])
+
+    const setPromptFiles = useCallback((nextFiles: FileList | null) => {
+        cacheReadId.current += 1
+        filesRef.current = nextFiles
+        setFiles(nextFiles)
+        setFilesExpireAt(null)
+        if (!conversationId) return
+        const writeId = ++cacheWriteId.current
+        const write = cacheWriteQueue.current.then(() => writeCachedPromptImages(conversationId, nextFiles))
+        cacheWriteQueue.current = write.then(() => undefined, () => undefined)
+        void write.then(expiresAt => {
+            if (conversationId === conversation?.id && cacheWriteId.current === writeId) setFilesExpireAt(expiresAt)
+        })
+    }, [conversation?.id, conversationId])
+
+    useEffect(() => {
+        const priorConversationId = previousConversationId.current
+        previousConversationId.current = conversationId
+        const readId = ++cacheReadId.current
+        const writeId = ++cacheWriteId.current
+        if (!conversationId) {
+            if (priorConversationId) {
+                filesRef.current = null
+                setFiles(null)
+                setFilesExpireAt(null)
+            }
+            return
+        }
+        if (!priorConversationId && filesRef.current?.length) {
+            const pendingFiles = filesRef.current
+            const write = cacheWriteQueue.current.then(() => writeCachedPromptImages(conversationId, pendingFiles))
+            cacheWriteQueue.current = write.then(() => undefined, () => undefined)
+            void write.then(expiresAt => {
+                if (cacheWriteId.current === writeId) setFilesExpireAt(expiresAt)
+            })
+            return
+        }
+        filesRef.current = null
+        setFiles(null)
+        setFilesExpireAt(null)
+        void readCachedPromptImages(conversationId).then(cached => {
+            if (cacheReadId.current !== readId) return
+            if (!cached) return
+            const restoredFiles = createFileList(cached.files)
+            filesRef.current = restoredFiles
+            setFiles(restoredFiles)
+            setFilesExpireAt(cached.expiresAt)
+        })
+    }, [conversationId])
+
+    useEffect(() => {
+        if (!conversationId || !files?.length || !filesExpireAt) return
+        const timeout = window.setTimeout(() => {
+            if (conversationId !== conversation?.id) return
+            setPromptFiles(null)
+        }, Math.max(0, Math.min(promptImageCacheLifetimeMs, filesExpireAt - Date.now())))
+        return () => window.clearTimeout(timeout)
+    }, [conversation?.id, conversationId, files, filesExpireAt, setPromptFiles])
     const chatGPTConversation = useMemo(() => conversation ? {
         ...conversation,
         id: threadId,
@@ -71,10 +140,10 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
             setError(payload?.error?.message || payload?.error || 'Unable to send to ChatGPT.')
             return false
         }
-        setFiles(null)
+        setPromptFiles(null)
         setState(payload)
         return true
-    }, [chatGPTConversation, conversation, conversationId, files, priority, threadId])
+    }, [chatGPTConversation, conversation, conversationId, files, priority, setPromptFiles, threadId])
 
     const mutate = useCallback(async (
         action: 'edit' | 'delete' | 'reorder' | 'prioritize',
@@ -102,23 +171,8 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
         if (prompt !== null) void mutate('edit', item, { prompt })
     }, [mutate])
 
-    return { chatGPTConversation, items: state.items, error, busy, priority, setPriority, files, setFiles, pending, queueOrder, refresh, submit, mutate, edit }
-}
-
-function portalMessages(item: PromptPortalItem): AIConversationMessage[] {
-    const elapsed = Math.max(0, Math.floor((Date.parse(item.completedAt || new Date().toISOString()) - Date.parse(item.startedAt || item.createdAt)) / 1000))
-    const duration = elapsed < 60 ? `${elapsed}s` : `${Math.floor(elapsed / 60)}m ${elapsed % 60}s`
-    const metadata = { promptPortalId: item.id, promptPortalStatus: item.status, threadId: item.threadId, priority: item.priority,
-        statusText: item.status === 'running' ? `Working · ${duration}`
-            : item.status === 'queued' ? item.priority === 'now' ? 'Up next' : 'In line'
-                : item.status === 'done' ? `Finished · ${duration}` : `Could not complete · ${duration}` }
-    const assistantContent = item.status === 'running' ? 'Working on it…'
-        : item.status === 'queued' ? item.priority === 'now' ? 'Up next.' : 'In the queue.'
-            : item.result
-                ? stripToolTags(item.result).trim() || 'Requested a Hanasand tool.'
-                : item.status === 'error' ? 'The request could not be completed.' : ''
-    return [
-        { id: `${item.id}-request`, role: 'user', content: item.prompt, createdAt: item.createdAt, metadata: { ...metadata, files: item.files } },
-        { id: `${item.id}-response`, role: 'assistant', content: assistantContent, createdAt: item.completedAt || item.startedAt || item.createdAt, modelName: 'ChatGPT', pending: item.status === 'running', error: item.status === 'error', metadata },
-    ]
+    return {
+        chatGPTConversation, items: state.items, error, busy, priority, setPriority,
+        files, setFiles: setPromptFiles, pending, queueOrder, refresh, submit, mutate, edit,
+    }
 }

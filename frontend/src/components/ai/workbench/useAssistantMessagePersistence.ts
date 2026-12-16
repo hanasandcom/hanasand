@@ -19,7 +19,7 @@ export function useAssistantMessagePersistence(
             ? (message.content || lastMessage.content)
             : (message.error || lastMessage.content || 'The model failed to answer this prompt.')
         const visibleContent = message.type === 'prompt_complete'
-            ? (stripToolTags(rawContent).trim() || rawContent)
+            ? stripToolTags(rawContent).trim()
             : rawContent
         const assistantMessage: AIConversationMessage = {
             ...lastMessage,

@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { resolveAssistantToolCalls } from './toolTags'
 import { updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
+import type { AiMemoryChange } from './aiToolTypes'
+import { browserHostForUrl, isBrowserFrame, isCoreMemoryAction, withoutTransientBrowserFrame } from './assistantToolMessages'
 
 export function useAssistantToolExecution(
     state: WorkbenchState,
@@ -12,9 +14,10 @@ export function useAssistantToolExecution(
         executeAssistantToolsRef.current = async (conversation, message) => {
             const toolCalls = resolveAssistantToolCalls(message.content, conversation)
             if (!toolCalls.length) return
-            const results: Array<{ action: string, ok: boolean, message: string }> = []
+            const results: Array<{ action: string, ok: boolean, message: string, memoryChange?: AiMemoryChange }> = []
             const executeToolCall = async (toolCall: typeof toolCalls[number]) => {
                 const toolMessageId = crypto.randomUUID()
+                const memoryAction = isCoreMemoryAction(toolCall.action)
                 const hostTask = toolCall.action === 'run_host_task'
                 let lastProgressPersistAt = 0
                 const browserHost = toolCall.action === 'browser_task' && toolCall.url
@@ -33,10 +36,12 @@ export function useAssistantToolExecution(
                         ...(toolCall.action === 'browser_task' ? { browserUrl: toolCall.url } : {}),
                     },
                 }
-                updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
-                    ? { ...entry, updatedAt: new Date().toISOString(), messages: [...entry.messages, runningMessage] }
-                    : entry))
-                void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
+                if (!memoryAction) {
+                    updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
+                        ? { ...entry, updatedAt: new Date().toISOString(), messages: [...entry.messages, runningMessage] }
+                        : entry))
+                    void persistMessage(conversation.id, withoutTransientBrowserFrame(runningMessage))
+                }
                 const latestConversation = conversationsRef.current.find((entry) => entry.id === conversation.id) || conversation
                 let result: Awaited<ReturnType<typeof runToolCallRef.current>>
                 try {
@@ -150,39 +155,39 @@ export function useAssistantToolExecution(
                         ...runningMessage.metadata,
                         tool: toolCall.action,
                         toolState: result.ok ? 'completed' : 'error',
+                        ...(memoryAction ? { memoryAction: true } : {}),
+                        ...(result.memoryChange ? { memoryChange: result.memoryChange } : {}),
                         ...(result.artifacts ? { artifacts: result.artifacts } : {}),
                     },
                 }
-                updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
-                    ? { ...entry, updatedAt: new Date().toISOString(), messages: entry.messages.map((item) => item.id === toolMessageId ? toolMessage : item) }
-                    : entry))
+                updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => {
+                    if (entry.id !== conversation.id) return entry
+                    const existing = entry.messages.some((item) => item.id === toolMessageId)
+                    return { ...entry, updatedAt: new Date().toISOString(), messages: existing
+                        ? entry.messages.map((item) => item.id === toolMessageId ? toolMessage : item)
+                        : [...entry.messages, toolMessage] }
+                }))
                 void persistMessage(conversation.id, withoutTransientBrowserFrame(toolMessage))
-                results.push({ action: toolCall.action, ok: result.ok, message: result.message })
+                results.push({ action: toolCall.action, ok: result.ok, message: result.message,
+                    ...(result.memoryChange ? { memoryChange: result.memoryChange } : {}) })
             }
             if (toolCalls.length > 1 && toolCalls.every((toolCall) => toolCall.action === 'browser_task')) {
                 await Promise.all(toolCalls.map(executeToolCall))
             } else {
                 for (const toolCall of toolCalls) await executeToolCall(toolCall)
             }
-            await continueAfterToolResultsRef.current(conversation.id, results)
+            const memoryOnly = toolCalls.every((call) => call.action === 'remember_user_fact' || call.action === 'forget_user_fact')
+            const changes = results.flatMap((result) => result.memoryChange ? [result.memoryChange] : [])
+            if (memoryOnly && results.every((result) => result.ok) && changes.length) {
+                const updated: AIConversationMessage = { ...message, metadata: { ...message.metadata, memoryChanges: changes } }
+                updateConversationState(conversationsRef, setConversations, (previous) => previous.map((entry) => {
+                    if (entry.id !== conversation.id) return entry
+                    return { ...entry, messages: entry.messages.map((item) => item.id === message.id ? updated : item) }
+                }))
+                await persistMessage(conversation.id, updated)
+            } else {
+                await continueAfterToolResultsRef.current(conversation.id, results)
+            }
         }
     }, [continueAfterToolResultsRef, conversationsRef, executeAssistantToolsRef, persistMessage, runToolCallRef, setConversations])
-}
-
-function browserHostForUrl(url: string) {
-    try { return new URL(url).hostname } catch { return url }
-}
-
-function isBrowserFrame(value: unknown): value is { encoding: 'jpeg'; image: string; width: number; height: number } {
-    if (!value || typeof value !== 'object') return false
-    const frame = value as Record<string, unknown>
-    return frame.encoding === 'jpeg' && typeof frame.image === 'string'
-        && frame.image.length <= 1_500_000 && typeof frame.width === 'number' && typeof frame.height === 'number'
-}
-
-export function withoutTransientBrowserFrame(message: AIConversationMessage): AIConversationMessage {
-    if (!message.metadata?.browserFrame) return message
-    const metadata = { ...message.metadata }
-    delete metadata.browserFrame
-    return { ...message, metadata }
 }

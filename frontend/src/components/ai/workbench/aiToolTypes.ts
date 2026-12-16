@@ -17,6 +17,9 @@ export type AiToolCall = {
         | 'list_hosts'
         | 'inspect_host'
         | 'run_host_task'
+        | 'list_my_memory'
+        | 'remember_user_fact'
+        | 'forget_user_fact'
     shareId?: string
     path?: string
     content?: string
@@ -36,4 +39,9 @@ export type AiToolCall = {
     projectFiles?: Array<{ path: string, content: string }>
     host?: string
     task?: string
+    memoryId?: string
+    memoryContent?: string
+    memoryOffset?: number
 }
+
+export type AiMemoryChange = { action: 'remember' | 'forget'; label: string }

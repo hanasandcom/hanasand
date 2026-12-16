@@ -1,7 +1,8 @@
 import { buildSystemPrompt } from './systemPrompt'
 
 export function buildPromptMessages({
-    conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage, activeModel, conversations, accountContext, deviceContext, imageDataUrls,
+    conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage, activeModel, conversations,
+    accountContext, coreMemory, deviceContext, imageDataUrls,
 }: {
     conversation: AIConversation
     contextMessages: AIConversationMessage[]
@@ -12,6 +13,7 @@ export function buildPromptMessages({
     activeModel: string
     conversations: AIConversation[]
     accountContext: { identity: { id: string, name: string | null, username: string }, organizations: Array<{ id: string, name: string, role: string }> } | null
+    coreMemory: Array<{ id: string, content: string }>
     deviceContext: { browser: string, operatingSystem: string, operatingSystemVersion: string | null, screen: string, sessionDuration: string } | null
     imageDataUrls?: string[]
 }) {
@@ -25,7 +27,11 @@ export function buildPromptMessages({
         : null
     const history = isDraft ? conversation.messages : contextMessages
     return [
-        { role: 'system' as const, content: buildSystemPrompt({ conversation, workspaceContext, currentPage, activeModel, priorChatHistory, accountContext, deviceContext }) },
+        { role: 'system' as const, content: buildSystemPrompt({
+            conversation, workspaceContext, currentPage, activeModel, priorChatHistory,
+            accountContext,
+            coreMemory, deviceContext,
+        }) },
         ...history.filter(message => ['user', 'assistant', 'tool'].includes(message.role))
             .filter(message => !(message.role === 'assistant' && ['queued', 'running'].includes(String(message.metadata?.promptPortalStatus))))
             .map(message => ({ role: message.role === 'tool' ? 'assistant' as const : message.role, content: message.content })),

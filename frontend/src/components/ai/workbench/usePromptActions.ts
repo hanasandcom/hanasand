@@ -1,10 +1,11 @@
 import { useCallback, useRef } from 'react'
+import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
 import { appendError, buildWorkspaceContext, resolveModelName } from './helpers'
 import { buildPromptMessages } from './promptMessageBuilder'
 import { encodePromptImages } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
-import { fetchVerifiedAccountContext } from './fetchVerifiedAccountContext'
+import { fetchPromptUserContext } from './promptUserContext'
 import { handoffDraftPrompt } from './handoffDraftPrompt'
 import { promoteDraftOnce } from './conversationDraftStorage'
 import { toConversationPayload, updateConversationState } from './conversationModel'
@@ -15,6 +16,7 @@ import { appendPromptTurn, createPromptTurnMessages } from './promptTurnMessages
 import { enqueuePrompt, hasPendingWork, usePromptQueueActions } from './usePromptQueueActions'
 import { usePromptModelActions } from './usePromptModelActions'
 import type { QueuedPrompt } from './promptQueue'
+
 export function usePromptActions(
     state: WorkbenchState,
     activeConversation: AIConversation | null,
@@ -24,8 +26,7 @@ export function usePromptActions(
     const {
         composer, setComposer, clients, socketRef, setConversations, conversationsRef,
         importedRepos, shareContents, shareTrees, shareFileContents, setStatusNotice,
-        pendingConversationDraft, setPendingConversationDraft,
-        continueAfterToolResultsRef,
+        pendingConversationDraft, setPendingConversationDraft, continueAfterToolResultsRef,
         queuedPromptsByConversation, setQueuedPromptsByConversation,
     } = state
     const sendingRef = useRef(false)
@@ -74,12 +75,13 @@ export function usePromptActions(
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
             }
-            const accountContext = state.isAuthenticated ? await fetchVerifiedAccountContext() : null
+            const hasCurrentSession = Boolean(getCookie('id') && getCookie('access_token'))
+            const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession, prompt)
             const deviceContext = await getAiDeviceContext()
             const model = clients.find(client => client.name === resolvedModel)
             const messages = buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
                 activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
-                accountContext, deviceContext, imageDataUrls })
+                accountContext, coreMemory, deviceContext, imageDataUrls })
             const optimisticUpdatedAt = new Date().toISOString()
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
             const optimisticConversation: AIConversation = {
@@ -186,15 +188,12 @@ export function usePromptActions(
         } finally {
             sendingRef.current = false
         }
-    }, [activeConversation, composer, clients, importedRepos, patchConversation, persistMessage,
-        setComposer, setConversations, queuedPromptsByConversation, setQueuedPromptsByConversation, setStatusNotice,
-        shareContents, shareFileContents, shareTrees,
-        socketRef, conversationsRef, pendingConversationDraft, setPendingConversationDraft, state.isAuthenticated])
+    }, [activeConversation, composer, clients, importedRepos, patchConversation, persistMessage, setComposer,
+        setConversations, queuedPromptsByConversation, setQueuedPromptsByConversation, setStatusNotice,
+        shareContents, shareFileContents, shareTrees, socketRef, conversationsRef, pendingConversationDraft,
+        setPendingConversationDraft, state.isAuthenticated])
 
     const queueActions = usePromptQueueActions(state, activeConversation, sendPrompt)
-    return {
-        ...modelActions, sendPrompt,
-        ...queueActions,
-    }
+    return { ...modelActions, sendPrompt, ...queueActions }
 }
 

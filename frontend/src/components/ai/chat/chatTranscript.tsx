@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { ArtifactList } from './chatArtifacts'
 import { EmptyComposerState, ToolMessage } from './chatMessages'
 import { MarkdownBlock } from './chatMarkdown'
@@ -24,7 +24,9 @@ export function ChatTranscript({
         <div className='mx-auto w-full max-w-4xl space-y-6'>
             {!conversation?.messages.length ? (
                 <EmptyComposerState suggestions={suggestions} onSelectSuggestion={onSelectSuggestion} />
-            ) : conversation.messages.map(message => {
+            ) : conversation.messages
+                .filter(message => !(message.role === 'tool' && message.metadata?.memoryAction === true))
+                .map(message => {
                 const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
                 return <article key={message.id} aria-label={message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'} className={`max-w-3xl ${message.role === 'user' ? 'ml-auto rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text' : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : message.role === 'tool' ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted' : 'text-ui-text'}`}>
                     {message.role === 'user' ? <>
@@ -34,12 +36,41 @@ export function ChatTranscript({
                     </> : message.role === 'tool' ? <ToolMessage message={message} artifacts={artifacts} /> : <>
                         {message.content ? <MarkdownBlock content={message.content} /> : null}
                         {message.pending ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}><ThinkingIndicator /></div> : null}
+                        <MemoryNotice changes={message.metadata?.memoryChanges} />
                     </>}
                     <ArtifactList artifacts={artifacts} onPreview={onPreview} />
                 </article>
             })}
             {isThinking && !hasPendingAssistant ? <article aria-label='Assistant' className='max-w-3xl text-ui-text'><div className='text-sm text-ui-muted'><ThinkingIndicator /></div></article> : null}
         </div>
+    </div>
+}
+
+function MemoryNotice({ changes }: { changes: unknown }) {
+    if (!Array.isArray(changes)) return null
+    const validChanges = changes.filter((change): change is { action: 'remember' | 'forget', label: string } => (
+        Boolean(change) && typeof change === 'object'
+        && ['remember', 'forget'].includes(String((change as { action?: unknown }).action))
+        && typeof (change as { label?: unknown }).label === 'string'
+    ))
+    if (!validChanges.length) return null
+    const line = (change: { action: 'remember' | 'forget', label: string }) => (
+        `Hanasand AI will ${change.action === 'remember' ? 'remember' : 'forget'} ${change.label}`
+    )
+    return <div className='mt-3 flex items-start gap-2 text-xs text-ui-muted'>
+        <Sparkles aria-hidden='true' className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+        {validChanges.length < 3
+            ? <div className='space-y-1'>
+                {validChanges.map((change, index) => <div key={`${change.action}-${change.label}-${index}`}>{line(change)}</div>)}
+            </div>
+            : <details className='group'>
+                <summary className='cursor-pointer list-none [&::-webkit-details-marker]:hidden'>
+                    Hanasand AI will update your preferences
+                </summary>
+                <div className='mt-2 space-y-1 pl-1'>
+                    {validChanges.map((change, index) => <div key={`${change.action}-${change.label}-${index}`}>{line(change)}</div>)}
+                </div>
+            </details>}
     </div>
 }
 
