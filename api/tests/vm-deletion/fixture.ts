@@ -32,6 +32,7 @@ mock.module('../../src/utils/db.ts', () => ({
     },
     default: async (sql: string, params: any[] = []) => {
         if (sql.startsWith('SELECT *')) return { rows: state.vm ? [clone(state.vm)] : [] }
+        if (sql.includes('WHERE v.owner = \'anonymous\'')) return { rows: state.vm?.owner === 'anonymous' && !state.vm.deleted_at ? [{ name: state.vm.name, powered_off_at: state.vm.powered_off_at ?? null, stopped_at: state.vm.powered_off_at ?? null, retention_due: Boolean(state.instance?.status === 'Stopped' && state.vm.powered_off_at && Date.parse(state.vm.powered_off_at) <= state.now - day) }] : [] }
         if (sql.startsWith('SELECT name')) {
             const eligible = state.vm && (sql.includes('delete_after <=') ? Date.parse(state.vm.delete_after) <= state.now : sql.includes('delete_after >') ? Date.parse(state.vm.delete_after) > state.now : state.vm.deleted_at)
             return { rows: eligible ? [{ name: state.vm.name }] : [] }
@@ -40,11 +41,17 @@ mock.module('../../src/utils/db.ts', () => ({
             if (!sql.includes('INTERVAL \'14 days\'')) throw new Error(`Unexpected VM retention period: ${sql}`)
             Object.assign(state.vm, { deleted_at: new Date(state.now).toISOString(), delete_after: new Date(state.now + 14 * day).toISOString(), deletion_restore: JSON.parse(params[1]), deletion_error: params[2] ?? null })
         }
+        else if (sql.includes('SET deleted_at = $2')) {
+            Object.assign(state.vm, { deleted_at: params[1], delete_after: params[2], deletion_restore: JSON.parse(params[3]), deletion_error: null })
+            return { rows: [clone(state.vm)] }
+        }
+        else if (sql.includes('SET powered_off_at = COALESCE')) state.vm.powered_off_at ||= params[1]
+        else if (sql.includes('SET powered_off_at = NULL')) state.vm.powered_off_at = null
         else if (sql.includes('SET deleted_at = NULL')) {
             if (state.failAt === 'restore-db') throw new Error('Database write failed')
             Object.assign(state.vm, { deleted_at: null, delete_after: null, deletion_restore: null, deletion_error: null })
         } else if (sql.startsWith('UPDATE vms SET deletion_error')) state.vm.deletion_error = params[1] ?? null
-        else if (sql.startsWith('DELETE FROM vms')) state.vm = null
+        else if (sql.startsWith('DELETE FROM vms') && sql.includes('owner = $2')) state.vm = null
         else if (!sql.startsWith('DELETE FROM vm_shutdown')) throw new Error(`Unexpected SQL: ${sql}`)
         return { rows: state.vm ? [clone(state.vm)] : [] }
     },

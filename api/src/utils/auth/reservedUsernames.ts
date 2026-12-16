@@ -2,6 +2,7 @@ const exactReservedUsernames = [
     'abuse',
     'admin',
     'administrator',
+    'anonymous',
     'billing',
     'bookkeeper',
     'ceo',

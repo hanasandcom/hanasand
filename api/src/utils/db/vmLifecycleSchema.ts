@@ -14,6 +14,11 @@ export default async function ensureVmLifecycleSchema() {
     await ensureColumn(run, 'vms', 'delete_after', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS delete_after TIMESTAMPTZ')
     await ensureColumn(run, 'vms', 'deletion_restore', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS deletion_restore JSONB')
     await ensureColumn(run, 'vms', 'deletion_error', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS deletion_error TEXT')
+    await ensureColumn(run, 'vms', 'created_at', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ')
+    await ensureColumn(run, 'vms', 'powered_off_at', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS powered_off_at TIMESTAMPTZ')
+    await run(`UPDATE vms SET owner = 'eirikhanasand', created_by = 'eirikhanasand',
+        created_at = TIMESTAMPTZ '2026-08-01 00:00:00+00'
+        WHERE owner = 'ownerless'`)
     await backfillVmHostAssignments(resolveVmHostId(), run)
     await ensureConstraint(run, 'vm_details', 'vm_details_name_fkey', 'FOREIGN KEY (name) REFERENCES vms(name) ON UPDATE CASCADE ON DELETE CASCADE',
         'ALTER TABLE vm_details DROP CONSTRAINT IF EXISTS vm_details_name_fkey; ALTER TABLE vm_details ADD CONSTRAINT vm_details_name_fkey FOREIGN KEY (name) REFERENCES vms(name) ON DELETE CASCADE ON UPDATE CASCADE')

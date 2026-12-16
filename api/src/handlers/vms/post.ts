@@ -51,7 +51,6 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
         if (!valid || !id) {
             return res.status(401).send({ error: 'Unauthorized.' })
         }
-
         const { valid: validRole } = await hasHanasandInternalRouteAccess(req)
         canAssignOwner = validRole
         actorId = id
@@ -91,13 +90,13 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
             DELETE FROM vms
             WHERE name = $1
               AND deleted_at IS NULL
-              AND owner = 'ownerless'
+              AND owner IN ('ownerless', 'anonymous')
               AND EXISTS (
                   SELECT 1
                   FROM vms owned
                   WHERE LOWER(owned.name) = LOWER($1)
                     AND owned.name <> $1
-                    AND owned.owner <> 'ownerless'
+                    AND owned.owner NOT IN ('ownerless', 'anonymous')
               )
         `, [name])
 
@@ -107,7 +106,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
             FROM vms
             WHERE LOWER(name) = LOWER($1)
             ORDER BY
-                CASE WHEN owner = 'ownerless' THEN 1 ELSE 0 END,
+                CASE WHEN owner IN ('ownerless', 'anonymous') THEN 1 ELSE 0 END,
                 CASE WHEN name = $1 THEN 0 ELSE 1 END
             LIMIT 1
         `, [name])
@@ -132,7 +131,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
             }
 
             if (existing) {
-                const nextOwner = owner === 'ownerless' ? existing.owner : owner
+                const nextOwner = owner === 'ownerless' || owner === 'anonymous' ? existing.owner : owner
                 const nextCreatedBy = created_by === 'unknown' ? existing.created_by : created_by
                 const nextAccessUsers = (access_users ?? []).length ? access_users : existing.access_users
 

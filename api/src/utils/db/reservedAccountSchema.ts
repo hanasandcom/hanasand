@@ -21,6 +21,9 @@ export default async function ensureReservedAccountSchema() {
         reservedUsernames.map(username => `${username} reserved account`),
     ])
     await run('UPDATE users SET reserved = TRUE WHERE lower(id) = ANY($1::text[])', [reservedUsernames])
+    await run(`UPDATE users SET name = 'Anonymous', username = 'anonymous', active = TRUE, reserved = TRUE,
+        deactivated_at = NULL, deactivated_by = NULL, deletion_requested_at = NULL, deletion_scheduled_at = NULL
+        WHERE lower(id) = 'anonymous'`)
     await run(`
             UPDATE users
             SET active = TRUE,

@@ -104,6 +104,7 @@ export async function restoreVm(name: string) {
 }
 
 export async function maintainDeletedVms() {
+    await scheduleStoppedAnonymousVms()
     const pending = await run('SELECT name FROM vms WHERE deleted_at IS NOT NULL AND LOWER(primary_host) = LOWER($1)', [config.vm_host_id])
     const failures: string[] = []
     for (const { name } of pending.rows) {
@@ -126,9 +127,46 @@ export async function maintainDeletedVms() {
                     if (remaining.metadata.some(instance => instance.name === name)) throw new Error('VM disk deletion did not complete.')
                 }
                 await run('DELETE FROM vm_shutdown WHERE name = $1', [name])
-                await run('DELETE FROM vms WHERE name = $1 AND delete_after <= NOW()', [name])
+                await run('DELETE FROM vms WHERE name = $1 AND owner = $2 AND delete_after <= NOW()', [name, vm.owner])
             })
         } catch (error) { await recordFailure(name, error); failures.push(name) }
     }
     if (failures.length) throw new Error(`Could not finish VM deletion for: ${failures.join(', ')}`)
+}
+
+async function scheduleStoppedAnonymousVms() {
+    const candidates = await run(`SELECT v.name, v.powered_off_at,
+            CASE WHEN LOWER(d.status) = 'stopped' THEN COALESCE(v.powered_off_at, d.last_checked) ELSE NULL END AS stopped_at,
+            CASE WHEN LOWER(d.status) = 'stopped' THEN COALESCE(v.powered_off_at, d.last_checked) <= NOW() - INTERVAL '24 hours' ELSE FALSE END AS retention_due
+        FROM vms v LEFT JOIN vm_details d ON d.name = v.name
+        WHERE v.owner = 'anonymous' AND v.deleted_at IS NULL
+          AND LOWER(v.primary_host) = LOWER($1)`, [config.vm_host_id])
+    for (const vm of candidates.rows as { name: string; powered_off_at: Date | string | null; stopped_at: Date | string | null; retention_due: boolean }[]) {
+        await vmLifecycleLock(vm.name, async() => {
+            const instance = await getLocalInstanceIfPresent(vm.name)
+            if (!instance) return
+            const stopped = instance.status?.toLowerCase() === 'stopped'
+            if (!stopped) {
+                await run('UPDATE vms SET powered_off_at = NULL WHERE name = $1 AND owner = $2 AND deleted_at IS NULL', [vm.name, 'anonymous'])
+                return
+            }
+            const offAt = vm.powered_off_at || vm.stopped_at || new Date()
+            await run('UPDATE vms SET powered_off_at = COALESCE(powered_off_at, $2) WHERE name = $1 AND owner = $3 AND deleted_at IS NULL', [vm.name, offAt, 'anonymous'])
+            if (!vm.retention_due) return
+            const saved = { running: false, autostart: instance.config?.['boot.autostart'] ?? null, ephemeral: instance.ephemeral ?? false }
+            const due = new Date(new Date(offAt).getTime() + 24 * 60 * 60 * 1000)
+            const scheduled = await run(`UPDATE vms SET deleted_at = $2, delete_after = $3,
+                deletion_restore = $4::jsonb, deletion_error = NULL
+                WHERE name = $1 AND owner = 'anonymous' AND deleted_at IS NULL RETURNING *`,
+            [vm.name, offAt, due, JSON.stringify(saved)])
+            if (scheduled.rows[0]) {
+                try {
+                    await quarantine(scheduled.rows[0] as DeletedVm)
+                } catch (error) {
+                    await recordFailure(vm.name, error)
+                    throw error
+                }
+            }
+        })
+    }
 }

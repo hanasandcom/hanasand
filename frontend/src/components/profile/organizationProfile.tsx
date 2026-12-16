@@ -46,6 +46,7 @@ export default function OrganizationProfile({ profile, username }: { profile: Us
                 <p className='mt-1 break-all text-lg text-ui-muted'>@{username}</p>
                 {profile?.email && <p className='mt-3 break-all text-sm text-ui-muted'><span className='font-medium'>Email: </span>{profile.email}</p>}
                 {inactive && <p className='mt-5 text-sm text-ui-muted'>This account is no longer active.</p>}
+                {username.toLowerCase() === 'anonymous' && <p className='mt-5 text-sm text-ui-muted'>All services, hosts and vms created by anonymous users are owned by this account.</p>}
                 <div className='mt-8 flex flex-col gap-4 border-t border-ui-border pt-5 sm:flex-row sm:items-center sm:justify-between'>
                     <a href={path} className='flex min-w-0 items-start gap-2 text-sm text-ui-muted transition-colors hover:text-ui-primary'>
                         <LinkIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />

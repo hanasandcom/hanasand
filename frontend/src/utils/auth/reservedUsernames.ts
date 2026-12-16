@@ -31,6 +31,7 @@ export const reservedUsernames = [
     'abuse',
     'admin',
     'administrator',
+    'anonymous',
     'billing',
     'bookkeeper',
     'cdc',

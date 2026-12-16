@@ -17,7 +17,7 @@ SELECT
     COALESCE(d.status, 'unknown') AS status,
     'virtual-machine' AS type,
     COALESCE(d.architecture, '') AS architecture,
-    COALESCE(d.created, '') AS created,
+    COALESCE(v.created_at::text, d.created, '') AS created,
     COALESCE(d.last_used, '') AS last_used,
     COALESCE(d.config_image_description, '') AS config_image_description,
     COALESCE(d.config_image_os, '') AS config_image_os,

@@ -31,13 +31,13 @@ export default async function postVMDetails(req: FastifyRequest, res: FastifyRep
         await run(`
             DELETE FROM vms
             WHERE name = $1
-              AND owner = 'ownerless'
+              AND owner IN ('ownerless', 'anonymous')
               AND EXISTS (
                   SELECT 1
                   FROM vms owned
                   WHERE LOWER(owned.name) = LOWER($1)
                     AND owned.name <> $1
-                    AND owned.owner <> 'ownerless'
+                    AND owned.owner NOT IN ('ownerless', 'anonymous')
               )
         `, [details.name])
 
@@ -51,9 +51,15 @@ export default async function postVMDetails(req: FastifyRequest, res: FastifyRep
 
         await run(`
             INSERT INTO vms (name, owner, created_by, access_users)
-            VALUES ($1, 'ownerless', 'unknown', '[]'::jsonb)
+            VALUES ($1, 'anonymous', 'anonymous', '[]'::jsonb)
             ON CONFLICT (name) DO NOTHING
         `, [details.name])
+
+        await run(`UPDATE vms v SET powered_off_at = CASE
+            WHEN LOWER($2) = 'stopped' THEN COALESCE(v.powered_off_at, d.last_checked, NOW())
+            ELSE NULL END
+            FROM vm_details d
+            WHERE v.name = $1 AND d.name = v.name AND v.owner = 'anonymous' AND v.deleted_at IS NULL`, [details.name, details.status])
 
         const result = await writeVmDetails({
             ...details,

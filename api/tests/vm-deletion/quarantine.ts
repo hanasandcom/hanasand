@@ -57,6 +57,38 @@ test('records an already-missing instance accurately and keeps its tombstone unt
     expect(state.vm).toBeNull()
 })
 
+test('anonymous VM is scheduled exactly 24 hours after recorded shutdown', async () => {
+    state.vm.owner = 'anonymous'
+    state.vm.organization_id = null
+    state.vm.powered_off_at = new Date(state.now).toISOString()
+    state.instance.status = 'Stopped'
+    await operations.maintainDeletedVms()
+    expect(state.vm.deleted_at).toBeNull()
+    expect(state.vm.delete_after).toBeNull()
+
+    state.now += day - 1
+    await operations.maintainDeletedVms()
+    expect(state.vm).not.toBeNull()
+
+    state.now += 1
+    await operations.maintainDeletedVms()
+    expect(state.vm).toBeNull()
+    expect(state.removed).toBe(1)
+})
+
+test('running anonymous VM is not deleted when its old stop deadline expires', async () => {
+    state.vm.owner = 'anonymous'
+    state.vm.powered_off_at = new Date(state.now - day).toISOString()
+    state.instance.status = 'Running'
+
+    await operations.maintainDeletedVms()
+
+    expect(state.vm).not.toBeNull()
+    expect(state.vm.powered_off_at).toBeNull()
+    expect(state.instance.status).toBe('Running')
+    expect(state.removed).toBe(0)
+})
+
 test('waits for the LXD configuration operation before stopping the VM', async () => {
     state.operationId = 'quarantine-config'
     let completeWait!: () => void
