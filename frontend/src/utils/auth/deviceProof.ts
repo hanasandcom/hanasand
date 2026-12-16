@@ -20,6 +20,28 @@ export async function getDevicePublicJwk() {
     return (await ensureDeviceProof()).publicJwk
 }
 
+export async function waitForDeviceProofController() {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+        throw new Error('Secure sign-in is unavailable in this browser.')
+    }
+    if (navigator.serviceWorker.controller) return
+
+    await new Promise<void>((resolve, reject) => {
+        const timeout = window.setTimeout(() => {
+            navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
+            reject(new Error('Secure sign-in setup is taking too long. Please reload and try again.'))
+        }, 5000)
+        const onControllerChange = () => {
+            if (!navigator.serviceWorker.controller) return
+            window.clearTimeout(timeout)
+            navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
+            resolve()
+        }
+        navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
+        onControllerChange()
+    })
+}
+
 export async function createDeviceProof(token: string, method: string, url: string) {
     return (await ensureDeviceProof()).create(token, method, url)
 }

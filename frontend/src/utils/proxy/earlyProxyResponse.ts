@@ -1,11 +1,7 @@
 import { recoveryReadOnly } from '../../../../api/src/utils/recovery'
 import { NextRequest, NextResponse } from 'next/server'
 import { appPagePath, canonicalAppPath } from '../routes/appRoutes'
-import {
-    identityAuthUrl,
-    isLoopbackHost,
-    isStagingLocalAuthUiEnabled,
-} from '../auth/identityRedirect'
+import { identityAuthUrl } from '../auth/identityRedirect'
 import { loginRedirect, requestHostname } from './authResponses'
 
 export function earlyProxyResponse(req: NextRequest): NextResponse | null {
@@ -48,20 +44,11 @@ export function earlyProxyResponse(req: NextRequest): NextResponse | null {
 function authEntryResponse(req: NextRequest): NextResponse | null {
     if (!['GET', 'HEAD'].includes(req.method)) return null
     const pathname = req.nextUrl.pathname
-    const stagingLocalAuthUi =
-        isStagingLocalAuthUiEnabled() && !isLoopbackHost(requestHostname(req))
     const signingUp =
         pathname === '/signup' ||
         pathname === '/register' ||
         (pathname === '/login' && req.nextUrl.searchParams.get('mode') === 'signup')
-    if (stagingLocalAuthUi && signingUp) {
-        const url = req.nextUrl.clone()
-        url.pathname = '/login'
-        url.searchParams.delete('mode')
-        return NextResponse.redirect(url, 307)
-    }
     if (!['/login', '/signup', '/register'].includes(pathname)) return null
-    if (pathname === '/login' && stagingLocalAuthUi) return NextResponse.next()
     const page =
         pathname === '/login' && req.nextUrl.searchParams.get('mode') !== 'signup'
             ? 'login'

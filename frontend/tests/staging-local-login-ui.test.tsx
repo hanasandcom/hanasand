@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import LoginForm from '../src/app/login/LoginForm'
 import { identityApiUrl } from '../src/utils/auth/authApiUrl'
 
-describe('staging local login UI', () => {
+describe('Identity login UI', () => {
     test('the authentication proxy uses the staging Identity API when configured', () => {
         const previous = process.env.FRONTEND_IDENTITY_API
         try {
@@ -17,20 +17,18 @@ describe('staging local login UI', () => {
         }
     })
 
-    test('keeps sign-in same-origin and hides production identity and unavailable account flows', () => {
+    test('exposes the standard Identity sign-in and account flows', () => {
         const html = renderToStaticMarkup(createElement(LoginForm, {
             redirectPath: '/ai',
             hydrated: true,
-            ssoHref: '',
-            stageLocalAuth: true,
+            ssoHref: '/api/auth/sso/start?redirectPath=%2Fai',
             onChangeMode: () => {},
         }))
 
         expect(html).toContain('<form')
-        expect(html).not.toContain('Continue with Google')
-        expect(html).not.toContain('Sign in with passkey')
-        expect(html).not.toContain('Sign up')
-        expect(html).not.toContain('Reset password')
+        expect(html).toContain('Sign up')
+        expect(html).toContain('Reset password')
+        expect(html).toContain('passkeys/authenticate/options')
         expect(readFileSync(new URL('../src/app/login/LoginForm.tsx', import.meta.url), 'utf8'))
             .toContain('loginUrl=\'/api/auth/login\'')
     })

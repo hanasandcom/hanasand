@@ -19,19 +19,6 @@ export function identityLoginHrefForCurrentPage(
     return `${identityOrigin}/login?returnTo=${encodeURIComponent(returnTo)}`
 }
 
-export function isStagingLocalAuthUiEnabled(value = process.env.HANASAND_STAGING_LOCAL_AUTH_UI) {
-    return value === '1'
-}
-
-export function isLoopbackHost(host: string | null | undefined) {
-    if (!host) return false
-    const value = host.split(',')[0].trim()
-    const hostname = value.startsWith('[')
-        ? value.slice(1, value.indexOf(']'))
-        : value.split(':')[0]
-    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
-}
-
 export function identityAuthUrl(
     page: 'login' | 'signup',
     nextPath: unknown,

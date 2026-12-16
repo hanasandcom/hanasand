@@ -38,28 +38,21 @@ describe('Identity auth entry redirects', () => {
         }
     })
 
-    it('keeps configured staging sign-in local only on non-loopback hosts', async () => {
-        const previous = process.env.HANASAND_STAGING_LOCAL_AUTH_UI
-        process.env.HANASAND_STAGING_LOCAL_AUTH_UI = '1'
-        try {
-            const stagingLogin = await proxy(
-                new NextRequest('https://staging.hanasand.com/login?path=%2Fai'),
-            )
-            expect(stagingLogin.status).toBe(200)
-            expect(stagingLogin.headers.get('x-middleware-next')).toBe('1')
+    it('sends staging and local sign-in through Identity', async () => {
+        const stagingLogin = await proxy(
+            new NextRequest('https://staging.hanasand.com/login?path=%2Fai'),
+        )
+        expect(stagingLogin.status).toBe(307)
+        expect(stagingLogin.headers.get('location')).toBe(identityAuthUrl('login', '/ai'))
 
-            const localhostLogin = await proxy(
-                new NextRequest('http://127.0.0.1:3280/login?path=%2Fai'),
-            )
-            expect(localhostLogin.status).toBe(307)
-            expect(localhostLogin.headers.get('location')).toBe(identityAuthUrl('login', '/ai'))
+        const localhostLogin = await proxy(
+            new NextRequest('http://127.0.0.1:3280/login?path=%2Fai'),
+        )
+        expect(localhostLogin.status).toBe(307)
+        expect(localhostLogin.headers.get('location')).toBe(identityAuthUrl('login', '/ai'))
 
-            const signup = await proxy(new NextRequest('http://127.0.0.1:3280/signup?path=%2Fai'))
-            expect(signup.status).toBe(307)
-            expect(signup.headers.get('location')).toBe(identityAuthUrl('signup', '/ai'))
-        } finally {
-            if (previous === undefined) delete process.env.HANASAND_STAGING_LOCAL_AUTH_UI
-            else process.env.HANASAND_STAGING_LOCAL_AUTH_UI = previous
-        }
+        const signup = await proxy(new NextRequest('http://127.0.0.1:3280/signup?path=%2Fai'))
+        expect(signup.status).toBe(307)
+        expect(signup.headers.get('location')).toBe(identityAuthUrl('signup', '/ai'))
     })
 })

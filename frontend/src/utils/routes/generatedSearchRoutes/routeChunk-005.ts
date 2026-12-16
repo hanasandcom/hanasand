@@ -43,6 +43,12 @@ export const routeChunk005 = [
         href: '/login',
     },
     {
+        id: 'route:/login/identity-callback',
+        title: 'Login · Identity Callback',
+        detail: 'Page · /login/identity-callback',
+        href: '/login/identity-callback',
+    },
+    {
         id: 'route:/logout',
         title: 'Logout',
         detail: 'Page · /logout',
@@ -113,11 +119,5 @@ export const routeChunk005 = [
         title: 'Reset Password',
         detail: 'Page · /reset-password',
         href: '/reset-password',
-    },
-    {
-        id: 'route:/reset-password-again',
-        title: 'Reset Password Again',
-        detail: 'Page · /reset-password-again',
-        href: '/reset-password-again',
     },
 ] as const

@@ -1,27 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { identityApiUrl } from '../src/utils/auth/authApiUrl'
-import {
-    identityAuthUrl,
-    isLoopbackHost,
-    isStagingLocalAuthUiEnabled,
-} from '../src/utils/auth/identityRedirect'
+import { identityAuthUrl } from '../src/utils/auth/identityRedirect'
 
 describe('Identity redirects', () => {
-    test('local login UI is enabled only by the exact staging opt-in', () => {
-        expect(isStagingLocalAuthUiEnabled('1')).toBe(true)
-        expect(isStagingLocalAuthUiEnabled(undefined)).toBe(false)
-        expect(isStagingLocalAuthUiEnabled('0')).toBe(false)
-        expect(isStagingLocalAuthUiEnabled('true')).toBe(false)
-    })
-
-    test('detects loopback hosts for local-auth restrictions', () => {
-        expect(isLoopbackHost('localhost:3000')).toBe(true)
-        expect(isLoopbackHost('127.0.0.1:3000')).toBe(true)
-        expect(isLoopbackHost('[::1]:3000')).toBe(true)
-        expect(isLoopbackHost('localhost.evil.example')).toBe(false)
-        expect(isLoopbackHost(undefined)).toBe(false)
-    })
-
     test('localhost login uses the remote Hanasand API', () => {
         expect(identityApiUrl({ headers: new Headers({ host: 'localhost:3000' }) })).toBe(
             'https://api.hanasand.com/api',

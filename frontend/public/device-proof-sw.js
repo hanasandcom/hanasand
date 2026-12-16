@@ -155,9 +155,11 @@ async function read(key) {
 async function write(key, value) {
     const database = await openDatabase()
     return new Promise((resolve, reject) => {
-        const request = database.transaction('device', 'readwrite').objectStore('device').put(value, key)
-        request.onsuccess = () => { database.close(); resolve() }
-        request.onerror = () => { database.close(); reject(request.error) }
+        const transaction = database.transaction('device', 'readwrite')
+        transaction.objectStore('device').put(value, key)
+        transaction.oncomplete = () => { database.close(); resolve() }
+        transaction.onerror = () => { database.close(); reject(transaction.error) }
+        transaction.onabort = () => { database.close(); reject(transaction.error || new Error('Device proof storage was interrupted.')) }
     })
 }
 
