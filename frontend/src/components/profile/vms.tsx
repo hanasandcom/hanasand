@@ -152,8 +152,8 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                     {visibleVms.map(vm => <VMRow update={update} key={vm.name} vm={vm} now={now} onFeedback={notify} />)}
                 </div> : filteredVms.length > 0 && scheduledVms.length > 0 && !showScheduledDeletions ? (
                     <div className='rounded-xl border border-dashed border-ui-border bg-ui-canvas/50 px-4 py-8 text-center'>
-                    <p className='text-sm font-medium text-ui-text'>Scheduled virtual machines are hidden.</p>
-                    <p className='mt-1 text-sm text-ui-muted'>Use the scheduled-deletion button above to show them.</p>
+                        <p className='text-sm font-medium text-ui-text'>Scheduled virtual machines are hidden.</p>
+                        <p className='mt-1 text-sm text-ui-muted'>Use the scheduled-deletion button above to show them.</p>
                     </div>
                 ) : <div className='rounded-xl border border-dashed border-ui-border bg-ui-canvas/50 px-4 py-8 text-center'>
                     <p className='text-sm font-medium text-ui-text'>No virtual machines match these filters.</p>
