@@ -47,7 +47,8 @@ export default function AIPageClient({
         }
     }, [ai.activeConversation, portal.chatGPTConversation])
     const adapterState = resolveChatRequestAdapterState(
-        ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length, ai.statusNotice,
+        ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length,
+        ai.statusNotice, ai.isSessionRecoveryPending,
     )
     const queuedPrompts = useMemo(() => usingChatGPT
         ? portal.queueOrder.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length }))

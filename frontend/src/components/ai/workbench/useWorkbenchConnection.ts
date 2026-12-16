@@ -7,7 +7,10 @@ import { createDeviceProof } from '@/utils/auth/deviceProof'
 import { refreshClientSession } from '@/utils/auth/refreshClientSession'
 
 export function useWorkbenchConnection(state: WorkbenchState) {
-    const { socketRef, reconnectTimerRef, shouldReconnectRef, setIsConnected, setStatusNotice, handleSocketMessageRef } = state
+    const {
+        socketRef, reconnectTimerRef, shouldReconnectRef, setIsConnected,
+        setStatusNotice, setIsSessionRecoveryPending, handleSocketMessageRef,
+    } = state
     useEffect(() => {
         shouldReconnectRef.current = true
         const endpoints = [...new Set([
@@ -16,7 +19,9 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         ])]
         let endpointAttempt = 0
         let failureCount = 0
-        let sessionRecoveryUsed = false
+        let sessionRecoveryAttempts = 0
+        let sessionRecoveryInProgress = false
+        let refreshedSessionRetryPending = false
         let noticeTimer: ReturnType<typeof setTimeout> | undefined
         const redirectToSignIn = () => {
             if (typeof window === 'undefined') return
@@ -34,17 +39,19 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             let authTimeout: ReturnType<typeof setTimeout> | undefined
             const recoverSession = () => {
                 if (authRecoveryStarted || !shouldReconnectRef.current) return
-                if (sessionRecoveryUsed) {
+                if (refreshedSessionRetryPending || sessionRecoveryAttempts >= 2) {
                     redirectToSignIn()
                     return
                 }
                 authRecoveryStarted = true
-                sessionRecoveryUsed = true
+                sessionRecoveryAttempts += 1
+                sessionRecoveryInProgress = true
                 authenticationBlocked = true
                 if (authTimeout) clearTimeout(authTimeout)
                 authTimeout = undefined
                 setIsConnected(false)
-                setStatusNotice('Refreshing your Hanasand session…')
+                setIsSessionRecoveryPending(true)
+                setStatusNotice(null)
                 void refreshClientSession().then(result => {
                     if (!shouldReconnectRef.current) return
                     if (result === 'expired') {
@@ -53,9 +60,12 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                     }
                     authenticationBlocked = false
                     if (result === 'unavailable') {
-                        sessionRecoveryUsed = false
-                        setStatusNotice('Couldn’t refresh your Hanasand session. Retrying…')
+                        if (sessionRecoveryAttempts >= 2) {
+                            redirectToSignIn()
+                            return
+                        }
                     } else {
+                        refreshedSessionRetryPending = true
                         failureCount = 0
                     }
                     if (ws.readyState === WebSocket.OPEN) ws.close()
@@ -66,7 +76,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                 if (reconnectScheduled || authenticationBlocked || !shouldReconnectRef.current) return
                 reconnectScheduled = true
                 setIsConnected(false)
-                if (!noticeTimer) {
+                if (!sessionRecoveryInProgress && !noticeTimer) {
                     noticeTimer = setTimeout(() => {
                         noticeTimer = undefined
                         if (shouldReconnectRef.current) setStatusNotice('Connection lost. Reconnecting…')
@@ -144,7 +154,10 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                         if (authTimeout) clearTimeout(authTimeout)
                         authTimeout = undefined
                         failureCount = 0
-                        sessionRecoveryUsed = false
+                        sessionRecoveryAttempts = 0
+                        sessionRecoveryInProgress = false
+                        refreshedSessionRetryPending = false
+                        setIsSessionRecoveryPending(false)
                         setIsConnected(true)
                         setStatusNotice(null)
                         clearTimeout(noticeTimer)
@@ -152,6 +165,15 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                         return
                     }
                     if (message.type === 'auth_error') {
+                        if (authTimeout) clearTimeout(authTimeout)
+                        authTimeout = undefined
+                        clearTimeout(noticeTimer)
+                        noticeTimer = undefined
+                        recoverSession()
+                        return
+                    }
+                    const socketError = message.error || (message as { message?: string }).message || ''
+                    if (message.type === 'error' && /unauthori[sz]ed|invalid (?:session|token)|session (?:expired|invalid)/i.test(socketError)) {
                         if (authTimeout) clearTimeout(authTimeout)
                         authTimeout = undefined
                         clearTimeout(noticeTimer)
@@ -174,5 +196,9 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             reconnectTimerRef.current = null
             socketRef.current?.close()
         }
-    }, [handleSocketMessageRef, reconnectTimerRef, setIsConnected, setStatusNotice, shouldReconnectRef, socketRef, state.isAuthenticated])
+    }, [
+        handleSocketMessageRef, reconnectTimerRef, setIsConnected,
+        setIsSessionRecoveryPending, setStatusNotice, shouldReconnectRef,
+        socketRef, state.isAuthenticated,
+    ])
 }

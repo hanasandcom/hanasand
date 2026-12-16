@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { RotateCcw, SquareArrowOutUpRight, X } from 'lucide-react'
+import { CircleAlert, RotateCcw, SquareArrowOutUpRight, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
 type ResumeNotice = {
@@ -35,15 +35,21 @@ export function AIPageNotices({
     if (!visibleStatusNotice && !resumeNotice) return null
 
     return (
-        <div className='pointer-events-none absolute right-4 top-20 z-20 grid w-[min(32rem,calc(100%-2rem))] gap-3'>
+        <div className='pointer-events-none fixed bottom-52 right-4 z-50 grid w-[min(28rem,calc(100%-2rem))] gap-3'>
             {visibleStatusNotice ? (
-                <div className='pointer-events-auto rounded-lg border border-ui-warning/30 bg-ui-panel/95 px-4 py-3 text-sm text-ui-warning shadow-md backdrop-blur-xl'>
-                    {visibleStatusNotice}
+                <div
+                    role='alert'
+                    aria-live='assertive'
+                    aria-atomic='true'
+                    className='pointer-events-auto flex items-start gap-3 rounded-2xl border border-ui-danger/30 bg-ui-panel/95 px-4 py-3.5 text-sm leading-5 text-ui-text shadow-xl backdrop-blur-xl'
+                >
+                    <CircleAlert aria-hidden='true' className='mt-0.5 h-4 w-4 shrink-0 text-ui-danger' />
+                    <p className='min-w-0 flex-1'>{visibleStatusNotice}</p>
                 </div>
             ) : null}
 
             {resumeNotice ? (
-                <div role='status' aria-live='polite' aria-atomic='true' className='pointer-events-auto flex items-start justify-between gap-3 rounded-lg border border-ui-success/30 bg-ui-panel/95 px-4 py-3 text-sm text-ui-text shadow-md backdrop-blur-xl'>
+                <div role='status' aria-live='polite' aria-atomic='true' className='pointer-events-auto flex items-start justify-between gap-3 rounded-2xl border border-ui-success/30 bg-ui-panel/95 px-4 py-3.5 text-sm leading-5 text-ui-text shadow-xl backdrop-blur-xl'>
                     <div className='flex min-w-0 items-start gap-3'>
                         <RotateCcw className='mt-0.5 h-4 w-4 shrink-0 text-ui-success' />
                         <div className='min-w-0'>

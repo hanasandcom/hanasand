@@ -130,6 +130,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         importedRepos: state.importedRepos,
         initialShares: state.shares,
         isConnected: state.isConnected,
+        isSessionRecoveryPending: state.isSessionRecoveryPending,
         currentUserId: state.currentUserId,
         participants: state.participants,
         allDeployments: state.deployments,

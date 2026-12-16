@@ -47,6 +47,7 @@ export function useWorkbenchState({
     const [statusNotice, setStatusNotice] = useState<string | null>(initialWorkspaceUnavailable
         ? 'Couldn’t load your chats. Refresh to try again.'
         : null)
+    const [isSessionRecoveryPending, setIsSessionRecoveryPending] = useState(false)
     const [runtimeSnapshot, setRuntimeSnapshot] = useState<AIRuntimeState | null>(initialRuntimeState)
     const [aiApiAvailable, setAiApiAvailable] = useState(isAuthenticated)
     const [conversations, setConversations] = useState<AIConversation[]>(initialConversations)
@@ -121,6 +122,7 @@ export function useWorkbenchState({
         executeAssistantToolsRef, continueAfterToolResultsRef, drainQueuedPromptsRef,
         runToolCallRef, refreshRuntimeRef, clients, setClients,
         participants, setParticipants, isConnected, setIsConnected, statusNotice, setStatusNotice,
+        isSessionRecoveryPending, setIsSessionRecoveryPending,
         runtimeSnapshot, setRuntimeSnapshot, aiApiAvailable, setAiApiAvailable, conversations,
         setConversations, activeConversationId, setActiveConversationId, composer, setComposer: setComposerText,
         workspaceLoaded, setWorkspaceLoaded,
