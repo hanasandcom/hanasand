@@ -77,7 +77,10 @@ async function browserTaskToolHandler(
     }
 
     const started = performance.now()
-    const defaultTimeoutMs = actionsResult.actions.length ? 20_000 : 12_000
+    // The first session can claim a warm worker while a concurrent request
+    // starts a cold worker. Leave enough time for that startup before the task
+    // reports a network timeout to the caller.
+    const defaultTimeoutMs = actionsResult.actions.length ? 20_000 : 25_000
     const requestedTimeoutMs = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs)
         ? timeoutMs
         : defaultTimeoutMs

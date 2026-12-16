@@ -57,6 +57,9 @@ async function handler(req: NextRequest, context: Context) {
     const longLogSearch = pathSegments[0] === 'logs' && pathSegments[1] === 'search'
         && (target.searchParams.get('search')?.trim().length || 0) >= 12
     const rulePreview = req.method === 'POST' && pathSegments[0] === 'rules' && pathSegments[1] === 'preview'
+    const browserTaskTimeout = req.method === 'POST' && pathSegments.join('/') === 'tools/browser/task'
+        ? 35_000
+        : 0
     const vmLifecycleTimeout = vmLifecycleProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS)
     const vmSetupPlanTimeout = vmSetupPlanProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS)
     const vmCreateTimeout = vmCreateProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS)
@@ -110,6 +113,7 @@ async function handler(req: NextRequest, context: Context) {
             signal: AbortSignal.timeout(Math.max(
                 BACKEND_PROXY_TIMEOUT_MS,
                 logsProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS) || 0,
+                browserTaskTimeout,
                 longLogSearch || rulePreview ? 120_000 : 0,
                 vmLifecycleTimeout || 0,
                 vmSetupPlanTimeout || 0,
