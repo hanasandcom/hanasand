@@ -23,6 +23,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const createFormId = useId()
     const [creating, setCreating] = useState(false)
     const [filters, setFilters] = useState<VmFilters>(defaultVmFilters)
+    const [showScheduledDeletions, setShowScheduledDeletions] = useState(false)
     const [diskState, setDiskState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
     const [diskTotalsMb, setDiskTotalsMb] = useState<Map<string, number | null>>(new Map())
     const diskMetricsLoaded = useRef(false)
@@ -37,7 +38,11 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
         : organizationsLoading
             ? 'Checking organization access…'
             : ''
-    const visibleVms = filterVms(vms, filters, diskTotalsMb)
+    const scheduledDeletionCount = vms.filter(vm => Boolean(vm.deleted_at || vm.delete_after)).length
+    const filteredVms = filterVms(vms, filters, diskTotalsMb)
+    const scheduledVms = filteredVms.filter(vm => Boolean(vm.deleted_at || vm.delete_after))
+    const activeVms = filteredVms.filter(vm => !vm.deleted_at && !vm.delete_after)
+    const visibleVms = showScheduledDeletions ? [...scheduledVms, ...activeVms] : activeVms
     const editorOptions = Array.from(new Set(vms.flatMap(vm => vm.access_users || []))).sort((a, b) => a.localeCompare(b))
 
     const loadDiskMetrics = useCallback(async () => {
@@ -84,12 +89,32 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
 
     return (
         <DashboardPanel className='grid min-h-42 content-start gap-3 p-2'>
-            <div className='mb-1 flex items-center justify-between gap-3'>
+            <div className='mb-1 flex flex-wrap items-center justify-between gap-3'>
                 <div>
                     <h2 className='text-base font-semibold text-ui-text'>Virtual machines</h2>
                     <p className='mt-1 text-sm text-ui-muted'>{checkingEmptyInventory ? 'Checking VM inventory…' : inventoryUnavailable && vms.length === 0 ? 'Virtual machines unavailable' : visibleVms.length === vms.length ? `${vms.length} virtual machine${vms.length === 1 ? '' : 's'}` : `${visibleVms.length} of ${vms.length} virtual machines`}</p>
                 </div>
                 <div className='flex shrink-0 items-center gap-2'>
+                    <button
+                        type='button'
+                        aria-pressed={showScheduledDeletions}
+                        aria-label={`${scheduledDeletionCount} virtual machines scheduled for deletion${
+                            showScheduledDeletions ? ', visible' : ', hidden'
+                        }`}
+                        title={showScheduledDeletions ? 'Hide scheduled deletions' : 'Show scheduled deletions'}
+                        disabled={scheduledDeletionCount === 0}
+                        onClick={() => setShowScheduledDeletions(show => !show)}
+                        className={[
+                            'inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg border px-3',
+                            'text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2',
+                            'focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-50',
+                            showScheduledDeletions
+                                ? 'border-ui-primary/40 bg-ui-primary/10 text-ui-primary'
+                                : 'border-ui-border bg-ui-panel text-ui-muted hover:bg-ui-raised hover:text-ui-text',
+                        ].join(' ')}
+                    >
+                        {scheduledDeletionCount} scheduled for deletion
+                    </button>
                     <VmFiltersButton filters={filters} onChange={setFilters} editors={editorOptions} diskState={diskState} onOpen={loadDiskMetrics} />
                     <button
                         type='button'
@@ -98,7 +123,12 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                         aria-controls={createFormId}
                         disabled={creating}
                         onClick={() => setShowCreate(open => !open)}
-                        className='flex h-8 w-8 items-center justify-center rounded-md border border-ui-border bg-ui-primary/10 text-ui-primary hover:bg-ui-primary/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary disabled:opacity-50'
+                        className={[
+                            'flex h-9 w-9 items-center justify-center rounded-lg border border-ui-border',
+                            'bg-ui-panel text-ui-muted transition hover:bg-ui-raised hover:text-ui-text',
+                            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary',
+                            'disabled:cursor-not-allowed disabled:opacity-50',
+                        ].join(' ')}
                     >
                         {showCreate ? <X className='h-4 w-4' aria-hidden='true' /> : <Plus className='h-4 w-4' aria-hidden='true' />}
                     </button>
@@ -120,7 +150,12 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
             {vms.length > 0 ? (
                 visibleVms.length > 0 ? <div className='grid gap-2'>
                     {visibleVms.map(vm => <VMRow update={update} key={vm.name} vm={vm} now={now} onFeedback={notify} />)}
-                </div> : <div className='rounded-xl border border-dashed border-ui-border bg-ui-canvas/50 px-4 py-8 text-center'>
+                </div> : filteredVms.length > 0 && scheduledVms.length > 0 && !showScheduledDeletions ? (
+                    <div className='rounded-xl border border-dashed border-ui-border bg-ui-canvas/50 px-4 py-8 text-center'>
+                    <p className='text-sm font-medium text-ui-text'>Scheduled virtual machines are hidden.</p>
+                    <p className='mt-1 text-sm text-ui-muted'>Use the scheduled-deletion button above to show them.</p>
+                    </div>
+                ) : <div className='rounded-xl border border-dashed border-ui-border bg-ui-canvas/50 px-4 py-8 text-center'>
                     <p className='text-sm font-medium text-ui-text'>No virtual machines match these filters.</p>
                     <button type='button' onClick={() => setFilters(defaultVmFilters)} className='mt-2 text-sm font-medium text-ui-primary hover:underline'>Clear filters</button>
                 </div>

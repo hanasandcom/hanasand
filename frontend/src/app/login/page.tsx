@@ -5,8 +5,7 @@ import { buildRouteMetadata } from '../seo'
 import { queryParamValue } from '@/utils/pagination'
 import {
     identityAuthUrl,
-    isLoopbackHost,
-    isStagingLocalAuthUiEnabled,
+    isLocalLoginUiEnabled,
 } from '@/utils/auth/identityRedirect'
 import LoginPage from './pageClient'
 
@@ -24,8 +23,7 @@ export default async function Page({
 }) {
     const params = await searchParams
     const requestHeaders = await headers()
-    const stagingLocalAuthUi =
-        isStagingLocalAuthUiEnabled() && !isLoopbackHost(requestHeaders.get('host'))
+    const stagingLocalAuthUi = isLocalLoginUiEnabled(requestHeaders.get('host'))
     if (stagingLocalAuthUi) {
         return (
             <LoginPage
