@@ -140,10 +140,11 @@ export async function getAppUpdateHistory(_req: FastifyRequest, res: FastifyRepl
             notes?: string
         }>
         for (const release of seed) {
-            if (release.version && release.notes?.trim() && !byVersion.has(release.version)) {
+            if (release.version && release.notes?.trim()) {
+                const manifestRelease = byVersion.get(release.version)
                 byVersion.set(release.version, {
                     version: release.version,
-                    released_at: release.released_at || '',
+                    released_at: release.released_at || manifestRelease?.released_at || '',
                     notes: release.notes.trim(),
                 })
             }
