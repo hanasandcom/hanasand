@@ -124,7 +124,7 @@ test('all workspace routes pass the same server data and preserve route selectio
         initialOwnershipSummary: null,
         initialShares: [],
         initialRuntimeState: null,
-        isAuthenticated: true,
+        isAuthenticated: true, initialSessionExpired: false,
         initialWorkspaceLoaded: false,
         mode: 'workspace',
     })
