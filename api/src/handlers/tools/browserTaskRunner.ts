@@ -5,6 +5,8 @@ import type { BrowserTaskAction } from './browserTaskActions.ts'
 type BrowserRunnerOptions = {
     url: URL
     actorId: string
+    clientId?: string
+    chatId?: string
     authorization?: string
     cookie?: string
     timeoutMs: number
@@ -25,10 +27,11 @@ type BrowserRunResult = {
     screenshot: { encoding: 'jpeg'; image: string; width: number; height: number } | null
     consoleMessages: string[]
     pageErrors: string[]
+    downloadedFiles: Array<{ fileName: string, textContent: string }>
 }
 
 export async function runIsolatedBrowserTask({
-    url, actorId, authorization, cookie, timeoutMs, actions = [], emit, socketFactory,
+    url, actorId, clientId, chatId, authorization, cookie, timeoutMs, actions = [], emit, socketFactory,
 }: BrowserRunnerOptions): Promise<BrowserRunResult> {
     const started = performance.now()
     const browserApi = (process.env.HANASAND_BROWSER_API_INTERNAL_URL || 'ws://browser-api:8080').replace(/\/$/, '')
@@ -61,6 +64,7 @@ export async function runIsolatedBrowserTask({
     let actionTimer: ReturnType<typeof setTimeout> | undefined
     const pageErrors: string[] = []
     const consoleMessages: string[] = []
+    const downloadedFiles = new Map<string, { fileName: string, textContent: string }>()
     let finished = false
     let resolveResult: ((value: BrowserRunResult) => void) | undefined
     let rejectResult: ((reason: Error) => void) | undefined
@@ -90,6 +94,7 @@ export async function runIsolatedBrowserTask({
             screenshot: latestScreenshot,
             consoleMessages: consoleMessages.slice(0, 20),
             pageErrors: pageErrors.slice(0, 20),
+            downloadedFiles: [...downloadedFiles.values()],
         })
     }
     const timeout = setTimeout(() => finish(
@@ -123,7 +128,8 @@ export async function runIsolatedBrowserTask({
             type: 'start',
             target: url.toString(),
             network: 'regular',
-            clientId: `ai-${randomUUID()}`,
+            clientId: clientId || `ai-${randomUUID()}`,
+            ...(chatId ? { chatId } : {}),
             durationSeconds: Math.max(60, Math.ceil(timeoutMs / 1000) + 5),
             width: 1280,
             height: 800,
@@ -149,6 +155,8 @@ export async function runIsolatedBrowserTask({
             consoleMessages.push(event.text.slice(0, 500))
         } else if (type === 'pageerror' && typeof event.message === 'string') {
             pageErrors.push(event.message.slice(0, 500))
+        } else if (type === 'downloads') {
+            collectDownloadedText(event.networkSummary, downloadedFiles)
         } else if (type === 'frame' || type === 'live_frame') {
             if (typeof event.image !== 'string' || event.image.length > 1_500_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(event.image)) return
             title = typeof event.title === 'string' ? event.title : title
@@ -220,6 +228,26 @@ export async function runIsolatedBrowserTask({
             finished = true
             try { socket.close() } catch { /* Socket is already closed. */ }
         }
+    }
+}
+
+function collectDownloadedText(value: unknown, files: Map<string, { fileName: string, textContent: string }>) {
+    const downloads = value && typeof value === 'object'
+        ? (value as { downloads?: unknown }).downloads
+        : null
+    if (!Array.isArray(downloads)) return
+    let remainingChars = 64_000 - [...files.values()].reduce((sum, file) => sum + file.textContent.length, 0)
+    for (const [index, entry] of downloads.entries()) {
+        if (!entry || typeof entry !== 'object' || remainingChars <= 0) continue
+        const file = entry as { id?: unknown, fileName?: unknown, textContent?: unknown }
+        if (typeof file.fileName !== 'string' || typeof file.textContent !== 'string') continue
+        const key = typeof file.id === 'string' ? file.id : `${index}:${file.fileName}`
+        const existing = files.get(key)
+        if (existing) remainingChars += existing.textContent.length
+        const textContent = file.textContent.slice(0, remainingChars)
+        if (!textContent) continue
+        files.set(key, { fileName: file.fileName.slice(0, 200), textContent })
+        remainingChars -= textContent.length
     }
 }
 

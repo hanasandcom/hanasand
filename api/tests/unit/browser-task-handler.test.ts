@@ -6,6 +6,7 @@ const realBrowserTaskRunner = await import('../../src/handlers/tools/browserTask
 
 let policyCalls = 0
 let authenticated = true
+let expectedActorId = 'browser-task-test'
 
 mock.module('#utils/auth/tokenWrapper.ts', () => ({
     default: async () => ({ valid: authenticated, id: authenticated ? 'browser-task-test' : undefined }),
@@ -18,7 +19,7 @@ mock.module('../../src/handlers/tools/agentActionPolicy.ts', () => ({
 }))
 const { createBrowserTaskTool } = await import('../../src/handlers/tools/browserTask.ts')
 const browserTaskTool = createBrowserTaskTool(async ({ emit, actorId }) => {
-    expect(actorId).toBe('browser-task-test')
+    expect(actorId).toBe(expectedActorId)
     emit('progress', { stage: 'navigating', url: 'https://example.com/' })
     emit('snapshot', {
         stage: 'frame', url: 'https://example.com/final', title: 'Rendered page', textExcerpt: 'Rendered text',
@@ -29,12 +30,13 @@ const browserTaskTool = createBrowserTaskTool(async ({ emit, actorId }) => {
         url: 'https://example.com/final', title: 'Rendered page', textExcerpt: 'Rendered text',
         screenshotPath: null,
         screenshot: { encoding: 'jpeg', image: 'ZmFrZQ==', width: 1280, height: 800 },
-        consoleMessages: [], pageErrors: [],
+        consoleMessages: [], pageErrors: [], downloadedFiles: [],
     }
 })
 
 afterEach(() => {
     authenticated = true
+    expectedActorId = 'browser-task-test'
     policyCalls = 0
 })
 
@@ -53,9 +55,22 @@ for (const [url, error] of [
     })
 }
 
-test('browser task rejects an unauthenticated actor before policy evaluation', async () => {
+test('browser task allows guests for a chat-scoped isolated session', async () => {
     authenticated = false
+    expectedActorId = ''
     const { statusCode, body } = await runTool({ url: 'https://example.com/' })
+
+    expect(statusCode).toBe(200)
+    expect(body).toMatchObject({ ok: true, title: 'Rendered page' })
+    expect(policyCalls).toBe(1)
+})
+
+test('browser task rejects invalid credentials instead of falling back to guest', async () => {
+    authenticated = false
+    const { statusCode, body } = await runTool(
+        { url: 'https://example.com/' },
+        { authorization: 'Bearer stale-token', id: 'browser-task-test' },
+    )
 
     expect(statusCode).toBe(401)
     expect(body).toEqual({ error: 'Unauthorized.' })
@@ -87,6 +102,9 @@ test('isolated runner forwards Identity context and streams changing browser fra
             messages.push(message)
             if (message.type === 'start') {
                 this.emitMessage({ type: 'status', state: 'navigating', target: message.target })
+                this.emitMessage({ type: 'downloads', networkSummary: { downloads: [{
+                    id: 'file-1', fileName: 'facts.txt', textContent: 'Downloaded source text',
+                }] } })
                 let frame = 0
                 this.frameTimer = setInterval(() => {
                     frame += 1
@@ -116,6 +134,8 @@ test('isolated runner forwards Identity context and streams changing browser fra
         const result = await realBrowserTaskRunner.runIsolatedBrowserTask({
             url: new URL('https://example.com/start'),
             actorId: 'verified-session-user',
+            clientId: 'browser-client-id',
+            chatId: 'b27905c6-9ace-47ca-a13d-4a0c738d18a7',
             cookie: 'access_token=verified-cookie-token; id=verified-session-user',
             timeoutMs: 5000,
             emit: (name, data) => emitted.push({ name, data }),
@@ -133,6 +153,7 @@ test('isolated runner forwards Identity context and streams changing browser fra
         })
         expect(messages.find(message => message.type === 'start')).toMatchObject({
             target: 'https://example.com/start', network: 'regular',
+            clientId: 'browser-client-id', chatId: 'b27905c6-9ace-47ca-a13d-4a0c738d18a7',
         })
         expect(messages.at(-1)?.type).toBe('end')
         expect(emitted.some(event => event.data.stage === 'navigating')).toBe(true)
@@ -141,6 +162,7 @@ test('isolated runner forwards Identity context and streams changing browser fra
         expect(result.title).toBe('Rendered title')
         expect(result.textExcerpt).toBe('Rendered text from the live browser.')
         expect(result.screenshot?.image).toBe('ZmFrZQ==')
+        expect(result.downloadedFiles).toEqual([{ fileName: 'facts.txt', textContent: 'Downloaded source text' }])
     } finally {
         if (previousBrowserApi === undefined) delete process.env.HANASAND_BROWSER_API_INTERNAL_URL
         else process.env.HANASAND_BROWSER_API_INTERNAL_URL = previousBrowserApi
@@ -161,7 +183,11 @@ test('browser task streams real browser navigation and visual frame progress', a
         },
     }
     await browserTaskTool({
-        body: { url: 'https://example.com/', timeoutMs: 5000 },
+        body: {
+            url: 'https://example.com/', timeoutMs: 5000,
+            conversationId: 'b27905c6-9ace-47ca-a13d-4a0c738d18a7',
+            browserClientId: '9ace4798-6ca1-4e3a-9341-3dd2db908733',
+        },
         headers: { accept: 'text/event-stream' },
     } as never, reply as never)
     const stream = events.join('')
@@ -176,7 +202,7 @@ test('browser task streams real browser navigation and visual frame progress', a
     expect(stream.slice(stream.lastIndexOf('event: complete'))).not.toContain('ZmFrZQ==')
 })
 
-async function runTool(body: Record<string, unknown>) {
+async function runTool(body: Record<string, unknown>, headers: Record<string, string> = {}) {
     let statusCode: number | undefined
     let responseBody: unknown
     const reply = {
@@ -191,6 +217,13 @@ async function runTool(body: Record<string, unknown>) {
         },
     }
 
-    await browserTaskTool({ body } as never, reply as never)
+    await browserTaskTool({
+        body: {
+            conversationId: 'b27905c6-9ace-47ca-a13d-4a0c738d18a7',
+            browserClientId: '9ace4798-6ca1-4e3a-9341-3dd2db908733',
+            ...body,
+        },
+        headers,
+    } as never, reply as never)
     return { statusCode, body: responseBody }
 }

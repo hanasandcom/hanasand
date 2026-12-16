@@ -32,7 +32,7 @@ const browserTaskTool = createBrowserTaskTool(async () => {
     return {
         ok: true, status: 200, statusText: 'OK', elapsed_ms: 1, url: 'https://example.com/path',
         title: 'Example', textExcerpt: 'Example', screenshotPath: null, screenshot: null,
-        consoleMessages: [], pageErrors: [],
+        consoleMessages: [], pageErrors: [], downloadedFiles: [],
     }
 })
 

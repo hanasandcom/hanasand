@@ -21,16 +21,29 @@ async function browserTaskToolHandler(
     res.header('Vary', 'Authorization, Cookie')
 
     const { valid, id: actorId } = await tokenWrapper(req, res)
-    if (!valid) {
+    if (!valid && res.sent) return
+    if (!valid && hasBrowserTaskCredentials(req)) {
         return res.status(401).send({ error: 'Unauthorized.' })
     }
 
-    const { url, timeoutMs, actions: rawActions } = req.body as {
+    const { url, timeoutMs, actions: rawActions, conversationId, browserClientId } = req.body as {
         url?: string
         timeoutMs?: number
         captureScreenshot?: boolean
         actions?: unknown
+        conversationId?: string
+        browserClientId?: string
     } ?? {}
+
+    if (conversationId !== undefined && !isUuid(conversationId)) {
+        return res.status(400).send({ error: 'A valid conversationId is required.' })
+    }
+    if (browserClientId !== undefined && !isUuid(browserClientId)) {
+        return res.status(400).send({ error: 'A valid browserClientId is required.' })
+    }
+    if (!valid && (!isUuid(conversationId) || !isUuid(browserClientId))) {
+        return res.status(400).send({ error: 'Guest browser tasks require a conversationId and browserClientId.' })
+    }
 
     const actionsResult = normalizeBrowserTaskActions(rawActions)
     if ('error' in actionsResult) return res.status(400).send({ error: actionsResult.error })
@@ -77,6 +90,8 @@ async function browserTaskToolHandler(
         const browserResult = await runBrowserTask({
             url: target,
             actorId: actorId || '',
+            clientId: browserClientId || conversationId || actorId || '',
+            chatId: conversationId,
             authorization,
             cookie,
             timeoutMs: boundedTimeoutMs,
@@ -117,6 +132,27 @@ async function browserTaskToolHandler(
         }
         return res.status(502).send(result)
     }
+}
+
+function hasBrowserTaskCredentials(req: FastifyRequest) {
+    const authorization = Array.isArray(req.headers.authorization)
+        ? req.headers.authorization[0]
+        : req.headers.authorization
+    const id = Array.isArray(req.headers.id) ? req.headers.id[0] : req.headers.id
+    const impersonation = Array.isArray(req.headers['x-impersonation-token'])
+        ? req.headers['x-impersonation-token'][0]
+        : req.headers['x-impersonation-token']
+    const normalizedAuthorization = authorization?.trim() || ''
+    return Boolean(
+        (normalizedAuthorization && normalizedAuthorization.toLowerCase() !== 'bearer')
+        || id?.trim()
+        || impersonation?.trim()
+    )
+}
+
+function isUuid(value: unknown): value is string {
+    return typeof value === 'string'
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 }
 
 function parseBrowserTaskTarget(url?: string): { target: URL } | { error: string } {

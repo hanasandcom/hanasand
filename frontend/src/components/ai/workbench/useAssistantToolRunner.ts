@@ -18,7 +18,7 @@ export function useAssistantToolRunner(
             if (memoryResult) return memoryResult
             const infrastructureResult = await runInfrastructureTool(toolCall, conversation.id, onProgress, isAuthenticated)
             if (infrastructureResult) return infrastructureResult
-            const networkResult = await runNetworkTool(toolCall, onProgress)
+            const networkResult = await runNetworkTool(toolCall, conversation.id, onProgress)
             if (networkResult) return networkResult
             const workspaceResult = await runWorkspaceTool(conversation, toolCall, {
                 hydrateShare: (shareId) => hydrateShareRef.current(shareId),

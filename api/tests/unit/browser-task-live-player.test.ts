@@ -55,6 +55,7 @@ test('browser runner scrolls the isolated page and streams its captured frame', 
 
     const result = await runIsolatedBrowserTask({
         url: new URL('https://example.com/'), actorId: 'browser-task-test', timeoutMs: 5000,
+        clientId: 'browser-client-id', chatId: 'b27905c6-9ace-47ca-a13d-4a0c738d18a7',
         actions: [{ type: 'scroll', deltaY: 640 }],
         emit: (name, data) => emitted.push({ name, data }),
         socketFactory: () => new ActionBrowserSocket() as unknown as WebSocket,

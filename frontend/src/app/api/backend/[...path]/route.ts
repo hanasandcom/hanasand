@@ -42,6 +42,7 @@ async function handler(req: NextRequest, context: Context) {
     const pathSegments = params.path || []
     if (pathSegments[0] === 'browser' || pathSegments[0] === 'browser-stream') return NextResponse.json({ error: 'Browser is served by the standalone Browsers API.' }, { status: 410 })
     const anonymousAllowed = (pathSegments[0] === 'logs' && pathSegments[1] === 'metrics' && pathSegments[2] === 'public')
+        || (req.method === 'POST' && pathSegments.join('/') === 'tools/browser/task')
     if ((!token || !id) && !anonymousAllowed) {
         return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
     }

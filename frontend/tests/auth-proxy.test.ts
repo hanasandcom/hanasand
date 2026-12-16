@@ -3,9 +3,10 @@ import { NextRequest } from 'next/server'
 import { asFetch } from './helpers/fetch'
 
 const expiresAt = new Date('2030-01-02T03:04:05.000Z')
+let cookiesAvailable = true
 
 mock.module('next/headers', () => ({
-    cookies: async () => ({ get: (name: string) => ({ value: name === 'id' ? 'user-1' : 'session-token' }) }),
+    cookies: async () => ({ get: (name: string) => cookiesAvailable ? ({ value: name === 'id' ? 'user-1' : 'session-token' }) : undefined }),
 }))
 mock.module('@/config', () => ({ default: { url: { api: 'https://api.example.test/api', ai: 'http://ai.example.test/api' } } }))
 let activeOrganizationId: string | null = null
@@ -87,6 +88,43 @@ test('backend proxy prefers the current request credentials over stale cookies',
         expect(forwardedHeaders.current?.get('authorization')).toBe('Bearer fresh-token')
         expect(forwardedHeaders.current?.get('id')).toBe('fresh-user')
     } finally {
+        globalThis.fetch = previousFetch
+    }
+})
+
+test('anonymous backend proxy access is limited to POST browser tasks', async () => {
+    const previousFetch = globalThis.fetch
+    let forwardedHeaders: Headers | null = null
+    globalThis.fetch = asFetch((async (_input: RequestInfo | URL, init?: RequestInit) => {
+        forwardedHeaders = new Headers(init?.headers)
+        return new Response('ok')
+    }))
+    cookiesAvailable = false
+
+    try {
+        const taskRequest = new NextRequest('http://internal.test/api/backend/tools/browser/task', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ url: 'https://example.com' }),
+        })
+        const taskResponse = await POST(taskRequest, { params: Promise.resolve({ path: ['tools', 'browser', 'task'] }) })
+        expect(taskResponse.status).toBe(200)
+        expect(forwardedHeaders?.has('authorization')).toBe(false)
+        expect(forwardedHeaders?.has('id')).toBe(false)
+
+        const readResponse = await GET(new NextRequest('http://internal.test/api/backend/tools/browser/task'), {
+            params: Promise.resolve({ path: ['tools', 'browser', 'task'] }),
+        })
+        expect(readResponse.status).toBe(401)
+
+        const siblingResponse = await POST(new NextRequest('http://internal.test/api/backend/tools/browser/other', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: '{}',
+        }), { params: Promise.resolve({ path: ['tools', 'browser', 'other'] }) })
+        expect(siblingResponse.status).toBe(401)
+    } finally {
+        cookiesAvailable = true
         globalThis.fetch = previousFetch
     }
 })

@@ -1,7 +1,8 @@
 import { aiClientRequest } from '@/utils/ai/client'
+import { getOrCreateBrowserClientId } from '@/app/sandbox/_browser/browser/browserClientId'
 import type { AiToolCall } from './aiToolTypes'
 
-export async function runNetworkTool(toolCall: AiToolCall, onProgress?: (event: Record<string, unknown>) => void) {
+export async function runNetworkTool(toolCall: AiToolCall, conversationId: string, onProgress?: (event: Record<string, unknown>) => void) {
     if (toolCall.action === 'list_my_chats' || toolCall.action === 'search_my_chats') {
         const query = toolCall.action === 'search_my_chats' ? String(toolCall.query || '').trim() : ''
         if (toolCall.action === 'search_my_chats' && !query) {
@@ -82,6 +83,8 @@ export async function runNetworkTool(toolCall: AiToolCall, onProgress?: (event: 
         headers: { Accept: 'text/event-stream' },
         body: JSON.stringify({
             url: toolCall.url,
+            conversationId,
+            browserClientId: getOrCreateBrowserClientId(),
             timeoutMs: toolCall.timeoutMs,
             captureScreenshot: toolCall.captureScreenshot,
             actions: toolCall.actions,
@@ -129,6 +132,7 @@ export async function runNetworkTool(toolCall: AiToolCall, onProgress?: (event: 
         pageErrors?: string[]
         error?: string
         screenshotAvailable?: boolean
+        downloadedFiles?: Array<{ fileName?: string, textContent?: string }>
     } | null
     const result = formatBrowserTaskResult(payload, toolCall.url)
     return { ...result, ok: response.ok && result.ok }
@@ -142,6 +146,11 @@ function formatBrowserTaskResult(payload: Record<string, unknown> | null, reques
     const consoleMessages = Array.isArray(payload?.consoleMessages) ? payload.consoleMessages as string[] : []
     const pageErrors = Array.isArray(payload?.pageErrors) ? payload.pageErrors as string[] : []
     const structure = payload?.structure && typeof payload.structure === 'object' ? payload.structure as { headings?: string[], links?: { text?: string, href?: string }[], buttons?: string[], inputs?: string[], forms?: string[], hasViewportMeta?: boolean } : {}
+    const downloadedFiles = Array.isArray(payload?.downloadedFiles)
+        ? (payload.downloadedFiles as Array<{ fileName?: unknown, textContent?: unknown }>).filter((file) => (
+            typeof file.fileName === 'string' && typeof file.textContent === 'string'
+        ))
+        : []
     const message = [
         `Tool browser_task executed for URL: ${payload?.url || requestedUrl || ''}`,
         `Title: ${payload?.title || '<none>'}`,
@@ -153,6 +162,9 @@ function formatBrowserTaskResult(payload: Record<string, unknown> | null, reques
         pageErrors.length ? pageErrors.join('\n') : '<none>', '', 'Console:',
         consoleMessages.length ? consoleMessages.join('\n') : '<none>', '', 'Text excerpt:',
         typeof payload?.textExcerpt === 'string' ? payload.textExcerpt : typeof payload?.error === 'string' ? payload.error : '<none>',
+        ...(downloadedFiles.length ? ['', 'Downloaded text files:', ...downloadedFiles.map((file) => (
+            `--- ${String(file.fileName).slice(0, 200)} ---\n${String(file.textContent).slice(0, 64_000)}`
+        ))] : []),
     ].join('\n')
     return {
         ok: payload?.ok !== false,
