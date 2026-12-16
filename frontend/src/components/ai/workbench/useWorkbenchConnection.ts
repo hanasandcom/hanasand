@@ -25,8 +25,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         let noticeTimer: ReturnType<typeof setTimeout> | undefined
         const redirectToSignIn = () => {
             if (typeof window === 'undefined') return
-            const chatPath = `${window.location.pathname}${window.location.search}`
-            window.location.assign(`/login?path=${encodeURIComponent(chatPath)}&expired=true`)
+            window.location.assign(`/login?path=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}&expired=true`)
         }
         const connect = () => {
             if (!shouldReconnectRef.current) return
@@ -37,6 +36,8 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             let authenticationBlocked = false
             let authRecoveryStarted = false
             let authTimeout: ReturnType<typeof setTimeout> | undefined
+            const clearAuthTimeout = () => { if (authTimeout) clearTimeout(authTimeout); authTimeout = undefined }
+            const clearNoticeTimer = () => { if (noticeTimer) clearTimeout(noticeTimer); noticeTimer = undefined }
             const recoverSession = () => {
                 if (authRecoveryStarted || !shouldReconnectRef.current) return
                 if (refreshedSessionRetryPending || sessionRecoveryAttempts >= 2) {
@@ -47,8 +48,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                 sessionRecoveryAttempts += 1
                 sessionRecoveryInProgress = true
                 authenticationBlocked = true
-                if (authTimeout) clearTimeout(authTimeout)
-                authTimeout = undefined
+                clearAuthTimeout()
                 setIsConnected(false)
                 setIsSessionRecoveryPending(true)
                 setStatusNotice(null)
@@ -102,8 +102,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                     failureCount = 0
                     setIsConnected(true)
                     setStatusNotice(null)
-                    clearTimeout(noticeTimer)
-                    noticeTimer = undefined
+                    clearNoticeTimer()
                     return
                 }
                 if (!token || !id) {
@@ -124,8 +123,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                     if (ws.readyState !== WebSocket.OPEN) return
                     ws.send(JSON.stringify({ type: 'auth', id, token, dpop: proof.proof }))
                 }).catch(() => {
-                    if (authTimeout) clearTimeout(authTimeout)
-                    authTimeout = undefined
+                    clearAuthTimeout()
                     if (ws !== socketRef.current) return
                     authenticationBlocked = true
                     setStatusNotice('Secure AI authentication could not be established.')
@@ -134,8 +132,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             }
             ws.onclose = () => {
                 clearTimeout(openTimeout)
-                if (authTimeout) clearTimeout(authTimeout)
-                authTimeout = undefined
+                clearAuthTimeout()
                 if (ws !== socketRef.current) return
                 setIsConnected(false)
                 socketRef.current = null
@@ -151,8 +148,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                 try {
                     const message = JSON.parse(event.data) as GptSocketMessage & { type?: string }
                     if (message.type === 'auth_ok') {
-                        if (authTimeout) clearTimeout(authTimeout)
-                        authTimeout = undefined
+                        clearAuthTimeout()
                         failureCount = 0
                         sessionRecoveryAttempts = 0
                         sessionRecoveryInProgress = false
@@ -160,24 +156,18 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                         setIsSessionRecoveryPending(false)
                         setIsConnected(true)
                         setStatusNotice(null)
-                        clearTimeout(noticeTimer)
-                        noticeTimer = undefined
+                        clearNoticeTimer()
                         return
                     }
                     if (message.type === 'auth_error') {
-                        if (authTimeout) clearTimeout(authTimeout)
-                        authTimeout = undefined
-                        clearTimeout(noticeTimer)
-                        noticeTimer = undefined
+                        clearAuthTimeout()
+                        clearNoticeTimer()
                         recoverSession()
                         return
                     }
-                    const socketError = message.error || (message as { message?: string }).message || ''
-                    if (message.type === 'error' && /unauthori[sz]ed|invalid (?:session|token)|session (?:expired|invalid)/i.test(socketError)) {
-                        if (authTimeout) clearTimeout(authTimeout)
-                        authTimeout = undefined
-                        clearTimeout(noticeTimer)
-                        noticeTimer = undefined
+                    if (isAuthenticationFailure(message)) {
+                        clearAuthTimeout()
+                        clearNoticeTimer()
                         recoverSession()
                         return
                     }
@@ -190,8 +180,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         connect()
         return () => {
             shouldReconnectRef.current = false
-            if (noticeTimer) clearTimeout(noticeTimer)
-            noticeTimer = undefined
+            clearNoticeTimer()
             if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
             reconnectTimerRef.current = null
             socketRef.current?.close()
@@ -201,4 +190,9 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         setIsSessionRecoveryPending, setStatusNotice, shouldReconnectRef,
         socketRef, state.isAuthenticated,
     ])
+}
+
+function isAuthenticationFailure(message: GptSocketMessage) {
+    const detail = message.error || (message as GptSocketMessage & { message?: string }).message || ''
+    return message.type === 'error' && /unauthori[sz]ed|invalid (?:session|token)|session (?:expired|invalid)/i.test(detail)
 }
