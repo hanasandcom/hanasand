@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
     if (process.env.NODE_ENV !== 'development' || !['localhost', '127.0.0.1', '::1'].includes(host)) {
         return NextResponse.json({ error: 'Local Identity sign-in is only available in development.' }, { status: 404 })
     }
-    if (request.headers.get('origin') !== request.nextUrl.origin) {
+    if (!isLocalSameOriginRequest(request)) {
         return NextResponse.json({ error: 'The sign-in request origin is invalid.' }, { status: 403 })
     }
 
@@ -54,6 +54,24 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } })
     setAuthCookies(request, response, result)
     return response
+}
+
+function isLocalSameOriginRequest(request: NextRequest) {
+    const origin = request.headers.get('origin')
+    if (!origin) return false
+    try {
+        const parsedOrigin = new URL(origin)
+        const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host)
+            .split(',')[0]
+            .trim()
+        const protocol = (request.headers.get('x-forwarded-proto') || request.nextUrl.protocol)
+            .split(',')[0]
+            .trim()
+        const requestOrigin = new URL(`${protocol.replace(/:?$/, ':')}//${host}`).origin
+        return parsedOrigin.origin === requestOrigin && ['localhost', '127.0.0.1', '::1'].includes(parsedOrigin.hostname)
+    } catch {
+        return false
+    }
 }
 
 function isDevicePublicJwk(value: unknown): value is { kty: 'EC', crv: 'P-256', x: string, y: string } {

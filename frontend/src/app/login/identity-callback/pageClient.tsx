@@ -1,14 +1,16 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { getDevicePublicJwk } from '@/utils/auth/deviceProof'
+import { useEffect, useRef, useState } from 'react'
+import { getDevicePublicJwk, waitForDeviceProofController } from '@/utils/auth/deviceProof'
 import { safeRedirectPath } from '@/utils/auth/safeRedirectPath'
 
 export default function IdentityCallbackClient({ code, verifier, path }: { code: string, verifier: string, path: string }) {
     const [error, setError] = useState('')
+    const exchangeStarted = useRef(false)
 
     useEffect(() => {
-        let active = true
+        if (exchangeStarted.current) return
+        exchangeStarted.current = true
         async function complete() {
             if (!/^[A-Za-z0-9_-]{43}$/.test(code) || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) {
                 setError('The Identity sign-in link is invalid or expired. Return to the login page and try again.')
@@ -16,6 +18,10 @@ export default function IdentityCallbackClient({ code, verifier, path }: { code:
             }
             try {
                 const publicJwk = await getDevicePublicJwk()
+                // The service worker must control the callback before the
+                // exchange so it can persist the returned token hash before
+                // the protected destination is requested.
+                await waitForDeviceProofController()
                 const response = await fetch('/api/auth/sso/local-exchange', {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -26,13 +32,12 @@ export default function IdentityCallbackClient({ code, verifier, path }: { code:
                 })
                 const result = await response.json().catch(() => null)
                 if (!response.ok) throw new Error(result?.error || 'Identity sign-in could not be completed.')
-                if (active) window.location.replace(safeRedirectPath(path))
+                window.location.replace(safeRedirectPath(path))
             } catch (cause) {
-                if (active) setError(cause instanceof Error ? cause.message : 'Identity sign-in could not be completed.')
+                setError(cause instanceof Error ? cause.message : 'Identity sign-in could not be completed.')
             }
         }
         void complete()
-        return () => { active = false }
     }, [code, path, verifier])
 
     return (

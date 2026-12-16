@@ -28,7 +28,13 @@ export function ChatTranscript({
                 .filter(message => !(message.role === 'tool' && message.metadata?.memoryAction === true))
                 .map(message => {
                     const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
-                    return <article key={message.id} aria-label={message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'} className={`max-w-3xl ${message.role === 'user' ? 'ml-auto rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text' : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : message.role === 'tool' ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted' : 'text-ui-text'}`}>
+                    const articleLabel = message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'
+                    const articleClass = message.role === 'user'
+                        ? 'ml-auto rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text'
+                        : message.role === 'tool'
+                            ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted'
+                            : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : 'text-ui-text'
+                    return <article key={message.id} aria-label={articleLabel} className={`max-w-3xl ${articleClass}`}>
                         {message.role === 'user' ? <>
                             {message.content ? <MarkdownBlock content={message.content} /> : null}
                             {Array.isArray(message.metadata?.files) && message.metadata.files.length ? <div className='mt-2 text-xs text-ui-muted'>{message.metadata.files.length} image{message.metadata.files.length === 1 ? '' : 's'} attached</div> : null}
@@ -38,7 +44,8 @@ export function ChatTranscript({
                             {message.pending ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}><ThinkingIndicator /></div> : null}
                             <MemoryNotice changes={message.metadata?.memoryChanges} />
                         </>}
-                        <ArtifactList artifacts={artifacts} onPreview={onPreview} />
+                        {message.role === 'tool' && message.metadata?.tool === 'browser_task'
+                            ? null : <ArtifactList artifacts={artifacts} onPreview={onPreview} />}
                     </article>
                 })}
             {isThinking && !hasPendingAssistant ? <article aria-label='Assistant' className='max-w-3xl text-ui-text'><div className='text-sm text-ui-muted'><ThinkingIndicator /></div></article> : null}
