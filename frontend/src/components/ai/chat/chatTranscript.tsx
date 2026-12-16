@@ -29,6 +29,8 @@ export function ChatTranscript({
                 .map(message => {
                     const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
                     const articleLabel = message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'
+                    const isBrowserTask = message.role === 'tool'
+                        && (message.metadata?.tool === 'browser_task' || message.content.includes('Tool browser_task executed'))
                     const articleClass = message.role === 'user'
                         ? 'ml-auto rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text'
                         : message.role === 'tool'
@@ -39,12 +41,12 @@ export function ChatTranscript({
                             {message.content ? <MarkdownBlock content={message.content} /> : null}
                             {Array.isArray(message.metadata?.files) && message.metadata.files.length ? <div className='mt-2 text-xs text-ui-muted'>{message.metadata.files.length} image{message.metadata.files.length === 1 ? '' : 's'} attached</div> : null}
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
-                        </> : message.role === 'tool' ? <ToolMessage message={message} artifacts={artifacts} /> : <>
+                        </> : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                             {message.content ? <MarkdownBlock content={message.content} /> : null}
                             {message.pending ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}><ThinkingIndicator /></div> : null}
                             <MemoryNotice changes={message.metadata?.memoryChanges} />
                         </>}
-                        {message.role === 'tool' && message.metadata?.tool === 'browser_task'
+                        {isBrowserTask
                             ? null : <ArtifactList artifacts={artifacts} onPreview={onPreview} />}
                     </article>
                 })}
