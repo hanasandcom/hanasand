@@ -86,9 +86,8 @@ test('browser tasks render as compact live cards without a separate details pane
         message={{ id: 'browser-running', role: 'tool', content: 'Browsing example.com…', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'running', browserUrl: 'https://example.com/page' } }}
         artifacts={[]}
     />)
-    expect(running).toContain('aria-label="Browsing example.com"')
-    expect(running).toContain('<span>Browsing example.com')
-    expect(running).toContain('lucide-sparkles')
+    expect(running).toContain('Browser task')
+    expect(running).not.toContain('Browsing example.com')
     expect(running).toContain('https://example.com/page')
     const complete = renderToStaticMarkup(<ToolMessage
         message={{ id: 'browser-done', role: 'tool', content: 'Tool browser_task executed for URL: https://example.com/page\nTitle: Example page\nScreenshot: <none>\n\nPage errors:\n<none>\n\nConsole:\n<none>\n\nText excerpt:\nPage text', createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'browser_task', toolState: 'completed' } }}
@@ -180,7 +179,8 @@ test('browser verification preview omits redundant status and page description t
     expect(passed).not.toContain('Screenshot captured')
     expect(passed).not.toContain('This domain is documentation only.')
     expect(passed).not.toContain('<details')
-    expect(issues).toContain('Browser task found issues')
+    expect(issues).toContain('Example')
+    expect(issues).toContain('https://example.test')
     expect(issues).not.toContain('<details')
     expect(issues).not.toContain('Page error')
     expect(issues).not.toContain('Console five')

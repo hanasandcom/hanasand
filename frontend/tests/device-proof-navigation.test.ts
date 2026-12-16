@@ -19,15 +19,21 @@ async function workerHarness(responseOrigin = 'https://hanasand.com', hash = new
     const requests: Request[] = []
     type FetchEvent = { request: { url: string; method: string; mode: string; headers: Headers }; respondWith(value: Promise<Response>): void }
     const listeners = new Map<string, (event: FetchEvent) => void>()
-    function operation<T>(result: T) {
+    function operation<T>(result: T, transaction?: { oncomplete?: () => void }) {
         const request: { result: T; onsuccess?: () => void } = { result }
-        queueMicrotask(() => request.onsuccess?.())
+        queueMicrotask(() => {
+            request.onsuccess?.()
+            transaction?.oncomplete?.()
+        })
         return request
     }
-    const database = { close() {}, transaction() { return { objectStore() { return {
-        get: (key: string) => operation(store.get(key)),
-        put(value: unknown, key: string) { store.set(key, value); return operation(key) },
-    } } } } }
+    const database = { close() {}, transaction() {
+        const transaction: { oncomplete?: () => void } = {}
+        return { objectStore() { return {
+            get: (key: string) => operation(store.get(key)),
+            put(value: unknown, key: string) { store.set(key, value); return operation(key, transaction) },
+        } }, get oncomplete() { return transaction.oncomplete }, set oncomplete(handler: (() => void) | undefined) { transaction.oncomplete = handler } }
+    } }
     class WorkerRequest extends Request {
         constructor(input: Request, init: RequestInit) { super(input.url, { method: input.method, ...init }) }
     }
