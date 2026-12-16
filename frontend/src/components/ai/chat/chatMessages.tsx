@@ -34,16 +34,13 @@ export function ToolMessage({
     message,
 }: {
     message: AIConversationMessage
-    artifacts: AIArtifact[]
 }) {
     const state = typeof message.metadata?.toolState === 'string' ? message.metadata.toolState : 'running'
     const isBrowserTask = message.metadata?.tool === 'browser_task' || message.content.includes('Tool browser_task executed')
     const browserSummary = isBrowserTask ? getBrowserVerificationSummary(message) : null
     if (isBrowserTask) {
         const url = browserSummary?.url || (typeof message.metadata?.browserUrl === 'string' ? message.metadata.browserUrl : null)
-        const host = typeof message.metadata?.browserHost === 'string' ? message.metadata.browserHost : getBrowserHost(url)
         const title = browserSummary?.title || (typeof message.metadata?.browserTitle === 'string' ? message.metadata.browserTitle : null)
-        const activity = typeof message.metadata?.browserActivity === 'string' ? message.metadata.browserActivity : null
         const frame = readBrowserFrame(message.metadata?.browserFrame)
         return <div className='max-w-xl'>
             <div className='overflow-hidden rounded-2xl border border-ui-border bg-ui-panel shadow-sm'>
@@ -54,28 +51,10 @@ export function ToolMessage({
                     width={frame.width}
                     height={frame.height}
                 /> : null}
-                <div className='flex items-center gap-3 p-3'>
-                    {!frame ? <div className='grid h-12 w-16 shrink-0 place-items-center rounded-xl bg-ui-raised text-ui-muted'>
-                        <span className='text-[10px] font-semibold uppercase tracking-wide'>Web</span>
-                    </div> : null}
-                    <div className='min-w-0 flex-1'>
-                        {url ? <a href={url} target='_blank' rel='noopener noreferrer' className='block truncate text-sm font-semibold text-ui-text hover:underline'>{title || host || url}</a> : <div className='truncate text-sm font-semibold text-ui-text'>{title || 'Browser task'}</div>}
-                        <div className='mt-0.5 truncate text-xs text-ui-muted'>{host || url || 'Browser'}</div>
-                    </div>
-                    {state === 'running' ? null
-                        : state === 'error' || browserSummary?.status === 'issues'
-                            ? <AlertTriangle
-                                className='h-4 w-4 shrink-0 text-ui-warning'
-                                aria-label='Browser task found issues'
-                            />
-                            : <CheckCircle2 className='h-4 w-4 shrink-0 text-ui-success' aria-label='Browser task complete' />}
+                <div className='min-w-0 p-3'>
+                    <div className='truncate text-sm font-semibold text-ui-text'>{title || 'Browser task'}</div>
+                    {url ? <a href={url} target='_blank' rel='noopener noreferrer' className='mt-0.5 block truncate text-xs text-ui-muted hover:underline'>{url}</a> : null}
                 </div>
-                {state === 'running' ? <div className='border-t border-ui-border/70 px-3 py-2 text-xs text-ui-muted'>
-                    <ThinkingIndicator label={`Browsing ${host || 'page'}`} />
-                    {activity ? <span className='mt-0.5 block truncate text-[11px] text-ui-muted/80'>
-                        {activity}
-                    </span> : null}
-                </div> : null}
             </div>
         </div>
     }
@@ -108,11 +87,6 @@ function readBrowserFrame(value: unknown): { image: string; width: number; heigh
     return { image: frame.image, width: frame.width, height: frame.height }
 }
 
-function getBrowserHost(url: string | null) {
-    if (!url) return null
-    try { return new URL(url).hostname } catch { return url }
-}
-
 function getBrowserVerificationSummary(message: AIConversationMessage) {
     if (!message.content.includes('Tool browser_task executed')) {
         return null
@@ -121,34 +95,8 @@ function getBrowserVerificationSummary(message: AIConversationMessage) {
     const lines = message.content.split('\n')
     const url = lines.find((line) => line.startsWith('Tool browser_task executed for URL: '))?.replace('Tool browser_task executed for URL: ', '') || null
     const title = lines.find((line) => line.startsWith('Title: '))?.replace('Title: ', '') || null
-    const pageErrors = extractBrowserSection(message.content, 'Page errors:')
-    const consoleMessages = extractBrowserSection(message.content, 'Console:')
     return {
-        status: (pageErrors.length || consoleMessages.length || message.error ? 'issues' : 'passed') as 'issues' | 'passed',
         url,
         title,
-        pageErrors,
-        consoleMessages,
     }
-}
-
-function extractBrowserSection(content: string, label: string) {
-    const normalized = content.replace(/\r\n/g, '\n')
-    const marker = `${label}\n`
-    const startIndex = normalized.indexOf(marker)
-
-    if (startIndex === -1) {
-        return []
-    }
-
-    const sectionStart = startIndex + marker.length
-    const remaining = normalized.slice(sectionStart)
-    const sectionEnd = remaining.indexOf('\n\n')
-    const rawSection = (sectionEnd === -1 ? remaining : remaining.slice(0, sectionEnd)).trim()
-
-    if (!rawSection || rawSection === '<none>') {
-        return []
-    }
-
-    return rawSection.split('\n').map((line) => line.trim()).filter(Boolean)
 }

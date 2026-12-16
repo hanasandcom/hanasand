@@ -117,28 +117,17 @@ export function useAssistantToolExecution(
                             return
                         }
                         if (toolCall.action !== 'browser_task') return
-                        const stage = typeof event.stage === 'string' ? event.stage : 'requesting'
                         const eventUrl = typeof event.url === 'string'
                             ? event.url
                             : typeof event.target === 'string' ? event.target : undefined
                         const host = eventUrl ? browserHostForUrl(eventUrl) : browserHost
-                        const activity = typeof event.label === 'string'
-                            ? event.label
-                            : stage === 'frame'
-                                ? event.title ? `Viewing ${String(event.title)}` : `Updating page preview on ${host || 'page'}`
-                                : `Loading ${host || 'page'}`
                         runningMessage = {
                             ...runningMessage,
                             content: `Browsing ${host || 'page'}…`,
                             metadata: {
                                 ...runningMessage.metadata,
-                                browserStage: stage,
-                                browserActivity: activity,
-                                ...(host ? { browserHost: host } : {}),
                                 ...(eventUrl ? { browserUrl: eventUrl } : {}),
                                 ...(typeof event.title === 'string' ? { browserTitle: event.title } : {}),
-                                ...(typeof event.textExcerpt === 'string' ? { browserExcerpt: event.textExcerpt } : {}),
-                                ...(typeof event.capturedAt === 'string' ? { browserCapturedAt: event.capturedAt } : {}),
                                 ...(isBrowserFrame(event.screenshot) ? { browserFrame: event.screenshot } : {}),
                             },
                         }
