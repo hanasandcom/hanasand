@@ -1,4 +1,5 @@
 import { createReadStream } from 'node:fs'
+import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { configuredUpdate, fileMetadata, firstTauriPlatform, updateDirectory } from './updateFiles.ts'
@@ -101,6 +102,67 @@ export async function getAppUpdate(req: FastifyRequest<{ Querystring: AppQuery }
         package_size: file?.size || null,
         sha256: file?.sha256 || null,
     })
+}
+
+export async function getAppUpdateHistory(_req: FastifyRequest, res: FastifyReply) {
+    res.header('Cache-Control', 'public, max-age=300')
+    const directory = updateDirectory()
+    const names = await readdir(directory).catch(() => [])
+    const manifestNames = names.filter(name => /^manifest(?:-\d+(?:\.\d+){1,2})?\.json$/.test(name))
+    const releases = await Promise.all(manifestNames.map(async name => {
+        try {
+            const value = JSON.parse(await readFile(path.join(directory, name), 'utf8')) as {
+                version?: string
+                notes?: string
+                released_at?: string
+                releasedAt?: string
+            }
+            if (!value.version || !/^\d+(?:\.\d+){1,2}$/.test(value.version) || !value.notes?.trim()) return null
+            return {
+                version: value.version,
+                released_at: value.released_at || value.releasedAt || '',
+                notes: value.notes.trim(),
+            }
+        } catch {
+            return null
+        }
+    }))
+
+    const byVersion = new Map<string, NonNullable<typeof releases[number]>>()
+    for (const release of releases) {
+        if (release) byVersion.set(release.version, release)
+    }
+
+    try {
+        const seed = JSON.parse(await readFile(path.join(directory, 'history-seed.json'), 'utf8')) as Array<{
+            version?: string
+            released_at?: string
+            notes?: string
+        }>
+        for (const release of seed) {
+            if (release.version && release.notes?.trim() && !byVersion.has(release.version)) {
+                byVersion.set(release.version, {
+                    version: release.version,
+                    released_at: release.released_at || '',
+                    notes: release.notes.trim(),
+                })
+            }
+        }
+    } catch {
+        // The versioned manifests remain the source of truth when no seed exists.
+    }
+
+    for (const name of names) {
+        const match = /^Hanasand-(\d+(?:\.\d+){1,2})-macos\.zip$/.exec(name)
+        if (match && !byVersion.has(match[1])) {
+            byVersion.set(match[1], {
+                version: match[1],
+                released_at: '',
+                notes: "Patch notes aren't available for this version.",
+            })
+        }
+    }
+    return res.send([...byVersion.values()].sort((a, b) => compareVersions(b.version, a.version)))
 }
 
 export async function getTauriAppUpdate(req: FastifyRequest<{ Params: TauriUpdateParams }>, res: FastifyReply) {

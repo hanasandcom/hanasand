@@ -1,6 +1,6 @@
 import { caseRepositoryWebhooks, getCaseDevelopment, getCaseRepositories, postCaseRepository, deleteCaseRepository, getCaseCommits, postCaseCommit } from '../handlers/caseDevelopment.ts'
 import indexHandler from '../handlers/index.ts'
-import { downloadAppUpdate, downloadNamedAppUpdate, getAppUpdate, getTauriAppUpdate } from '../handlers/app/get.ts'
+import { downloadAppUpdate, downloadNamedAppUpdate, getAppUpdate, getAppUpdateHistory, getTauriAppUpdate } from '../handlers/app/get.ts'
 
 import type { FastifyInstance } from 'fastify'
 
@@ -11,6 +11,7 @@ export async function registerCoreRoutes(fastify: FastifyInstance) {
 
     // Desktop app update feed
     fastify.get('/app', getAppUpdate)
+    fastify.get('/app/history', getAppUpdateHistory)
     fastify.get('/app/:target/:version', getTauriAppUpdate)
     fastify.get('/app/download', downloadAppUpdate)
     fastify.get('/app/download/:name', downloadNamedAppUpdate)
