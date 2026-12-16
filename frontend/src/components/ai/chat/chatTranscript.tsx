@@ -27,20 +27,20 @@ export function ChatTranscript({
             ) : conversation.messages
                 .filter(message => !(message.role === 'tool' && message.metadata?.memoryAction === true))
                 .map(message => {
-                const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
-                return <article key={message.id} aria-label={message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'} className={`max-w-3xl ${message.role === 'user' ? 'ml-auto rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text' : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : message.role === 'tool' ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted' : 'text-ui-text'}`}>
-                    {message.role === 'user' ? <>
-                        {message.content ? <MarkdownBlock content={message.content} /> : null}
-                        {Array.isArray(message.metadata?.files) && message.metadata.files.length ? <div className='mt-2 text-xs text-ui-muted'>{message.metadata.files.length} image{message.metadata.files.length === 1 ? '' : 's'} attached</div> : null}
-                        {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
-                    </> : message.role === 'tool' ? <ToolMessage message={message} artifacts={artifacts} /> : <>
-                        {message.content ? <MarkdownBlock content={message.content} /> : null}
-                        {message.pending ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}><ThinkingIndicator /></div> : null}
-                        <MemoryNotice changes={message.metadata?.memoryChanges} />
-                    </>}
-                    <ArtifactList artifacts={artifacts} onPreview={onPreview} />
-                </article>
-            })}
+                    const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
+                    return <article key={message.id} aria-label={message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'} className={`max-w-3xl ${message.role === 'user' ? 'ml-auto rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text' : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : message.role === 'tool' ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted' : 'text-ui-text'}`}>
+                        {message.role === 'user' ? <>
+                            {message.content ? <MarkdownBlock content={message.content} /> : null}
+                            {Array.isArray(message.metadata?.files) && message.metadata.files.length ? <div className='mt-2 text-xs text-ui-muted'>{message.metadata.files.length} image{message.metadata.files.length === 1 ? '' : 's'} attached</div> : null}
+                            {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
+                        </> : message.role === 'tool' ? <ToolMessage message={message} artifacts={artifacts} /> : <>
+                            {message.content ? <MarkdownBlock content={message.content} /> : null}
+                            {message.pending ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}><ThinkingIndicator /></div> : null}
+                            <MemoryNotice changes={message.metadata?.memoryChanges} />
+                        </>}
+                        <ArtifactList artifacts={artifacts} onPreview={onPreview} />
+                    </article>
+                })}
             {isThinking && !hasPendingAssistant ? <article aria-label='Assistant' className='max-w-3xl text-ui-text'><div className='text-sm text-ui-muted'><ThinkingIndicator /></div></article> : null}
         </div>
     </div>
