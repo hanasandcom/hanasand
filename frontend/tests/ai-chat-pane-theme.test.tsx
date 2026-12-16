@@ -109,7 +109,6 @@ test('chat header keeps shared hover and primary state tokens', () => {
     expect(html).toContain('hover:text-ui-text')
     expect(html).not.toMatch(/(?:bg|text)-white|#[\da-f]{3,8}/i)
 })
-
 test('workspace primary action preserves import, starter, and deploy button variants', () => {
     const importAction = renderToStaticMarkup(<WorkspacePrimaryAction onClick={() => {}} disabled>Importing</WorkspacePrimaryAction>)
     const starterAction = renderToStaticMarkup(<WorkspacePrimaryAction onClick={() => {}} hover>Create workspace</WorkspacePrimaryAction>)
@@ -119,7 +118,6 @@ test('workspace primary action preserves import, starter, and deploy button vari
     expect(starterAction).toContain('<button type="button" class="rounded-lg bg-ui-primary px-3 py-2 text-sm font-semibold text-ui-on-primary transition-opacity hover:opacity-90">Create workspace</button>')
     expect(deployAction).toContain('<button type="button" disabled="" class="rounded-lg bg-ui-primary px-3 py-2 text-sm font-semibold text-ui-on-primary transition-opacity hover:opacity-90 disabled:opacity-60">Checking launch target...</button>')
 })
-
 test('artifact list preserves themed summaries, newest and safe external links', () => {
     const html = renderToStaticMarkup(<ArtifactList artifacts={[
         { kind: 'log', title: 'Build log', content: 'completed' },
