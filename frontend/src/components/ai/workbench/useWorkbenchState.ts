@@ -18,7 +18,7 @@ export function useWorkbenchState({
     initialRuntimeState,
     initialWorkspaceUnavailable = false,
     initialWorkspaceLoaded = true,
-    isAuthenticated,
+    isAuthenticated: initialIsAuthenticated,
     initialConversationId = null,
 }: AIWorkbenchInitialData) {
     const socketRef = useRef<WebSocket | null>(null)
@@ -48,6 +48,7 @@ export function useWorkbenchState({
         ? 'Couldn’t load your chats. Refresh to try again.'
         : null)
     const [isSessionRecoveryPending, setIsSessionRecoveryPending] = useState(false)
+    const [isAuthenticated, setIsAuthenticated] = useState(initialIsAuthenticated)
     const [runtimeSnapshot, setRuntimeSnapshot] = useState<AIRuntimeState | null>(initialRuntimeState)
     const [aiApiAvailable, setAiApiAvailable] = useState(isAuthenticated)
     const [conversations, setConversations] = useState<AIConversation[]>(initialConversations)
@@ -66,9 +67,14 @@ export function useWorkbenchState({
         const conversationId = activeConversationIdRef.current
         writeComposerDraft(conversationId, value)
         if (pendingConversationDraftRef.current?.id === conversationId) {
-            writePendingConversationDraft({ conversation: pendingConversationDraftRef.current, composer: value })
+            const stored = readPendingConversationDraft()
+            writePendingConversationDraft({
+                conversation: pendingConversationDraftRef.current,
+                composer: value,
+                guest: stored?.conversation.id === conversationId ? stored.guest !== false : !isAuthenticated,
+            })
         }
-    }, [])
+    }, [isAuthenticated])
     const setActiveConversationId = useCallback((value: React.SetStateAction<string | null>) => {
         const conversationId = typeof value === 'function' ? value(activeConversationIdRef.current) : value
         activeConversationIdRef.current = conversationId
@@ -87,11 +93,12 @@ export function useWorkbenchState({
             writePendingConversationDraft({
                 conversation,
                 composer: stored?.conversation.id === conversation.id ? stored.composer : readComposerDraft(conversation.id),
+                guest: stored?.conversation.id === conversation.id ? stored.guest !== false : !isAuthenticated,
             })
         } else {
             clearPendingConversationDraft()
         }
-    }, [])
+    }, [isAuthenticated])
     const [search, setSearch] = useState('')
     const [importInput, setImportInput] = useState('')
     const [githubToken, setGitHubToken] = useState('')
@@ -135,7 +142,7 @@ export function useWorkbenchState({
         setImportedRepos, deployments, setDeployments, deployPending, setDeployPending, releases,
         setReleases, deployQuota, setDeployQuota, ownershipSummary, setOwnershipSummary, rollbackPendingId,
         setRollbackPendingId, availableVmTargets, setAvailableVmTargets, resumeNotice, setResumeNotice,
-        currentUserId, isAuthenticated, initialRuntimeState, initialConversationId,
+        currentUserId, isAuthenticated, setIsAuthenticated, initialRuntimeState, initialConversationId,
         initialWorkspaceUnavailable,
         ...shareState,
     }

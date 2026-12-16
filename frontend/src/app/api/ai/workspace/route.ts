@@ -7,7 +7,7 @@ import { isHanasandOrganizationMember } from '@/utils/organizations/hanasandMemb
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
-    const session = await requireApiSession(request)
+    const session = await requireApiSession(request, { timeoutMs: 1500, retries: 0 })
     if ('response' in session) return session.response
 
     const { id, token } = session.identity

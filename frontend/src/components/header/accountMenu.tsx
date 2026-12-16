@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { ArrowLeftRight, UserRound } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import type { RecentUser } from '@/utils/auth/savedProfiles'
 import IdentitySignInLink from './identitySignInLink'
 
@@ -11,15 +12,22 @@ type Props = {
     username: string;
     pathname: string;
     recentUsers: RecentUser[];
+    autoOpen?: boolean;
 }
 
 export default function AccountMenu(
-    { token, id, username, pathname, recentUsers }: Props,
+    { token, id, username, pathname, recentUsers, autoOpen = false }: Props,
 ) {
     const profileHref = id ? `/profile/${encodeURIComponent(id)}` : '/profile'
+    const menuRef = useRef<HTMLDetailsElement>(null)
+
+    useEffect(() => {
+        if (autoOpen && menuRef.current) menuRef.current.open = true
+    }, [autoOpen])
 
     return (
         <details
+            ref={menuRef}
             key={`account:${pathname}:${token ? 'signed-in' : 'signed-out'}`}
             className='relative'
             onMouseEnter={(event) => {
@@ -125,7 +133,7 @@ export default function AccountMenu(
                                         {recentUsers.slice(0, 6).map((user) => (
                                             <IdentitySignInLink
                                                 key={user.id}
-                                                returnToPath='/dashboard'
+                                                returnToPath={pathname}
                                                 username={user.id}
                                                 ariaLabel={`Sign in as ${user.name}`}
                                                 className='grid min-w-0 rounded-lg px-2 py-1.5 transition hover:bg-ui-raised'

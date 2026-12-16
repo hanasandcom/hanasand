@@ -20,6 +20,8 @@ type TokenValidationOptions = {
     includeInternalAccess?: boolean
     deviceProof?: { proof?: string; method: string; url: string }
     identityApiBase?: string
+    timeoutMs?: number
+    retries?: number
 }
 
 const TOKEN_VALIDATION_CACHE_MS = 5_000
@@ -38,7 +40,10 @@ export default async function tokenIsValid(
         const verified = await verifiedProxySession(id, token)
         if (verified) return verified
         const deviceProof = options.deviceProof || (await currentDeviceProof())
-        return validateToken(token, id, impersonationToken, deviceProof, options.identityApiBase)
+        return validateToken(
+            token, id, impersonationToken, deviceProof,
+            options.identityApiBase, options.timeoutMs, options.retries,
+        )
     }
     const key = `service:${id}:${token}`
     const cached = validationCache.get(key)
@@ -70,6 +75,8 @@ async function validateToken(
     impersonationToken: string | undefined,
     deviceProof?: TokenValidationOptions['deviceProof'],
     identityApiBase?: string,
+    timeoutMs?: number,
+    retries?: number,
 ): Promise<TokenValidationResult> {
     try {
         const headers = {
@@ -87,9 +94,9 @@ async function validateToken(
             `${(identityApiBase || identityApiUrl()).replace(/\/$/, '')}/auth/token/${encodeURIComponent(id)}`,
             {
                 headers,
-                timeoutMs: 10000,
+                timeoutMs: timeoutMs ?? 10000,
                 // A DPoP proof is one-use. Retrying this request would replay its jti.
-                retries: deviceProof?.proof ? 0 : 2,
+                retries: deviceProof?.proof ? 0 : retries ?? 2,
             },
         )
 

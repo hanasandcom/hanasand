@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { appPagePath, canonicalAppPath } from './utils/routes/appRoutes'
 import pathIsAllowedWhileUnauthorized from './utils/proxy/pathIsAllowedWhileUnauthorized'
 import tokenIsValid from './utils/proxy/tokenIsValid'
+import { prepareAiPageSession } from './utils/proxy/aiPageSession'
 import organizationProtectedPaths from './utils/proxy/organizationProtectedPaths'
 import {
     applyRefreshedAuthCookies,
@@ -38,6 +39,7 @@ export async function proxy(req: NextRequest) {
         'x-hanasand-session-name',
         'x-hanasand-session-avatar',
         'x-hanasand-session-expires-at',
+        'x-hanasand-ai-session-expired',
         'x-impersonating-id',
         'x-impersonating-name',
         'x-auth-state',
@@ -47,8 +49,6 @@ export async function proxy(req: NextRequest) {
     const impersonationToken = req.cookies.get('impersonation_token')?.value || ''
     const impersonatingId = req.cookies.get('impersonating_id')?.value || ''
     const impersonatingName = req.cookies.get('impersonating_name')?.value || ''
-    const requiresAuth = !pathIsAllowedWhileUnauthorized(path)
-
     requestHeaders.set('x-theme', theme)
     requestHeaders.set('x-current-path', visiblePath)
     if (impersonationToken) {
@@ -61,10 +61,12 @@ export async function proxy(req: NextRequest) {
             encodeInternalHeaderValue(impersonatingName || impersonatingId),
         )
     }
+    const aiSession = await prepareAiPageSession(req, path, requestHeaders)
+    const requiresAuth = !pathIsAllowedWhileUnauthorized(path) || aiSession.requiresAuth
 
     // Page aliases are relative rewrites in next.config.js. Middleware URLs can
     // normalize a loopback host and accidentally turn them into external HTTPS requests.
-    let response: NextResponse | undefined
+    let response: NextResponse | undefined = aiSession.response
     const refreshedCookieOptions = authCookieOptions(req)
     let refreshedAuth: TokenRefreshCookies | null = null
 
@@ -77,7 +79,7 @@ export async function proxy(req: NextRequest) {
         const id = idCookie.value
         let canViewOrganizationInternalPages = isLocalDashboardRenderProof(req, token, id)
         if (!canViewOrganizationInternalPages) {
-            const auth = await tokenIsValid(token, id, impersonationToken || undefined, {
+            const auth = aiSession.validation || await tokenIsValid(token, id, impersonationToken || undefined, {
                 includeInternalAccess: Boolean(strictPath),
                 identityApiBase: identityApiUrl(req),
                 deviceProof: {
@@ -117,29 +119,29 @@ export async function proxy(req: NextRequest) {
             // Proxy has verified this request's one-use device proof. Pass the
             // verified session details to the server components for this same
             // request so they do not replay the proof to Identity.
-            requestHeaders.set('x-hanasand-session-validated', '1')
-            requestHeaders.set('x-hanasand-session-id', encodeInternalHeaderValue(id))
-            requestHeaders.set('x-hanasand-session-token', token)
-            requestHeaders.set(
+            if (auth.valid) requestHeaders.set('x-hanasand-session-validated', '1')
+            if (auth.valid) requestHeaders.set('x-hanasand-session-id', encodeInternalHeaderValue(id))
+            if (auth.valid) requestHeaders.set('x-hanasand-session-token', token)
+            if (auth.valid) requestHeaders.set(
                 'x-hanasand-session-can-view-internal',
                 auth.canViewInternalPages === true ? '1' : '0',
             )
-            requestHeaders.set(
+            if (auth.valid) requestHeaders.set(
                 'x-hanasand-session-can-edit-internal',
                 auth.canEditInternalPages === true ? '1' : '0',
             )
-            requestHeaders.set(
+            if (auth.valid) requestHeaders.set(
                 'x-hanasand-session-name',
                 encodeInternalHeaderValue(auth.name || ''),
             )
-            requestHeaders.set(
+            if (auth.valid) requestHeaders.set(
                 'x-hanasand-session-avatar',
                 encodeInternalHeaderValue(auth.avatar || ''),
             )
-            requestHeaders.set('x-hanasand-session-expires-at', auth.expires_at || '')
-            response = NextResponse.next({ request: { headers: requestHeaders } })
+            if (auth.valid) requestHeaders.set('x-hanasand-session-expires-at', auth.expires_at || '')
+            response ??= NextResponse.next({ request: { headers: requestHeaders } })
 
-            if (auth.token) {
+            if (auth.valid && auth.token) {
                 refreshedAuth = {
                     ...(refreshedAuth ?? {}),
                     id,
@@ -149,9 +151,9 @@ export async function proxy(req: NextRequest) {
                 }
             }
 
-            canViewOrganizationInternalPages = auth.canViewInternalPages === true
+            canViewOrganizationInternalPages = auth.valid && auth.canViewInternalPages === true
 
-            if (auth.name) {
+            if (auth.valid && auth.name) {
                 refreshedAuth = {
                     ...(refreshedAuth ?? {}),
                     name: auth.name,
@@ -160,7 +162,7 @@ export async function proxy(req: NextRequest) {
                 }
             }
 
-            if (auth.avatar !== undefined) {
+            if (auth.valid && auth.avatar !== undefined) {
                 refreshedAuth = {
                     ...(refreshedAuth ?? {}),
                     avatar: auth.avatar,
@@ -169,7 +171,7 @@ export async function proxy(req: NextRequest) {
                 }
             }
 
-            applyRefreshedAuthCookies(response, refreshedCookieOptions, refreshedAuth)
+            if (auth.valid) applyRefreshedAuthCookies(response, refreshedCookieOptions, refreshedAuth)
         }
 
         // This page enforces organization membership on the server and in its API.

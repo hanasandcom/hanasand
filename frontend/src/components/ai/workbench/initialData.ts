@@ -10,5 +10,6 @@ export type AIWorkbenchInitialData = {
     isAuthenticated: boolean
     initialWorkspaceUnavailable?: boolean
     initialWorkspaceLoaded?: boolean
+    initialSessionExpired?: boolean
     initialConversationId?: string | null
 }

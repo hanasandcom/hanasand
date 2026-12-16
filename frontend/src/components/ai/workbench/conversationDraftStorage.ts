@@ -1,11 +1,15 @@
+import { removeCookie, setCookie } from '@/utils/cookies/cookies'
+
 const pendingDraftKey = 'hanasand.ai.pendingConversationDraft'
 const composerDraftPrefix = 'hanasand.ai.composerDraft:'
+const guestDraftCookie = 'ai_guest_draft'
 
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 export type StoredConversationDraft = {
     conversation: AIConversation
     composer: string
+    guest?: boolean
 }
 
 export function reusePendingConversationDraft(
@@ -34,7 +38,11 @@ export function readPendingConversationDraft(storage: DraftStorage | null = brow
         if (!stored) return null
         const parsed = JSON.parse(stored) as Partial<StoredConversationDraft>
         if (!isConversationDraft(parsed.conversation)) return null
-        return { conversation: parsed.conversation, composer: typeof parsed.composer === 'string' ? parsed.composer : '' }
+        return {
+            conversation: parsed.conversation,
+            composer: typeof parsed.composer === 'string' ? parsed.composer : '',
+            guest: parsed.guest !== false,
+        }
     } catch {
         return null
     }
@@ -42,12 +50,19 @@ export function readPendingConversationDraft(storage: DraftStorage | null = brow
 
 export function writePendingConversationDraft(draft: StoredConversationDraft, storage: DraftStorage | null = browserStorage()) {
     if (!storage) return
-    try { storage.setItem(pendingDraftKey, JSON.stringify(draft)) } catch { /* Keep the in-memory draft if browser storage is unavailable. */ }
+    try {
+        storage.setItem(pendingDraftKey, JSON.stringify(draft))
+        if (draft.guest === false) removeCookie(guestDraftCookie)
+        else setCookie(guestDraftCookie, draft.conversation.id, 1)
+    } catch { /* Keep the in-memory draft if browser storage is unavailable. */ }
 }
 
 export function clearPendingConversationDraft(storage: DraftStorage | null = browserStorage()) {
     if (!storage) return
-    try { storage.removeItem(pendingDraftKey) } catch { /* A persisted draft is safer than losing the current one. */ }
+    try {
+        storage.removeItem(pendingDraftKey)
+        removeCookie(guestDraftCookie)
+    } catch { /* A persisted draft is safer than losing the current one. */ }
 }
 
 export function readComposerDraft(conversationId: string | null, storage: DraftStorage | null = browserStorage()) {

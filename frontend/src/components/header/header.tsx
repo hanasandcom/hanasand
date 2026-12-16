@@ -15,6 +15,7 @@ import SupportAssistant from '@/components/support/supportAssistant'
 import { useMobileNavigation } from '@/components/layout/mobileNavigation'
 import { isAppSurfacePath } from '@/components/layout/appSurface'
 import { readRecentUsers, type RecentUser, rememberCurrentUser } from '@/utils/auth/savedProfiles'
+import { getCookie, removeCookie } from '@/utils/cookies/cookies'
 import { Header as SharedHeader } from 'hanasand'
 import { AIReconnectStatus } from './aiReconnectStatus'
 
@@ -33,6 +34,7 @@ export default function Header({
     const pathname = usePathname() || serverPath
     const [recentUsers, setRecentUsers] = useState<RecentUser[]>([])
     const [aiReconnecting, setAiReconnecting] = useState(false)
+    const [showRecentSignIn, setShowRecentSignIn] = useState(false)
     const isAiWorkbench = pathname.startsWith('/ai') && pathname !== '/ai/window'
     const isAppSurface = isAppSurfacePath(pathname, {
         sidebarVisible: hasAppSidebar(pathname) &&
@@ -43,6 +45,15 @@ export default function Header({
     useEffect(() => {
         if (token && id) rememberCurrentUser()
         setRecentUsers(readRecentUsers())
+        const promptSignIn = () => {
+            if (getCookie('ai_signin_prompt') !== '1') return
+            removeCookie('ai_signin_prompt')
+            setShowRecentSignIn(true)
+        }
+        const showPrompt = () => setShowRecentSignIn(true)
+        promptSignIn()
+        window.addEventListener('hanasand:ai-signin-prompt', showPrompt)
+        return () => window.removeEventListener('hanasand:ai-signin-prompt', showPrompt)
     }, [id, token])
 
     useEffect(() => {
@@ -72,6 +83,7 @@ export default function Header({
                                 username={username}
                                 pathname={pathname}
                                 recentUsers={recentUsers}
+                                autoOpen={showRecentSignIn}
                             />
                         </div>
                     }
@@ -130,6 +142,7 @@ export default function Header({
                             username={username}
                             pathname={pathname}
                             recentUsers={recentUsers}
+                            autoOpen={showRecentSignIn}
                         />
                         <PublicMobileMenu
                             key={pathname}

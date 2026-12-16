@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import tokenIsValid from './tokenIsValid'
+import tokenIsValid, { type TokenValidationResult } from './tokenIsValid'
 import { canViewHanasandInternalRoute } from '../../../../api/src/utils/auth/organizationPagePolicy'
 
 export type ApiSessionIdentity = {
@@ -8,8 +8,11 @@ export type ApiSessionIdentity = {
     canEditInternalPages: boolean
 }
 
+type ApiSessionOptions = { timeoutMs?: number, retries?: number }
+
 export default async function requireApiSession(
     request: NextRequest,
+    options: ApiSessionOptions = {},
 ): Promise<{ identity: ApiSessionIdentity } | { response: NextResponse }> {
     const token =
         request.cookies.get('access_token')?.value ||
@@ -21,14 +24,14 @@ export default async function requireApiSession(
     const internalContext =
         request.nextUrl.pathname.startsWith('/api/thesis') ||
         canViewHanasandInternalRoute(request.method, request.nextUrl.pathname)
-    const validation = await tokenIsValid(
-        token,
-        id,
-        request.cookies.get('impersonation_token')?.value,
-        {
+    const expiresAt = Date.parse(request.cookies.get('session_expires_at')?.value || '')
+    const validation: TokenValidationResult = Number.isFinite(expiresAt) && expiresAt <= Date.now()
+        ? { valid: false, state: 'invalid' }
+        : await tokenIsValid(token, id, request.cookies.get('impersonation_token')?.value, {
             includeInternalAccess: internalContext,
-        },
-    )
+            timeoutMs: options.timeoutMs,
+            retries: options.retries,
+        })
     if (!validation.valid) {
         return {
             response: authError(

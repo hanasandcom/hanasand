@@ -156,6 +156,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         syncingRepoId: state.syncingRepoId,
         importRepo,
         isAuthenticated: state.isAuthenticated,
+        setIsAuthenticated: state.setIsAuthenticated,
         patchConversation,
         renameConversation,
         inviteCollaborator,

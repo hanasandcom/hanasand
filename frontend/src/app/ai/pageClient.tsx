@@ -30,7 +30,7 @@ export default function AIPageClient({
     const router = useRouter()
     const pathname = usePathname()
     const ai = useAiWorkbench(initialData)
-    const { hydrateWorkspace, isAuthenticated, setStatusNotice } = ai
+    const { hydrateWorkspace, isAuthenticated, setIsAuthenticated, setStatusNotice } = ai
     const [mobileChatsOpen, setMobileChatsOpen] = useState(false)
     const [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
     const portal = usePromptPortal(chatGPTEnabled, ai.activeConversation)
@@ -54,8 +54,9 @@ export default function AIPageClient({
     [ai.queuedPrompts, portal.queueOrder, usingChatGPT])
     useAiReconnectSignal(ai.statusNotice)
     useAIWorkspaceLoader({
-        isAuthenticated, initialWorkspaceLoaded: initialData.initialWorkspaceLoaded, pathname, router,
-        hydrateWorkspace, setChatGPTEnabled, setStatusNotice,
+        isAuthenticated, initialWorkspaceLoaded: initialData.initialWorkspaceLoaded,
+        initialSessionExpired: initialData.initialSessionExpired, pathname, router,
+        hydrateWorkspace, setChatGPTEnabled, setIsAuthenticated, setStatusNotice,
     })
     useChatGPTToolExecution(usingChatGPT, ai.activeConversation, portal.items,
         ai.executeAssistantToolMessage, ai.setStatusNotice)
@@ -92,7 +93,7 @@ export default function AIPageClient({
                         importedRepos={ai.importedRepos}
                         composer={ai.composer}
                         queuedPrompts={queuedPrompts}
-                        isAuthenticated={initialData.isAuthenticated}
+                        isAuthenticated={ai.isAuthenticated}
                         {...adapterState}
                         participants={ai.participants}
                         provider={provider}
@@ -134,7 +135,7 @@ export default function AIPageClient({
                             ].join(' ')}>
                                 <WorkspacePane
                                     activeConversation={ai.activeConversation}
-                                    isAuthenticated={initialData.isAuthenticated}
+                                    isAuthenticated={ai.isAuthenticated}
                                     importedRepos={ai.importedRepos}
                                     importInput={ai.importInput}
                                     githubToken={ai.githubToken}
