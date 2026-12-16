@@ -104,7 +104,11 @@ test('anonymous backend proxy access is limited to POST browser tasks', async ()
     try {
         const taskRequest = new NextRequest('http://internal.test/api/backend/tools/browser/task', {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: {
+                'content-type': 'application/json',
+                'x-browser-client-id': '8a687dac-ec95-4c9f-8fd6-083662519739',
+                'x-browser-chat-id': '310af45e-b129-4aa9-9a62-6bbd34ce9361',
+            },
             body: JSON.stringify({ url: 'https://example.com' }),
         })
         const taskResponse = await POST(taskRequest, { params: Promise.resolve({ path: ['tools', 'browser', 'task'] }) })
