@@ -61,6 +61,9 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
     if (!name || !owner || !created_by) {
         return res.status(400).send({ error: 'Missing required fields' })
     }
+    if (owner.toLowerCase() === 'ownerless') {
+        return res.status(400).send({ error: 'Choose a real VM owner.' })
+    }
 
     if (body.organization_id !== undefined && body.organization_id !== null
         && (typeof body.organization_id !== 'string' || !body.organization_id.trim())) {
@@ -176,8 +179,8 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
         `, [name])
 
             const query = organizationId
-                ? `INSERT INTO vms (name, owner, created_by, access_users, organization_id)
-                   SELECT $1, $2, $3, $4, $5
+                ? `INSERT INTO vms (name, owner, created_by, access_users, organization_id, created_at)
+                   SELECT $1, $2, $3, $4, $5, NOW()
                    WHERE EXISTS (
                        SELECT 1 FROM organization_members
                        WHERE organization_id = $5 AND user_id = $2 AND status = 'active' AND role IN ('owner', 'admin')
@@ -185,7 +188,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
                    ON CONFLICT (name) DO NOTHING RETURNING *`
                 : canAssignOwner
                     ? await loadSQL('insertVM.sql')
-                    : 'INSERT INTO vms (name, owner, created_by, access_users) VALUES ($1, $2, $3, $4) ON CONFLICT (name) DO NOTHING RETURNING *'
+                    : 'INSERT INTO vms (name, owner, created_by, access_users, created_at) VALUES ($1, $2, $3, $4, NOW()) ON CONFLICT (name) DO NOTHING RETURNING *'
             const result = await run(query, organizationId
                 ? [name, owner, created_by, JSON.stringify(access_users ?? []), organizationId]
                 : [name, owner, created_by, JSON.stringify(access_users ?? [])])

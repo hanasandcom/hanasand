@@ -50,8 +50,8 @@ export default async function postVMDetails(req: FastifyRequest, res: FastifyRep
         `, [details.name])
 
         await run(`
-            INSERT INTO vms (name, owner, created_by, access_users)
-            VALUES ($1, 'anonymous', 'anonymous', '[]'::jsonb)
+            INSERT INTO vms (name, owner, created_by, access_users, created_at)
+            VALUES ($1, 'anonymous', 'anonymous', '[]'::jsonb, NOW())
             ON CONFLICT (name) DO NOTHING
         `, [details.name])
 

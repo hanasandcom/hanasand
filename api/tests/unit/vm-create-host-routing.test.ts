@@ -90,6 +90,18 @@ test('VM host defaults to Inspur and preserves an explicit host setting', () => 
     expect(resolveVmHostId('ovhcloud')).toBe('ovhcloud')
 })
 
+test('VM creation rejects the ownerless sentinel before writing or provisioning', async () => {
+    const response = await app.inject({
+        method: 'POST', url: '/vm', headers: { id: 'admin' },
+        payload: { name: 'ownerless-vm', owner: 'ownerless', created_by: 'admin' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toEqual({ error: 'Choose a real VM owner.' })
+    expect(databaseCalls.every(call => !/INSERT INTO vms/.test(call.sql))).toBe(true)
+    expect(calls).toHaveLength(0)
+})
+
 test('VM creation provisions through the configured primary host, not the central API socket', async () => {
     const response = await app.inject({ method: 'POST', url: '/vm', headers: { id: 'member' }, payload: { name: 'remote-vm' } })
 

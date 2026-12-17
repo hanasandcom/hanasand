@@ -18,7 +18,12 @@ export default async function ensureVmLifecycleSchema() {
     await ensureColumn(run, 'vms', 'powered_off_at', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS powered_off_at TIMESTAMPTZ')
     await run(`UPDATE vms SET owner = 'eirikhanasand', created_by = 'eirikhanasand',
         created_at = TIMESTAMPTZ '2026-08-01 00:00:00+00'
-        WHERE owner = 'ownerless'`)
+        WHERE owner IS NULL OR owner = 'ownerless'`)
+    await run('UPDATE vms SET created_at = NOW() WHERE created_at IS NULL')
+    await run('ALTER TABLE vms ALTER COLUMN owner SET NOT NULL')
+    await run('ALTER TABLE vms ALTER COLUMN created_at SET DEFAULT NOW()')
+    await ensureConstraint(run, 'vms', 'vms_owner_not_ownerless_check', 'CHECK ((owner <> \'ownerless\'::text))',
+        'ALTER TABLE vms DROP CONSTRAINT IF EXISTS vms_owner_not_ownerless_check; ALTER TABLE vms ADD CONSTRAINT vms_owner_not_ownerless_check CHECK (owner <> \'ownerless\')')
     await run(`UPDATE vms v SET powered_off_at = d.last_checked
         FROM vm_details d
         WHERE v.name = d.name AND v.owner = 'anonymous' AND v.deleted_at IS NULL
