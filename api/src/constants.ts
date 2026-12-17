@@ -1,7 +1,7 @@
 import dotenv from 'dotenv'
 import { resolveVmHostId } from './utils/vms/hostConfig.ts'
 
-dotenv.config({ path: '../.env' })
+dotenv.config({ path: '../.env', quiet: true })
 
 const requiredEnvironmentVariables = [
     'DB_PASSWORD',
