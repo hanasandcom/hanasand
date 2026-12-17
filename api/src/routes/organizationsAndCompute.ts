@@ -35,6 +35,7 @@ import stopVms from '../handlers/vms/stopVms.ts'
 import putVmHostFeatures from '../handlers/vms/putHostFeatures.ts'
 import postVmFailover from '../handlers/vms/postFailover.ts'
 import vmAction from '../handlers/vms/action.ts'
+import batchVmAction from '../handlers/vms/batchAction.ts'
 import actionInternalVm from '../handlers/vms/actionInternal.ts'
 import { deleteProject, deleteShare, getProject, getShare, getShareTree, getUserProjects, getUserShares, postShare, putShare, setShareLock } from '../handlers/share.ts'
 import {
@@ -161,6 +162,7 @@ export function registerOrganizationsAndComputeRoutes(fastify: FastifyInstance) 
     fastify.post('/vm/details', postVMDetails)
     fastify.post('/vms/shutdown', shutdownVMs)
     fastify.post('/vms/stop', stopVms)
+    fastify.post('/vms/actions', batchVmAction)
     fastify.post('/vm/:id/restore', restoreVM)
     fastify.delete('/vm/:id', deleteVM)
     fastify.delete('/vms', deleteVMs)
