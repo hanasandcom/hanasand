@@ -15,6 +15,7 @@ import postMailFilter from '../handlers/mail/postFilter.ts'
 import deleteMailFilter from '../handlers/mail/deleteFilter.ts'
 import getMailBlob from '../handlers/mail/getBlob.ts'
 import getMailMessageReputation from '../handlers/mail/getMessageReputation.ts'
+import postTranslateMailMessage from '../handlers/mail/postTranslate.ts'
 import { postRulePreview, getEvents, getRule, putRule, getRules, getRuleHitCounts, getRuleHitCount, getRuleStorageEstimate, postEventAction, postRule, postRuleAction, postRulePack, postEventSigmaPack } from '../handlers/events.ts'
 import { getRuleReprocess, postRuleReprocess } from '../handlers/ruleReprocess.ts'
 import { deleteSavedSearch, getSavedSearches, postSavedSearch } from '../handlers/ti/savedSearches.ts'
@@ -34,6 +35,7 @@ export function registerObservabilityRoutes(fastify: FastifyInstance) {
     fastify.post('/mail/send', postSendMail)
     fastify.post('/mail/mailboxes', postMailbox)
     fastify.post('/mail/message/:id/action', postMailAction)
+    fastify.post('/mail/message/:id/translate', postTranslateMailMessage)
     fastify.get('/mail/message/:id/reputation', getMailMessageReputation)
     fastify.post('/mail/filters', postMailFilter)
     fastify.delete('/mail/filters/:id', deleteMailFilter)

@@ -84,4 +84,54 @@ export default async function ensureMailSchema() {
             )
         `)
     await run('CREATE INDEX IF NOT EXISTS idx_mail_send_idempotency_created ON mail_send_idempotency(created_at)')
+    await run(`
+            CREATE TABLE IF NOT EXISTS mail_snoozes (
+                actor_user_id TEXT NOT NULL,
+                mailbox_user TEXT NOT NULL,
+                message_id TEXT NOT NULL,
+                original_mailbox_id TEXT NOT NULL,
+                snoozed_until TIMESTAMPTZ NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (mailbox_user, message_id)
+            )
+        `)
+    await run('CREATE INDEX IF NOT EXISTS idx_mail_snoozes_due ON mail_snoozes(mailbox_user, snoozed_until)')
+    await run(`
+            CREATE TABLE IF NOT EXISTS mail_content_reports (
+                id BIGSERIAL PRIMARY KEY,
+                actor_user_id TEXT NOT NULL,
+                mailbox_user TEXT NOT NULL,
+                message_id TEXT NOT NULL,
+                report_type TEXT NOT NULL CHECK (report_type = 'illegal_content'),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewing', 'closed')),
+                UNIQUE (actor_user_id, mailbox_user, message_id, report_type)
+            )
+        `)
+    await run('CREATE INDEX IF NOT EXISTS idx_mail_content_reports_status ON mail_content_reports(status, created_at)')
+    await run(`
+            CREATE TABLE IF NOT EXISTS mail_message_reactions (
+                actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                mailbox_user TEXT NOT NULL,
+                message_id TEXT NOT NULL,
+                emoji TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (actor_user_id, mailbox_user, message_id, emoji)
+            )
+        `)
+    await run('CREATE INDEX IF NOT EXISTS idx_mail_message_reactions_message ON mail_message_reactions(mailbox_user, message_id)')
+    await run(`
+            CREATE TABLE IF NOT EXISTS mail_reminders (
+                id BIGSERIAL PRIMARY KEY,
+                actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                mailbox_user TEXT NOT NULL,
+                message_id TEXT NOT NULL,
+                subject TEXT NOT NULL DEFAULT '',
+                sender TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                completed_at TIMESTAMPTZ,
+                UNIQUE (actor_user_id, mailbox_user, message_id)
+            )
+        `)
+    await run('CREATE INDEX IF NOT EXISTS idx_mail_reminders_actor_created ON mail_reminders(actor_user_id, created_at DESC)')
 }
