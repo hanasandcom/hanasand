@@ -9,7 +9,7 @@ import { invalidateLiveVmStatus } from '#utils/vms/status.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 import run from '#db'
 
-const maxBatchSize = 25
+const batchConcurrency = 8
 type Action = 'stop' | 'restart'
 type InternalPayload = { error?: string, stderr?: string, message?: string, status?: string }
 
@@ -20,8 +20,8 @@ export default async function batchVmAction(req: FastifyRequest, res: FastifyRep
     const body = req.body as { vms?: unknown, action?: unknown } | undefined
     const action = body?.action
     if (action !== 'stop' && action !== 'restart') return res.status(400).send({ error: 'Action must be stop or restart.' })
-    if (!Array.isArray(body?.vms) || body.vms.length === 0 || body.vms.length > maxBatchSize) {
-        return res.status(400).send({ error: `Select between 1 and ${maxBatchSize} virtual machines.` })
+    if (!Array.isArray(body?.vms) || body.vms.length === 0) {
+        return res.status(400).send({ error: 'Select at least one virtual machine.' })
     }
 
     const names = body.vms.map(name => typeof name === 'string' ? sanitize(name) : '').filter(Boolean)
@@ -29,7 +29,7 @@ export default async function batchVmAction(req: FastifyRequest, res: FastifyRep
         return res.status(400).send({ error: 'One or more VM names are invalid.' })
     }
     const uniqueNames = [...new Map(names.map(name => [name.toLowerCase(), name])).values()]
-    const results = await Promise.all(uniqueNames.map(name => executeAction(req, name, action, userId, isAdmin)))
+    const results = await runWithConcurrency(uniqueNames, batchConcurrency, name => executeAction(req, name, action, userId, isAdmin))
     const failed = results.filter(result => !result.ok).length
     return res.status(failed === results.length ? 502 : failed ? 207 : 200).send({
         action,
@@ -37,6 +37,20 @@ export default async function batchVmAction(req: FastifyRequest, res: FastifyRep
         succeeded: results.length - failed,
         failed,
     })
+}
+
+async function runWithConcurrency<T, R>(items: T[], concurrency: number, execute: (item: T) => Promise<R>): Promise<R[]> {
+    const results = new Array<R>(items.length)
+    let nextIndex = 0
+    const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+        while (true) {
+            const index = nextIndex++
+            if (index >= items.length) return
+            results[index] = await execute(items[index])
+        }
+    })
+    await Promise.all(workers)
+    return results
 }
 
 async function executeAction(req: FastifyRequest, id: string, action: Action, userId: string, isAdmin: boolean) {
