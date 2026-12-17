@@ -68,7 +68,7 @@ export default function SearchSuggestions({ query, onChange, onSearch, saved, co
                     else setOpen(false)
                 }
             }}
-            className={`${compact ? 'h-10 px-3 text-sm' : 'mt-2 h-12 px-4 text-base'} w-full rounded-lg border border-ui-border bg-ui-panel font-medium text-ui-text outline-none transition placeholder:text-ui-muted focus:border-ui-primary focus:ring-4 focus:ring-ui-primary/20`} />
+            className={`${compact ? 'h-10 px-3 text-sm' : 'mt-2 h-12 px-4 text-base'} w-full rounded-lg border border-ui-border bg-ui-panel font-medium text-ui-text outline-none transition placeholder:text-ui-muted focus:border-ui-primary focus:ring-4 focus:ring-ui-primary/15`} />
         {expanded ? <div className='absolute top-full z-20 mt-2 w-full overflow-hidden rounded-lg border border-ui-border bg-ui-panel shadow-lg'>
             <div className='flex items-center justify-between gap-3 px-3 py-2 text-xs text-ui-muted'>
                 <span>{query.trim() ? 'Suggestions' : 'Recent searches'}</span>
@@ -76,7 +76,7 @@ export default function SearchSuggestions({ query, onChange, onSearch, saved, co
             </div>
             <ul id={`${id}-suggestions`} role='listbox' aria-label={query.trim() ? 'Search suggestions' : 'Recent searches'}>
                 {suggestions.map((term, index) => <li id={`${id}-option-${index}`} key={term} role='option' aria-selected={index === active} onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => choose(term)} className={`cursor-pointer px-3 py-2 text-sm text-ui-text hover:bg-ui-raised ${index === active ? 'bg-ui-raised' : ''}`}>
-                    <span className='wrap-break-word'>{term}</span>{history.includes(term) ? <span className='ml-2 text-xs text-ui-muted'>Recent</span> : null}
+                    <span className='wrap-break-word'>{term}</span>
                 </li>)}
             </ul>
         </div> : null}

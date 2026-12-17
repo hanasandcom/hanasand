@@ -13,13 +13,11 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        const entityType = request.nextUrl.searchParams.get('entityType')?.trim() || undefined
-        const cached = request.nextUrl.searchParams.get('cached') === 'true'
-        const response = await fetch(`${authApiUrl().replace(/\/$/, '')}/ti/search`, {
+        const response = await fetch(`${authApiUrl().replace(/\/$/, '')}/v1/ti/search`, {
             method: 'POST',
             cache: 'no-store',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ query, ...(entityType ? { entityType } : {}), ...(cached ? { preferCached: true } : {}) }),
+            body: JSON.stringify({ query }),
             signal: AbortSignal.timeout(PUBLIC_TI_SEARCH_TIMEOUT_MS),
         })
         return new NextResponse(await response.text(), {
@@ -32,5 +30,5 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-    return proxyApiTiRequest(request, '/ti/search', { method: 'POST' })
+    return proxyApiTiRequest(request, '/v1/ti/search', { method: 'POST' })
 }
