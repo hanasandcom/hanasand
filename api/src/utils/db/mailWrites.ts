@@ -21,7 +21,7 @@ export async function upsertMailAccount(input: {
     `, [input.userId, input.username, input.address, input.encryptedPassword, input.principalId])
 
     await updateThenInsert(update, () => query(`
-            INSERT INTO mail_accounts (user_id, mail_username, mail_address, mail_password_encrypted, principal_id)
-            VALUES ($1, $2, $3, $4, $5)
+            INSERT INTO mail_accounts (user_id, mail_username, mail_address, mail_password_encrypted, principal_id, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
         `, [input.userId, input.username, input.address, input.encryptedPassword, input.principalId]))
 }

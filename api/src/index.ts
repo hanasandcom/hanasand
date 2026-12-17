@@ -103,7 +103,7 @@ async function start() {
                     return
                 }
 
-                fastify.log.warn({ error }, 'Failed to provision mail accounts on startup')
+                fastify.log.warn({ err: error }, 'Failed to provision mail accounts on startup')
             })
         }
         if (!httpWorkerOnly) await warmDatabasePools()
@@ -161,7 +161,7 @@ async function start() {
         if (httpWorkerOnly) return
         if (process.env.SKIP_REPOSITORY_SYNC !== '1') {
             void ensureRepositoryUpToDate().catch(error => {
-                fastify.log.warn({ error }, 'Failed to warm articles repository')
+                fastify.log.warn({ err: error }, 'Failed to warm articles repository')
             })
         }
     } catch (error) {

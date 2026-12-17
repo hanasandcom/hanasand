@@ -110,7 +110,10 @@ export default function cron() {
                 .map(runDueApiCronJob)
             await Promise.all(jobs)
         } catch (error) {
-            console.error('Failed to run cleanup cron', error)
+            const detail = error instanceof Error
+                ? { name: error.name, message: error.message, code: 'code' in error ? String(error.code) : undefined }
+                : { message: String(error) }
+            console.error(JSON.stringify({ level: 'error', event: 'api_cron_dispatch_failed', error: detail }))
         }
     })
 }

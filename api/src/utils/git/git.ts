@@ -64,12 +64,15 @@ export default async function git(cmd: string, timeout = 15000) {
     try {
         const { stdout, stderr } = await execAsync(`git -C '${LOCAL_REPO_PATH}' ${cmd}`, { timeout })
         if (stderr) {
-            console.error(stderr)
+            console.warn(JSON.stringify({ level: 'warn', event: 'git_command_stderr', command: 'git ' + cmd, message: stderr.trim() }))
         }
 
         return stdout.trim()
     } catch (error) {
-        console.error(`Git command failed: git ${cmd}: ${error}`)
+        const detail = error instanceof Error
+            ? { name: error.name, message: error.message, code: 'code' in error ? String(error.code) : undefined }
+            : { message: String(error) }
+        console.error(JSON.stringify({ level: 'error', event: 'git_command_failed', command: 'git ' + cmd, error: detail }))
         throw error
     }
 }
@@ -99,7 +102,7 @@ async function ensureRepoInternal() {
     }
 
     if (!localRepoExists) {
-        console.log('Cloning repository...')
+        console.info(JSON.stringify({ level: 'info', event: 'articles_repository_clone_started' }))
         await execAsync(`git clone ${config.articles_repo_url} '${LOCAL_REPO_PATH}'`, { timeout: 120000 })
     }
 
@@ -118,7 +121,8 @@ async function ensureRepoInternal() {
         await execAsync(`git -C '${LOCAL_REPO_PATH}' fetch origin --prune`, { timeout: 120000 })
     } catch (error) {
         if (await directoryExists(ARTICLES_DIR)) {
-            console.warn('Could not refresh articles origin; using existing article checkout:', error)
+            const gitErrorDetail = error instanceof Error ? { name: error.name, message: error.message } : { message: String(error) }
+            console.warn(JSON.stringify({ level: 'warn', event: 'articles_repository_refresh_failed_using_cached_checkout', error: gitErrorDetail }))
             return
         }
         throw error
@@ -136,7 +140,8 @@ async function ensureRepoInternal() {
     try {
         await execAsync(`git -C '${LOCAL_REPO_PATH}' branch --set-upstream-to=${originBranch} ${defaultBranch}`, { timeout: 15000 })
     } catch (e) {
-        console.warn(`Could not set upstream for ${defaultBranch}:`, e)
+        const gitErrorDetail = e instanceof Error ? { name: e.name, message: e.message } : { message: String(e) }
+        console.warn(JSON.stringify({ level: 'warn', event: 'articles_repository_upstream_set_failed', branch: defaultBranch, error: gitErrorDetail }))
     }
 }
 
@@ -148,7 +153,8 @@ async function resolveDefaultBranch() {
             return match[1].trim()
         }
     } catch (error) {
-        console.warn('Could not read article origin HEAD branch; falling back to main:', error)
+        const gitErrorDetail = error instanceof Error ? { name: error.name, message: error.message } : { message: String(error) }
+        console.warn(JSON.stringify({ level: 'warn', event: 'articles_repository_default_branch_lookup_failed_using_main', error: gitErrorDetail }))
     }
 
     return 'main'

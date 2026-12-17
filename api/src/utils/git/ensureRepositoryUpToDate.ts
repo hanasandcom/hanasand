@@ -40,7 +40,7 @@ async function refreshRepository() {
     try {
         await git('rev-parse --abbrev-ref --symbolic-full-name @{u}')
     } catch {
-        console.log('Setting upstream to origin/main')
+        console.info(JSON.stringify({ level: 'info', event: 'articles_repository_upstream_missing_set_to_main' }))
         await git('branch --set-upstream-to=origin/main main')
     }
 

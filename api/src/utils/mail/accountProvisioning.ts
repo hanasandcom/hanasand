@@ -32,10 +32,26 @@ export async function ensureMailInfrastructure() {
 export async function provisionExistingMailAccounts() {
     await ensureMailInfrastructure()
     const users = await run('SELECT u.id, u.name FROM users u LEFT JOIN mail_accounts ma ON ma.user_id = u.id WHERE u.active = TRUE AND ma.disabled_at IS NULL ORDER BY u.id ASC')
+    let failedCount = 0
+    let firstFailure: unknown
     for (const user of users.rows as UserRow[]) {
-        await ensureMailAccountForUser(user.id, user.name).catch(error => {
-            console.error(`Failed to provision mail account for ${user.id}`, error)
-        })
+        try {
+            await ensureMailAccountForUser(user.id, user.name)
+        } catch (error) {
+            failedCount += 1
+            firstFailure ??= error
+        }
+    }
+    if (failedCount) {
+        const detail = firstFailure instanceof Error ? firstFailure.message : String(firstFailure)
+        const code = firstFailure && typeof firstFailure === 'object' && 'code' in firstFailure
+            ? String(firstFailure.code)
+            : undefined
+        const failure = new Error('Mail account provisioning failed for ' + failedCount + ' of ' + users.rows.length + ' active users: ' + detail) as Error & { code?: string; failedCount: number }
+        failure.name = 'MailAccountProvisioningError'
+        failure.code = code
+        failure.failedCount = failedCount
+        throw failure
     }
 }
 

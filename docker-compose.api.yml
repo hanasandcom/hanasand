@@ -96,6 +96,7 @@ services:
       DB_BACKUP_WORKER_TOKEN: ${DB_BACKUP_WORKER_TOKEN:-}
       HANASAND_MODEL_CLIENT_HEALTH_BASE: ${HANASAND_MODEL_CLIENT_HEALTH_BASE:-http://host.docker.internal:18182}
       HANASAND_RELEASE_COMMIT: ${HANASAND_RELEASE_COMMIT:-unknown}
+      SKIP_REPOSITORY_SYNC: ${SKIP_REPOSITORY_SYNC:-1}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health"]
       start_period: 60s

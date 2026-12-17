@@ -111,6 +111,10 @@ services:
       - -c
       - track_activity_query_size=64kB
       - -c
+      - log_connections=off
+      - -c
+      - log_disconnections=off
+      - -c
       - effective_cache_size=48GB
       - -c
       - work_mem=16MB
