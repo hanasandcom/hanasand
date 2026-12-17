@@ -30,4 +30,5 @@ export BROWSER_SANDBOX_PROVIDER_DISPLAY="${BROWSER_SANDBOX_PROVIDER_DISPLAY:-:10
 if [ "$BROWSER_SANDBOX_PROVIDER_DISPLAY" != "$DISPLAY" ]; then
     Xvfb "$BROWSER_SANDBOX_PROVIDER_DISPLAY" -screen 0 1920x1080x24 >/tmp/xvfb-provider.log 2>&1 &
 fi
-bun start
+printf '%s\n' '{"level":"info","event":"api_process_starting"}'
+exec bun --no-env-file src/index.ts
