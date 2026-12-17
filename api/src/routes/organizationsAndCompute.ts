@@ -1,5 +1,6 @@
 import assignVmOrganization from '../handlers/vms/organization.ts'
 import getHostOverview from '../handlers/hostOverview.ts'
+import { getHostDetails, postHostPowerAction } from '../handlers/hostDetails.ts'
 import handleAiAgentTools from '../handlers/aiAgentTools.ts'
 import proxyIdentityRequest from '../utils/identityProxy.ts'
 import { identityProxyRouteConfig } from '../utils/identityProxyPolicy.ts'
@@ -126,6 +127,8 @@ export function registerOrganizationsAndComputeRoutes(fastify: FastifyInstance) 
 
     // Host SSH access
     fastify.get('/host-overview', getHostOverview)
+    fastify.get('/host-overview/:name', getHostDetails)
+    fastify.post('/host-overview/:name/power', postHostPowerAction)
 
     // Vms
     fastify.get('/vms/agent/targets', getAgentTargets)
