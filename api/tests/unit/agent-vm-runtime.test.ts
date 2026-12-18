@@ -90,3 +90,13 @@ docker() {
     expect(output).toContain('docker app')
     expect(output).toContain('log app 2 1 1')
 })
+
+test('retains configured watchdog timing when the idle clock is unknown and prefers fresh state', () => {
+    const input = 'running\npolicy 300 900'
+    expect(parseRuntimeProbe(input + '\nguest\ncomplete', false).idlePolicy).toMatchObject({
+        graceSeconds: 300, minimumAgeSeconds: 900, eligibleAtIfStillIdle: null,
+    })
+    expect(parseRuntimeProbe(input + '\nidle 300 900 1000 1300\nguest\ncomplete', false).idlePolicy).toMatchObject({
+        eligibleAtIfStillIdle: new Date(1300000).toISOString(),
+    })
+})

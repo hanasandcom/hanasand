@@ -7,7 +7,7 @@ export function buildRuntimeProbe(name: string, manage: boolean) {
     return String.raw`
 import datetime, json, re, subprocess, time
 def read(*args):
-    return subprocess.check_output(['sudo','-n',*args], timeout=4, text=True, stderr=subprocess.DEVNULL).strip()
+    return subprocess.check_output(list(args), timeout=4, text=True, stderr=subprocess.DEVNULL).strip()
 def epoch(value):
     if not value or value.startswith('0001-'): return 0
     return int(datetime.datetime.fromisoformat(value[:19]+'+00:00').timestamp())
@@ -32,6 +32,7 @@ try:
     else:
         grace = int(settings['LXC_WATCHDOG_IDLE_SECONDS'])
         age = int(settings['LXC_WATCHDOG_MIN_AGE_SECONDS'])
+        print('policy',grace,age)
         state = settings['LXC_WATCHDOG_STATE_DIR']+'/lxc_idle_watchdog_state.tsv'
         if not re.fullmatch('/home/(hanasand|ubuntu)/internal/data/cron/lxc_idle_watchdog_state[.]tsv',state): raise ValueError()
         now = int(time.time())
@@ -45,7 +46,7 @@ try:
         print('idle',grace,age,since,max(created+age,since+grace) if since else 0)
 except Exception:
     pass
-process = subprocess.Popen(['sudo','-n','timeout','10','lxc','exec','--mode','non-interactive',instance,'--','sh','-s','--','${manage ? 'diagnostics' : 'inventory'}'],
+process = subprocess.Popen(['timeout','10','lxc','exec','--mode','non-interactive',instance,'--','sh','-s','--','${manage ? 'diagnostics' : 'inventory'}'],
     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 with process:
     process.stdin.write(${JSON.stringify(guestInventory)}.encode())
@@ -65,6 +66,10 @@ const validName = /^[A-Za-z0-9][A-Za-z0-9_.@-]{0,95}$/
 const timestamp = (seconds: number) => seconds > 0 && seconds < 1e11 ? new Date(seconds * 1000).toISOString() : null
 
 function idlePolicy(value: string) {
+    if (/^policy \d+ \d+$/.test(value)) {
+        const [, graceSeconds, minimumAgeSeconds] = value.split(' ').map(Number)
+        return { state: 'conditional', graceSeconds, minimumAgeSeconds, idleSince: null, eligibleAtIfStillIdle: null }
+    }
     if (value === 'protected' || value === 'dry-run') return { state: value }
     if (!/^idle \d{1,7} \d{1,7} \d{1,11} \d{1,11}$/.test(value)) return null
     const [graceSeconds, minimumAgeSeconds, since, deadline] = value.split(' ').slice(1).map(Number)
@@ -105,7 +110,7 @@ export function parseRuntimeProbe(output: string, manage: boolean) {
     return {
         runtimeStatus: partial ? 'partial' : 'verified',
         services: [...services.values()],
-        idlePolicy: idlePolicy(header.split('\n')[1] || ''),
+        idlePolicy: idlePolicy(header.split('\n').at(-1) || ''),
         diagnostics: manage ? [...diagnostics.values()] : null,
     }
 }

@@ -2,7 +2,7 @@
 export const workloadProbe = `set -eu
 containers=0
 if command -v docker >/dev/null 2>&1; then
-    ids=$(sudo -n docker ps -q)
+    ids=$(docker ps -q) || ids=$(sudo -n docker ps -q)
     containers=$(printf '%s\\n' "$ids" | awk 'NF {n++} END {print n+0}')
 fi
 units=$(systemctl list-units --type=service --state=running --plain --no-legend --no-pager)
