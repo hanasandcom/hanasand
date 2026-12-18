@@ -78,7 +78,7 @@ export default function Header({
                         <div className='flex min-w-0 items-center gap-2'>
                             {token && <OrganizationSwitcher />}
                             <AIReconnectStatus active={aiReconnecting} />
-                            <AICommandShortcut isAuthenticated={token} />
+                            <AICommandShortcut id={id} isAuthenticated={token} />
                             <AccountMenu
                                 token={token}
                                 id={id}
@@ -135,7 +135,7 @@ export default function Header({
                                 </IdentitySignInLink>
                             )}
                         <SiteSearch token={token} />
-                        <AICommandShortcut isAuthenticated={token} />
+                        <AICommandShortcut id={id} isAuthenticated={token} />
                         <span className='[&_button]:w-10'>
                             <ThemeSwitch />
                         </span>

@@ -1,3 +1,4 @@
+import { useCommandSearch } from '@/components/header/siteSearch/CommandSearch'
 import { ArrowUp, ChevronDown, LoaderCircle } from 'lucide-react'
 import ChatComposerAttachments from './chatComposerAttachments'
 import { ThinkingIndicator } from './ThinkingIndicator'
@@ -54,6 +55,7 @@ export function ChatComposer({
 }) {
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const blocked = Boolean(blockedReason) || !modelAvailable
+    const search = useCommandSearch(value, Boolean(promptFiles?.length), onSend, blocked || promptBusy, () => onChange(''))
     useEffect(() => {
         const textarea = textareaRef.current
         if (!textarea) return
@@ -65,6 +67,7 @@ export function ChatComposer({
     return (
         <div className='relative z-10 bg-ui-canvas px-3 pb-4 pt-3 md:px-8 md:pb-6'>
             <div className='mx-auto max-w-4xl'>
+                {search.list}
                 {!isAuthenticated
                     ? (
                         <p className='mb-2 text-center text-xs text-ui-muted'>
@@ -116,14 +119,15 @@ export function ChatComposer({
                             ref={textareaRef}
                             data-ui-focus-managed-by='container'
                             value={value}
-                            onChange={(event) => onChange(event.target.value)}
+                            onChange={(event) => { search.reset(); onChange(event.target.value) }}
                             onKeyDown={(event) => {
+                                if (search.handleKey(event)) return
                                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                                     event.preventDefault()
                                     onSend()
                                 }
                             }}
-                            placeholder='Message…'
+                            placeholder={search.enabled ? 'Search pages or ask AI…' : 'Message…'}
                             readOnly={readOnly}
                             rows={1}
                             aria-label='Message'

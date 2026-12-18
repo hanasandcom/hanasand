@@ -1,5 +1,6 @@
 'use client'
 
+import { CommandSearch } from './siteSearch/CommandSearch'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { Sparkles, X } from 'lucide-react'
@@ -7,7 +8,7 @@ import type { AIWorkbenchInitialData } from '@/components/ai/workbench/initialDa
 
 const AIPageClient = dynamic(() => import('@/app/ai/pageClient'), { ssr: false })
 
-export default function AICommandShortcut({ isAuthenticated }: { isAuthenticated: boolean }) {
+export default function AICommandShortcut({ isAuthenticated, id }: { isAuthenticated: boolean, id: string }) {
     const [open, setOpen] = useState(false)
 
     useEffect(() => {
@@ -80,7 +81,9 @@ export default function AICommandShortcut({ isAuthenticated }: { isAuthenticated
                     ].join(' ')}
                 ><X className='h-4 w-4' /></button>
             </div>
-            <AIPageClient {...initialData} mode='compact' />
+            <CommandSearch id={isAuthenticated ? id : ''} close={() => setOpen(false)}>
+                <AIPageClient {...initialData} mode='compact' />
+            </CommandSearch>
         </div>
     </div>
 }
