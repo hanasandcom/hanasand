@@ -50,3 +50,4 @@ GRANT EXECUTE ON FUNCTION pgbouncer.get_auth(text) TO hanasand;
 \ir init/95-thesis.sql
 \ir init/96-studio.sql
 \ir init/99-vm-access-and-billing.sql
+\ir init/100-ai-tool-catalog.sql

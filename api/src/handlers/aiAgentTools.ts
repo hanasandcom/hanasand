@@ -14,7 +14,7 @@ import { invalidateLiveVmStatus } from '#utils/vms/status.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 import sanitize from '#utils/sanitize.ts'
 
-type AgentToolAction = 'list_vms' | 'list_hosts' | 'inspect_host' | 'run_host_task' | 'power_vm' | 'list_vm_services'
+type AgentToolAction = 'list_vms' | 'list_hosts' | 'inspect_host' | 'run_host_task' | 'power_vm' | 'list_vm_services' | 'tool_catalog'
 type AgentToolBody = {
     actorId?: unknown
     action?: unknown
@@ -22,6 +22,11 @@ type AgentToolBody = {
     task?: unknown
     vmName?: unknown
     vmAction?: unknown
+    catalogOperation?: unknown
+    catalogScope?: unknown
+    organizationId?: unknown
+    toolName?: unknown
+    toolDefinition?: unknown
 }
 
 // Production is served directly on port 3000; this fixed task must never
@@ -68,6 +73,8 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
         [actorId]
     )
     if (!account.rows.length) return res.status(404).send({ error: 'Account not found.' })
+
+    if (action === 'tool_catalog') return handleToolCatalog(req, res, actorId, body)
 
     if (action === 'list_vms') {
         const result = await run(`
@@ -249,5 +256,153 @@ function redactHostOutput(value: string) {
 }
 
 function isAgentToolAction(value: unknown): value is AgentToolAction {
-    return value === 'list_vms' || value === 'list_hosts' || value === 'inspect_host' || value === 'run_host_task' || value === 'power_vm' || value === 'list_vm_services'
+    return value === 'list_vms' || value === 'list_hosts' || value === 'inspect_host' || value === 'run_host_task' || value === 'power_vm' || value === 'list_vm_services' || value === 'tool_catalog'
+}
+
+type ToolCatalogScope = 'common' | 'organization' | 'user'
+type StoredToolDefinition = {
+    name: string
+    description: string
+    parameters: Record<string, { type: 'string' | 'number' | 'boolean'; description: string; required?: boolean }>
+    steps: Array<{ tool: string; arguments: Record<string, unknown> }>
+}
+
+const catalogSafeTools = new Set([
+    'search_web', 'list_files', 'grep_repo', 'read_file', 'edit_file', 'batch_edit_files', 'write_file',
+    'run_command', 'scaffold_nextjs_app', 'scaffold_nextjs_docker_app', 'scaffold_fastify_postgres_app',
+    'scaffold_fastify_worker_redis_app', 'generate_nextjs_marketing_site', 'start_process',
+    'inspect_process', 'stop_process', 'compose_up', 'compose_logs', 'compose_down', 'wait_for_http',
+    'http_request', 'browser_task', 'hanasand_host_tool', 'hanasand_chat_history_tool',
+])
+const catalogReservedNames = new Set([
+    'list_tool_catalogs', 'create_tool', 'update_tool', 'delete_tool', 'run_custom_tool', ...catalogSafeTools,
+])
+let toolCatalogSchemaPromise: Promise<void> | null = null
+
+async function ensureToolCatalogSchema() {
+    toolCatalogSchemaPromise ||= run(`
+        CREATE TABLE IF NOT EXISTS ai_agent_tool_catalog_entries (
+            id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+            catalog_scope TEXT NOT NULL CHECK (catalog_scope IN ('common', 'organization', 'user')),
+            scope_id TEXT NOT NULL DEFAULT '',
+            name TEXT NOT NULL,
+            definition JSONB NOT NULL,
+            created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            updated_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            CHECK ((catalog_scope = 'common' AND scope_id = '') OR (catalog_scope <> 'common' AND scope_id <> ''))
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ai_agent_tool_catalog_unique_name
+            ON ai_agent_tool_catalog_entries (catalog_scope, scope_id, lower(name));
+        CREATE INDEX IF NOT EXISTS ai_agent_tool_catalog_scope_updated
+            ON ai_agent_tool_catalog_entries (catalog_scope, scope_id, updated_at DESC);
+    `).then(() => undefined).catch(error => {
+        toolCatalogSchemaPromise = null
+        throw error
+    })
+    await toolCatalogSchemaPromise
+}
+
+function validToolDefinition(value: unknown): value is StoredToolDefinition {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+    const definition = value as Partial<StoredToolDefinition>
+    if (typeof definition.name !== 'string' || !/^[a-z][a-z0-9_]{1,47}$/.test(definition.name) || catalogReservedNames.has(definition.name)) return false
+    if (typeof definition.description !== 'string' || !definition.description.trim() || definition.description.length > 500) return false
+    if (!definition.parameters || typeof definition.parameters !== 'object' || Array.isArray(definition.parameters)) return false
+    if (Object.keys(definition.parameters).length > 20 || !Object.entries(definition.parameters).every(([key, parameter]) => (
+        /^[a-z][a-zA-Z0-9_]{0,47}$/.test(key) && Boolean(parameter && typeof parameter === 'object'
+            && ['string', 'number', 'boolean'].includes(parameter.type)
+            && typeof parameter.description === 'string'
+            && (parameter.required === undefined || typeof parameter.required === 'boolean'))
+    ))) return false
+    if (!Array.isArray(definition.steps) || definition.steps.length < 1 || definition.steps.length > 12) return false
+    if (!definition.steps.every(step => Boolean(step && typeof step === 'object' && catalogSafeTools.has(step.tool)
+        && step.tool !== 'create_tool' && step.tool !== 'update_tool' && step.tool !== 'delete_tool'
+        && step.tool !== 'run_custom_tool' && step.tool !== 'tool_catalog'
+        && step.arguments && typeof step.arguments === 'object' && !Array.isArray(step.arguments)))) return false
+    return Buffer.byteLength(JSON.stringify(definition), 'utf8') <= 48_000
+}
+
+async function handleToolCatalog(req: FastifyRequest, res: FastifyReply, actorId: string, body: AgentToolBody) {
+    res.header('Cache-Control', 'private, no-store')
+    const operation = typeof body.catalogOperation === 'string' ? body.catalogOperation : ''
+    const scope = body.catalogScope
+    if (!['list', 'get', 'create', 'update', 'delete'].includes(operation)) return res.status(400).send({ error: 'Choose a supported tool catalog operation.' })
+    await ensureToolCatalogSchema()
+
+    const memberships = await run(`
+        SELECT organization.id, organization.name, membership.role
+          FROM organization_members membership
+          JOIN organizations organization ON organization.id = membership.organization_id AND organization.status = 'active'
+         WHERE membership.user_id = $1 AND membership.status = 'active'
+         ORDER BY lower(organization.name), organization.id
+    `, [actorId])
+    const organizations = memberships.rows as Array<{ id: string; name: string; role: string }>
+    const canEditOrganization = (organizationId: string) => organizations.some(row => row.id === organizationId && ['owner', 'admin', 'editor'].includes(row.role))
+    const canReadOrganization = (organizationId: string) => organizations.some(row => row.id === organizationId)
+    const canEditCommon = await hasHanasandInternalPageAccess(actorId)
+
+    if (operation === 'list') {
+        const common = await run("SELECT name, definition, updated_at FROM ai_agent_tool_catalog_entries WHERE catalog_scope = 'common' ORDER BY lower(name) LIMIT 100")
+        const personal = await run("SELECT name, definition, updated_at FROM ai_agent_tool_catalog_entries WHERE catalog_scope = 'user' AND scope_id = $1 ORDER BY lower(name) LIMIT 100", [actorId])
+        const organizationIds = organizations.map(row => row.id)
+        const organizationTools = organizationIds.length
+            ? await run("SELECT scope_id AS organization_id, name, definition, updated_at FROM ai_agent_tool_catalog_entries WHERE catalog_scope = 'organization' AND scope_id = ANY($1::text[]) ORDER BY lower(name)", [organizationIds])
+            : { rows: [] as Array<Record<string, unknown>> }
+        return res.send({ catalogs: {
+            common: common.rows,
+            user: personal.rows,
+            organizations: organizations.map(organization => ({
+                id: organization.id,
+                name: organization.name,
+                role: organization.role,
+                canEdit: canEditOrganization(organization.id),
+                tools: organizationTools.rows.filter((row: { organization_id?: string }) => row.organization_id === organization.id),
+            })),
+            permissions: { canEditCommon },
+        } })
+    }
+
+    const toolName = typeof body.toolName === 'string' ? body.toolName.trim() : ''
+    if (!/^[a-z][a-z0-9_]{1,47}$/.test(toolName)) return res.status(400).send({ error: 'Choose a valid tool name.' })
+    if (scope !== 'common' && scope !== 'organization' && scope !== 'user') return res.status(400).send({ error: 'Choose common, organization, or user scope.' })
+    const organizationId = typeof body.organizationId === 'string' ? body.organizationId.trim() : ''
+    let scopeId = ''
+    if (scope === 'user') scopeId = actorId
+    if (scope === 'organization') {
+        if (!organizationId || !canReadOrganization(organizationId)) return res.status(403).send({ error: 'This organization tool catalog is unavailable to your account.' })
+        if (operation !== 'get' && operation !== 'list' && !canEditOrganization(organizationId)) return res.status(403).send({ error: 'Organization editors can change this tool catalog.' })
+        scopeId = organizationId
+    }
+    if (scope === 'common' && operation !== 'get' && operation !== 'list' && !canEditCommon) {
+        return res.status(403).send({ error: 'Common tools can only be changed by a Hanasand internal editor. Save this tool to your user or organization catalog instead.' })
+    }
+
+    if (operation === 'get') {
+        const result = await run('SELECT name, definition, updated_at FROM ai_agent_tool_catalog_entries WHERE catalog_scope = $1 AND scope_id = $2 AND lower(name) = lower($3) LIMIT 1', [scope, scopeId, toolName])
+        const row = result.rows[0]
+        if (!row) return res.status(404).send({ error: 'Custom tool not found in this catalog.' })
+        return res.send({ tool: row })
+    }
+    if (operation === 'delete') {
+        const result = await run('DELETE FROM ai_agent_tool_catalog_entries WHERE catalog_scope = $1 AND scope_id = $2 AND lower(name) = lower($3) RETURNING name', [scope, scopeId, toolName])
+        if (!result.rows.length) return res.status(404).send({ error: 'Custom tool not found in this catalog.' })
+        return res.send({ ok: true, scope, organizationId: scope === 'organization' ? scopeId : null, name: toolName })
+    }
+
+    if (!validToolDefinition(body.toolDefinition) || body.toolDefinition.name !== toolName) {
+        return res.status(400).send({ error: 'The tool definition is invalid or its name does not match.' })
+    }
+    const scopeCount = await run('SELECT count(*)::integer AS count FROM ai_agent_tool_catalog_entries WHERE catalog_scope = $1 AND scope_id = $2', [scope, scopeId])
+    const existingName = await run('SELECT 1 FROM ai_agent_tool_catalog_entries WHERE catalog_scope = $1 AND scope_id = $2 AND lower(name) = lower($3) LIMIT 1', [scope, scopeId, toolName])
+    if (Number(scopeCount.rows[0]?.count || 0) >= 100 && !existingName.rows.length) return res.status(409).send({ error: 'This tool catalog is full (100 tools). Remove an unused tool first.' })
+    const result = await run(`
+        INSERT INTO ai_agent_tool_catalog_entries (catalog_scope, scope_id, name, definition, created_by, updated_by)
+        VALUES ($1, $2, $3, $4::jsonb, $5, $5)
+        ON CONFLICT (catalog_scope, scope_id, (lower(name)))
+        DO UPDATE SET definition = EXCLUDED.definition, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+        RETURNING name, definition, updated_at
+    `, [scope, scopeId, toolName, JSON.stringify(body.toolDefinition), actorId])
+    return res.send({ ok: true, scope, organizationId: scope === 'organization' ? scopeId : null, tool: result.rows[0] })
 }
