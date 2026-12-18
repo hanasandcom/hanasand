@@ -91,8 +91,7 @@ export default function VMRow({ vm, update, now, onFeedback }: { vm: VM, update:
                                 ? 'border border-ui-border bg-ui-canvas text-ui-muted'
                                 : 'border border-ui-warning/30 bg-ui-warning/10 text-ui-warning'
                         }`}>{status}</span>
-                        <div className='ml-auto flex min-w-0 flex-wrap justify-end gap-2 text-xs text-ui-muted'>
-                            <span title='Virtual machine' className='inline-flex items-center rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5 text-xs'>VM</span>
+                        <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-ui-muted'>
                             <span className='inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><HardDrive className='h-3.5 w-3.5 shrink-0' /><span className='wrap-break-word'>{image}</span></span>
                             <span className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><Cpu className='h-3.5 w-3.5' /><span>{vm.limits_cpu ? `${vm.limits_cpu} CPU` : 'CPU pending'}</span></span>
                             <span className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><Network className='h-3.5 w-3.5' /><span>{vm.limits_memory || 'Memory pending'}</span></span>
