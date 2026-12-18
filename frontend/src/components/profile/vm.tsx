@@ -91,6 +91,12 @@ export default function VMRow({ vm, update, now, onFeedback }: { vm: VM, update:
                                 ? 'border border-ui-border bg-ui-canvas text-ui-muted'
                                 : 'border border-ui-warning/30 bg-ui-warning/10 text-ui-warning'
                         }`}>{status}</span>
+                        <div className='ml-auto flex min-w-0 flex-wrap justify-end gap-2 text-xs text-ui-muted'>
+                            <span title='Virtual machine' className='inline-flex items-center rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5 text-xs'>VM</span>
+                            <span className='inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><HardDrive className='h-3.5 w-3.5 shrink-0' /><span className='wrap-break-word'>{image}</span></span>
+                            <span className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><Cpu className='h-3.5 w-3.5' /><span>{vm.limits_cpu ? `${vm.limits_cpu} CPU` : 'CPU pending'}</span></span>
+                            <span className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><Network className='h-3.5 w-3.5' /><span>{vm.limits_memory || 'Memory pending'}</span></span>
+                        </div>
                     </div>
                     {!deleted && <div className='col-start-2 row-start-1 sm:order-2 sm:flex sm:items-center'>
                         <FloatingActionMenu
@@ -124,12 +130,6 @@ export default function VMRow({ vm, update, now, onFeedback }: { vm: VM, update:
                     <div className='min-w-0'><p className='text-xs font-medium text-ui-muted'>{vm.organization_id ? 'Organization' : 'Owner'}</p><p className='mt-1 wrap-break-word text-ui-text'>{vm.organization_id ? vm.organization_name || 'Unknown' : vm.owner || vm.created_by || 'Unknown'}</p></div>
                     <div className='min-w-0'><p className='text-xs font-medium text-ui-muted'>Last used</p><p className='mt-1 wrap-break-word text-ui-text'>{lastUsed}</p></div>
                     <div className='min-w-0'><p className='text-xs font-medium text-ui-muted'>{vm.organization_id ? 'Access' : 'Editors'}</p><p className='mt-1 wrap-break-word text-ui-text'>{vm.organization_id ? 'Organization members' : `${editors} editor${editors === 1 ? '' : 's'}`}</p></div>
-                </div>
-                <div className='flex min-w-0 flex-wrap gap-2 text-xs text-ui-muted'>
-                    <span title='Virtual machine' className='inline-flex items-center rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5 text-xs'>VM</span>
-                    <span className='inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><HardDrive className='h-3.5 w-3.5 shrink-0' /><span className='wrap-break-word'>{image}</span></span>
-                    <span className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><Cpu className='h-3.5 w-3.5' /><span>{vm.limits_cpu ? `${vm.limits_cpu} CPU` : 'CPU pending'}</span></span>
-                    <span className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><Network className='h-3.5 w-3.5' /><span>{vm.limits_memory || 'Memory pending'}</span></span>
                 </div>
                 {deleted && <div className='rounded-lg border border-ui-warning/30 bg-ui-warning/10 p-3 text-sm'>
                     <p>{expired
