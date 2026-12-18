@@ -65,7 +65,7 @@ export default function ChatPane({
 
     const latestArtifacts = activeConversation?.messages.flatMap(message =>
         Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
-    ) || []
+    ).filter(item => ['screenshot', 'link', 'file', 'diff'].includes(item.kind)) || []
     const groupedArtifacts = useMemo(() => groupArtifacts(latestArtifacts), [latestArtifacts])
 
     return <Fragment>

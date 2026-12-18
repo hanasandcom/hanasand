@@ -12,6 +12,7 @@ const artifactKindLabels: Record<AIArtifact['kind'], { singular: string, group: 
     diff: { singular: 'Diff', group: 'Diffs' },
     mail_search_results: { singular: 'Mail', group: 'Mail' },
     mail_message: { singular: 'Mail message', group: 'Mail' },
+    host_power_preview: { singular: 'Host power', group: 'Hosts' },
     app_navigation: { singular: 'Page', group: 'Pages' },
 }
 

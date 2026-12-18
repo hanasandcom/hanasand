@@ -1,3 +1,4 @@
+import { HostPowerPreview } from './hostPowerPreview'
 import type { RefObject } from 'react'
 import { ArrowDown, ArrowUp, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { ArtifactList } from './chatArtifacts'
@@ -36,7 +37,9 @@ export function ChatTranscript({
                     const nonMailArtifacts = artifacts.filter(artifact => (
                         artifact.kind !== 'mail_search_results' && artifact.kind !== 'mail_message'
                     ))
-                    const standardArtifacts = nonMailArtifacts.filter(artifact => artifact.kind !== 'app_navigation')
+                    const standardArtifacts = nonMailArtifacts.filter(artifact => (
+                        ['screenshot', 'link', 'file', 'diff'].includes(artifact.kind)
+                    ))
                     const articleLabel = message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'
                     const isBrowserTask = message.role === 'tool'
                         && (message.metadata?.tool === 'browser_task' || message.content.includes('Tool browser_task executed'))
@@ -68,6 +71,8 @@ export function ChatTranscript({
                         {isBrowserTask
                             ? null : <>
                                 <MailArtifacts artifacts={artifacts} />
+                                {message.role === 'assistant' && !message.pending && !message.error && artifacts.map((item, i) =>
+                                    item.kind === 'host_power_preview' ? <HostPowerPreview key={i} data={item.data} /> : null)}
                                 <NavigationArtifacts artifacts={artifacts} />
                                 <ArtifactList artifacts={standardArtifacts} onPreview={onPreview} />
                             </>}

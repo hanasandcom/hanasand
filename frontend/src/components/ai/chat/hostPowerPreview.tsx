@@ -1,0 +1,50 @@
+'use client'
+
+import { useState } from 'react'
+import { getPowerImpact, requestHostPower } from '@/utils/sshKeys'
+
+export function HostPowerPreview({ data }: { data?: Record<string, unknown> }) {
+    const [busy, setBusy] = useState(false)
+    const [sent, setSent] = useState(false)
+    const [notice, setNotice] = useState('')
+    const host = data?.host && typeof data.host === 'object' ? (data.host as Record<string, unknown>).id : null
+    const action = data?.action
+    if (!data || data.confirmationRequired !== true || (host !== 'ovh' && host !== 'inspur')
+        || (action !== 'poweroff' && action !== 'reboot')) return null
+    const { runningVmCount, unverifiedVmCount } = data
+    if (typeof runningVmCount !== 'number' || typeof unverifiedVmCount !== 'number'
+        || ![runningVmCount, unverifiedVmCount].every(n => Number.isSafeInteger(n) && n >= 0)) return null
+    const name = host === 'inspur' ? 'Inspur' : 'OVH'
+    const verb = action === 'reboot' ? 'Reboot' : 'Power off'
+    const review = async () => {
+        if (busy || sent) return
+        setBusy(true)
+        setNotice('')
+        try {
+            const impact = await getPowerImpact(host)
+            if (impact.displayName !== name) throw new Error('Host identity changed. Refresh the preview.')
+            const summary = impact.runningVmCount + ' running VMs, ' + impact.unverifiedVmCount + ' with unknown status.'
+            const typed = window.prompt(verb + ' ' + name + '? ' + summary + '\nType ' + name + ' to continue.')
+            if (typed === null) return
+            if (typed !== name) throw new Error('Host name did not match. No action was sent.')
+            if (!window.confirm(verb + ' ' + name + ' now? Production services may go offline. ' + summary)) return
+            await requestHostPower(host, action, typed, impact)
+            setSent(true)
+            setNotice(verb + ' requested for ' + name + '.')
+        } catch (error) {
+            setNotice(error instanceof Error && !(error instanceof TypeError)
+                ? error.message : 'Could not confirm the request. Check host status before retrying.')
+        } finally {
+            setBusy(false)
+        }
+    }
+    return <section className='mt-3 rounded-xl border border-ui-border bg-ui-raised p-4 text-sm'>
+        <h3 className='font-semibold'>{verb} {name}</h3>
+        <p className='my-2 text-ui-muted'>At preview time, {runningVmCount} VMs were running and {unverifiedVmCount} were unverified.</p>
+        <button type='button' disabled={busy || sent} onClick={review}
+            className='rounded-lg border border-ui-border px-3 py-2 font-medium text-ui-danger disabled:opacity-60'>
+            {busy ? 'Checking…' : sent ? 'Requested' : 'Review impact'}
+        </button>
+        {notice && <p role='status' className='mt-2'>{notice}</p>}
+    </section>
+}

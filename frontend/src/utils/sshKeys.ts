@@ -59,3 +59,28 @@ export async function getHostOverview() {
     if (!response.ok) throw new Error(body?.error || 'Unable to load hosts.')
     return { hosts: body.hosts as HostOverview[], users: body.users as HostAccessUser[] }
 }
+
+export async function getPowerImpact(host: HostOverview['id']) {
+    const { response, body } = await request('/host-overview/' + host)
+    if (!response.ok || body?.host !== host || typeof body.displayName !== 'string' || !body.displayName
+        || !Number.isSafeInteger(body.runningVmCount) || body.runningVmCount < 0
+        || !Number.isSafeInteger(body.unverifiedVmCount) || body.unverifiedVmCount < 0) {
+        throw new Error('Unable to verify current VM activity. No action was sent.')
+    }
+    return {
+        displayName: String(body.displayName),
+        runningVmCount: Number(body.runningVmCount),
+        unverifiedVmCount: Number(body.unverifiedVmCount),
+    }
+}
+
+export async function requestHostPower(host: HostOverview['id'], action: 'poweroff' | 'reboot',
+    confirmation: string, impact: Awaited<ReturnType<typeof getPowerImpact>>) {
+    const { runningVmCount, unverifiedVmCount } = impact
+    const { response, body } = await request('/host-overview/' + host + '/power', {
+        method: 'POST',
+        body: JSON.stringify({ action, confirmation, runningVmCount, unverifiedVmCount }),
+    })
+    if (response.status === 409) throw new Error('VM activity changed. Review the latest counts and confirm again.')
+    if (response.status !== 202 || body?.status !== 'requested') throw new Error('Power request unconfirmed. Check host status.')
+}
