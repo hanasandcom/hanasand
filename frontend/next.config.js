@@ -130,6 +130,14 @@ const nextConfig = {
             },
         ]
     },
+    webpack(config) {
+        // Shared Mail uses ESM output extensions in its TypeScript sources.
+        config.module.rules.push({
+            include: path.resolve(__dirname, 'packages/hanasand/src/mail'),
+            resolve: { extensionAlias: { '.js': ['.js', '.ts', '.tsx'] } },
+        })
+        return config
+    },
     turbopack: {
         root: monorepoRoot,
     },
