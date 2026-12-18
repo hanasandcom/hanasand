@@ -106,6 +106,7 @@ services:
       hanasandnet:
         gw_priority: 1
       identity-proxy: {}
+      pwned-private: {}
     depends_on:
       deploy-path-guard:
         condition: service_healthy
