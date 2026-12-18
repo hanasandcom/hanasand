@@ -1,3 +1,4 @@
+import { submitReaction } from './sendReaction'
 import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
 import { authHeaders, request, postJson } from './client.transport'
 
@@ -11,12 +12,11 @@ function read<T>(path: string, method = 'GET') {
 }
 
 export const readerApi = {
+    react: submitReaction,
     reminders: (user: string) => read<{ reminders: Reminder[] }>('/mail/reminders?mailboxUser=' + encodeURIComponent(user)),
     remind: (mailboxUser: string, messageId: string) => postJson('/mail/reminders', { mailboxUser, messageId }),
     complete: (id: string) => read('/mail/reminders/' + encodeURIComponent(id), 'DELETE'),
     reactions: (user: string, id: string) => read<Reactions>(message(id) + '/reactions?mailboxUser=' + encodeURIComponent(user)),
-    react: (mailboxUser: string, id: string, emoji: string, active: boolean) =>
-        postJson(message(id) + '/reactions', { mailboxUser, emoji, active }),
     translate: (mailboxUser: string, id: string, language: string) =>
         backendJsonRequest<{ translated: string }>(message(id) + '/translate', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mailboxUser, language }),

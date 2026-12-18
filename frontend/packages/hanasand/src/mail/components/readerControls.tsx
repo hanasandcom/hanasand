@@ -74,9 +74,9 @@ export function ReaderControls({ message, overview, back, reply, action, refresh
     function react(emoji: string) {
         if (!canSend || !reactions || busy) return
         void perform(async () => {
-            const result = await sendReactionOnce(pending.current, reactions, emoji, () => api.react(user, id, emoji, true))
+            const result = await sendReactionOnce(pending.current, reactions, emoji, () => api.react(user, id, emoji))
             if (result) setReactions(result)
-        }, 'Reaction saved.')
+        }, 'Reaction sent.')
     }
     const toggle = (name: string) => setMenu(menu === name ? '' : name)
     const item = 'block w-full rounded-md px-3 py-2 text-left hover:bg-ui-raised disabled:opacity-50'

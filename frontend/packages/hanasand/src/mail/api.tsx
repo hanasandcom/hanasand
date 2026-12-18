@@ -33,7 +33,7 @@ export interface MailUiApi {
     remind(user: string, id: string): Promise<unknown>
     complete(id: string): Promise<unknown>
     reactions(user: string, id: string): Promise<{ counts: Record<string, number>, mine: string[] }>
-    react(user: string, id: string, emoji: string, active: boolean): Promise<unknown>
+    react(user: string, id: string, emoji: string): Promise<unknown>
     translate(user: string, id: string, language: string): Promise<{ translated: string }>
     messageAction(messageId: string, body: {
         mailboxUser?: string
