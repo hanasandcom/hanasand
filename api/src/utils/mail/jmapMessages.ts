@@ -20,6 +20,19 @@ export async function searchMessagePage(username: string, password: string, mail
     return queryMessagePage(username, password, mailboxId, { inMailbox: mailboxId, text }, after, limit)
 }
 
+export async function searchMessagePageWithSession(
+    username: string,
+    password: string,
+    session: JmapSession,
+    accountId: string,
+    mailboxId: string,
+    text: string,
+    after?: string,
+    limit = 50
+) {
+    return queryMessagePageWithSession(username, password, session, accountId, mailboxId, { inMailbox: mailboxId, text }, after, limit)
+}
+
 async function queryMessagePage(username: string, password: string, mailboxId: string, filter: Record<string, string>, after?: string, limit = 50) {
     const { session, accountId } = await getMailSession(username, password)
     return queryMessagePageWithSession(username, password, session, accountId, mailboxId, filter, after, limit)

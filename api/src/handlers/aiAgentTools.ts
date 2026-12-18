@@ -13,12 +13,18 @@ import { internalHostFetch } from '#utils/vms/hostTransport.ts'
 import { invalidateLiveVmStatus } from '#utils/vms/status.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 import sanitize from '#utils/sanitize.ts'
+import { getMailAccess, listAccessibleMailAccounts } from '#utils/mail/accounts.ts'
+import { getMailboxList, getMessageWithSession, searchMessagePageWithSession } from '#utils/mail/jmap.ts'
 
-type AgentToolAction = 'list_vms' | 'list_hosts' | 'inspect_host' | 'run_host_task' | 'power_vm' | 'list_vm_services' | 'tool_catalog'
+type AgentToolAction =
+    | 'list_vms' | 'list_hosts' | 'inspect_host' | 'run_host_task'
+    | 'power_vm' | 'list_vm_services' | 'prepare_host_power'
+    | 'search_mail' | 'read_mail' | 'tool_catalog'
 type AgentToolBody = {
     actorId?: unknown
     action?: unknown
     host?: unknown
+    hostAction?: unknown
     task?: unknown
     vmName?: unknown
     vmAction?: unknown
@@ -27,6 +33,10 @@ type AgentToolBody = {
     organizationId?: unknown
     toolName?: unknown
     toolDefinition?: unknown
+    mailboxUser?: unknown
+    mailboxId?: unknown
+    messageId?: unknown
+    query?: unknown
 }
 
 // Production is served directly on port 3000; this fixed task must never
@@ -75,6 +85,7 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
     if (!account.rows.length) return res.status(404).send({ error: 'Account not found.' })
 
     if (action === 'tool_catalog') return handleToolCatalog(req, res, actorId, body)
+    if (action === 'search_mail' || action === 'read_mail') return runAgentMailAction(req, res, actorId, body)
 
     if (action === 'list_vms') {
         const result = await run(`
@@ -143,6 +154,7 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
         const { id, name, status, hostname, operatingSystem } = await inspectHost(host as typeof hostConsoleNames[number])
         return res.send({ host: { id, name, status, hostname, operatingSystem } })
     }
+    if (action === 'prepare_host_power') return prepareHostPowerPreview(res, host, body.hostAction)
 
     if (recoveryReadOnly()) {
         return res.status(503).send({ error: 'Host tasks are paused during recovery.' })
@@ -196,6 +208,150 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
         return res.status(502).send({ error: message })
     }
     res.raw.end()
+}
+
+async function prepareHostPowerPreview(res: FastifyReply, host: string, rawAction: unknown) {
+    if (recoveryReadOnly()) return res.status(503).send({ error: 'Host power controls are paused during recovery.' })
+    if (rawAction !== 'poweroff' && rawAction !== 'reboot') {
+        return res.status(400).send({ error: 'Choose power off or reboot.' })
+    }
+    const primaryHost = host === 'inspur' ? 'inspur' : 'ovhcloud'
+    const result = await run(
+        `SELECT name, primary_host, deleted_at FROM vms
+         WHERE LOWER(COALESCE(primary_host, $1)) = $1 AND deleted_at IS NULL ORDER BY name ASC`,
+        [primaryHost]
+    )
+    const checked = await withLiveVmStatuses(result.rows)
+    const runningVmCount = checked.filter(vm => ['RUNNING', 'FROZEN'].includes(String(vm.status).toUpperCase())).length
+    const verifiedVmCount = checked.filter(vm => ['RUNNING', 'FROZEN', 'STOPPED'].includes(String(vm.status).toUpperCase())).length
+    const displayName = host === 'inspur' ? 'Inspur' : 'OVH'
+    const preview = {
+        host: { id: host, name: host, displayName },
+        action: rawAction,
+        runningVmCount,
+        unverifiedVmCount: Math.max(0, checked.length - verifiedVmCount),
+        checkedAt: new Date().toISOString(),
+        confirmationRequired: true,
+    }
+    return res.send({ preview })
+}
+
+async function runAgentMailAction(_req: FastifyRequest, res: FastifyReply, actorId: string, body: AgentToolBody) {
+    res.header('Cache-Control', 'private, no-store')
+    const requestedMailbox = typeof body.mailboxUser === 'string' ? body.mailboxUser.trim() : ''
+    if (requestedMailbox.length > 200) return res.status(400).send({ error: 'Choose a valid mailbox.' })
+
+    if (body.action === 'search_mail') {
+        const query = typeof body.query === 'string' ? body.query.trim() : ''
+        if (!query || query.length > 200) return res.status(400).send({ error: 'Enter a mail search of 1 to 200 characters.' })
+        const accounts = await listAccessibleMailAccounts(actorId)
+        const selectedAccounts = requestedMailbox
+            ? accounts.filter(account => account.id === requestedMailbox)
+            : accounts.slice(0, 12)
+        if (requestedMailbox && !selectedAccounts.length) {
+            return res.status(403).send({ error: 'This mailbox is not available to your account.' })
+        }
+
+        const results: Array<Record<string, unknown>> = []
+        let searchTruncated = !requestedMailbox && accounts.length > selectedAccounts.length
+        let searchedMailboxes = 0
+        for (const account of selectedAccounts) {
+            const access = await getMailAccess(actorId, account.id)
+            const mailboxData = await getMailboxList(access.username, access.password)
+            if (mailboxData.mailboxes.length > 16) searchTruncated = true
+            for (const mailbox of mailboxData.mailboxes.slice(0, 16)) {
+                if (searchedMailboxes >= 40) {
+                    searchTruncated = true
+                    break
+                }
+                searchedMailboxes += 1
+                const page = await searchMessagePageWithSession(
+                    access.username,
+                    access.password,
+                    mailboxData.session,
+                    mailboxData.accountId,
+                    mailbox.id,
+                    query,
+                    undefined,
+                    8
+                )
+                for (const message of page.messages) {
+                    results.push({
+                        id: message.id,
+                        subject: cleanMailField(message.subject, 300),
+                        from: message.from
+                            .map(address => ({
+                                name: cleanMailField(address.name || '', 150),
+                                email: cleanMailField(address.email, 254),
+                            }))
+                            .slice(0, 5),
+                        receivedAt: cleanMailField(message.receivedAt, 80),
+                        preview: cleanMailField(message.preview, 500),
+                        hasAttachment: message.hasAttachment,
+                        mailboxUser: account.id,
+                        mailboxId: mailbox.id,
+                        mailboxName: mailbox.name,
+                    })
+                }
+            }
+            if (searchedMailboxes >= 40) {
+                searchTruncated = true
+                break
+            }
+        }
+        const uniqueResults = [...new Map(results.map(result => [`${result.mailboxUser}:${result.id}`, result])).values()]
+        uniqueResults.sort((left, right) => String(right.receivedAt || '').localeCompare(String(left.receivedAt || '')))
+        if (uniqueResults.length > 20) searchTruncated = true
+        return res.send({
+            query,
+            results: uniqueResults.slice(0, 20),
+            searchedAccounts: selectedAccounts.length,
+            searchTruncated,
+        })
+    }
+
+    const messageId = typeof body.messageId === 'string' ? body.messageId.trim() : ''
+    const mailboxId = typeof body.mailboxId === 'string' ? body.mailboxId.trim() : ''
+    if (!messageId || messageId.length > 200 || !mailboxId || mailboxId.length > 200) {
+        return res.status(400).send({ error: 'Choose a message from the search results.' })
+    }
+    const access = await getMailAccess(actorId, requestedMailbox || undefined)
+    const mailboxData = await getMailboxList(access.username, access.password)
+    const mailbox = mailboxData.mailboxes.find(item => item.id === mailboxId)
+    if (!mailbox) return res.status(404).send({ error: 'The selected message is no longer available in that mailbox.' })
+    const message = await getMessageWithSession(access.username, access.password, mailboxData.session, mailboxData.accountId, messageId)
+    if (!message || !message.mailboxIds.includes(mailboxId)) {
+        return res.status(404).send({ error: 'The selected message is no longer available in that mailbox.' })
+    }
+    return res.send({
+        message: {
+            id: message.id,
+            subject: cleanMailField(message.subject, 300),
+            from: message.from.slice(0, 5).map(address => ({
+                name: cleanMailField(address.name || '', 150),
+                email: cleanMailField(address.email, 254),
+            })),
+            to: message.to.slice(0, 10).map(address => ({
+                name: cleanMailField(address.name || '', 150),
+                email: cleanMailField(address.email, 254),
+            })),
+            receivedAt: cleanMailField(message.receivedAt, 80),
+            text: cleanMailField(message.textBody, 20_000, true),
+            attachments: message.attachments.map(item => ({
+                blobId: cleanMailField(item.blobId, 512),
+                name: cleanMailField(item.name, 255),
+                type: cleanMailField(item.type, 120),
+                size: Math.max(0, Math.trunc(item.size || 0)),
+            })).slice(0, 30),
+            mailboxUser: access.targetUser,
+            mailboxId,
+        },
+    })
+}
+
+function cleanMailField(value: string, maxLength: number, keepNewlines = false) {
+    return value.replace(/\p{Cc}/gu, char => keepNewlines && /[\t\r\n]/.test(char) ? char : ' ')
+        .replace(/\r\n?/g, '\n').trim().slice(0, maxLength)
 }
 
 async function runAgentVmPowerAction(req: FastifyRequest, res: FastifyReply, actorId: string, body: AgentToolBody) {
@@ -256,10 +412,12 @@ function redactHostOutput(value: string) {
 }
 
 function isAgentToolAction(value: unknown): value is AgentToolAction {
-    return value === 'list_vms' || value === 'list_hosts' || value === 'inspect_host' || value === 'run_host_task' || value === 'power_vm' || value === 'list_vm_services' || value === 'tool_catalog'
+    return value === 'list_vms' || value === 'list_hosts' || value === 'inspect_host'
+        || value === 'run_host_task' || value === 'power_vm' || value === 'list_vm_services'
+        || value === 'prepare_host_power'
+        || value === 'search_mail' || value === 'read_mail' || value === 'tool_catalog'
 }
 
-type ToolCatalogScope = 'common' | 'organization' | 'user'
 type StoredToolDefinition = {
     name: string
     description: string
@@ -344,11 +502,14 @@ async function handleToolCatalog(req: FastifyRequest, res: FastifyReply, actorId
     const canEditCommon = await hasHanasandInternalPageAccess(actorId)
 
     if (operation === 'list') {
-        const common = await run("SELECT name, definition, updated_at FROM ai_agent_tool_catalog_entries WHERE catalog_scope = 'common' ORDER BY lower(name) LIMIT 100")
-        const personal = await run("SELECT name, definition, updated_at FROM ai_agent_tool_catalog_entries WHERE catalog_scope = 'user' AND scope_id = $1 ORDER BY lower(name) LIMIT 100", [actorId])
+        const common = await run(`SELECT name, definition, updated_at FROM ai_agent_tool_catalog_entries
+                WHERE catalog_scope = 'common' ORDER BY lower(name) LIMIT 100`)
+        const personal = await run(`SELECT name, definition, updated_at FROM ai_agent_tool_catalog_entries
+                WHERE catalog_scope = 'user' AND scope_id = $1 ORDER BY lower(name) LIMIT 100`, [actorId])
         const organizationIds = organizations.map(row => row.id)
         const organizationTools = organizationIds.length
-            ? await run("SELECT scope_id AS organization_id, name, definition, updated_at FROM ai_agent_tool_catalog_entries WHERE catalog_scope = 'organization' AND scope_id = ANY($1::text[]) ORDER BY lower(name)", [organizationIds])
+            ? await run(`SELECT scope_id AS organization_id, name, definition, updated_at FROM ai_agent_tool_catalog_entries
+                WHERE catalog_scope = 'organization' AND scope_id = ANY($1::text[]) ORDER BY lower(name)`, [organizationIds])
             : { rows: [] as Array<Record<string, unknown>> }
         return res.send({ catalogs: {
             common: common.rows,
