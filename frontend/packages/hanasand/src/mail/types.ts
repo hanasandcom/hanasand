@@ -34,6 +34,7 @@ export type MailMessageSummary = {
 }
 
 export type MailMessage = MailMessageSummary & {
+    transportSecurity?: { status: 'encrypted' | 'not-reported', protocol?: string, cipher?: string }
     replyTo: MailAddress[]
     bcc: MailAddress[]
     attachments: MailAttachment[]

@@ -1,12 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { getCookie } from 'hanasand/cookies'
+import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import Link from 'next/link'
 import { KeyRound, LoaderCircle, SquareTerminal } from 'lucide-react'
 import { DashboardPanel } from 'hanasand/dashboard'
 import { getHostOverview, type HostAccessUser, type HostOverview } from '@/utils/sshKeys'
 
 export default function HostsOverview() {
+    const { organizationId } = useWorkspace()
     const [hosts, setHosts] = useState<HostOverview[]>([])
     const [users, setUsers] = useState<HostAccessUser[]>([])
     const [openAccess, setOpenAccess] = useState<string | null>(null)
@@ -15,24 +18,50 @@ export default function HostsOverview() {
 
     useEffect(() => {
         let active = true
+        const viewer = getCookie('impersonating_id') || getCookie('id')
+        const cache = JSON.stringify(['host-list', getCookie('id'), viewer, organizationId])
+        setHosts([])
+        setUsers([])
+        setError('')
+        setLoading(true)
+        try {
+            const saved = JSON.parse(localStorage.getItem(cache) || 'null')
+            if (viewer && saved?.expires > Date.now() && Array.isArray(saved.hosts)) setHosts(saved.hosts)
+        } catch { /* Storage may be disabled. */ }
         void getHostOverview().then(data => {
             if (!active) return
             setHosts(data.hosts)
+            try {
+                const cards = data.hosts.map(({ id, name, operatingSystem, status }) => ({
+                    id, name, operatingSystem, status, address: '—', username: '—', hostname: null,
+                }))
+                if (viewer) localStorage.setItem(cache, JSON.stringify({ hosts: cards, expires: Date.now() + 86400000 }))
+            } catch { /* Live results remain available. */ }
             setUsers(data.users)
         }).catch(cause => {
-            if (active) setError(cause instanceof Error ? cause.message : 'Unable to load hosts.')
+            if (!active) return
+            if (cause?.status === 401 || cause?.status === 403) {
+                setHosts([])
+                try { localStorage.removeItem(cache) } catch { /* Storage may be disabled. */ }
+            }
+            setError(cause instanceof Error ? cause.message : 'Unable to load hosts.')
         }).finally(() => { if (active) setLoading(false) })
         return () => { active = false }
-    }, [])
+    }, [organizationId])
 
-    if (loading) return <div role='status' className='flex items-center gap-2 py-8 text-sm text-ui-muted'><LoaderCircle className='h-4 w-4 animate-spin' />Loading hosts…</div>
-    if (error) return <p role='alert' className='rounded-lg border border-ui-danger/30 bg-ui-danger/5 p-4 text-sm text-ui-danger'>{error}</p>
+    if (loading && !hosts.length) return <div role='status' className='flex items-center gap-2 py-8 text-sm text-ui-muted'>
+        <LoaderCircle className='h-4 w-4 animate-spin' />Loading hosts…</div>
+    if (error && !hosts.length) return <p role='alert'
+        className='rounded-lg border border-ui-danger/30 bg-ui-danger/5 p-4 text-sm text-ui-danger'>{error}</p>
 
     return <div className='grid gap-4 lg:grid-cols-2'>
+        {error && <p role='status'>Showing saved hosts. {error}</p>}
         {hosts.map(host => <DashboardPanel key={host.id} className='h-fit p-4'>
             <div className='flex items-start justify-between gap-4'>
                 <div className='min-w-0'>
-                    <h2 className='text-lg font-semibold text-ui-text'>{host.name}</h2>
+                    <h2 className='text-lg font-semibold text-ui-text'>
+                        <Link className='hover:underline' href={'/system/hosts/' + host.id}>{host.name} →</Link>
+                    </h2>
                     <p className='mt-1 flex items-center gap-2 text-sm text-ui-muted'>
                         <span className={`h-2 w-2 rounded-full ${host.status === 'online' ? 'bg-ui-success' : 'bg-ui-danger'}`} aria-hidden />
                         {host.status === 'online' ? 'Online' : 'Offline'}

@@ -5,8 +5,8 @@ import { AlertTriangle, CheckCircle2, Info, CircleCheck, CircleX, Clock3, Refres
 import { DashboardPanel } from 'hanasand/dashboard'
 import { fetchAptUpdates, type AptUpdateStatus, type AptUpdateHistory, type UpdateHost } from '@/utils/aptUpdates/client'
 
-export default function AptUpdatesClient() {
-    const [host, setHost] = useState<UpdateHost>('inspur')
+export default function AptUpdatesClient({ fixedHost }: { fixedHost?: UpdateHost } = {}) {
+    const [host, setHost] = useState<UpdateHost>(fixedHost || 'inspur')
     const request = useRef<AbortController | null>(null)
     const [status, setStatus] = useState<AptUpdateStatus | null>(null)
     const [history, setHistory] = useState<AptUpdateHistory[]>([])
@@ -39,7 +39,16 @@ export default function AptUpdatesClient() {
                 <div><p className='text-xs font-semibold text-ui-muted'>{host === 'inspur' ? 'Inspur' : 'OVH'} · Ubuntu</p><h2 className='mt-1 text-lg font-semibold'>Update control</h2><p className='mt-1 text-sm text-ui-muted'>The server installs updates automatically.</p></div>
                 <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
                     <span className='whitespace-nowrap text-sm text-ui-muted' title={formatDate(status?.checked_at)}>Checked {formatLastCheck(status?.checked_at)}</span>
-                    <div className='flex shrink-0 items-center gap-2'><select aria-label='Host' value={host} onChange={event => { request.current?.abort(); setStatus(null); setHistory([]); setError(''); setLoading(true); setHost(event.target.value as UpdateHost) }} className='h-9 rounded-lg border border-ui-border bg-ui-raised px-3 text-sm font-semibold'><option value='inspur'>Inspur</option><option value='ovhcloud'>OVH</option></select><button disabled={loading} onClick={() => void load()} className='inline-flex h-9 items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-3 text-sm font-semibold hover:border-ui-primary disabled:opacity-60'><RefreshCcw className='h-4 w-4' />{loading ? 'Checking' : 'Refresh'}</button></div>
+                    <div className='flex shrink-0 items-center gap-2'>
+                        <select disabled={Boolean(fixedHost)} aria-label='Host' value={host} onChange={event => {
+                            request.current?.abort(); setStatus(null); setHistory([]); setError('')
+                            setLoading(true); setHost(event.target.value as UpdateHost)
+                        }}
+                        className='h-9 rounded-lg border border-ui-border bg-ui-raised px-3 text-sm font-semibold'>
+                            <option value='inspur'>Inspur</option><option value='ovhcloud'>OVH</option></select>
+                        <button disabled={loading} onClick={() => void load()}
+                            className='inline-flex h-9 items-center gap-2 rounded-lg border border-ui-border px-3 disabled:opacity-60'>
+                            <RefreshCcw className='h-4 w-4' />{loading ? 'Checking' : 'Refresh'}</button></div>
                 </div>
             </div>
             <div className='flex flex-wrap items-center gap-2'>

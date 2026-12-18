@@ -1,13 +1,12 @@
 'use client'
 
-import type { RefObject } from 'react'
-import { Archive, ArrowLeft, CornerUpLeft, Download, Forward, Inbox, Reply, ShieldAlert, Star, Trash2 } from 'lucide-react'
-import { useMailUiApi } from '../api.js'
+import { useState, type RefObject } from 'react'
+import { ReaderControls } from './readerControls.js'
+import { ReaderAttachments } from './readerAttachments.js'
+import { buildMailFrameHtml, toolbarButton, withInlineAttachments } from './utils.js'
 import type { MailMessage, MailOverview } from '../types.js'
 import DmarcReportPreview, { reportAttachments } from './dmarcReport.js'
-import { ActionIconButton, AttachmentPreview, formatDate, formatMailboxAddress, toolbarButton } from './utils.js'
 import { useMailMessageContent } from './useMailMessageContent.js'
-import { downloadAllImages } from './mailAttachments.js'
 
 type MessageContent = ReturnType<typeof useMailMessageContent>
 type Action = 'archive' | 'trash' | 'read' | 'unread' | 'flag' | 'unflag' | 'junk' | 'ham' | 'restore'
@@ -20,119 +19,68 @@ type Props = {
     theme: 'light' | 'dark'
     selectedMessage: MailMessage | null
     content: MessageContent
+    onRefresh: () => void
     onBack: () => void
     onReply: (action: 'reply' | 'replyAll' | 'forward') => void
     onAction: (messageId: string, action: Action) => void
 }
 
-export function MailMessageReader({ readingMessage, reader, overview, selectedMailboxId, loading, theme, selectedMessage, content, onBack, onReply, onAction }: Props) {
-    const mailApi = useMailUiApi()
-    const images = selectedMessage?.attachments.filter(item => ['image/gif', 'image/jpeg', 'image/png', 'image/webp'].includes(item.type.split(';', 1)[0].trim().toLowerCase()) && /\.(?:png|jpe?g|gif|webp)$/i.test(item.name)) || []
-    const downloadableImages = images.filter(item => {
-        const reputation = content.currentAttachmentReputations.get(item.blobId)
-        return !content.remoteContentPending && reputation?.status === 'known' && reputation.flagged === 0
-    })
+export function MailMessageReader({
+    readingMessage, reader, overview, loading, theme, selectedMessage, content, onBack, onReply, onAction, onRefresh,
+}: Props) {
+    const [light, setLight] = useState(false)
     return (
         <>
-        {readingMessage && (
-<section ref={reader} data-mail-message-reader className='rounded-lg border border-ui-border bg-ui-panel shadow-sm shadow-ui-canvas/10 dark:shadow-ui-canvas/20 min-w-0 p-3 @3xl:flex @3xl:min-h-0 @3xl:flex-col @3xl:overflow-y-auto'>
-                    <button type='button' className={`${toolbarButton} mb-2 shrink-0 self-start`} onClick={() => onBack()}><ArrowLeft className='h-4 w-4' />Back to {overview?.mailboxes.find(mailbox => mailbox.id === selectedMailboxId)?.name || 'inbox'}</button>
+            {readingMessage && (
+                <section ref={reader} data-mail-message-reader
+                    className='min-w-0 overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-3 @3xl:min-h-0'>
+                    {!selectedMessage && <button className={toolbarButton} onClick={onBack}>Back</button>}
                     {loading && <div role='status' className='px-2 py-6 text-xs text-ui-muted'>Loading message…</div>}
                     {!loading && !selectedMessage && <div className='rounded-lg border border-dashed border-ui-border px-4 py-8 text-xs text-ui-muted'>This message is unavailable. Return to the list or try opening it again.</div>}
                     {selectedMessage && overview && (
-                        <div className='flex min-h-0 flex-1 flex-col gap-2'>
-                            <div className='flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-3'>
-                                <div className='min-w-0'>
-                                    <h2 className='truncate text-lg font-semibold tracking-[-0.03em] text-ui-text'>{selectedMessage.subject}</h2>
-                                    <div className='mt-1 grid gap-0.5 text-[11px] text-ui-muted'>
-                                        <p>From {selectedMessage.from.map(formatMailboxAddress).join(', ')}</p>
-                                        <p>To {selectedMessage.to.map(formatMailboxAddress).join(', ')}</p>
-                                        {!!selectedMessage.cc.length && <p>CC {selectedMessage.cc.map(formatMailboxAddress).join(', ')}</p>}
-                                        <p>{formatDate(selectedMessage.receivedAt, true)}</p>
-                                    </div>
-                                </div>
-
-                                <div className='flex flex-wrap items-center gap-1.5'>
-                                    <ActionIconButton label='Reply' disabled={loading || overview?.actor.canSend === false} icon={<Reply className='h-3.5 w-3.5' />} onClick={() => onReply('reply')} />
-                                    <ActionIconButton label='Reply all' disabled={loading || overview?.actor.canSend === false} icon={<CornerUpLeft className='h-3.5 w-3.5' />} onClick={() => onReply('replyAll')} />
-                                    <ActionIconButton label='Forward' disabled={loading || overview?.actor.canSend === false} icon={<Forward className='h-3.5 w-3.5' />} onClick={() => onReply('forward')} />
-                                    <ActionIconButton label={selectedMessage.isFlagged ? 'Unstar' : 'Star'} icon={<Star className='h-3.5 w-3.5' />} onClick={() => onAction(selectedMessage.id, selectedMessage.isFlagged ? 'unflag' : 'flag')} />
-                                    <ActionIconButton label='Archive' icon={<Archive className='h-3.5 w-3.5' />} onClick={() => onAction(selectedMessage.id, 'archive')} />
-                                    <ActionIconButton
-                                        label={selectedMessage.isJunk ? 'Not spam' : 'Spam'}
-                                        icon={selectedMessage.isJunk ? <Inbox className='h-3.5 w-3.5' /> : <ShieldAlert className='h-3.5 w-3.5' />}
-                                        onClick={() => onAction(selectedMessage.id, selectedMessage.isJunk ? 'ham' : 'junk')}
-                                    />
-                                    <ActionIconButton label='Trash' icon={<Trash2 className='h-3.5 w-3.5' />} onClick={() => onAction(selectedMessage.id, 'trash')} />
-                                </div>
-                            </div>
-
-                            {!!selectedMessage.attachments.length && (
-                                <div className='rounded-lg border border-ui-border bg-ui-raised p-3'>
-                                    <div className='mb-2 text-[11px] font-medium tracking-normal text-ui-muted'>Attachments</div>
-                                    {!!images.length && <div className='mb-2 flex items-center gap-2'>
-                                        <button type='button' disabled={!downloadableImages.length} onClick={() => void downloadAllImages(images, overview.mailboxUser, mailApi, content.currentAttachmentReputations, content.remoteContentPending)} className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-panel px-2.5 py-1.5 text-[11px] font-medium text-ui-text hover:bg-ui-raised disabled:cursor-not-allowed disabled:opacity-50' title={downloadableImages.length === images.length ? 'Download all images' : `${downloadableImages.length} of ${images.length} images are cleared for download`}><Download className='h-3.5 w-3.5' />Download all{downloadableImages.length !== images.length ? ` (${downloadableImages.length}/${images.length})` : ''}</button>
-                                    </div>}
-                                    <div className='grid grid-flow-col auto-cols-[minmax(140px,180px)] gap-2 overflow-x-auto pb-2'>
-                                        {selectedMessage.attachments.map(attachment => (
-                                            <div key={attachment.blobId}>
-                                                <AttachmentPreview
-                                                    attachment={attachment}
-                                                    mailboxUser={overview.mailboxUser}
-                                                    reputation={content.currentAttachmentReputations.get(attachment.blobId)}
-                                                    checking={content.remoteContentPending}
-                                                />
-                                                <p className='mt-1 flex flex-wrap items-center gap-1 px-1 text-[10px] text-ui-muted' role='status'>
-                                                    {content.remoteContentPending ? 'Checking VirusTotal by file hash…' : content.remoteContentError ? 'VirusTotal status unavailable.' : (() => {
-                                                        const reputation = content.currentAttachmentReputations.get(attachment.blobId)
-                                                        if (!reputation || reputation.status === 'unavailable') return 'VirusTotal status unavailable.'
-                                                        if (reputation.status === 'unknown') return 'No VirusTotal report for this file hash.'
-                                                        return <>
-                                                            <span className={reputation.flagged ? 'text-ui-danger' : ''}>{reputation.flagged ? `Potential threat: ${reputation.flagged} / ${reputation.total ?? '?'} scanners flagged` : `VirusTotal: 0 / ${reputation.total ?? '?'} scanners flagged`}</span>
-                                                            {reputation.reportUrl && <a href={reputation.reportUrl} target='_blank' rel='noopener noreferrer' className='underline'>Report</a>}
-                                                        </>
-                                                    })()}
-                                                </p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
+                        <ReaderControls key={overview.mailboxUser + ':' + selectedMessage.id}
+                            message={selectedMessage} overview={overview} back={onBack} reply={onReply} action={onAction}
+                            refresh={onRefresh} light={light} toggleLight={() => setLight(value => !value)}>
+                            <ReaderAttachments message={selectedMessage} user={overview.mailboxUser} content={content} />
                             {reportAttachments(selectedMessage).map(attachment => <DmarcReportPreview key={`${overview.mailboxUser}:${selectedMessage.id}:${attachment.blobId}`} attachment={attachment} mailboxUser={overview.mailboxUser} reputation={content.currentAttachmentReputations.get(attachment.blobId)} checking={content.remoteContentPending} />)}
 
                             {selectedMessage.htmlBody ? (
                                 <>
-                                {(content.remoteContentPending || content.remoteContentError || content.currentRemoteUrls.length > 0) && <div className='flex flex-wrap items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-3 py-2 text-[11px] text-ui-muted'>
-                                    {content.remoteContentPending ? <span role='status'>Checking remote image safety…</span> : content.remoteContentError ? <span role='status'>{content.remoteContentError}</span> : <>
-                                        <span>{content.currentRemoteHtml ? 'Safe remote images are loaded.' : `Remote images are blocked by default. ${content.safeRemoteImageUrls.length} safe image${content.safeRemoteImageUrls.length === 1 ? '' : 's'} available.`}</span>
-                                        {content.safeRemoteImageUrls.length > 0 && <button type='button' className='rounded-md border border-ui-border px-2 py-1 text-ui-text hover:bg-ui-panel' onClick={() => {
-                                            if (content.currentRemoteHtml) {
-                                                content.setRemoteHtmlOverride(null)
-                                                return
-                                            }
-                                            content.setRemoteHtmlOverride(content.withApprovedRemoteImages())
-                                        }}>{content.currentRemoteHtml ? 'Hide remote images' : 'Load safe remote images'}</button>}
-                                        {!content.currentRemoteHtml && content.safeRemoteImageUrls.length > 0 && <span>Loading requests these images from their external hosts and may reveal your IP address.</span>}
-                                    </>}
-                                </div>}
-                                <iframe
-                                    title='HTML mail'
-                                    style={{ colorScheme: theme, background: 'transparent' }}
-                                    className='h-72 w-full shrink-0 rounded-lg border border-ui-border @3xl:min-h-40 @3xl:flex-1'
-                                    sandbox='allow-popups allow-popups-to-escape-sandbox'
-                                    srcDoc={content.renderedHtml}
-                                />
+                                    <RemoteImages content={content} />
+                                    <iframe
+                                        title='HTML mail'
+                                        style={{ colorScheme: light ? 'light' : theme, background: light ? 'white' : 'transparent' }}
+                                        className='h-72 w-full shrink-0 rounded-lg border border-ui-border @3xl:min-h-40 @3xl:flex-1'
+                                        sandbox='allow-popups allow-popups-to-escape-sandbox'
+                                        srcDoc={light ? buildMailFrameHtml(content.currentRemoteHtml ?? withInlineAttachments(
+                                            selectedMessage, overview.mailboxUser, content.currentInlineAttachmentUrls
+                                        ), 'light', content.currentRemoteHtml ? content.safeRemoteImageUrls : []) : content.renderedHtml}
+                                    />
                                 </>
                             ) : selectedMessage.textBody ? (
-                                <article className='min-w-0 wrap-anywhere rounded-lg border border-ui-border px-4 py-3 @3xl:min-h-40 @3xl:flex-1 @3xl:overflow-y-auto text-xs leading-5 whitespace-pre-wrap text-ui-text'>
+                                <article style={light ? { background: 'white', color: '#111' } : undefined}
+                                    className='min-w-0 whitespace-pre-wrap wrap-anywhere rounded-lg border border-ui-border p-4 text-sm'>
                                     {selectedMessage.textBody}
                                 </article>
                             ) : null}
-                        </div>
+                        </ReaderControls>
                     )}
                 </section>
-        )}
+            )}
         </>
     )
+}
+
+function RemoteImages({ content }: { content: MessageContent }) {
+    if (content.remoteContentPending) return <span role='status'>Checking remote image safety…</span>
+    if (content.remoteContentError) return <span role='status'>{content.remoteContentError}</span>
+    if (!content.currentRemoteUrls.length) return null
+    const count = content.safeRemoteImageUrls.length
+    return <div className='flex flex-wrap items-center gap-2 rounded-lg bg-ui-raised p-3 text-xs text-ui-muted'>
+        <span>{content.currentRemoteHtml ? 'Approved images loaded.' : 'Remote images are blocked by default.'}</span>
+        {count > 0 && <button type='button' className={toolbarButton} onClick={() => {
+            content.setRemoteHtmlOverride(content.currentRemoteHtml ? null : content.withApprovedRemoteImages())
+        }}>{content.currentRemoteHtml ? 'Hide remote images' : 'Load approved images (' + count + ')'}</button>}
+        {!content.currentRemoteHtml && count > 0 && <span>Loading external images may reveal your IP address.</span>}
+    </div>
 }

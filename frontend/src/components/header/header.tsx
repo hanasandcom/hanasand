@@ -76,7 +76,9 @@ export default function Header({
                     className='mx-auto h-14 w-full justify-between gap-3'
                     actions={
                         <div className='flex min-w-0 items-center gap-2'>
-                            {token && <OrganizationSwitcher />}
+                            {token && <div className='[body:has([data-mail-message-reader])_&]:hidden'>
+                                <OrganizationSwitcher />
+                            </div>}
                             <AIReconnectStatus active={aiReconnecting} />
                             <AICommandShortcut id={id} isAuthenticated={token} />
                             <AccountMenu
@@ -110,7 +112,9 @@ export default function Header({
                 actions={
                     <div className='flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2'>
                         <PublicDesktopNavigation />
-                        {token && <OrganizationSwitcher />}
+                        {token && <div className='[body:has([data-mail-message-reader])_&]:hidden'>
+                            <OrganizationSwitcher />
+                        </div>}
                         {token
                             ? (
                                 <Link

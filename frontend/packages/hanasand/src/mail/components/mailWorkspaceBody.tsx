@@ -2,6 +2,7 @@
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { MailMessage } from '../types.js'
+import { MailReminders } from './mailReminders.js'
 import { MailWorkspaceToolbar } from './mailWorkspaceToolbar.js'
 import { MailboxSidebar } from './mailboxSidebar.js'
 import { MailMessageList } from './mailMessageList.js'
@@ -53,7 +54,11 @@ export function MailWorkspaceBody({ data, search, actions, content, mailboxUser,
             className='@container !gap-4 !px-2 !py-4 text-ui-text'
             style={{ display: 'flex', height: '100%', minHeight: 0, flexDirection: 'column' }}
         >
-            <MailWorkspaceToolbar
+            {!readingMessage && overview && <MailReminders key={overview.mailboxUser} user={overview.mailboxUser} open={id => {
+                setReadingMessage(true)
+                void load({ mailboxUser: overview.mailboxUser, mailboxId: null, messageId: id })
+            }} />}
+            {!readingMessage && <MailWorkspaceToolbar
                 overview={overview}
                 selectedMailboxId={selectedMailboxId}
                 unreadCount={unreadCount}
@@ -76,7 +81,7 @@ export function MailWorkspaceBody({ data, search, actions, content, mailboxUser,
                 onQueryChange={setQuery}
                 onSearchOpenChange={search.setSearchOpen}
                 onCompose={onCompose}
-            />
+            />}
             {error && (
                 <div role='alert' className='flex items-center gap-3 rounded-lg border border-ui-warning/40 bg-ui-warning/10 px-3 py-2 text-sm text-ui-text'>
                     <div className='min-w-0 flex-1'>
@@ -146,6 +151,7 @@ export function MailWorkspaceBody({ data, search, actions, content, mailboxUser,
                     pageError={pageError}
                 />
                 <MailMessageReader
+                    onRefresh={() => void load({ messageId: null })}
                     readingMessage={readingMessage}
                     reader={reader}
                     overview={overview}

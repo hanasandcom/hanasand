@@ -51,6 +51,9 @@ export async function deleteFilter(id: number, mailboxUser?: string) {
 export function messageAction(messageId: string, body: {
     mailboxUser?: string
     action: 'read' | 'unread' | 'flag' | 'unflag' | 'archive' | 'junk' | 'ham' | 'trash' | 'restore' | 'move'
+        | 'label' | 'snooze' | 'ignore' | 'unimportant' | 'report-illegal'
+    labelName?: string
+    snoozedUntil?: string
     targetMailboxId?: string
     targetMailboxName?: string
 }) {

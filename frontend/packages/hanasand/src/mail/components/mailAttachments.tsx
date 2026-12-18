@@ -11,7 +11,9 @@ export async function fileToDraftAttachment(file: File): Promise<MailDraftAttach
     return { name: file.name, type: file.type || 'application/octet-stream', size: file.size, contentBase64: arrayBufferToBase64(buffer) }
 }
 
-export function AttachmentPreview({ attachment, mailboxUser, reputation, checking }: { attachment: MailAttachment, mailboxUser: string, reputation?: MailReputation, checking: boolean }) {
+export function AttachmentPreview({ attachment, mailboxUser, reputation, checking, preview }: {
+    attachment: MailAttachment, mailboxUser: string, reputation?: MailReputation, checking: boolean, preview?: () => void
+}) {
     const api = useMailUiApi()
     const [url, setUrl] = useState('')
     const [error, setError] = useState(false)
@@ -50,7 +52,10 @@ export function AttachmentPreview({ attachment, mailboxUser, reputation, checkin
 
     if (isImage) return (
         <div className='group relative aspect-square min-w-0 overflow-hidden rounded-lg border border-ui-border bg-ui-panel'>
-            {url ? <button type='button' className='block h-full w-full cursor-zoom-in' onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} aria-label={`Preview ${attachment.name}`}><img src={url} alt={attachment.name} className='h-full w-full object-cover' loading='lazy' /></button>
+            {url ? <button type='button' className='block h-full w-full cursor-zoom-in'
+                onClick={() => preview ? preview() : window.open(url, '_blank', 'noopener,noreferrer')}
+                 aria-label={`Preview ${attachment.name}`}>
+                    <img src={url} alt={attachment.name} className='h-full w-full object-cover' loading='lazy' /></button>
                 : <div className='flex h-full items-center justify-center p-3 text-center text-xs text-ui-muted'>{error ? 'Preview unavailable.' : 'Loading preview…'}</div>}
             <button type='button' onClick={() => void downloadOriginal()} disabled={!allowedByReputation || downloading} title={allowedByReputation ? `Download ${attachment.name}` : blockedMessage} aria-label={`Download ${attachment.name}`} className='absolute right-2 top-2 rounded-md bg-black/70 p-2 text-white opacity-100 transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100'><Download className='h-4 w-4' /></button>
             <div className='absolute inset-x-0 bottom-0 truncate bg-black/70 px-2 py-1.5 text-[11px] text-white' title={attachment.name}>{attachment.name} <span className='text-white/70'>· {prettyBytes(attachment.size)}</span></div>
@@ -63,7 +68,8 @@ export function AttachmentPreview({ attachment, mailboxUser, reputation, checkin
     </button>
 }
 
-export async function downloadAllImages(attachments: MailAttachment[], mailboxUser: string, api: ReturnType<typeof useMailUiApi>, reputations: Map<string, MailReputation>, checking: boolean) {
+export async function downloadAllImages(attachments: MailAttachment[], mailboxUser: string,
+    api: ReturnType<typeof useMailUiApi>, reputations: Map<string, MailReputation>, checking: boolean) {
     if (checking) return
     const safe = attachments.filter(item => isInlineAttachmentType(item.type) && rasterFilename(item.name) && isMailReputationClear(reputations.get(item.blobId)))
     if (!safe.length) return
@@ -95,7 +101,7 @@ export function isInlineAttachmentType(value: string) {
 
 function rasterFilename(name: string) { return /\.(?:png|jpe?g|gif|webp)$/i.test(name) }
 
-async function sanitizeRaster(blob: Blob, type: string): Promise<Blob> {
+export async function sanitizeRaster(blob: Blob, type: string): Promise<Blob> {
     if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(type)) throw new Error('Unsupported image preview type.')
     const source = new Blob([await blob.arrayBuffer()], { type })
     const bitmap = await createImageBitmap(source)

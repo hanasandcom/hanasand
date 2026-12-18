@@ -56,7 +56,7 @@ export async function removeProfileSshKey(id: number) {
 
 export async function getHostOverview() {
     const { response, body } = await request('/host-overview')
-    if (!response.ok) throw new Error(body?.error || 'Unable to load hosts.')
+    if (!response.ok) throw Object.assign(new Error(body?.error || 'Unable to load hosts.'), { status: response.status })
     return { hosts: body.hosts as HostOverview[], users: body.users as HostAccessUser[] }
 }
 
