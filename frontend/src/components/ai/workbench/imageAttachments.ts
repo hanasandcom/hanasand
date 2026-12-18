@@ -66,3 +66,30 @@ function readAsDataUrl(file: File) {
         return `data:${file.type};base64,${btoa(binary)}`
     }).catch(() => { throw new Error(`Could not read ${file.name}.`) })
 }
+
+export function promptImageTransfer(socket: WebSocket, conversationId: string, messageId: string) {
+    let active = false
+    const send = (event: object) => socket.send(JSON.stringify({ conversationId, messageId, ...event }))
+    return {
+        async prepare(files: FileList | File[] | null | undefined, authenticated: boolean) {
+            const images = validatePromptImages(files || [])
+            if (!images.length) return { imageDataUrls: [], uploadedFiles: undefined }
+            if (authenticated) {
+                send({ type: 'image_slots', count: images.length })
+                active = true
+            }
+            const [imageDataUrls, uploadedFiles] = await Promise.all([
+                encodePromptImages(images),
+                authenticated ? uploadPrivatePromptImages(images, (index, file) => {
+                    if (active) send({ type: 'image_ready', index, file })
+                }) : undefined,
+            ])
+            return { imageDataUrls, uploadedFiles }
+        },
+        published() { active = false },
+        cancel() {
+            if (active && socket.readyState === WebSocket.OPEN) send({ type: 'image_slots', count: 0 })
+            active = false
+        },
+    }
+}

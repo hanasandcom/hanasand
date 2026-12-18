@@ -3,7 +3,7 @@ import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
 import { appendError, buildWorkspaceContext, resolveModelName } from './helpers'
 import { buildPromptMessages } from './promptMessageBuilder'
-import { encodePromptImages, uploadPrivatePromptImages } from './imageAttachments'
+import { promptImageTransfer } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
 import { fetchPromptUserContext } from './promptUserContext'
 import { handoffDraftPrompt } from './handoffDraftPrompt'
@@ -62,24 +62,11 @@ export function usePromptActions(
             return
         }
         const messageId = recovery?.userMessage.id || crypto.randomUUID()
-        const envelope = { conversationId: activeConversation.id, messageId }
-        let announcing = false
+        const transfer = promptImageTransfer(socket, activeConversation.id, messageId)
         sendingRef.current = true
         try {
             const hasCurrentSession = Boolean(getCookie('id') && getCookie('access_token'))
-            const privateImages = state.isAuthenticated && hasCurrentSession && Boolean(promptFiles?.length)
-            if (privateImages && promptFiles && promptFiles.length <= 25) {
-                socket.send(JSON.stringify({ ...envelope, type: 'image_slots', count: promptFiles.length }))
-                announcing = true
-            }
-            const [imageDataUrls, uploadedFiles] = promptFiles?.length
-                ? await Promise.all([
-                    encodePromptImages(promptFiles),
-                    privateImages ? uploadPrivatePromptImages(promptFiles, (index, file) => {
-                        if (announcing) socket.send(JSON.stringify({ ...envelope, type: 'image_ready', index, file }))
-                    }) : Promise.resolve(undefined),
-                ])
-                : [[], undefined]
+            const { imageDataUrls, uploadedFiles } = await transfer.prepare(promptFiles, state.isAuthenticated && hasCurrentSession)
             const isDraft = pendingConversationDraft?.id === activeConversation.id
             const conversation = activeConversation
             const { userMessage, assistantMessage } = createPromptTurnMessages(
@@ -114,7 +101,7 @@ export function usePromptActions(
                     userMessage, requestId: recovery?.requestId, clientName: resolvedModel, messages,
                     priority: state.isAuthenticated ? 'instant' : 'normal',
                 })))
-                announcing = false
+                transfer.published()
             }
             const nextConversations = conversationsRef.current.some((item) => item.id === conversation.id)
                 ? conversationsRef.current.map((item) => item.id === conversation.id ? optimisticConversation : item)
@@ -200,10 +187,7 @@ export function usePromptActions(
             setStatusNotice(error instanceof Error ? error.message : 'Could not prepare this message.')
         } finally {
             sendingRef.current = false
-            if (announcing && socket.readyState === WebSocket.OPEN) {
-                announcing = false
-                socket.send(JSON.stringify({ ...envelope, type: 'image_slots', count: 0 }))
-            }
+            transfer.cancel()
         }
     }, [activeConversation, composer, clients, importedRepos, patchConversation, persistMessage, setComposer,
         setConversations, queuedPromptsByConversation, setQueuedPromptsByConversation, setStatusNotice,

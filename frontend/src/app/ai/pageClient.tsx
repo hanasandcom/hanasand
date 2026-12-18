@@ -21,8 +21,7 @@ import { useAIPageNavigation } from './useAIPageNavigation'
 type AIPageMode = 'landing' | 'workspace' | 'compact'
 
 export default function AIPageClient({
-    mode = 'landing',
-    canUseChatGPT = false,
+    mode = 'landing', canUseChatGPT = false,
     ...initialData
 }: AIWorkbenchInitialData & {
     mode?: AIPageMode

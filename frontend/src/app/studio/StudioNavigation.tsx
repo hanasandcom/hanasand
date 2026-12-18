@@ -6,9 +6,7 @@ import { type StudioPage, studioPagePath } from '@/utils/studio'
 type Props = { pages: StudioPage[]; pathname: string; selectedPage: number }
 type StudioLink = { label: string; href: string; id?: number }
 
-export default function StudioNavigation(
-    { pages, pathname, selectedPage }: Props,
-) {
+export function studioGroups(pages: StudioPage[]) {
     const pageLink = (
         title: string,
         fallback: string,
@@ -83,6 +81,13 @@ export default function StudioNavigation(
         },
     ]
 
+    return groups
+}
+
+export default function StudioNavigation(
+    { pages, pathname, selectedPage }: Props,
+) {
+    const groups = studioGroups(pages)
     const linkClass = (href: string, id?: number) => {
         const selected = pathname === href ||
       (href !== '/studio' && pathname.startsWith(`${href}/`)) ||

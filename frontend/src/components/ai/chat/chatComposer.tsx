@@ -169,16 +169,10 @@ export function ChatComposer({
                             {canUseChatGPT
                                 ? (
                                     <label className='relative inline-flex h-9 items-center'>
-                                        <span className='sr-only'>
-                                            Assistant for this conversation
-                                        </span>
                                         <select
                                             aria-label='Assistant for this conversation'
                                             value={provider}
-                                            onChange={(event) =>
-                                                onProviderChange(
-                                                    event.target.value as 'hanasand' | 'chatgpt',
-                                                )}
+                                            onChange={event => onProviderChange(event.target.value as typeof provider)}
                                             className={[
                                                 'h-9 max-w-36 appearance-none rounded-full border border-ui-border bg-ui-raised py-0 pl-3',
                                                 'pr-8 text-xs font-medium text-ui-text outline-none transition focus:border-ui-primary/60',

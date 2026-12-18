@@ -1,10 +1,12 @@
 'use client'
 
-import { createContext, useContext, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { useDashboardSidebarNavigation } from '@/components/dashboard/useDashboardSidebarNavigation'
 import { useDashboardSidebarVmPresence } from '@/components/dashboard/useDashboardSidebarVmPresence'
+import { studioGroups } from '@/app/studio/StudioNavigation'
+import { studioPagePath, type StudioPage } from '@/utils/studio'
 import { commandRoutes, defaultCommandIndex, matchCommand } from './commandRoutes'
 
 const context = createContext<{ routes: ReturnType<typeof commandRoutes>, navigate: (href: string) => void } | null>(null)
@@ -12,12 +14,30 @@ const emptySheets: Array<{ label: string, href: string }> = []
 
 export function CommandSearch({ id, close, children }: { id: string, close: () => void, children: ReactNode }) {
     const { organizations, organizationId } = useWorkspace()
-    const { links } = useDashboardSidebarNavigation({
+    const { links, canViewInternalPages } = useDashboardSidebarNavigation({
         access: { id }, organizations, organizationId, hasVMs: useDashboardSidebarVmPresence(id),
         initialThesisSheets: emptySheets, pathname: usePathname(), searchParams: useSearchParams(),
     })
     const router = useRouter()
-    const routes = commandRoutes(links, Boolean(id))
+    const studio = links.some(link => link.href === '/studio')
+    const [pages, setPages] = useState<StudioPage[]>([])
+    useEffect(() => {
+        if (!studio) return
+        const controller = new AbortController()
+        void fetch('/api/studio/pages', { signal: controller.signal, cache: 'no-store' })
+            .then(response => response.ok ? response.json() : [])
+            .then(items => {
+                if (Array.isArray(items) && !controller.signal.aborted) {
+                    setPages(items.filter(page => Number.isSafeInteger(page?.id) && typeof page.title === 'string'))
+                }
+            }).catch(() => {})
+        return () => controller.abort()
+    }, [studio, organizationId])
+    const extra = studio ? [
+        ...studioGroups(pages).flatMap(group => group.items),
+        ...pages.map(page => ({ label: page.title, href: studioPagePath(page, pages) })),
+    ] : []
+    const routes = commandRoutes([...links, ...extra], Boolean(id), canViewInternalPages)
     return <context.Provider value={{ routes, navigate: href => { close(); router.push(href) } }}>{children}</context.Provider>
 }
 
