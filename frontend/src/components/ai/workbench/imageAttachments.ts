@@ -1,3 +1,4 @@
+import { mapImages, preparePreview } from './imagePreview'
 import { postFile } from '@/utils/files/post'
 
 export const MAX_PROMPT_IMAGE_COUNT = 25
@@ -20,23 +21,12 @@ export function validatePromptImages(files: FileList | File[]) {
     return images
 }
 
-// The CDN shares one upload slot per second across chat and library saves.
-let uploadQueue = Promise.resolve()
-let nextUploadAt = 0
-
-export function uploadChatImage(file: File, destination: 'private' | 'library') {
-    const upload = uploadQueue.then(async () => {
-        for (let attempt = 0; ; attempt++) {
-            const wait = nextUploadAt - performance.now()
-            if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait))
-            nextUploadAt = performance.now() + 1050
-            const result = await postFile({ name: file.name, file, type: file.type, restorePrivate: destination === 'private' })
-            if (result !== 429 || attempt >= 2) return result
-            nextUploadAt = performance.now() + 1050
-        }
-    })
-    uploadQueue = upload.then(() => undefined, () => undefined)
-    return upload
+export async function uploadChatImage(file: File, destination: 'private' | 'library') {
+    for (let attempt = 0; ; attempt++) {
+        const result = await postFile({ name: file.name, file, type: file.type, restorePrivate: destination === 'private' })
+        if (result !== 429 || attempt >= 2) return result
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1) + Math.random() * 250))
+    }
 }
 
 export async function uploadPrivatePromptImages(
@@ -44,16 +34,14 @@ export async function uploadPrivatePromptImages(
     onReady?: (index: number, file: { id: string, name: string, type: string }) => void
 ) {
     const images = validatePromptImages(files)
-    const attachments = []
-    for (const file of images) {
+    return mapImages(images, async (file, index) => {
         const result = await uploadChatImage(file, 'private')
         if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
             throw new Error(`Could not upload ${file.name} to this chat.`)
         }
-        onReady?.(attachments.length, { id: result.id, name: file.name, type: file.type })
-        attachments.push({ id: result.id, name: file.name, type: file.type, size: file.size })
-    }
-    return attachments
+        onReady?.(index, { id: result.id, name: file.name, type: file.type })
+        return { id: result.id, name: file.name, type: file.type, size: file.size }
+    })
 }
 
 function readAsDataUrl(file: File) {
@@ -77,6 +65,10 @@ export function promptImageTransfer(socket: WebSocket, conversationId: string, m
             if (authenticated) {
                 send({ type: 'image_slots', count: images.length })
                 active = true
+                void mapImages(images, async (file, index) => {
+                    const preview = await preparePreview(file)
+                    if (active && preview && socket.readyState === WebSocket.OPEN) send({ type: 'image_preview', index, preview })
+                }).catch(() => { /* Originals still use the authenticated CDN. */ })
             }
             const [imageDataUrls, uploadedFiles] = await Promise.all([
                 encodePromptImages(images),

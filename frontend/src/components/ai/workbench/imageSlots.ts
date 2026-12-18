@@ -1,5 +1,6 @@
+import { validPreview } from './imagePreview'
 type Slot = { id: string, name: string, type: string } | null
-type Batch = { conversationId: string, messageId: string, expires: number, files: Slot[] }
+type Batch = { conversationId: string, messageId: string, expires: number, files: Slot[], previews?: string[] }
 export type ImageBatches = Batch[]
 
 // These rows are display-only. Never persist them or send them as model context.
@@ -16,8 +17,13 @@ export function applyImageEvent(batches: ImageBatches, event: GptSocketMessage, 
         const files: Slot[] = Array(count).fill(null)
         return [...batches.slice(-49), { conversationId, messageId: id, expires: now + 120000, files }]
     }
-    if (event.type !== 'image_ready' || !batch || typeof index !== 'number' || !Number.isInteger(index)
-        || index < 0 || index >= batch.files.length || !file || typeof file.id !== 'string' || !file.id || file.id.length > 160
+    if (!batch || typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= batch.files.length) return batches
+    if (event.type === 'image_preview' && validPreview(event.preview)) {
+        const previews = batch.previews?.slice() || []
+        previews[index] = event.preview
+        return batches.map(item => item === batch ? { ...batch, previews } : item)
+    }
+    if (event.type !== 'image_ready' || !file || typeof file.id !== 'string' || !file.id || file.id.length > 160
         || typeof file.name !== 'string' || typeof file.type !== 'string' || !file.type.startsWith('image/')) return batches
     const files = batch.files.slice()
     files[index] = { id: file.id, name: file.name.slice(0, 180), type: file.type.slice(0, 120) }
@@ -31,7 +37,9 @@ export function withImageSlots(conversation: AIConversation | null, batches: Ima
         .map(batch => ({
             id: batch.messageId, role: 'user' as const, content: '',
             createdAt: new Date(batch.expires - 120000).toISOString(),
-            metadata: { files: batch.files.map(file => file || { uploading: true }) },
+            metadata: { files: batch.files.map((file, index) => ({
+                ...(file || { uploading: true }), ...(batch.previews?.[index] ? { preview: batch.previews[index] } : {}),
+            })) },
         }))
     return rows.length ? { ...conversation, messages: [...conversation.messages, ...rows] } : conversation
 }

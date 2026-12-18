@@ -49,7 +49,8 @@ export function useSocketMessageHandler(
                 return
             }
             if (!message.conversationId) return
-            if (message.type === 'image_slots' || message.type === 'image_ready' || message.type === 'prompt_started') {
+            if (message.type === 'image_slots' || message.type === 'image_ready'
+                || message.type === 'image_preview' || message.type === 'prompt_started') {
                 const now = Date.now()
                 setBatches(items => applyImageEvent(items, message, now))
                 if (message.type !== 'prompt_started') return

@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { validPreview } from '../workbench/imagePreview'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
 
-type ChatAttachment = { id?: unknown, name?: unknown, uploading?: boolean }
+type ChatAttachment = { id?: unknown, name?: unknown, uploading?: boolean, preview?: unknown }
 
 export function ChatMessageAttachments({ files }: { files: unknown }) {
     if (!Array.isArray(files) || !files.length) return null
@@ -12,21 +13,26 @@ export function ChatMessageAttachments({ files }: { files: unknown }) {
         {files.map((file: ChatAttachment, index) => {
             const id = typeof file?.id === 'string' ? file.id : ''
             const name = typeof file?.name === 'string' ? file.name : `Image ${index + 1}`
+            const preview = validPreview(file?.preview) ? file.preview : undefined
             return <div key={`${index}-${id}`} className={[
                 'grid h-28 w-36 place-items-center overflow-hidden rounded-lg',
                 'border border-ui-border bg-ui-canvas',
             ].join(' ')}>
-                {file?.uploading ? <Skeleton name={name} /> : <Thumbnail id={id} name={name} />}
+                {file?.uploading ? <Preview name={name} preview={preview} /> : <Thumbnail id={id} name={name} preview={preview} />}
             </div>
         })}
     </div>
+}
+
+function Preview({ name, preview }: { name: string, preview?: string }) {
+    return preview ? <img src={preview} alt={name} className='h-full w-full object-cover' /> : <Skeleton name={name} />
 }
 
 function Skeleton({ name }: { name: string }) {
     return <span className='h-full w-full bg-ui-muted/20 motion-safe:animate-pulse' role='status' aria-label={`Loading ${name}`} />
 }
 
-function Thumbnail({ id, name }: { id: string, name: string }) {
+function Thumbnail({ id, name, preview }: { id: string, name: string, preview?: string }) {
     const ref = useRef<HTMLDivElement>(null)
     const [url, setUrl] = useState<string | null>(null)
     useEffect(() => {
@@ -71,6 +77,7 @@ function Thumbnail({ id, name }: { id: string, name: string }) {
     }, [id])
     return <div className='grid h-full w-full place-items-center' ref={ref}>
         {url ? <img src={url} alt={name} loading='eager' className='h-full w-full object-cover' />
-            : url === null ? <Skeleton name={name} /> : <span className='px-2 text-center text-xs text-ui-muted'>{name}</span>}
+            : url === null || preview ? <Preview name={name} preview={preview} />
+                : <span className='px-2 text-center text-xs text-ui-muted'>{name}</span>}
     </div>
 }

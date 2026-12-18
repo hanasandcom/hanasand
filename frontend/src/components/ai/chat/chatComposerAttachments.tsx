@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GalleryHorizontalEnd, Image, LoaderCircle, X } from 'lucide-react'
 import { MAX_PROMPT_IMAGE_COUNT, uploadChatImage } from '../workbench/imageAttachments'
+import { mapImages, preparePreview } from '../workbench/imagePreview'
 import Link from 'next/link'
 
 type Props = {
@@ -24,6 +25,7 @@ export default function ChatComposerAttachments(props: Props) {
 
     useEffect(() => {
         const next = Array.from(props.files || []).map(file => ({ file, url: URL.createObjectURL(file) }))
+        if (props.isAuthenticated) void mapImages(next.map(item => item.file), preparePreview)
         setPreviews(next)
         setSelectedPreview(null)
         return () => next.forEach(preview => URL.revokeObjectURL(preview.url))
@@ -39,15 +41,13 @@ export default function ChatComposerAttachments(props: Props) {
         if (!props.files?.length || savingToLibrary) return
         setSavingToLibrary(true)
         setLibraryStatus(null)
-        let savedCount = 0
         try {
-            for (const file of Array.from(props.files)) {
+            const results = await mapImages(Array.from(props.files), async file => {
                 const result = await uploadChatImage(file, 'library')
-                if (!result || typeof result === 'number' || typeof result !== 'object' || !('id' in result)) {
-                    throw new Error(`Saved ${savedCount} of ${props.files.length} images. The remaining upload failed.`)
-                }
-                savedCount += 1
-            }
+                return !!result && typeof result === 'object' && 'id' in result
+            })
+            const savedCount = results.filter(Boolean).length
+            if (savedCount !== results.length) throw new Error(`Saved ${savedCount} of ${results.length} images.`)
             setLibraryStatus({ message: `Saved ${savedCount} images to your library.`, error: false })
         } catch (error) {
             setLibraryStatus({ message: error instanceof Error ? error.message : 'Could not save images to your library.', error: true })

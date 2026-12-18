@@ -135,3 +135,37 @@ test('live slots stay out of prompt context and clear on cancellation or handoff
     const userMessage = { id: 'm', content: '', createdAt: '' }
     expect(applyImageEvent(updated, { type: 'prompt_started', conversationId: 'c', userMessage })).toEqual([])
 })
+
+import { mapImages } from '../src/components/ai/workbench/imagePreview'
+
+test('previews are private display data, indexed independently of upload order', () => {
+    const conversation = { id: 'c', messages: [] } as unknown as AIConversation
+    const start = { type: 'image_slots', conversationId: 'c', messageId: 'm', count: 3 }
+    const slots = applyImageEvent([], start)
+    const preview = 'data:image/jpeg;base64,/9j/AA=='
+    const event = { ...start, type: 'image_preview', index: 2, preview }
+    for (const bad of [{ index: 3 }, { messageId: 'x' }, { preview: 'https://evil.invalid' }, { preview: preview + 'x'.repeat(12288) }]) {
+        expect(applyImageEvent(slots, { ...event, ...bad })).toBe(slots)
+    }
+    const visible = applyImageEvent(slots, event)
+    const file = { id: 'f', name: 'third.png', type: 'image/png' }
+    const ready = applyImageEvent(visible, { ...event, type: 'image_ready', file })
+    expect(withImageSlots(conversation, ready)?.messages[0]?.metadata?.files).toEqual([
+        { uploading: true }, { uploading: true }, { ...file, preview },
+    ])
+    expect(conversation.messages).toEqual([])
+})
+
+test('25 uploads run concurrently in bounded batches and retain picker order', async () => {
+    let active = 0
+    let peak = 0
+    const files = Array.from({ length: 25 }, (_, i) => new File(['image'], String(i)))
+    const result = await mapImages(files, async (file, index) => {
+        peak = Math.max(peak, ++active)
+        await new Promise(resolve => setTimeout(resolve, index % 3))
+        active--
+        return file.name
+    })
+    expect(peak).toBe(4)
+    expect(result).toEqual(files.map(file => file.name))
+})

@@ -15,6 +15,7 @@ type GptSocketMessage = {
     messageId?: string
     count?: number
     index?: number
+    preview?: string
     file?: { id: string, name: string, type: string }
     assistantMessageId?: string
     turnId?: string
