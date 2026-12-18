@@ -30,6 +30,7 @@ export function useWorkbenchState({
     const hydrateShareRef = useRef<(shareId: string) => Promise<Share | null>>(async () => null)
     const hydrateShareFileRef = useRef<(rootId: string, filePath: string) => Promise<string | null>>(async () => null)
     const handleSocketMessageRef = useRef<(message: GptSocketMessage) => void>(() => {})
+    const originatingTurnIdsRef = useRef(new Set<string>())
     const executeAssistantToolsRef = useRef<(conversation: AIConversation, message: AIConversationMessage) => Promise<void>>(async () => {})
     const continueAfterToolResultsRef = useRef<ContinueAfterToolResults>(async () => {})
     const drainQueuedPromptsRef = useRef<(conversationId: string) => void>(() => {})
@@ -125,7 +126,7 @@ export function useWorkbenchState({
 
     return {
         socketRef, reconnectTimerRef, shouldReconnectRef, bootstrappedRef, conversationsRef,
-        createNewConversationRef, hydrateShareRef, hydrateShareFileRef, handleSocketMessageRef,
+        createNewConversationRef, hydrateShareRef, hydrateShareFileRef, handleSocketMessageRef, originatingTurnIdsRef,
         executeAssistantToolsRef, continueAfterToolResultsRef, drainQueuedPromptsRef,
         runToolCallRef, refreshRuntimeRef, clients, setClients,
         participants, setParticipants, isConnected, setIsConnected, statusNotice, setStatusNotice,

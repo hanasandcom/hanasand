@@ -8,9 +8,10 @@ type PostFileProps = {
     description?: string
     path?: string
     type: string
+    restorePrivate?: boolean
 }
 
-export async function postFile({ name, file, description, path, type }: PostFileProps) {
+export async function postFile({ name, file, description, path, type, restorePrivate = false }: PostFileProps) {
     try {
         const formData = new FormData()
         formData.append('name', name)
@@ -25,6 +26,7 @@ export async function postFile({ name, file, description, path, type }: PostFile
         }
 
         formData.append('type', type)
+        if (restorePrivate) formData.append('restorePrivate', 'true')
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(), uploadTimeoutForFileSize(file.size, config.abortTimeout * 10))
         const token = getCookie('access_token')

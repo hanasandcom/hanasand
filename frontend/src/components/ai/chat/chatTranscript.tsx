@@ -4,6 +4,10 @@ import { ArtifactList } from './chatArtifacts'
 import { EmptyComposerState, ToolMessage } from './chatMessages'
 import { MarkdownBlock } from './chatMarkdown'
 import { ThinkingIndicator } from './ThinkingIndicator'
+import { ChatActivityResults } from './chatActivityResults'
+import { ChatMessageAttachments } from './chatMessageAttachments'
+import { MailArtifacts } from './mailArtifacts'
+import { NavigationArtifacts } from './navigationArtifacts'
 
 export function ChatTranscript({
     conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
@@ -25,9 +29,14 @@ export function ChatTranscript({
             {!conversation?.messages.length ? (
                 <EmptyComposerState suggestions={suggestions} onSelectSuggestion={onSelectSuggestion} />
             ) : conversation.messages
-                .filter(message => !(message.role === 'tool' && message.metadata?.memoryAction === true))
+                .filter(message => !(message.role === 'tool' && message.metadata?.memoryAction === true)
+                    && !(message.role === 'tool' && message.metadata?.tool !== 'browser_task'))
                 .map(message => {
                     const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
+                    const nonMailArtifacts = artifacts.filter(artifact => (
+                        artifact.kind !== 'mail_search_results' && artifact.kind !== 'mail_message'
+                    ))
+                    const standardArtifacts = nonMailArtifacts.filter(artifact => artifact.kind !== 'app_navigation')
                     const articleLabel = message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'
                     const isBrowserTask = message.role === 'tool'
                         && (message.metadata?.tool === 'browser_task' || message.content.includes('Tool browser_task executed'))
@@ -39,15 +48,29 @@ export function ChatTranscript({
                     return <article key={message.id} aria-label={articleLabel} className={`max-w-3xl ${articleClass}`}>
                         {message.role === 'user' ? <>
                             {message.content ? <MarkdownBlock content={message.content} /> : null}
-                            {Array.isArray(message.metadata?.files) && message.metadata.files.length ? <div className='mt-2 text-xs text-ui-muted'>{message.metadata.files.length} image{message.metadata.files.length === 1 ? '' : 's'} attached</div> : null}
+                            <ChatMessageAttachments files={message.metadata?.files} />
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
                         </> : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                             {message.content ? <MarkdownBlock content={message.content} /> : null}
-                            {message.pending ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}><ThinkingIndicator /></div> : null}
+                            {typeof message.metadata?.toolProgressLabel === 'string' && message.metadata.toolProgressLabel
+                                ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}>
+                                    <ThinkingIndicator label={message.metadata.toolProgressLabel} />
+                                </div>
+                                : message.pending ? <div className='mt-3 text-sm text-ui-muted'>
+                                    <ThinkingIndicator />
+                                </div> : null}
+                            {!message.pending ? <ChatActivityResults
+                                activities={message.metadata?.toolActivities}
+                                onSelectSuggestion={onSelectSuggestion}
+                            /> : null}
                             <MemoryNotice changes={message.metadata?.memoryChanges} />
                         </>}
                         {isBrowserTask
-                            ? null : <ArtifactList artifacts={artifacts} onPreview={onPreview} />}
+                            ? null : <>
+                                <MailArtifacts artifacts={artifacts} />
+                                <NavigationArtifacts artifacts={artifacts} />
+                                <ArtifactList artifacts={standardArtifacts} onPreview={onPreview} />
+                            </>}
                     </article>
                 })}
             {isThinking && !hasPendingAssistant ? <article aria-label='Assistant' className='max-w-3xl text-ui-text'><div className='text-sm text-ui-muted'><ThinkingIndicator /></div></article> : null}

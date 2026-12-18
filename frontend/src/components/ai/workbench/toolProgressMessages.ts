@@ -1,0 +1,73 @@
+import { findLatestAssistantIndex } from './conversationModel'
+
+export function applyToolProgress(conversation: AIConversation, message: GptSocketMessage) {
+    const toolId = message.toolId
+    if (!toolId) return conversation
+    const messages = [...conversation.messages]
+    const assistantIndex = findAssistantMessageIndex(messages, message)
+    if (assistantIndex < 0) return conversation
+    const assistant = messages[assistantIndex]
+    const activities = Array.isArray(assistant.metadata?.toolActivities)
+        ? assistant.metadata.toolActivities.filter(isSafeToolActivity)
+        : []
+    const activity = {
+        id: toolId,
+        label: sanitizeProgressLabel(message.toolProgressLabel) || 'Working on your request',
+        state: message.toolState || 'running',
+        ...(message.toolTargets?.length ? { targets: message.toolTargets.map((target) => ({
+            id: target.id,
+            name: target.name,
+            type: target.type,
+            ...(target.state ? { state: target.state } : {}),
+            ...(typeof target.canManage === 'boolean' ? { canManage: target.canManage } : {}),
+        })) } : {}),
+    }
+    const activityIndex = activities.findIndex((entry) => entry.id === toolId)
+    if (activityIndex >= 0) activities[activityIndex] = { ...activities[activityIndex], ...activity }
+    else activities.push(activity)
+    const nextMetadata = {
+        ...(assistant.metadata || {}),
+        toolActivities: activities,
+        ...(message.toolState === 'running' && message.toolProgressLabel
+            ? { toolProgressLabel: sanitizeProgressLabel(message.toolProgressLabel) }
+            : { toolProgressLabel: null }),
+    }
+    messages[assistantIndex] = { ...assistant, metadata: nextMetadata }
+    return { ...conversation, updatedAt: new Date().toISOString(), messages, metrics: message.metrics || conversation.metrics }
+}
+
+export function findAssistantMessageIndex(messages: AIConversationMessage[], event: GptSocketMessage) {
+    const eventId = event.assistantMessageId || event.turnId
+    if (eventId) {
+        // A stable ID is authoritative. Falling back to the latest assistant row
+        // can attach a late event to a different turn in another tab.
+        return messages.findIndex((entry) => entry.role === 'assistant' && entry.id === eventId)
+    }
+    return findLatestAssistantIndex(messages)
+}
+
+function sanitizeProgressLabel(value?: string) {
+    return typeof value === 'string'
+        ? value.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+        : ''
+}
+
+function isSafeToolActivity(value: unknown): value is {
+    id: string
+    label: string
+    state: 'running' | 'completed' | 'error'
+    targets?: Array<{ id: string, name: string, type: 'vm' | 'host', state?: string, canManage?: boolean }>
+} {
+    if (!value || typeof value !== 'object') return false
+    const row = value as Record<string, unknown>
+    if (typeof row.id !== 'string' || typeof row.label !== 'string'
+        || !['running', 'completed', 'error'].includes(String(row.state))) return false
+    if (row.targets !== undefined) {
+        if (!Array.isArray(row.targets) || row.targets.some((target) => {
+            if (!target || typeof target !== 'object') return true
+            const item = target as Record<string, unknown>
+            return typeof item.id !== 'string' || typeof item.name !== 'string' || (item.type !== 'vm' && item.type !== 'host')
+        })) return false
+    }
+    return true
+}

@@ -10,12 +10,16 @@ import { useMailWorkspaceOverview } from './useMailWorkspaceOverview.js'
 import { useMailWorkspaceSearch } from './useMailWorkspaceSearch.js'
 import { composeFromReply, emptyComposer, type ComposerState } from './utils.js'
 
-type Props = { mailboxUser?: string | null }
+type Props = {
+    mailboxUser?: string | null
+    initialMailboxId?: string | null
+    initialMessageId?: string | null
+}
 
-export default function MailWorkspace({ mailboxUser }: Props) {
+export default function MailWorkspace({ mailboxUser, initialMailboxId, initialMessageId }: Props) {
     const api = useMailUiApi()
     const [mailTheme, setMailTheme] = useState<'light' | 'dark'>('light')
-    const [readingMessage, setReadingMessage] = useState(false)
+    const [readingMessage, setReadingMessage] = useState(Boolean(initialMessageId))
     const [composer, setComposer] = useState<ComposerState>(emptyComposer)
     const [creatingMailbox, setCreatingMailbox] = useState(false)
     const [mailboxModalOpen, setMailboxModalOpen] = useState(false)
@@ -43,7 +47,10 @@ export default function MailWorkspace({ mailboxUser }: Props) {
         setSelectionMode(false)
     }, [])
     const onBack = useCallback(() => setReadingMessage(false), [])
-    const data = useMailWorkspaceOverview({ api, mailboxUser, onMailboxChange, onBack })
+    useEffect(() => {
+        if (initialMessageId) setReadingMessage(true)
+    }, [initialMessageId])
+    const data = useMailWorkspaceOverview({ api, mailboxUser, initialMailboxId, initialMessageId, onMailboxChange, onBack })
     const search = useMailWorkspaceSearch({
         api,
         overview: data.overview,

@@ -3,7 +3,7 @@ import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
 import { appendError, buildWorkspaceContext, resolveModelName } from './helpers'
 import { buildPromptMessages } from './promptMessageBuilder'
-import { encodePromptImages } from './imageAttachments'
+import { encodePromptImages, uploadPrivatePromptImages } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
 import { fetchPromptUserContext } from './promptUserContext'
 import { handoffDraftPrompt } from './handoffDraftPrompt'
@@ -12,7 +12,7 @@ import { toConversationPayload, updateConversationState } from './conversationMo
 import { useToolResultContinuation } from './useToolResultContinuation'
 import type { WorkbenchState } from './useWorkbenchState'
 import type { RecoverableStaleTurn } from './staleTurnRecovery'
-import { appendPromptTurn, createPromptTurnMessages } from './promptTurnMessages'
+import { appendPromptTurn, buildPromptSocketRequest, createPromptTurnMessages } from './promptTurnMessages'
 import { enqueuePrompt, hasPendingWork, usePromptQueueActions } from './usePromptQueueActions'
 import { usePromptModelActions } from './usePromptModelActions'
 import type { QueuedPrompt } from './promptQueue'
@@ -25,7 +25,7 @@ export function usePromptActions(
 ) {
     const {
         composer, setComposer, clients, socketRef, setConversations, conversationsRef,
-        importedRepos, shareContents, shareTrees, shareFileContents, setStatusNotice,
+        importedRepos, shareContents, shareTrees, shareFileContents, setStatusNotice, originatingTurnIdsRef,
         pendingConversationDraft, setPendingConversationDraft, continueAfterToolResultsRef,
         queuedPromptsByConversation, setQueuedPromptsByConversation,
     } = state
@@ -63,11 +63,17 @@ export function usePromptActions(
         }
         sendingRef.current = true
         try {
-            const imageDataUrls = promptFiles?.length ? await encodePromptImages(promptFiles) : []
+            const hasCurrentSession = Boolean(getCookie('id') && getCookie('access_token'))
+            const [imageDataUrls, uploadedFiles] = promptFiles?.length
+                ? await Promise.all([
+                    encodePromptImages(promptFiles),
+                    state.isAuthenticated && hasCurrentSession ? uploadPrivatePromptImages(promptFiles) : Promise.resolve(undefined),
+                ])
+                : [[], undefined]
             const isDraft = pendingConversationDraft?.id === activeConversation.id
             const conversation = activeConversation
             const { userMessage, assistantMessage } = createPromptTurnMessages(
-                conversation.id, prompt, resolvedModel, promptFiles, recovery)
+                conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             const workspaceContext = await buildWorkspaceContext(
                 conversation, importedRepos, shareContents, shareTrees, shareFileContents
             )
@@ -75,7 +81,6 @@ export function usePromptActions(
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
             }
-            const hasCurrentSession = Boolean(getCookie('id') && getCookie('access_token'))
             const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession, prompt)
             const deviceContext = await getAiDeviceContext()
             const model = clients.find(client => client.name === resolvedModel)
@@ -92,16 +97,12 @@ export function usePromptActions(
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {
-                socket.send(JSON.stringify({
-                    type: 'prompt_request',
-                    conversationId: conversation.id,
-                    ...(recovery ? { requestId: recovery.requestId } : {}),
-                    clientName: resolvedModel,
-                    messages,
-                    maxTokens: 1024,
-                    temperature: 0.35,
+                originatingTurnIdsRef.current.add(assistantMessage.id)
+                socket.send(JSON.stringify(buildPromptSocketRequest({
+                    conversationId: conversation.id, assistantMessageId: assistantMessage.id,
+                    userMessage, requestId: recovery?.requestId, clientName: resolvedModel, messages,
                     priority: state.isAuthenticated ? 'instant' : 'normal',
-                }))
+                })))
             }
             const nextConversations = conversationsRef.current.some((item) => item.id === conversation.id)
                 ? conversationsRef.current.map((item) => item.id === conversation.id ? optimisticConversation : item)

@@ -54,10 +54,10 @@ export function ChatComposer({
 }) {
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const blocked = Boolean(blockedReason) || !modelAvailable
-
     useEffect(() => {
         const textarea = textareaRef.current
         if (!textarea) return
+        if (textarea.closest('[aria-label="Hanasand AI command composer"]')) textarea.focus()
         textarea.style.height = 'auto'
         textarea.style.height = `${Math.min(textarea.scrollHeight, 192)}px`
     }, [value])
@@ -157,7 +157,7 @@ export function ChatComposer({
                     </div>
                     <div className='flex flex-wrap items-center gap-1.5 px-3 pb-2 pt-1'>
                         <ChatComposerAttachments
-                            files={promptFiles}
+                            files={promptFiles} isAuthenticated={isAuthenticated}
                             onFilesChange={onPromptFilesChange}
                         />
                         {requestControls}

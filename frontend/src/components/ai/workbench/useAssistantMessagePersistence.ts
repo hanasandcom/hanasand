@@ -7,14 +7,24 @@ export function useAssistantMessagePersistence(
     state: WorkbenchState,
     persistMessage: (conversationId: string, message: AIConversationMessage) => Promise<void>
 ) {
-    const { conversationsRef, setConversations, executeAssistantToolsRef, drainQueuedPromptsRef, setStatusNotice } = state
+    const {
+        conversationsRef, setConversations, drainQueuedPromptsRef, setStatusNotice, originatingTurnIdsRef,
+    } = state
     return useCallback(async (message: GptSocketMessage) => {
-        if (message.type !== 'prompt_complete' && message.type !== 'prompt_error') return
+        if (message.type !== 'prompt_complete' && message.type !== 'prompt_error' && message.type !== 'prompt_tool') return
         if (!message.conversationId) return
         const conversation = conversationsRef.current.find((entry) => entry.id === message.conversationId)
         if (!conversation) return
-        const lastMessage = conversation.messages[findLatestAssistantIndex(conversation.messages)]
+        const eventMessageId = message.assistantMessageId || message.turnId
+        const messageIndex = eventMessageId
+            ? conversation.messages.findIndex((entry) => entry.role === 'assistant' && entry.id === eventMessageId)
+            : findLatestAssistantIndex(conversation.messages)
+        const lastMessage = conversation.messages[messageIndex]
         if (!lastMessage) return
+        if (message.type === 'prompt_tool') {
+            await persistMessage(message.conversationId, lastMessage)
+            return
+        }
         const rawContent = message.type === 'prompt_complete'
             ? (message.content || lastMessage.content)
             : (message.error || lastMessage.content || 'The model failed to answer this prompt.')
@@ -40,12 +50,19 @@ export function useAssistantMessagePersistence(
             return { ...entry, updatedAt: new Date().toISOString(), messages }
         }))
         if (message.type === 'prompt_complete') {
-            void executeAssistantToolsRef.current(conversation, { ...assistantMessage, content: rawContent })
-                .catch(() => setStatusNotice('The model answered, but the local tool run could not be started.'))
-                .finally(() => drainQueuedPromptsRef.current(conversation.id))
-        } else drainQueuedPromptsRef.current(conversation.id)
+            if (originatingTurnIdsRef.current.delete(assistantMessage.id)) {
+                drainQueuedPromptsRef.current(conversation.id)
+            }
+        } else {
+            if (originatingTurnIdsRef.current.delete(assistantMessage.id)) {
+                drainQueuedPromptsRef.current(conversation.id)
+            }
+        }
         void persistMessage(message.conversationId, assistantMessage).catch(() => {
             setStatusNotice('Chat history is syncing slowly. The live response is still available.')
         })
-    }, [conversationsRef, drainQueuedPromptsRef, executeAssistantToolsRef, persistMessage, setConversations, setStatusNotice])
+    }, [
+        conversationsRef, drainQueuedPromptsRef, originatingTurnIdsRef,
+        persistMessage, setConversations, setStatusNotice,
+    ])
 }

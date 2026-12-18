@@ -16,11 +16,15 @@ export type LoadMail = (params?: LoadParams) => Promise<void>
 export function useMailWorkspaceOverview({
     api,
     mailboxUser,
+    initialMailboxId,
+    initialMessageId,
     onMailboxChange,
     onBack,
 }: {
     api: MailUiApi
     mailboxUser?: string | null
+    initialMailboxId?: string | null
+    initialMessageId?: string | null
     onMailboxChange?: (mailboxId: string | null) => void
     onBack?: () => void
 }) {
@@ -96,9 +100,13 @@ export function useMailWorkspaceOverview({
     }, [api, mailboxUser, onBack, onMailboxChange])
 
     useEffect(() => {
-        void load({ mailboxUser, mailboxId: null, messageId: null })
+        void load({
+            mailboxUser,
+            mailboxId: initialMailboxId ?? null,
+            messageId: initialMessageId ?? null,
+        })
         return () => { requestVersion.current++; requestPending.current = false }
-    }, [load, mailboxUser])
+    }, [initialMailboxId, initialMessageId, load, mailboxUser])
 
     useEffect(() => {
         const poll = window.setInterval(() => { void load({ silent: true }); setNow(Date.now()) }, 10_000)

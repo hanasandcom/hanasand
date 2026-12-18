@@ -13,13 +13,14 @@ type AIConversationMessage = {
 }
 
 type AIArtifact = {
-    kind: 'screenshot' | 'log' | 'command' | 'http' | 'file' | 'link' | 'diff'
+    kind: 'screenshot' | 'log' | 'command' | 'http' | 'file' | 'link' | 'diff' | 'mail_search_results' | 'mail_message' | 'app_navigation'
     title: string
     path?: string | null
     url?: string | null
     content?: string | null
     language?: string | null
     dataUrl?: string | null
+    data?: Record<string, unknown>
 }
 
 type AIConversation = {

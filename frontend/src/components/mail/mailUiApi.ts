@@ -1,6 +1,6 @@
 'use client'
 
-import type { MailUiApi } from 'hanasand/mail'
+import type { MailUiApi } from '@parent/packages/hanasand/src/mail'
 import * as client from '@/utils/mail/client'
 
 type MailUiApiWithPreview = MailUiApi & Pick<typeof client, 'fetchMailImagePreview'>

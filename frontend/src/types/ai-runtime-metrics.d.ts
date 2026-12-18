@@ -12,6 +12,14 @@ type GptSocketMessage = {
     client?: GPT_Client
     clients?: GPT_Client[]
     conversationId?: string
+    assistantMessageId?: string
+    turnId?: string
+    userMessage?: {
+        id: string
+        content: string
+        createdAt: string
+        files?: Array<{ id?: string, name: string, type: string }>
+    }
     clientName?: string | null
     delta?: string
     content?: string
@@ -21,20 +29,14 @@ type GptSocketMessage = {
     metrics?: GPT_ModelMetrics
     artifacts?: AIArtifact[]
     toolId?: string
-    toolLabel?: string
+    toolProgressLabel?: string
     toolState?: 'running' | 'completed' | 'error'
-    toolDetail?: string | null
-    toolTargetType?: 'vm' | 'host' | 'repository'
-    toolTargetId?: string
-    toolTargetName?: string
     toolTargets?: Array<{
         id: string
         name: string
-        type?: 'vm' | 'host' | 'repository'
-        targetType?: 'vm' | 'host' | 'repository'
+        type: 'vm' | 'host'
         state?: string
-        output?: string
-        detail?: string
+        canManage?: boolean
     }>
 }
 

@@ -1,11 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Image, X } from 'lucide-react'
+import { GalleryHorizontalEnd, Image, LoaderCircle, X } from 'lucide-react'
 import { MAX_PROMPT_IMAGE_COUNT } from '../workbench/imageAttachments'
+import { postFile } from '@/utils/files/post'
+import Link from 'next/link'
 
 type Props = {
     files: FileList | null;
+    isAuthenticated: boolean;
     onFilesChange: (files: FileList | null) => void;
 }
 
@@ -14,6 +17,8 @@ export default function ChatComposerAttachments(props: Props) {
     const previewDialog = useRef<HTMLDialogElement>(null)
     const [previews, setPreviews] = useState<Array<{ file: File, url: string }>>([])
     const [selectedPreview, setSelectedPreview] = useState<{ file: File, url: string } | null>(null)
+    const [savingToLibrary, setSavingToLibrary] = useState(false)
+    const [libraryStatus, setLibraryStatus] = useState<{ message: string, error: boolean } | null>(null)
     useEffect(() => {
         if (!props.files && fileInput.current) fileInput.current.value = ''
     }, [props.files])
@@ -31,6 +36,27 @@ export default function ChatComposerAttachments(props: Props) {
         else if (!selectedPreview && dialog?.open) dialog.close()
     }, [selectedPreview])
 
+    async function saveToLibrary() {
+        if (!props.files?.length || savingToLibrary) return
+        setSavingToLibrary(true)
+        setLibraryStatus(null)
+        let savedCount = 0
+        try {
+            for (const file of Array.from(props.files)) {
+                const result = await postFile({ name: file.name, file, type: file.type })
+                if (!result || typeof result === 'number' || typeof result !== 'object' || !('id' in result)) {
+                    throw new Error(`Saved ${savedCount} of ${props.files.length} images. The remaining upload failed.`)
+                }
+                savedCount += 1
+            }
+            setLibraryStatus({ message: `Saved ${savedCount} images to your library.`, error: false })
+        } catch (error) {
+            setLibraryStatus({ message: error instanceof Error ? error.message : 'Could not save images to your library.', error: true })
+        } finally {
+            setSavingToLibrary(false)
+        }
+    }
+
     return (
         <>
             <button
@@ -45,7 +71,7 @@ export default function ChatComposerAttachments(props: Props) {
             <input
                 ref={fileInput}
                 type='file'
-                accept='image/jpeg,image/png,image/webp,image/gif'
+                accept='image/jpeg,image/png,image/webp'
                 multiple
                 onChange={(event) => props.onFilesChange(event.target.files)}
                 className='sr-only'
@@ -86,6 +112,29 @@ export default function ChatComposerAttachments(props: Props) {
             {previews.length ? <span className='w-full text-[11px] text-ui-muted'>
                 {previews.length}/{MAX_PROMPT_IMAGE_COUNT} images · 4 MB each · 8 MB total
             </span> : null}
+            {previews.length && props.isAuthenticated ? <div className='flex w-full flex-wrap items-center gap-2'>
+                <button
+                    type='button'
+                    disabled={savingToLibrary}
+                    onClick={() => void saveToLibrary()}
+                    className={[
+                        'inline-flex h-8 items-center gap-1.5 rounded-lg border border-ui-border px-2.5',
+                        'text-xs font-medium text-ui-muted transition hover:bg-ui-raised hover:text-ui-text disabled:opacity-60',
+                    ].join(' ')}
+                >
+                    {savingToLibrary
+                        ? <LoaderCircle className='h-3.5 w-3.5 animate-spin' />
+                        : <GalleryHorizontalEnd className='h-3.5 w-3.5' />}
+                    {savingToLibrary ? 'Saving…' : 'Save to library'}
+                </button>
+                {libraryStatus ? <span
+                    role={libraryStatus.error ? 'alert' : 'status'}
+                    className={libraryStatus.error ? 'text-xs text-ui-danger' : 'text-xs text-ui-success'}
+                >
+                    {libraryStatus.message}
+                    {!libraryStatus.error ? <Link href='/gallery' className='ml-1 underline underline-offset-2'>Open library</Link> : null}
+                </span> : null}
+            </div> : null}
             <dialog
                 ref={previewDialog}
                 aria-label={selectedPreview ? `Preview image ${selectedPreview.file.name}` : 'Image preview'}

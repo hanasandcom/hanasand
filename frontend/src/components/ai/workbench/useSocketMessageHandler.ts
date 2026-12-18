@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import normalizeClient from '@/components/gpt/normalizeClient'
-import { appendError, findLatestAssistantIndex, updateConversationState } from './conversationModel'
+import { updateConversationState } from './conversationModel'
+import { applyToolProgress, findAssistantMessageIndex } from './toolProgressMessages'
 import type { WorkbenchState } from './useWorkbenchState'
 
 export function useSocketMessageHandler(
@@ -41,57 +42,75 @@ export function useSocketMessageHandler(
             updateConversationState(conversationsRef, setConversations, (prev) => prev.map((conversation) => {
                 if (conversation.id !== message.conversationId) return conversation
                 if (message.type === 'prompt_started') {
+                    const eventId = message.assistantMessageId || message.turnId
+                    const alreadyHasTurn = eventId && conversation.messages.some((entry) => entry.id === eventId)
+                    const messages = [...conversation.messages]
+                    const remoteUserMessage = sanitizeRemoteUserMessage(message.userMessage)
+                    if (remoteUserMessage && !messages.some((entry) => entry.role === 'user' && entry.id === remoteUserMessage.id)) {
+                        messages.push({
+                            ...remoteUserMessage,
+                            modelName: message.clientName || conversation.activeModel,
+                        })
+                    }
+                    if (!alreadyHasTurn && eventId) messages.push({
+                        id: eventId,
+                        role: 'assistant' as const,
+                        content: '',
+                        pending: true,
+                        createdAt: new Date().toISOString(),
+                        modelName: message.clientName || conversation.activeModel,
+                    })
                     return {
                         ...conversation,
                         activeModel: message.clientName || conversation.activeModel,
                         updatedAt: new Date().toISOString(),
                         metrics: message.metrics || conversation.metrics,
+                        messages,
                     }
                 }
-                if (message.type === 'prompt_tool' && message.toolId && message.toolLabel) {
+                if (message.type === 'prompt_tool' && message.toolId) {
                     return applyToolProgress(conversation, message)
                 }
                 if (message.type === 'prompt_delta' || message.type === 'prompt_complete') {
                     return applyAssistantProgress(conversation, message)
                 }
                 if (message.type === 'prompt_error') {
-                    return appendError(conversation, message.error || 'The model failed to answer this prompt.', message.metrics, message.clientName || conversation.activeModel)
+                    return applyAssistantError(conversation, message)
                 }
                 return conversation
             }))
-            if (message.type === 'prompt_complete' || message.type === 'prompt_error') {
+            if (message.type === 'prompt_tool' || message.type === 'prompt_complete' || message.type === 'prompt_error') {
                 setTimeout(() => void persistAssistantMessageFromEvent(message), 0)
             }
         }
     }, [conversationsRef, handleSocketMessageRef, persistAssistantMessageFromEvent, setClients, setConversations, setParticipants])
 }
 
-function applyToolProgress(conversation: AIConversation, message: GptSocketMessage) {
-    const messages = [...conversation.messages]
-    const existingIndex = messages.findIndex((entry) => entry.role === 'tool' && entry.metadata?.toolId === message.toolId)
-    const toolMessage: AIConversationMessage = {
-        id: existingIndex >= 0 ? messages[existingIndex].id : `tool-${message.toolId}`,
-        role: 'tool',
-        content: message.toolDetail ? `${message.toolLabel}\n\n${message.toolDetail}` : message.toolLabel || '',
-        createdAt: existingIndex >= 0 ? messages[existingIndex].createdAt : new Date().toISOString(),
-        metadata: {
-            toolId: message.toolId,
-            toolState: message.toolState || 'running',
-            agentTool: true,
-            ...(message.toolTargetType ? { toolTargetType: message.toolTargetType } : {}),
-            ...(message.toolTargetId ? { toolTargetId: message.toolTargetId } : {}),
-            ...(message.toolTargetName ? { toolTargetName: message.toolTargetName } : {}),
-            ...(message.toolTargets ? { toolTargets: message.toolTargets } : {}),
-        },
+function sanitizeRemoteUserMessage(value: GptSocketMessage['userMessage']): AIConversationMessage | null {
+    if (!value || typeof value.id !== 'string' || !value.id || value.id.length > 160
+        || typeof value.content !== 'string') return null
+    const files = Array.isArray(value.files) ? value.files.slice(0, 25).flatMap((file) => {
+        if (!file || typeof file.name !== 'string' || typeof file.type !== 'string') return []
+        return [{
+            ...(typeof file.id === 'string' && file.id.length <= 160 ? { id: file.id } : {}),
+            name: file.name.slice(0, 180),
+            type: file.type.slice(0, 120),
+        }]
+    }) : []
+    const timestamp = typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
+        ? value.createdAt : new Date().toISOString()
+    return {
+        id: value.id,
+        role: 'user',
+        content: value.content.slice(0, 20000),
+        createdAt: timestamp,
+        ...(files.length ? { metadata: { files } } : {}),
     }
-    if (existingIndex >= 0) messages[existingIndex] = { ...messages[existingIndex], ...toolMessage }
-    else messages.push(toolMessage)
-    return { ...conversation, updatedAt: new Date().toISOString(), messages, metrics: message.metrics || conversation.metrics }
 }
 
 function applyAssistantProgress(conversation: AIConversation, message: GptSocketMessage) {
     const messages = [...conversation.messages]
-    const assistantIndex = findLatestAssistantIndex(messages)
+    const assistantIndex = findAssistantMessageIndex(messages, message)
     if (assistantIndex >= 0) {
         const assistant = messages[assistantIndex]
         messages[assistantIndex] = {
@@ -102,11 +121,12 @@ function applyAssistantProgress(conversation: AIConversation, message: GptSocket
             metadata: {
                 ...(assistant.metadata || {}),
                 artifacts: message.artifacts || (assistant.metadata?.artifacts as AIArtifact[] | undefined) || [],
+                ...(message.type === 'prompt_complete' || message.type === 'prompt_error' ? { toolProgressLabel: null } : {}),
             },
         }
     } else if (message.type === 'prompt_complete') {
         messages.push({
-            id: `${conversation.id}-assistant-${Date.now()}`,
+            id: message.assistantMessageId || message.turnId || `${conversation.id}-assistant-${Date.now()}`,
             role: 'assistant',
             content: message.content || '',
             pending: false,
@@ -122,4 +142,29 @@ function applyAssistantProgress(conversation: AIConversation, message: GptSocket
         metrics: message.metrics || conversation.metrics,
         messages,
     }
+}
+
+function applyAssistantError(conversation: AIConversation, message: GptSocketMessage) {
+    const messages = [...conversation.messages]
+    const index = findAssistantMessageIndex(messages, message)
+    const target = index >= 0 ? messages[index] : null
+    if (target) {
+        messages[index] = {
+            ...target,
+            content: message.error || target.content || 'The model failed to answer this prompt.',
+            pending: false,
+            error: true,
+            metadata: { ...(target.metadata || {}), toolProgressLabel: null },
+        }
+    } else {
+        messages.push({
+            id: message.assistantMessageId || message.turnId || `${conversation.id}-assistant-${Date.now()}`,
+            role: 'assistant',
+            content: message.error || 'The model failed to answer this prompt.',
+            pending: false,
+            error: true,
+            createdAt: new Date().toISOString(),
+        })
+    }
+    return { ...conversation, updatedAt: new Date().toISOString(), metrics: message.metrics || conversation.metrics, messages }
 }

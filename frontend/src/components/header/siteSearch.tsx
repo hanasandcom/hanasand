@@ -51,17 +51,6 @@ export default function SiteSearch({ token }: { token: boolean }) {
     }, [flatResults, open, selectedIndex])
 
     useEffect(() => {
-        function onKeyDown(event: KeyboardEvent) {
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-                event.preventDefault()
-                setOpen(true)
-            }
-        }
-        window.addEventListener('keydown', onKeyDown)
-        return () => window.removeEventListener('keydown', onKeyDown)
-    }, [])
-
-    useEffect(() => {
         if (!open) return
         requestAnimationFrame(() => inputRef.current?.focus())
     }, [open])
@@ -100,7 +89,6 @@ export default function SiteSearch({ token }: { token: boolean }) {
             >
                 <Search className='h-4 w-4' />
                 <span className='hidden lg:inline'>Search</span>
-                <kbd className='rounded-md border border-ui-border bg-ui-panel px-1.5 py-0.5 text-[10px] font-semibold text-ui-muted'>Cmd K</kbd>
             </button>
 
             {open ? (
