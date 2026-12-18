@@ -37,9 +37,13 @@ try:
         if not re.fullmatch('/home/(hanasand|ubuntu)/internal/data/cron/lxc_idle_watchdog_state[.]tsv',state): raise ValueError()
         now = int(time.time())
         if not 0 <= now-int(read('stat','-c','%Y',state)) <= 180: raise ValueError()
-        rows = read('cat',state).splitlines()
+        # The watchdog writes a root-only file. Read the mounted copy inside
+        # cron, selecting only the version and this instance's timestamp.
+        rows = read('docker','exec','internal_cron','awk','-F',r'\t','-v','target='+instance,
+                    'NR==1 {print; next} $1==target {print $2; exit}',
+                    '/usr/src/app/data/cron/lxc_idle_watchdog_state.tsv').splitlines()
         if rows[0] != 'state-version-2': raise ValueError()
-        since = next((int(row.split('\t')[1]) for row in rows if row.startswith(instance+'\t')),0)
+        since = int(rows[1]) if len(rows)>1 else 0
         created = epoch(vm.get('created_at'))
         last = max(created,epoch(vm.get('last_used_at')))
         if since < last or since > now: since = 0

@@ -100,3 +100,22 @@ test('retains configured watchdog timing when the idle clock is unknown and pref
         eligibleAtIfStillIdle: new Date(1300000).toISOString(),
     })
 })
+
+test('reads only the selected instance clock from the root-owned cron mount', () => {
+    const source = buildRuntimeProbe('example', false)
+    const probe = source.slice(0, source.indexOf('process = subprocess.Popen'))
+    const fixture = `
+time.time = lambda: 1800000000
+def read(*args):
+    if args[0]=='lxc': return json.dumps([dict(name='actual',config={'user.hanasand.claimed_name':'example'},status='Running')])
+    if args[0]=='stat': return '1799999995'
+    if args[1]=='inspect':
+        return 'LXC_WATCHDOG_PROTECTED=other\\nLXC_WATCHDOG_DRY_RUN=false\\nLXC_WATCHDOG_IDLE_SECONDS=300\\nLXC_WATCHDOG_MIN_AGE_SECONDS=900\\nLXC_WATCHDOG_STATE_DIR=/home/hanasand/internal/data/cron'
+    assert args[:4]==('docker','exec','internal_cron','awk') and 'target=actual' in args
+    assert args[-1]=='/usr/src/app/data/cron/lxc_idle_watchdog_state.tsv'
+    return subprocess.check_output(['awk',*args[4:-1]],text=True,input='state-version-2\\nother\\t1799999900\\nactual\\t1799999980\\tprivate reason\\n')
+`
+    const result = Bun.spawnSync(['python3', '-c', probe.replace('instances =', fixture + 'instances =')])
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout.toString().trim()).toEndWith('idle 300 900 1799999980 1800000280')
+})
