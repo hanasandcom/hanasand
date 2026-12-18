@@ -155,17 +155,17 @@ test('enqueue stores the ChatGPT thread id and the complete prior transcript con
     expect((await otherThread.json()).items).toEqual([])
 })
 
-test('ChatGPT upload rejects more than 100 images instead of silently dropping attachments', async () => {
+test('ChatGPT upload rejects more than 25 images instead of silently dropping attachments', async () => {
     const form = new FormData()
     form.set('prompt', 'Describe these images')
     form.set('conversationId', 'conversation-image-limit')
     form.set('threadId', 'chatgpt-conversation-image-limit')
     form.set('priority', 'now')
     form.set('context', '[]')
-    for (let index = 0; index < 101; index += 1) {
+    for (let index = 0; index < 26; index += 1) {
         form.append('files', new File([new Uint8Array([index % 255])], `${index}.png`, { type: 'image/png' }))
     }
     const response = await POST(new NextRequest('https://app.test/api/prompt', { method: 'POST', body: form }))
     expect(response.status).toBe(400)
-    expect((await response.json()).error).toBe('Attach up to 100 images per message.')
+    expect((await response.json()).error).toBe('Attach up to 25 images per message.')
 })

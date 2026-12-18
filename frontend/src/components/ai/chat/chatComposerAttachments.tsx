@@ -70,7 +70,7 @@ export default function ChatComposerAttachments(props: Props) {
             <input
                 ref={fileInput}
                 type='file'
-                accept='image/jpeg,image/png,image/webp'
+                accept='image/jpeg,image/png,image/webp,image/gif'
                 multiple
                 onChange={(event) => props.onFilesChange(event.target.files)}
                 className='sr-only'

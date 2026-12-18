@@ -61,19 +61,30 @@ export function usePromptActions(
             setStatusNotice('No live model client is connected. Your draft is still here.')
             return
         }
+        const messageId = recovery?.userMessage.id || crypto.randomUUID()
+        const envelope = { conversationId: activeConversation.id, messageId }
+        let announcing = false
         sendingRef.current = true
         try {
             const hasCurrentSession = Boolean(getCookie('id') && getCookie('access_token'))
+            const privateImages = state.isAuthenticated && hasCurrentSession && Boolean(promptFiles?.length)
+            if (privateImages && promptFiles && promptFiles.length <= 25) {
+                socket.send(JSON.stringify({ ...envelope, type: 'image_slots', count: promptFiles.length }))
+                announcing = true
+            }
             const [imageDataUrls, uploadedFiles] = promptFiles?.length
                 ? await Promise.all([
                     encodePromptImages(promptFiles),
-                    state.isAuthenticated && hasCurrentSession ? uploadPrivatePromptImages(promptFiles) : Promise.resolve(undefined),
+                    privateImages ? uploadPrivatePromptImages(promptFiles, (index, file) => {
+                        if (announcing) socket.send(JSON.stringify({ ...envelope, type: 'image_ready', index, file }))
+                    }) : Promise.resolve(undefined),
                 ])
                 : [[], undefined]
             const isDraft = pendingConversationDraft?.id === activeConversation.id
             const conversation = activeConversation
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
+            userMessage.id = messageId
             const workspaceContext = await buildWorkspaceContext(
                 conversation, importedRepos, shareContents, shareTrees, shareFileContents
             )
@@ -103,6 +114,7 @@ export function usePromptActions(
                     userMessage, requestId: recovery?.requestId, clientName: resolvedModel, messages,
                     priority: state.isAuthenticated ? 'instant' : 'normal',
                 })))
+                announcing = false
             }
             const nextConversations = conversationsRef.current.some((item) => item.id === conversation.id)
                 ? conversationsRef.current.map((item) => item.id === conversation.id ? optimisticConversation : item)
@@ -188,6 +200,10 @@ export function usePromptActions(
             setStatusNotice(error instanceof Error ? error.message : 'Could not prepare this message.')
         } finally {
             sendingRef.current = false
+            if (announcing && socket.readyState === WebSocket.OPEN) {
+                announcing = false
+                socket.send(JSON.stringify({ ...envelope, type: 'image_slots', count: 0 }))
+            }
         }
     }, [activeConversation, composer, clients, importedRepos, patchConversation, persistMessage, setComposer,
         setConversations, queuedPromptsByConversation, setQueuedPromptsByConversation, setStatusNotice,

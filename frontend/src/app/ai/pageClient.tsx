@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { withImageSlots } from '@/components/ai/workbench/imageSlots'
 import ChatPane from '@/components/ai/chatPane'
 import { ChatGPTQueueControls } from '@/components/ai/chat/chatGPTQueueControls'
 import { resolveChatRequestAdapterState } from '@/components/ai/chatRequestAdapterState'
@@ -89,7 +90,7 @@ export default function AIPageClient({
                         />
                     </div>
                     <ChatPane
-                        activeConversation={visibleConversation}
+                        activeConversation={withImageSlots(visibleConversation, ai.imageBatches)}
                         importedRepos={ai.importedRepos}
                         composer={ai.composer}
                         queuedPrompts={queuedPrompts}

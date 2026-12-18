@@ -4,6 +4,7 @@ import { encodePromptImages, MAX_PROMPT_IMAGE_COUNT, validatePromptImages } from
 
 test('prompt carries verified account context and image blocks to the model request', () => {
     const messages = buildPromptMessages({
+        coreMemory: [],
         conversation: {
             id: 'conversation-1', title: 'Chat', preferredModel: null, modelStrategy: 'auto', messages: [], updatedAt: '',
         } as AIConversation,
@@ -32,6 +33,7 @@ test('prompt carries verified account context and image blocks to the model requ
 
 test('logged-out prompts do not claim verified account identity', () => {
     const messages = buildPromptMessages({
+        coreMemory: [],
         conversation: { id: 'guest', title: 'Chat', preferredModel: null, modelStrategy: 'auto', messages: [], updatedAt: '' } as AIConversation,
         contextMessages: [], isDraft: true, prompt: 'Who am I?', workspaceContext: null, currentPage: null,
         activeModel: 'model', conversations: [], accountContext: null, deviceContext: null,
@@ -42,6 +44,7 @@ test('logged-out prompts do not claim verified account identity', () => {
 
 test('other-chat context includes only chats owned by the server-verified account', () => {
     const messages = buildPromptMessages({
+        coreMemory: [],
         conversation: {
             id: 'active', ownerId: 'server-user', title: 'Current', preferredModel: null,
             modelStrategy: 'auto', messages: [], updatedAt: '',
@@ -86,11 +89,11 @@ test('selected image bytes become a multimodal-ready data URL', async () => {
     await expect(encodePromptImages([unsupported])).rejects.toThrow('Use JPEG, PNG, WebP, or GIF images.')
 })
 
-test('shared image validation accepts 100 raster images and rejects 101', () => {
-    const images = Array.from({ length: 100 }, (_, index) => new File([new Uint8Array([index])], `${index}.png`, { type: 'image/png' }))
-    expect(MAX_PROMPT_IMAGE_COUNT).toBe(100)
-    expect(validatePromptImages(images)).toHaveLength(100)
-    expect(() => validatePromptImages([...images, images[0]!])).toThrow('Attach up to 100 images per message.')
+test('shared image validation accepts 25 raster images and rejects 26', () => {
+    const images = Array.from({ length: 25 }, (_, index) => new File([new Uint8Array([index])], `${index}.png`, { type: 'image/png' }))
+    expect(MAX_PROMPT_IMAGE_COUNT).toBe(25)
+    expect(validatePromptImages(images)).toHaveLength(25)
+    expect(() => validatePromptImages([...images, images[0]!])).toThrow('Attach up to 25 images per message.')
 })
 
 test('multiple selected images reach one multimodal prompt in picker order', async () => {
@@ -100,6 +103,7 @@ test('multiple selected images reach one multimodal prompt in picker order', asy
     ]
     const imageDataUrls = await encodePromptImages(images)
     const messages = buildPromptMessages({
+        coreMemory: [],
         conversation: {
             id: 'c', title: 'Chat', preferredModel: null, modelStrategy: 'auto', messages: [], updatedAt: '',
         } as AIConversation,
@@ -111,4 +115,23 @@ test('multiple selected images reach one multimodal prompt in picker order', asy
         { type: 'image_url', image_url: { url: 'data:image/png;base64,AQ==' } },
         { type: 'image_url', image_url: { url: 'data:image/webp;base64,Ag==' } },
     ])
+})
+
+import { applyImageEvent, withImageSlots } from '../src/components/ai/workbench/imageSlots'
+
+test('live slots stay out of prompt context and clear on cancellation or handoff', () => {
+    const conversation = { id: 'c', messages: [] } as unknown as AIConversation
+    const start = { type: 'image_slots', conversationId: 'c', messageId: 'm', count: 3 }
+    const slots = applyImageEvent([], start, 0)
+    expect(slots[0]?.expires).toBe(120000)
+    expect(applyImageEvent([], { ...start, count: 26 })).toEqual([])
+    const file = { id: 'private', name: 'photo.png', type: 'image/png' }
+    const ready = { ...start, type: 'image_ready', file, index: 1 }
+    expect(applyImageEvent(slots, { ...ready, conversationId: 'other' })).toBe(slots)
+    const updated = applyImageEvent(slots, ready)
+    expect(withImageSlots(conversation, updated)?.messages[0]?.metadata?.files).toEqual([{ uploading: true }, file, { uploading: true }])
+    expect(conversation.messages).toEqual([])
+    expect(applyImageEvent(updated, { ...start, count: 0 })).toEqual([])
+    const userMessage = { id: 'm', content: '', createdAt: '' }
+    expect(applyImageEvent(updated, { type: 'prompt_started', conversationId: 'c', userMessage })).toEqual([])
 })

@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { applyImageEvent, type ImageBatches } from './imageSlots'
 import normalizeClient from '@/components/gpt/normalizeClient'
 import { updateConversationState } from './conversationModel'
 import { applyToolProgress, findAssistantMessageIndex } from './toolProgressMessages'
@@ -8,6 +9,16 @@ export function useSocketMessageHandler(
     state: WorkbenchState,
     persistAssistantMessageFromEvent: (message: GptSocketMessage) => Promise<void>
 ) {
+    const [batches, setBatches] = useState<ImageBatches>([])
+    useEffect(() => {
+        if (!batches.length) return
+        const timer = setTimeout(() => {
+            const now = Date.now()
+            setBatches(items => items.filter(item => item.expires > now))
+        }, Math.max(1, batches[0].expires - Date.now()))
+        return () => clearTimeout(timer)
+    }, [batches])
+    useEffect(() => { setBatches([]) }, [state.currentUserId, state.isAuthenticated])
     const { handleSocketMessageRef, setParticipants, setClients, setConversations, conversationsRef } = state
     useEffect(() => {
         handleSocketMessageRef.current = (message: GptSocketMessage) => {
@@ -38,6 +49,11 @@ export function useSocketMessageHandler(
                 return
             }
             if (!message.conversationId) return
+            if (message.type === 'image_slots' || message.type === 'image_ready' || message.type === 'prompt_started') {
+                const now = Date.now()
+                setBatches(items => applyImageEvent(items, message, now))
+                if (message.type !== 'prompt_started') return
+            }
 
             updateConversationState(conversationsRef, setConversations, (prev) => prev.map((conversation) => {
                 if (conversation.id !== message.conversationId) return conversation
@@ -84,6 +100,7 @@ export function useSocketMessageHandler(
             }
         }
     }, [conversationsRef, handleSocketMessageRef, persistAssistantMessageFromEvent, setClients, setConversations, setParticipants])
+    return batches
 }
 
 function sanitizeRemoteUserMessage(value: GptSocketMessage['userMessage']): AIConversationMessage | null {

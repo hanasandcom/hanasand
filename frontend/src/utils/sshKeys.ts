@@ -63,24 +63,32 @@ export async function getHostOverview() {
 export async function getPowerImpact(host: HostOverview['id']) {
     const { response, body } = await request('/host-overview/' + host)
     if (!response.ok || body?.host !== host || typeof body.displayName !== 'string' || !body.displayName
+        || !Number.isSafeInteger(body.runningServiceCount) || body.runningServiceCount < 0
         || !Number.isSafeInteger(body.runningVmCount) || body.runningVmCount < 0
         || !Number.isSafeInteger(body.unverifiedVmCount) || body.unverifiedVmCount < 0) {
-        throw new Error('Unable to verify current VM activity. No action was sent.')
+        throw new Error('Unable to verify current workloads. No action was sent.')
     }
     return {
         displayName: String(body.displayName),
+        runningServiceCount: Number(body.runningServiceCount),
         runningVmCount: Number(body.runningVmCount),
         unverifiedVmCount: Number(body.unverifiedVmCount),
     }
 }
 
 export async function requestHostPower(host: HostOverview['id'], action: 'poweroff' | 'reboot',
-    confirmation: string, impact: Awaited<ReturnType<typeof getPowerImpact>>) {
-    const { runningVmCount, unverifiedVmCount } = impact
+    confirmation: string | undefined, impact: Awaited<ReturnType<typeof getPowerImpact>>) {
+    const { runningVmCount, unverifiedVmCount, runningServiceCount } = impact
+    if (unverifiedVmCount) throw new Error('Unable to verify all VMs. No action was sent.')
+    const active = runningVmCount > 0 || runningServiceCount > 0
+    if (active && confirmation !== impact.displayName) throw new Error('Confirm the host name before continuing.')
     const { response, body } = await request('/host-overview/' + host + '/power', {
         method: 'POST',
-        body: JSON.stringify({ action, confirmation, runningVmCount, unverifiedVmCount }),
+        body: JSON.stringify({
+            action, runningVmCount, unverifiedVmCount, runningServiceCount,
+            ...(active ? { confirmation, confirmedImpact: true } : {}),
+        }),
     })
-    if (response.status === 409) throw new Error('VM activity changed. Review the latest counts and confirm again.')
+    if (response.status === 409) throw new Error('Workloads changed. Review the latest counts and confirm again.')
     if (response.status !== 202 || body?.status !== 'requested') throw new Error('Power request unconfirmed. Check host status.')
 }

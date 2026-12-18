@@ -89,12 +89,13 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         state.executeAssistantToolsRef.current(conversation, message)
     ), [state.executeAssistantToolsRef])
 
-    useSocketMessageHandler(state, persistAssistantMessageFromEvent)
+    const imageBatches = useSocketMessageHandler(state, persistAssistantMessageFromEvent)
 
     useAssistantToolExecution(state, persistMessage)
     useAssistantToolRunner(state, scaffoldStarter, runTerminalCommandOnShare)
 
     return {
+        imageBatches,
         activeConversation,
         hydrateWorkspace,
         activeConversationId: resolvedActiveConversationId,

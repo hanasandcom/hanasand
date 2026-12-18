@@ -4,76 +4,73 @@ import { useEffect, useRef, useState } from 'react'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
 
-type ChatAttachment = { id?: unknown, name?: unknown, type?: unknown }
+type ChatAttachment = { id?: unknown, name?: unknown, uploading?: boolean }
 
 export function ChatMessageAttachments({ files }: { files: unknown }) {
-    const attachments = Array.isArray(files) ? files as ChatAttachment[] : []
-    const container = useRef<HTMLDivElement>(null)
-    const [nearViewport, setNearViewport] = useState(false)
-    const keyed = attachments.flatMap((file, index) => typeof file?.id === 'string' && file.id.length > 0
-        ? [{ id: file.id, name: typeof file.name === 'string' ? file.name : 'Image', index }]
-        : [])
-    const [urls, setUrls] = useState<Record<string, string>>({})
-
-    useEffect(() => {
-        const element = container.current
-        if (!element) return
-        if (typeof IntersectionObserver === 'undefined') {
-            setNearViewport(true)
-            return
-        }
-        const observer = new IntersectionObserver(([entry]) => {
-            if (entry.isIntersecting) {
-                setNearViewport(true)
-                observer.disconnect()
-            }
-        }, { rootMargin: '240px' })
-        observer.observe(element)
-        return () => observer.disconnect()
-    }, [keyed.map(file => file.id).join('|')])
-
-    useEffect(() => {
-        let active = true
-        const objectUrls: string[] = []
-        const token = getCookie('access_token')
-        const userId = getCookie('id')
-        if (!nearViewport || !token || !userId || !keyed.length) return
-        setUrls({})
-        keyed.forEach(async file => {
-            try {
-                const headers = { Authorization: `Bearer ${token}`, id: userId }
-                const response = await fetch(`${config.url.cdn}/files/${encodeURIComponent(file.id)}?variant=thumbnail`, {
-                    headers, credentials: 'include', cache: 'no-store',
-                })
-                if (!response.ok || !active) return
-                const blob = await response.blob()
-                if (!active) return
-                const url = URL.createObjectURL(blob)
-                objectUrls.push(url)
-                setUrls(previous => ({ ...previous, [file.id]: url }))
-            } catch {
-                // Keep the filename visible when an individual preview is unavailable.
-            }
-        })
-        return () => {
-            active = false
-            objectUrls.forEach(URL.revokeObjectURL)
-        }
-    }, [nearViewport, keyed.map(file => file.id).join('|')])
-
-    if (!attachments.length) return null
-    return <div ref={container} className='mt-3 flex flex-wrap gap-2' aria-label='Attached images'>
-        {attachments.map((file, index) => {
+    if (!Array.isArray(files) || !files.length) return null
+    return <div className='mt-3 flex flex-wrap gap-2' aria-label='Attached images'>
+        {files.map((file: ChatAttachment, index) => {
             const id = typeof file?.id === 'string' ? file.id : ''
             const name = typeof file?.name === 'string' ? file.name : `Image ${index + 1}`
-            const url = urls[id]
-            return <div key={id || `${name}-${index}`} className={[
+            return <div key={`${index}-${id}`} className={[
                 'grid h-28 w-36 place-items-center overflow-hidden rounded-lg',
                 'border border-ui-border bg-ui-canvas',
             ].join(' ')}>
-                {url ? <img src={url} alt={name} loading='eager' className='h-full w-full object-cover' />
-                    : <span className='px-2 text-center text-xs text-ui-muted'>{name}</span>}
+                {file?.uploading ? <Skeleton name={name} /> : <Thumbnail id={id} name={name} />}
             </div>
         })}
+    </div>
+}
+
+function Skeleton({ name }: { name: string }) {
+    return <span className='h-full w-full bg-ui-muted/20 motion-safe:animate-pulse' role='status' aria-label={`Loading ${name}`} />
+}
+
+function Thumbnail({ id, name }: { id: string, name: string }) {
+    const ref = useRef<HTMLDivElement>(null)
+    const [url, setUrl] = useState<string | null>(null)
+    useEffect(() => {
+        const token = getCookie('access_token')
+        const userId = getCookie('id')
+        if (!id || !token || !userId) {
+            setUrl('')
+            return
+        }
+        const controller = new AbortController()
+        let objectUrl = ''
+        async function load() {
+            try {
+                const response = await fetch(`${config.url.cdn}/files/${encodeURIComponent(id)}?variant=thumbnail`, {
+                    headers: { Authorization: `Bearer ${token}`, id: String(userId) },
+                    credentials: 'include', cache: 'no-store', signal: controller.signal,
+                })
+                if (!response.ok) throw new Error('Thumbnail unavailable')
+                const blob = await response.blob()
+                if (controller.signal.aborted) return
+                objectUrl = URL.createObjectURL(blob)
+                setUrl(objectUrl)
+            } catch {
+                if (!controller.signal.aborted) setUrl('')
+            }
+        }
+        let observer: IntersectionObserver | undefined
+        if (typeof IntersectionObserver === 'undefined' || !ref.current) void load()
+        else {
+            observer = new IntersectionObserver(([entry]) => {
+                if (!entry.isIntersecting) return
+                observer?.disconnect()
+                void load()
+            }, { rootMargin: '240px' })
+            observer.observe(ref.current)
+        }
+        return () => {
+            observer?.disconnect()
+            controller.abort()
+            if (objectUrl) URL.revokeObjectURL(objectUrl)
+        }
+    }, [id])
+    return <div className='grid h-full w-full place-items-center' ref={ref}>
+        {url ? <img src={url} alt={name} loading='eager' className='h-full w-full object-cover' />
+            : url === null ? <Skeleton name={name} /> : <span className='px-2 text-center text-xs text-ui-muted'>{name}</span>}
     </div>
 }

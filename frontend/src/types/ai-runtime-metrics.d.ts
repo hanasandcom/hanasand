@@ -12,6 +12,10 @@ type GptSocketMessage = {
     client?: GPT_Client
     clients?: GPT_Client[]
     conversationId?: string
+    messageId?: string
+    count?: number
+    index?: number
+    file?: { id: string, name: string, type: string }
     assistantMessageId?: string
     turnId?: string
     userMessage?: {
