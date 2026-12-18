@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { GalleryHorizontalEnd, Image, LoaderCircle, X } from 'lucide-react'
-import { MAX_PROMPT_IMAGE_COUNT } from '../workbench/imageAttachments'
-import { postFile } from '@/utils/files/post'
+import { MAX_PROMPT_IMAGE_COUNT, uploadChatImage } from '../workbench/imageAttachments'
 import Link from 'next/link'
 
 type Props = {
@@ -43,7 +42,7 @@ export default function ChatComposerAttachments(props: Props) {
         let savedCount = 0
         try {
             for (const file of Array.from(props.files)) {
-                const result = await postFile({ name: file.name, file, type: file.type })
+                const result = await uploadChatImage(file, 'library')
                 if (!result || typeof result === 'number' || typeof result !== 'object' || !('id' in result)) {
                     throw new Error(`Saved ${savedCount} of ${props.files.length} images. The remaining upload failed.`)
                 }

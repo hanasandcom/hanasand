@@ -20,15 +20,36 @@ export function validatePromptImages(files: FileList | File[]) {
     return images
 }
 
+// The CDN shares one upload slot per second across chat and library saves.
+let uploadQueue = Promise.resolve()
+let nextUploadAt = 0
+
+export function uploadChatImage(file: File, destination: 'private' | 'library') {
+    const upload = uploadQueue.then(async () => {
+        for (let attempt = 0; ; attempt++) {
+            const wait = nextUploadAt - performance.now()
+            if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait))
+            nextUploadAt = performance.now() + 1050
+            const result = await postFile({ name: file.name, file, type: file.type, restorePrivate: destination === 'private' })
+            if (result !== 429 || attempt >= 2) return result
+            nextUploadAt = performance.now() + 1050
+        }
+    })
+    uploadQueue = upload.then(() => undefined, () => undefined)
+    return upload
+}
+
 export async function uploadPrivatePromptImages(files: FileList | File[]) {
     const images = validatePromptImages(files)
-    return Promise.all(images.map(async file => {
-        const result = await postFile({ name: file.name, file, type: file.type, restorePrivate: true })
+    const attachments = []
+    for (const file of images) {
+        const result = await uploadChatImage(file, 'private')
         if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
             throw new Error(`Could not upload ${file.name} to this chat.`)
         }
-        return { id: result.id, name: file.name, type: file.type, size: file.size }
-    }))
+        attachments.push({ id: result.id, name: file.name, type: file.type, size: file.size })
+    }
+    return attachments
 }
 
 function readAsDataUrl(file: File) {
