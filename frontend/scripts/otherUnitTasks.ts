@@ -1,6 +1,9 @@
 import { bun, type TestTask } from './testTask'
 
 export const otherUnitTasks: TestTask[] = [
+    { id: 'ai-command-routes', title: 'Command route access and aliases', command: [bun, 'test', 'tests/ai-command-routes.test.ts'] },
+    { id: 'ai-prompt-context', title: 'AI prompt context and image slots', command: [bun, 'test', 'tests/ai-prompt-context.test.ts'] },
+    { id: 'ai-provider-parity', title: 'AI provider parity', command: [bun, 'test', 'tests/ai-provider-parity.test.ts'] },
     { id: 'organization-watchlist-reconcile-proxy', title: 'Explicit watchlist projection retry transport and legacy IDs', command: [bun, 'test', 'tests/organization-watchlist-reconcile-proxy.test.ts'] },
     { id: 'organization-watchlist-cleanup', title: 'Explicit selected watchlist archive consent and receipts', command: [bun, 'test', 'tests/organization-watchlist-cleanup.test.tsx'] },
     { id: 'customer-read-proof', title: 'Customer case and alert proof delegation', command: [bun, 'test', 'tests/customer-read-proof.test.ts'] },
