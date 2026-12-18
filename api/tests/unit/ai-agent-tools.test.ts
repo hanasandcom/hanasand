@@ -8,10 +8,19 @@ const vm: AgentTargetVmRow = {
     config_image_description: 'Ubuntu', limits_cpu: '2', limits_memory: '2GiB',
     device_eth0_ipv4_address: '192.0.2.10', last_checked: '',
 }
+let workloadResult = '0'
 const sshCalls: Array<{ target: unknown, command: string }> = []
 const activeActors = new Set(['viewer', 'editor'])
 
+mock.module('#constants', () => ({ default: {} }))
+mock.module('#utils/mail/accounts.ts', () => ({ getMailAccess: async () => null, listAccessibleMailAccounts: async () => [] }))
+mock.module('#utils/mail/jmap.ts', () => ({ getMailboxList: mock(), getMessageWithSession: mock(), searchMessagePageWithSession: mock() }))
+mock.module('#utils/auth/tokenWrapper.ts', () => ({ default: async () => ({ valid: true, id: 'editor' }) }))
+mock.module('#utils/systemEvent.ts', () => ({ recordSystemEvent: async () => {} }))
+mock.module('#utils/hostSsh.ts', () => ({ hostConsoleNames: ['inspur', 'ovh'], inspectHost: async () => ({ status: 'online' }) }))
 mock.module('#db', () => ({
+    withDatabaseAdvisoryLock: async () => { throw new Error('Unexpected DB lock') },
+    identityQueryOnce: async () => ({ rows: [] }),
     default: async (sql: string, params?: unknown[]) => {
         if (sql.includes('SELECT id FROM users')) {
             return { rows: activeActors.has(String(params?.[0])) ? [{ id: params?.[0] }] : [] }
@@ -26,10 +35,12 @@ mock.module('#utils/auth/internalToken.ts', () => ({
     default: (req: any) => req.headers.authorization === 'Bearer internal-test-key',
 }))
 mock.module('#utils/auth/organizationPageAccess.ts', () => ({
+    default: async () => false,
+    hasHanasandInternalRouteAccess: async () => ({ valid: true }),
     hasHanasandInternalPageAccess: async (actorId: string) => actorId === 'editor',
 }))
 mock.module('#utils/recovery.ts', () => ({ recoveryReadOnly: () => false }))
-mock.module('#utils/vms/status.ts', () => ({ withLiveVmStatuses: async (rows: AgentTargetVmRow[]) => rows }))
+mock.module('#utils/vms/status.ts', () => ({ invalidateLiveVmStatus: () => {}, withLiveVmStatuses: async (rows: AgentTargetVmRow[]) => rows }))
 mock.module('#utils/hostSshTransport.ts', () => ({
     hostConsoleNames: ['inspur', 'ovh'],
     inspectHost: async (id: string) => ({
@@ -39,6 +50,7 @@ mock.module('#utils/hostSshTransport.ts', () => ({
     targetFor: (name: string) => ({ name }),
     runSshCommand: async (target: unknown, command: string) => {
         sshCalls.push({ target, command })
+        if (command.includes('list-units')) return workloadResult
         return 'release deployed'
     },
 }))
@@ -47,7 +59,7 @@ const { default: handleAiAgentTools, buildAgentHostTaskCommand } = await import(
 const app = Fastify()
 app.post('/internal/ai-agent-tools', handleAiAgentTools)
 
-beforeEach(() => { sshCalls.length = 0 })
+beforeEach(() => { sshCalls.length = 0; workloadResult = '0' })
 afterAll(() => app.close())
 
 function request(body: Record<string, unknown>, authorization = 'Bearer internal-test-key') {
@@ -107,4 +119,23 @@ test('production deploy is a fixed Inspur task and always preserves the port 300
     expect(response.body).toContain('"type":"complete"')
     expect(sshCalls).toHaveLength(1)
     expect(sshCalls[0].command).toBe(command)
+})
+
+test('an idle host executes the exact requested action once for an authorized actor', async () => {
+    const body = { action: 'power_host', host: 'ovh', hostAction: 'reboot' }
+    expect((await request({ ...body, actorId: 'viewer' })).statusCode).toBe(403)
+    expect(sshCalls).toHaveLength(0)
+    const response = await request({ ...body, actorId: 'editor' })
+    expect(response.statusCode).toBe(202)
+    expect(response.json().status).toBe('requested')
+    expect(sshCalls.map(call => call.command).slice(1)).toEqual(['sudo -n systemctl --no-block reboot'])
+})
+
+test('active workloads require confirmation and unknown activity blocks dispatch', async () => {
+    const body = { actorId: 'editor', action: 'power_host', host: 'inspur', hostAction: 'poweroff' }
+    workloadResult = '2'
+    expect((await request(body)).json().preview.runningServiceCount).toBe(2)
+    workloadResult = 'unknown'
+    expect((await request(body)).statusCode).toBe(503)
+    expect(sshCalls.every(call => call.command.includes('list-units'))).toBe(true)
 })

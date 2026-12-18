@@ -1,3 +1,4 @@
+import { executeHostPower } from './hostDetails.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import run from '#db'
 import hasInternalToken from '#utils/auth/internalToken.ts'
@@ -10,6 +11,7 @@ import { hostConsoleNames, inspectHost, runSshCommand, targetFor } from '#utils/
 import { hasVmAccess } from '#utils/vms/access.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
 import { internalHostFetch } from '#utils/vms/hostTransport.ts'
+import { inspectAgentVmRuntime, readShutdownQueue } from '#utils/vms/agentRuntime.ts'
 import { invalidateLiveVmStatus } from '#utils/vms/status.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 import sanitize from '#utils/sanitize.ts'
@@ -18,7 +20,7 @@ import { getMailboxList, getMessageWithSession, searchMessagePageWithSession } f
 
 type AgentToolAction =
     | 'list_vms' | 'list_hosts' | 'inspect_host' | 'run_host_task'
-    | 'power_vm' | 'list_vm_services' | 'prepare_host_power'
+    | 'power_vm' | 'list_vm_services' | 'power_host'
     | 'search_mail' | 'read_mail' | 'tool_catalog'
 type AgentToolBody = {
     actorId?: unknown
@@ -119,15 +121,13 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
         const rawName = typeof body.vmName === 'string' ? body.vmName : ''
         const name = sanitize(rawName)
         if (!name || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(name)) return res.status(400).send({ error: 'Choose a valid VM.' })
-        const access = await run('SELECT name FROM vms WHERE LOWER(name) = LOWER($1) AND vm_user_has_access(name, $2) LIMIT 1', [name, actorId])
-        const vm = access.rows[0] as { name: string } | undefined
+        const access = await run(`
+            SELECT name, primary_host, vm_user_can_manage(name, $2) AS manage
+            FROM vms WHERE LOWER(name) = LOWER($1) AND vm_user_has_access(name, $2) AND deleted_at IS NULL LIMIT 1
+        `, [name, actorId])
+        const vm = access.rows[0] as { name: string; primary_host: string; manage: boolean } | undefined
         if (!vm) return res.status(404).send({ error: 'VM not found or not available to this account.' })
-        const services = await run('SELECT id, name, route_type, guest_port, public_port, created_at FROM vm_public_ports WHERE vm_name = $1 ORDER BY created_at', [vm.name])
-        return res.send({ vmName: vm.name, services: services.rows.map((row: Record<string, unknown>) => ({
-            id: String(row.id), name: String(row.name), type: String(row.route_type), port: Number(row.guest_port),
-            ...(row.public_port == null ? {} : { publicPort: Number(row.public_port) }),
-            hostname: `${String(row.name)}.hanasand.com`,
-        })) })
+        return res.send({ vmName: vm.name, ...await inspectAgentVmRuntime(vm, vm.manage === true) })
     }
 
     if (action === 'power_vm') return runAgentVmPowerAction(req, res, actorId, body)
@@ -154,7 +154,10 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
         const { id, name, status, hostname, operatingSystem } = await inspectHost(host as typeof hostConsoleNames[number])
         return res.send({ host: { id, name, status, hostname, operatingSystem } })
     }
-    if (action === 'prepare_host_power') return prepareHostPowerPreview(res, host, body.hostAction)
+    if (action === 'power_host') {
+        if (body.hostAction !== 'poweroff' && body.hostAction !== 'reboot') return res.status(400).send({ error: 'Choose power off or reboot.' })
+        return executeHostPower(req, res, actorId, host as typeof hostConsoleNames[number], body.hostAction)
+    }
 
     if (recoveryReadOnly()) {
         return res.status(503).send({ error: 'Host tasks are paused during recovery.' })
@@ -208,32 +211,6 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
         return res.status(502).send({ error: message })
     }
     res.raw.end()
-}
-
-async function prepareHostPowerPreview(res: FastifyReply, host: string, rawAction: unknown) {
-    if (recoveryReadOnly()) return res.status(503).send({ error: 'Host power controls are paused during recovery.' })
-    if (rawAction !== 'poweroff' && rawAction !== 'reboot') {
-        return res.status(400).send({ error: 'Choose power off or reboot.' })
-    }
-    const primaryHost = host === 'inspur' ? 'inspur' : 'ovhcloud'
-    const result = await run(
-        `SELECT name, primary_host, deleted_at FROM vms
-         WHERE LOWER(COALESCE(primary_host, $1)) = $1 AND deleted_at IS NULL ORDER BY name ASC`,
-        [primaryHost]
-    )
-    const checked = await withLiveVmStatuses(result.rows)
-    const runningVmCount = checked.filter(vm => ['RUNNING', 'FROZEN'].includes(String(vm.status).toUpperCase())).length
-    const verifiedVmCount = checked.filter(vm => ['RUNNING', 'FROZEN', 'STOPPED'].includes(String(vm.status).toUpperCase())).length
-    const displayName = host === 'inspur' ? 'Inspur' : 'OVH'
-    const preview = {
-        host: { id: host, name: host, displayName },
-        action: rawAction,
-        runningVmCount,
-        unverifiedVmCount: Math.max(0, checked.length - verifiedVmCount),
-        checkedAt: new Date().toISOString(),
-        confirmationRequired: true,
-    }
-    return res.send({ preview })
 }
 
 async function runAgentMailAction(_req: FastifyRequest, res: FastifyReply, actorId: string, body: AgentToolBody) {
@@ -390,17 +367,14 @@ async function runAgentVmPowerAction(req: FastifyRequest, res: FastifyReply, act
                 await new Promise(resolve => setTimeout(resolve, 500))
             }
         } catch { /* Keep the action receipt status if the immediate host status read fails. */ }
-        const shutdownResult = await run('SELECT "time"::text AS time FROM vm_shutdown WHERE name = $1 LIMIT 1', [vm.name]).catch(() => ({ rows: [] as Array<{ time?: string }> }))
-        const shutdownAt = typeof shutdownResult.rows[0]?.time === 'string' ? shutdownResult.rows[0].time : undefined
         invalidateLiveVmStatus(vm.name)
         await run('UPDATE vm_details SET status = $2, volatile_last_state_power = UPPER($2), last_checked = NOW() WHERE name = $1', [vm.name, status]).catch(error => req.log.warn({ err: error, vm: vm.name }, 'Unable to refresh cached VM state after AI action.'))
         await recordSystemEvent(req, { actionType: `vm.${String(action)}`, actorId, targetType: 'vm', targetId: vm.name, context: { status, execution: 'ai_agent_tool' } })
+        const runtime = confirmed && status === 'running' ? await inspectAgentVmRuntime(vm, true) : await readShutdownQueue(vm.name)
         const message = confirmed
-            ? action === 'start'
-                ? shutdownAt ? `${vm.name} is running. It is scheduled to go offline at ${shutdownAt}.` : `${vm.name} is running. No automatic shutdown is currently scheduled.`
-                : `${vm.name} is ${expectedStatus}.`
+            ? `${vm.name} is ${expectedStatus}.`
             : `${vm.name} ${String(action)} was requested, but the host has not confirmed that it is ${expectedStatus}. Current status: ${status}.`
-        return res.send({ vm: { id: vm.name, name: vm.name, status, type: 'vm', canManage: true }, shutdownAt: shutdownAt || null, confirmed, message: payload.message ? `${message} ${String(payload.message).slice(0, 500)}` : message })
+        return res.send({ vm: { id: vm.name, name: vm.name, status, type: 'vm', canManage: true }, ...runtime, confirmed, message })
     })
 }
 
@@ -414,7 +388,7 @@ function redactHostOutput(value: string) {
 function isAgentToolAction(value: unknown): value is AgentToolAction {
     return value === 'list_vms' || value === 'list_hosts' || value === 'inspect_host'
         || value === 'run_host_task' || value === 'power_vm' || value === 'list_vm_services'
-        || value === 'prepare_host_power'
+        || value === 'power_host'
         || value === 'search_mail' || value === 'read_mail' || value === 'tool_catalog'
 }
 
