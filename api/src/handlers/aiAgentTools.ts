@@ -70,7 +70,6 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
     if (!account.rows.length) return res.status(404).send({ error: 'Account not found.' })
 
     if (action === 'list_vms') {
-        const orgEditor = await hasHanasandInternalPageAccess(actorId)
         const result = await run(`
             ${agentTargetSelect}
             WHERE vm_user_has_access(v.name, $1)
@@ -92,7 +91,7 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
                     ipv4: target.network.ipv4,
                     cpu: target.resources.cpu,
                     memory: target.resources.memory,
-                    canManage: orgEditor || manageableNames.has(vm.name.toLowerCase()),
+                    canManage: manageableNames.has(vm.name.toLowerCase()),
                 }
             }),
         })
@@ -203,8 +202,7 @@ async function runAgentVmPowerAction(req: FastifyRequest, res: FastifyReply, act
         const result = await run('SELECT name, primary_host, deleted_at FROM vms WHERE LOWER(name) = LOWER($1) LIMIT 1', [name])
         const vm = result.rows[0] as { name: string; primary_host: string; deleted_at: string | null } | undefined
         if (!vm) return res.status(404).send({ error: `Virtual machine ${name} was not found.` })
-        const orgEditor = await hasHanasandInternalPageAccess(actorId)
-        if (!orgEditor && !await hasVmAccess(vm.name, actorId, true)) return res.status(403).send({ error: 'You do not have access to manage this virtual machine.' })
+        if (!await hasVmAccess(vm.name, actorId, true)) return res.status(403).send({ error: 'You do not have access to manage this virtual machine.' })
         if (vm.deleted_at) return res.status(409).send({ error: 'This VM is scheduled for deletion. Restore it before starting.' })
         const response = await internalHostFetch(vm.primary_host, `/vms/internal/${encodeURIComponent(vm.name)}/${action}`, { method: 'POST', headers: { 'User-Agent': 'hanasand_internal' } })
         const text = await response.text()
