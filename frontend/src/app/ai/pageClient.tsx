@@ -88,7 +88,7 @@ export default function AIPageClient({
                             onBranchConversation={branchChat}
                         />
                     </div>
-                    <ChatPane
+                    <ChatPane browser={usingChatGPT ? undefined : ai.browser}
                         activeConversation={withImageSlots(visibleConversation, ai.imageBatches)}
                         importedRepos={ai.importedRepos}
                         composer={ai.composer}

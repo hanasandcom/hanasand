@@ -27,7 +27,7 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
     else activities.push(activity)
     const nextMetadata = {
         ...(assistant.metadata || {}),
-        toolActivities: activities,
+        toolActivities: activities, lastProgressAt: Date.now(),
         ...(message.toolState === 'running' && message.toolProgressLabel
             ? { toolProgressLabel: sanitizeProgressLabel(message.toolProgressLabel) }
             : { toolProgressLabel: null }),

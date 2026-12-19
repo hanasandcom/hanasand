@@ -40,7 +40,11 @@ export function ToolMessage({
         const url = browserSummary?.url || (typeof message.metadata?.browserUrl === 'string' ? message.metadata.browserUrl : null)
         const title = browserSummary?.title || (typeof message.metadata?.browserTitle === 'string' ? message.metadata.browserTitle : null)
         const frame = readBrowserFrame(message.metadata?.browserFrame)
-        return <div className='max-w-xl'>
+        let host = ''
+        try { host = url ? new URL(url).hostname : '' } catch { /* Old messages may omit the site. */ }
+        const activity = message.metadata?.browserActivity
+        return <div className='max-w-xl' aria-label={frame && host ? 'Browsing ' + host : undefined}
+            title={frame && typeof activity === 'string' ? activity.slice(0, 160) : undefined}>
             <div className='overflow-hidden rounded-2xl border border-ui-border bg-ui-panel shadow-sm'>
                 {frame ? <img
                     src={`data:image/jpeg;base64,${frame.image}`}

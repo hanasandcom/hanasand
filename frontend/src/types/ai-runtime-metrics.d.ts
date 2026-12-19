@@ -34,6 +34,9 @@ type GptSocketMessage = {
     metrics?: GPT_ModelMetrics
     artifacts?: AIArtifact[]
     toolId?: string
+    browser?: { id: string, title?: string, host?: string, state: 'live' | 'closed', favicon?: string,
+        cursor?: { x: number, y: number, clicked: boolean, source: 'ai' | 'user' },
+        frame?: { encoding: 'jpeg', image: string, width: number, height: number } }
     toolProgressLabel?: string
     toolState?: 'running' | 'completed' | 'error'
     toolTargets?: Array<{

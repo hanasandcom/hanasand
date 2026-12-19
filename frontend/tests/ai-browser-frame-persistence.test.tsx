@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ToolMessage } from '../src/components/ai/chat/chatMessages'
-import { withoutTransientBrowserFrame } from '../src/components/ai/workbench/useAssistantToolExecution'
+import { withoutTransientBrowserFrame } from '../src/components/ai/workbench/assistantToolMessages'
 
 test('live browser image frames stay in UI state and are excluded from persisted chat messages', () => {
     const message = {

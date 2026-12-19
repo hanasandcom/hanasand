@@ -1,3 +1,4 @@
+import { useLiveBrowser } from './liveBrowser'
 import { useEffect, useState } from 'react'
 import { applyImageEvent, type ImageBatches } from './imageSlots'
 import normalizeClient from '@/components/gpt/normalizeClient'
@@ -9,6 +10,8 @@ export function useSocketMessageHandler(
     state: WorkbenchState,
     persistAssistantMessageFromEvent: (message: GptSocketMessage) => Promise<void>
 ) {
+    const browser = useLiveBrowser(state)
+    const receiveBrowser = browser.receive
     const [batches, setBatches] = useState<ImageBatches>([])
     useEffect(() => {
         if (!batches.length) return
@@ -49,6 +52,7 @@ export function useSocketMessageHandler(
                 return
             }
             if (!message.conversationId) return
+            if (message.type === 'prompt_browser') return receiveBrowser(message)
             if (message.type === 'image_slots' || message.type === 'image_ready'
                 || message.type === 'image_preview' || message.type === 'prompt_started') {
                 const now = Date.now()
@@ -100,8 +104,9 @@ export function useSocketMessageHandler(
                 setTimeout(() => void persistAssistantMessageFromEvent(message), 0)
             }
         }
-    }, [conversationsRef, handleSocketMessageRef, persistAssistantMessageFromEvent, setClients, setConversations, setParticipants])
-    return batches
+    }, [conversationsRef, handleSocketMessageRef, persistAssistantMessageFromEvent,
+        receiveBrowser, setClients, setConversations, setParticipants])
+    return { imageBatches: batches, browser }
 }
 
 function sanitizeRemoteUserMessage(value: GptSocketMessage['userMessage']): AIConversationMessage | null {
@@ -134,10 +139,11 @@ function applyAssistantProgress(conversation: AIConversation, message: GptSocket
         messages[assistantIndex] = {
             ...assistant,
             modelName: message.clientName || assistant.modelName || conversation.activeModel,
-            content: message.content || `${assistant.content}${message.delta || ''}`,
+            content: message.content || (assistant.metadata?.interrupted ? '' : assistant.content) + (message.delta || ''),
             pending: message.type === 'prompt_delta',
+            error: false,
             metadata: {
-                ...(assistant.metadata || {}),
+                ...(assistant.metadata || {}), lastProgressAt: Date.now(), interrupted: false,
                 artifacts: message.artifacts || (assistant.metadata?.artifacts as AIArtifact[] | undefined) || [],
                 ...(message.type === 'prompt_complete' || message.type === 'prompt_error' ? { toolProgressLabel: null } : {}),
             },

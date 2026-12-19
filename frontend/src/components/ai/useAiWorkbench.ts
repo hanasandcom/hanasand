@@ -81,7 +81,6 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         setPreferredModel, setModelStrategy, sendPrompt, queuedPrompts,
         moveQueuedPrompt, editQueuedPrompt, deleteQueuedPrompt, sendQueuedPromptNext,
     } = usePromptActions(state, activeConversation, patchConversation, persistMessage)
-    useStaleTurnRecovery(state, activeConversation, sendPrompt)
 
     const persistAssistantMessageFromEvent = useAssistantMessagePersistence(state, persistMessage)
 
@@ -89,13 +88,14 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         state.executeAssistantToolsRef.current(conversation, message)
     ), [state.executeAssistantToolsRef])
 
-    const imageBatches = useSocketMessageHandler(state, persistAssistantMessageFromEvent)
+    const { imageBatches, browser } = useSocketMessageHandler(state, persistAssistantMessageFromEvent)
 
+    useStaleTurnRecovery(state, activeConversation, browser.pages)
     useAssistantToolExecution(state, persistMessage)
     useAssistantToolRunner(state, scaffoldStarter, runTerminalCommandOnShare)
 
     return {
-        imageBatches,
+        imageBatches, browser,
         activeConversation,
         hydrateWorkspace,
         activeConversationId: resolvedActiveConversationId,

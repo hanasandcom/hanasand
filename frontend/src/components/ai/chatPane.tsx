@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import type { QueuedPromptDisplay } from './workbench/promptQueue'
 
 type ChatPaneProps = {
+    browser?: import('./workbench/liveBrowser').LiveBrowser
     activeConversation: AIConversation | null
     importedRepos: AIImportedRepo[]
     composer: string
@@ -45,7 +46,7 @@ type ChatPaneProps = {
 }
 
 export default function ChatPane({
-    activeConversation, importedRepos, composer, queuedPrompts, isAuthenticated, readOnly = false, provider, canUseChatGPT,
+    browser, activeConversation, importedRepos, composer, queuedPrompts, isAuthenticated, readOnly = false, provider, canUseChatGPT,
     composerAwaitingResponse, isThinking, blockedReason, modelAvailable, promptFiles, promptBusy,
     promptError, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
     onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
@@ -72,7 +73,7 @@ export default function ChatPane({
         <section className='relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden'>
             <ChatHeader conversation={activeConversation} isThinking={isThinking} showWorkspaceDetails={showWorkspaceDetails} workspaceDetailsOpen={workspaceDetailsOpen} onToggleWorkspaceDetails={onToggleWorkspaceDetails} onToggleMobileChats={onToggleMobileChats} showArtifacts={showArtifacts} latestArtifacts={latestArtifacts} onToggleArtifacts={() => setShowArtifacts(previous => !previous)} />
             <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
-                <ChatTranscript
+                <ChatTranscript browser={browser}
                     conversation={activeConversation}
                     scrollRef={scrollRef}
                     isThinking={isThinking}

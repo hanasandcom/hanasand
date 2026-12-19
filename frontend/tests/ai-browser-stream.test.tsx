@@ -1,0 +1,33 @@
+import { expect, test } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { BrowserPages, viewportPoint } from '../src/components/ai/chat/browserPages'
+import { applyBrowserEvent } from '../src/components/ai/workbench/liveBrowser'
+import { stalledTurns } from '../src/components/ai/workbench/useStaleTurnRecovery'
+
+const frame = { encoding: 'jpeg' as const, image: '/9j/AA==', width: 1200, height: 600 }
+const browser = { id: 'one', title: 'Example Domain', host: 'example.com', frame, state: 'live' as const,
+    cursor: { x: 40, y: 30, source: 'ai' as const, clicked: true }, favicon: 'data:image/png;base64,AAAA' }
+const event = { type: 'prompt_browser', toolId: 't', assistantMessageId: 'a', conversationId: 'c', browser }
+
+test('separate view-only cards display the real site icons and cursor for this turn only', () => {
+    const one = applyBrowserEvent([], event)
+    const pages = applyBrowserEvent(one, { ...event, browser: { ...browser, id: 'two', host: 'example.org', favicon: 'https://test' } })
+    const stream = { pages, receive() {}, send: () => false }
+    const html = renderToStaticMarkup(<BrowserPages browser={stream} conversationId='c' messageId='a' />)
+    expect(html.match(/Open browser preview/g)).toHaveLength(2)
+    expect(html).toContain('data:image/png;base64,AAAA')
+    expect(html).not.toContain('https://test')
+    expect(html).toContain('AI pointer')
+    expect(html).not.toContain('role="application"')
+    expect(renderToStaticMarkup(<BrowserPages browser={stream} conversationId='other' messageId='a' />)).toBe('')
+    expect(applyBrowserEvent(pages, { ...event, browser: { ...browser, state: 'closed', frame: undefined } })[0]?.live).toBe(false)
+    expect(applyBrowserEvent(pages, { ...event, browser: { ...browser, frame: { ...frame, width: 0 } } })).toBe(pages)
+    expect(viewportPoint(frame, { left: 10, top: 10, width: 600, height: 300 } as DOMRect, 310, 160)).toEqual({ x: 600, y: 300 })
+})
+
+test('a live browser frame keeps its own turn alive while disconnected stale requests stop spinning', () => {
+    const now = Date.now()
+    const messages = ['a', 'b'].map(id => ({ id, role: 'assistant', pending: true, content: '', createdAt: new Date(now - 130000).toISOString() }))
+    const conversation = { id: 'c', messages } as AIConversation
+    expect([...stalledTurns(conversation, applyBrowserEvent([], event, now), now)]).toEqual(['b'])
+})

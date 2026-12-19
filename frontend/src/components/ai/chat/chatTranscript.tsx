@@ -1,3 +1,4 @@
+import { BrowserPages } from './browserPages'
 import { HostPowerPreview } from './hostPowerPreview'
 import type { RefObject } from 'react'
 import { ArrowDown, ArrowUp, Pencil, Sparkles, Trash2 } from 'lucide-react'
@@ -11,9 +12,10 @@ import { MailArtifacts } from './mailArtifacts'
 import { NavigationArtifacts } from './navigationArtifacts'
 
 export function ChatTranscript({
-    conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
+    browser, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
     onEditPrompt, onDeletePrompt, onMovePrompt, onPreview,
 }: {
+    browser?: import('../workbench/liveBrowser').LiveBrowser
     conversation: AIConversation | null
     scrollRef: RefObject<HTMLDivElement | null>
     isThinking: boolean
@@ -55,7 +57,9 @@ export function ChatTranscript({
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
                         </> : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                             {message.content ? <MarkdownBlock content={message.content} /> : null}
-                            {typeof message.metadata?.toolProgressLabel === 'string' && message.metadata.toolProgressLabel
+                            {browser && <BrowserPages browser={browser} conversationId={conversation.id} messageId={message.id} />}
+                            {message.pending && typeof message.metadata?.toolProgressLabel === 'string'
+                            && message.metadata.toolProgressLabel
                                 ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}>
                                     <ThinkingIndicator label={message.metadata.toolProgressLabel} />
                                 </div>
