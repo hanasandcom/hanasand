@@ -125,7 +125,13 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: V
                     </div>}
                     {!deleted && <div className='col-span-2 row-start-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 sm:col-auto sm:row-auto sm:order-1'>
                         <RestartButtons vm={vm} onFeedback={onFeedback} onPowerChanged={onPowerChanged} showLabels />
-                        <Link href={`/vms/${encodeURIComponent(name)}/console`} aria-label={`Open ${name} console`} title='Open console' className={`${vmActionStyle} w-auto px-2.5 text-ui-primary`}>
+                        <Link
+                            prefetch={false}
+                            href={`/vms/${encodeURIComponent(name)}/console`}
+                            aria-label={`Open ${name} console`}
+                            title='Open console'
+                            className={`${vmActionStyle} w-auto px-2.5 text-ui-primary`}
+                        >
                             <TerminalSquare className='h-4 w-4' /> <span className='hidden sm:inline'>Console</span>
                         </Link>
                         <button type='button' onClick={openDetails} aria-label={`Open ${name} details`} className={`${vmActionStyle} px-2.5 text-ui-primary`} data-vm-primary-action>

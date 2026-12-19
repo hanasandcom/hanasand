@@ -59,6 +59,7 @@ test('browser VM actions use the same-origin cookie-authenticated backend proxy 
     })
 
     const originalFetch = globalThis.fetch
+    let priority: RequestInit['priority']
     let request: { url: string, authorization: string, id: string, credentials: RequestCredentials | undefined } | undefined
     try {
         globalThis.fetch = asFetch(async (input, init) => {
@@ -69,6 +70,7 @@ test('browser VM actions use the same-origin cookie-authenticated backend proxy 
                 id: headers.get('id') || '',
                 credentials: init?.credentials,
             }
+            priority = init?.priority
             return Response.json({ message: 'VM started' })
         })
 
@@ -77,6 +79,7 @@ test('browser VM actions use the same-origin cookie-authenticated backend proxy 
         assert.equal(request?.authorization, '')
         assert.equal(request?.id, '')
         assert.equal(request?.credentials, 'same-origin')
+        assert.equal(priority, 'high')
     } finally {
         globalThis.fetch = originalFetch
         Reflect.deleteProperty(globalThis, 'window')

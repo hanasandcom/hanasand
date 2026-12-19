@@ -30,6 +30,7 @@ const hopByHopHeaders = new Set([
 const BACKEND_PROXY_TIMEOUT_MS = Number(process.env.BACKEND_PROXY_TIMEOUT_MS || 12_000)
 
 async function handler(req: NextRequest, context: Context) {
+    const receivedAt = performance.now()
     const proofTarget = backendDeviceProofTarget(req)
     if (!proofTarget) return NextResponse.json({ error: 'Invalid device proof request target.' }, { status: 400 })
     const cookieStore = await cookies()
@@ -107,6 +108,7 @@ async function handler(req: NextRequest, context: Context) {
     }
 
     let response: Response
+    const upstreamAt = vmLifecycleTimeout ? performance.now() : 0
     try {
         const body = req.method === 'GET' || req.method === 'HEAD' || !req.headers.has('content-type') ? undefined : req.body
         response = await fetch(target, {
@@ -141,6 +143,12 @@ async function handler(req: NextRequest, context: Context) {
             responseHeaders.set(key, value)
         }
     })
+
+    if (vmLifecycleTimeout) {
+        const preparation = (upstreamAt - receivedAt).toFixed(1)
+        const upstream = (performance.now() - upstreamAt).toFixed(1)
+        responseHeaders.append('Server-Timing', `vm_proxy;dur=${preparation}, vm_upstream;dur=${upstream}`)
+    }
 
     const next = new NextResponse(response.body, {
         status: response.status,

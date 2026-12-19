@@ -21,7 +21,7 @@ export default async function manageVM(id: string, action: VMAction): Promise<VM
         const apiBase = browserProxy ? '/api/backend' : config.url.api
         const response = await fetchWithRetry(`${apiBase}/vm/${encodeURIComponent(id)}/${action}`, {
             method: 'POST',
-            ...(browserProxy ? { credentials: 'same-origin' as const } : {
+            ...(browserProxy ? { credentials: 'same-origin' as const, priority: 'high' as const } : {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     id: userId!,

@@ -30,6 +30,7 @@ test('backend refresh cookie uses the response expiry through the shared route w
         const tokenCookie = response.headers.getSetCookie().find(cookie => cookie.startsWith('access_token='))
 
         expect(response.status).toBe(200)
+        expect(response.headers.has('server-timing')).toBe(false)
         expect(tokenCookie).toContain('route-refreshed-token')
         expect(tokenCookie).toContain('Expires=Wed, 02 Jan 2030 03:04:05 GMT')
         expect(tokenCookie).toContain('Domain=.hanasand.com')
@@ -52,13 +53,16 @@ test('backend proxy keeps VM lifecycle requests open for the host operation', as
             return previousTimeout(milliseconds)
         },
     })
-    globalThis.fetch = asFetch((async () => new Response('{}')))
+    globalThis.fetch = asFetch(async () => new Response('{}', { headers: { 'server-timing': 'host;dur=40' } }))
 
     try {
         const request = new NextRequest('http://internal.test/api/backend/vm/slow-vm/restart', { method: 'POST' })
         const response = await GET(request, { params: Promise.resolve({ path: ['vm', 'slow-vm', 'restart'] }) })
         expect(response.status).toBe(200)
         expect(timeoutMs).toBeGreaterThanOrEqual(150_000)
+        const timings = response.headers.get('server-timing')
+        expect(timings).toContain('host;dur=40')
+        expect(timings).toMatch(/vm_proxy;dur=\d+\.\d, vm_upstream;dur=\d+\.\d/)
     } finally {
         globalThis.fetch = previousFetch
         Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: previousTimeout })
