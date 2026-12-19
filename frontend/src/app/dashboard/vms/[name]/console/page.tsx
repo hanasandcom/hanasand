@@ -3,7 +3,7 @@ import { DashboardPage } from 'hanasand/dashboard'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { activeOrganizationId } from '@/utils/organizations/serverWorkspace'
-import getVM from '@/utils/vms/fetch/getVM'
+import { lookupConsoleVm } from '@/utils/vms/lookupConsoleVm'
 
 export default async function Page({ params }: { params: Promise<{ name: string }> }) {
     const { name } = await params
@@ -13,9 +13,8 @@ export default async function Page({ params }: { params: Promise<{ name: string 
     if (!token || !userId) redirect('/vms')
 
     const organizationId = await activeOrganizationId()
-    const rows = await getVM(name, token, userId, organizationId || null)
-    const vm = Array.isArray(rows) ? rows[0] : null
-    if (!vm || vm.name.toLowerCase() !== name.toLowerCase() || (vm.organization_id || null) !== (organizationId || null)) redirect('/vms')
+    const vm = await lookupConsoleVm(name, organizationId, { page: { id: userId, token } })
+    if (vm.status !== 200) redirect('/vms')
 
     return <DashboardPage><VmConsole name={name} workspaceOrganizationId={organizationId || ''} /></DashboardPage>
 }

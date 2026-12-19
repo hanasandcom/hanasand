@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import requireApiSession from '@/utils/proxy/requireApiSession'
 import { activeOrganizationId } from '@/utils/organizations/serverWorkspace'
-import getVM from '@/utils/vms/fetch/getVM'
+import { lookupConsoleVm } from '@/utils/vms/lookupConsoleVm'
 import { issueVmConsoleWorkspaceTicket } from '@/utils/vms/consoleWorkspaceTicket'
 
 export const dynamic = 'force-dynamic'
@@ -10,15 +10,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ nam
     const session = await requireApiSession(request)
     if ('response' in session) return session.response
     const { name } = await context.params
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(name)) {
-        return NextResponse.json({ error: 'VM not found in this workspace.' }, { status: 404, headers: { 'cache-control': 'no-store' } })
-    }
-
     const organizationId = await activeOrganizationId()
-    const rows = await getVM(name, session.identity.token, session.identity.id, organizationId || null)
-    const vm = Array.isArray(rows) ? rows[0] : null
-    if (!vm || vm.name.toLowerCase() !== name.toLowerCase() || (vm.organization_id || null) !== (organizationId || null)) {
-        return NextResponse.json({ error: 'VM not found in this workspace.' }, { status: 404, headers: { 'cache-control': 'no-store' } })
+    const vm = await lookupConsoleVm(name, organizationId, session)
+    if (vm.status !== 200) {
+        const error = vm.status === 404 ? 'VM not found in this workspace.'
+            : vm.status === 401 ? 'VM console authorization failed.' : 'VM console is unavailable.'
+        return NextResponse.json({ error }, { status: vm.status, headers: { 'cache-control': 'no-store' } })
     }
 
     try {
