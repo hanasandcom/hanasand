@@ -51,7 +51,7 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
         e.stopPropagation()
     }
 
-    async function handleAction(action: VMAction) {
+    async function handleAction(action: VMAction, clickedAt: number) {
         const feedbackKey = `vm-${vm.name}-${action}`
         if (!canManage) {
             onFeedback?.('This virtual machine is missing its instance name.', 'error', feedbackKey)
@@ -60,7 +60,7 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
         setLoading(action)
         onFeedback?.(`${progress[action]} ${vm.name}…`, 'progress', feedbackKey)
         try {
-            const response = await manageVM(vm.name, action)
+            const response = await manageVM(vm.name, action, clickedAt)
             if (response.ok) {
                 if (action === 'start' || action === 'stop') setPendingAction(action)
                 onFeedback?.(response.message, 'success', feedbackKey)
@@ -91,7 +91,7 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
                 type='button'
                 aria-label={`${spinning ? progress[action] : label} ${vm.name}`}
                 title={title}
-                onClick={() => void handleAction(action)}
+                onClick={event => void handleAction(action, Math.round(performance.timeOrigin + event.timeStamp))}
                 disabled={disabled}
                 className={`${buttonClass} ${color}`}
             >

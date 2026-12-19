@@ -5,7 +5,7 @@ import { getCookie } from 'hanasand/cookies'
 export type VMAction = 'start' | 'stop' | 'restart'
 export type VMActionResult = { ok: true, message: string } | { ok: false, message: string }
 
-export default async function manageVM(id: string, action: VMAction): Promise<VMActionResult> {
+export default async function manageVM(id: string, action: VMAction, clickedAt?: number): Promise<VMActionResult> {
     try {
         if (!id.trim()) {
             return { ok: false, message: 'This virtual machine is missing its instance name.' }
@@ -21,7 +21,11 @@ export default async function manageVM(id: string, action: VMAction): Promise<VM
         const apiBase = browserProxy ? '/api/backend' : config.url.api
         const response = await fetchWithRetry(`${apiBase}/vm/${encodeURIComponent(id)}/${action}`, {
             method: 'POST',
-            ...(browserProxy ? { credentials: 'same-origin' as const, priority: 'high' as const } : {
+            ...(browserProxy ? {
+                credentials: 'same-origin' as const,
+                priority: 'high' as const,
+                ...(clickedAt && action === 'start' ? { headers: { 'x-vm-start-click': String(clickedAt) } } : {}),
+            } : {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     id: userId!,

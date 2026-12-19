@@ -85,6 +85,12 @@ async function handler(req: NextRequest, context: Context) {
             headers.set(key, value)
         }
     })
+    const clickedAt = Number(headers.get('x-vm-start-click'))
+    headers.delete('x-vm-start-click')
+    if (vmLifecycleTimeout && pathSegments[2] === 'start' && Number.isSafeInteger(clickedAt) && Math.abs(Date.now() - clickedAt) < 10000) {
+        // Diagnostic only. Client clocks are untrusted and never control the operation.
+        console.info('VM Start timing', { clickedAt, proxyAt: Date.now() })
+    }
     // The device proof is signed for the browser-facing Next route. Preserve
     // that request target when forwarding it to the API service, whose URL is
     // different behind this proxy.

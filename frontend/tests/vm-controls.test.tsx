@@ -70,11 +70,12 @@ test('browser VM actions use the same-origin cookie-authenticated backend proxy 
                 id: headers.get('id') || '',
                 credentials: init?.credentials,
             }
+            assert.equal(headers.get('x-vm-start-click'), '1797654148576')
             priority = init?.priority
             return Response.json({ message: 'VM started' })
         })
 
-        assert.deepEqual(await manageVM('browser vm', 'start'), { ok: true, message: 'VM started' })
+        assert.deepEqual(await manageVM('browser vm', 'start', 1797654148576), { ok: true, message: 'VM started' })
         assert.equal(request?.url, '/api/backend/vm/browser%20vm/start')
         assert.equal(request?.authorization, '')
         assert.equal(request?.id, '')
