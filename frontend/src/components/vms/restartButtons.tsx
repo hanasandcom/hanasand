@@ -1,19 +1,19 @@
 'use client'
 
 import manageVM, { type VMAction } from '@/utils/vms/fetch/manage/manage'
-import { LoaderCircle, Pause, Play, RefreshCcw, StopCircle } from 'lucide-react'
+import { LoaderCircle, Play, RefreshCcw, StopCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { vmActionStyle } from './actionStyle'
 import type { NotifyVmAction } from './vmActionFeedback'
 
-const progress = { start: 'Starting', stop: 'Stopping', restart: 'Restarting', pause: 'Pausing', resume: 'Resuming' }
+const progress = { start: 'Starting', stop: 'Stopping', restart: 'Restarting' }
 
 type Props = {
     vm: VM
     onUpdated?: () => void
     onFeedback?: NotifyVmAction
-    onPowerChanged?: (status: 'FROZEN' | 'RUNNING') => void
+    onPowerChanged?: (status: 'STOPPED' | 'RUNNING') => void
     showLabels?: boolean
 }
 
@@ -24,11 +24,6 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
     const [hydrated, setHydrated] = useState(false)
     const status = (vm.status || '').toLowerCase()
     const isRunning = status === 'running'
-    const isPaused = status === 'frozen'
-    const canPause = isRunning && Boolean(vm.owner) && vm.owner?.toLowerCase() !== 'anonymous'
-    const pauseAction = isPaused ? 'resume' : 'pause'
-    const pauseLabel = isPaused ? 'Resume' : 'Pause'
-    const PauseIcon = isPaused ? Play : Pause
     const isStarting = status === 'starting'
     const canManage = Boolean(vm.name)
     const disabled = Boolean(loading || pendingAction || isStarting) || !hydrated
@@ -69,8 +64,8 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
             if (response.ok) {
                 if (action === 'start' || action === 'stop') setPendingAction(action)
                 onFeedback?.(response.message, 'success', feedbackKey)
-                if (onPowerChanged && (action === 'pause' || action === 'resume')) {
-                    onPowerChanged(action === 'pause' ? 'FROZEN' : 'RUNNING')
+                if (onPowerChanged) {
+                    onPowerChanged(action === 'stop' ? 'STOPPED' : 'RUNNING')
                 } else {
                     router.refresh()
                     onUpdated?.()
@@ -110,15 +105,11 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
     return (
         <div onClick={handleClick} className='flex min-w-0 flex-col items-end gap-2 rounded-md'>
             <div className='flex h-9 items-center justify-end gap-2'>
-                {(canPause || isPaused) && button(
-                    pauseAction, pauseLabel, isPaused ? 'Resume VM' : 'Pause VM and keep its memory allocated',
-                    PauseIcon, isPaused ? 'text-ui-success' : 'text-ui-text'
-                )}
-                {!isRunning && !isPaused && status !== 'stopping' && button(
+                {!isRunning && status !== 'stopping' && button(
                     'start', 'Start', starting ? 'Start requested' : 'Start VM', Play, 'text-ui-success', starting
                 )}
                 {isRunning && button('restart', 'Restart', 'Restart VM', RefreshCcw, 'text-ui-primary')}
-                {(isRunning || isPaused || status === 'stopping') &&
+                {(isRunning || status === 'stopping') &&
                     button('stop', 'Stop', 'Stop VM', StopCircle, 'text-ui-text', stopping)}
             </div>
             <span className='sr-only' role='status' aria-live='polite'>{busy ? `${progress[busy]} ${vm.name}` : ''}</span>

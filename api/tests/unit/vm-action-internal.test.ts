@@ -13,6 +13,7 @@ mock.module('../../src/utils/vms/lxd.ts', () => ({
         if (instanceMissing) throw new Error('Instance not found')
         return { status: 'Stopped' }
     },
+    startExistingVm: async () => { actions.push('start') },
     setLocalLxdInstanceState: async (_name: string, action: string) => {
         actions.push(action)
         return { status: action === 'stop' ? 'stopped' : 'running' }
@@ -23,6 +24,14 @@ const { default: actionInternalVm } = await import('../../src/handlers/vms/actio
 const app = Fastify()
 app.post('/vms/internal/:name/:action', actionInternalVm)
 afterAll(async () => { await app.close() })
+
+test('rejects removed power actions before contacting the VM', async () => {
+    for (const action of ['pause', 'resume']) {
+        const response = await app.inject({ method: 'POST', url: `/vms/internal/hei2/${action}`, headers: { authorization: 'Bearer test-token' } })
+        expect(response.statusCode).toBe(400)
+    }
+    expect(actions).toHaveLength(0)
+})
 
 test('internal VM action requires the service token and assigned host', async () => {
     const noToken = await app.inject({ method: 'POST', url: '/vms/internal/hei2/start' })

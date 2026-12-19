@@ -1,4 +1,3 @@
-import config from '#constants'
 import { hasVmAccess } from '#utils/vms/access.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
@@ -10,7 +9,7 @@ import { internalHostFetch } from '#utils/vms/hostTransport.ts'
 import { invalidateLiveVmStatus } from '#utils/vms/status.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 
-const allowedActions = new Set(['start', 'stop', 'restart', 'pause', 'resume'])
+const allowedActions = new Set(['start', 'stop', 'restart'])
 
 export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
     const { valid, id: userId } = await tokenWrapper(req, res)
@@ -42,14 +41,10 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
                 return res.status(409).send({ error: 'Restore this scheduled VM before changing its power state.' })
             }
 
-            const localPauseAction = (action === 'pause' || action === 'resume')
-                && vm.primary_host.toLowerCase() === config.vm_host_id.toLowerCase()
-            const internalRes = localPauseAction
-                ? await (await import('#utils/vms/pauseVm.ts')).pauseOrResumeVm(vm.name, action, vm.owner)
-                : await internalHostFetch(vm.primary_host, `/vms/internal/${encodeURIComponent(vm.name)}/${action}`, {
-                    method: 'POST',
-                    headers: { 'User-Agent': 'hanasand_internal' },
-                })
+            const internalRes = await internalHostFetch(vm.primary_host, `/vms/internal/${encodeURIComponent(vm.name)}/${action}`, {
+                method: 'POST',
+                headers: { 'User-Agent': 'hanasand_internal' },
+            })
 
             const text = await internalRes.text()
             const payload = parseInternalPayload(text)
@@ -62,7 +57,7 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
             }
 
             invalidateLiveVmStatus(vm.name)
-            const nextStatus = action === 'stop' ? 'stopped' : action === 'pause' ? 'frozen' : 'running'
+            const nextStatus = action === 'stop' ? 'stopped' : 'running'
             await run(`
             UPDATE vm_details
             SET status = $2,
@@ -84,7 +79,7 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
                 actorId: userId,
                 targetType: 'vm',
                 targetId: vm.name,
-                context: { status: nextStatus, execution: localPauseAction ? 'local_lxd' : 'internal_vm_api' },
+                context: { status: nextStatus, execution: 'internal_vm_api' },
             })
 
             return res.send(payload)

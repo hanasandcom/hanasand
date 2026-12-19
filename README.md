@@ -228,7 +228,7 @@ Identity is an independent service and is not rebuilt or restarted by the websit
 
 Mobile and desktop sign-in use the same Identity passkey records and RP ID as the website. iOS and macOS passkey access requires each app's `webcredentials:hanasand.com` entitlement and an app identifier in `frontend/src/app/.well-known/apple-app-site-association`; Android sharing requires `public/.well-known/assetlinks.json` to list the app signing certificate. Keep Identity's exact `PASSKEY_ALLOWED_ORIGINS` in sync with the Android signing key. Mobile and desktop SSO start at `/api/auth/mobile/sso/start`; the website binds the short-lived Identity handoff code to the client's PKCE challenge and returns only that code through the registered app scheme. Release the desktop app and website SSO/association changes together. When Google Play App Signing is enabled, include its signing certificate fingerprint as well as the EAS upload certificate.
 
-### VM startup and resume on Inspur
+### VM startup on Inspur
 
 Run `bash api/scripts/seed-vm-apt-cache.sh noble` as hanasand to populate the dedicated
 `/home/hanasand/.cache/hanasand-vm-apt` cache. Add package names to seed a smaller selection.
@@ -241,5 +241,5 @@ The worker replaces unused reserves after a day. Other configurations or an empt
 provisioning. Set the size to 0 to stop replenishment while retaining name resolution for assigned VMs.
 A claimed guest stays with its owner until normal VM deletion. Never reset its pool marker or reuse its disk.
 
-Pause keeps the VM in RAM. Resume continues execution without booting. Stop releases RAM and Start
-boots the VM from disk. A paused VM cannot serve requests and its live memory will not survive host loss.
+Stop releases VM memory. Start confirms that LXD has powered on the same VM from disk.
+Guest services become available as the operating system boots.

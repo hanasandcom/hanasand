@@ -77,7 +77,7 @@ export default function VmFiltersButton({ filters, onChange, editors, diskState,
                 {select('Minimum disk', 'disk', [['10', '10 GiB'], ['20', '20 GiB'], ['40', '40 GiB'], ['80', '80 GiB']], diskState !== 'ready')}
                 {select('Editors', 'editors', [['with', 'Has editors'], ['without', 'No editors'], ...editors.map(editor => [editor, editor] as [string, string])])}
                 {select('Deletion', 'lifecycle', [['active', 'Active'], ['scheduled', 'Scheduled']])}
-                {select('Power state', 'status', [['running', 'Running'], ['frozen', 'Paused'], ['stopped', 'Stopped']])}
+                {select('Power state', 'status', [['running', 'Running'], ['stopped', 'Stopped']])}
             </div>
             {diskState === 'loading' && <p role='status' className='text-xs text-ui-muted'>Loading disk sizes…</p>}
             {diskState === 'error' && <p role='status' className='text-xs text-ui-muted'>Disk sizes are unavailable. Reopen Filter to try again.</p>}

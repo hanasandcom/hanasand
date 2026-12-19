@@ -40,6 +40,14 @@ app.post('/vm/:id/:action', vmAction)
 beforeEach(() => { calls.length = 0 })
 afterAll(async () => { await app.close() })
 
+test('rejects removed power actions before contacting the VM', async () => {
+    for (const action of ['pause', 'resume']) {
+        const response = await app.inject({ method: 'POST', url: `/vm/remote-vm/${action}`, headers: { id: 'admin' } })
+        expect(response.statusCode).toBe(400)
+    }
+    expect(calls).toHaveLength(0)
+})
+
 test('start, stop and restart target the VM host even when local LXD is available', async () => {
     for (const action of ['start', 'stop', 'restart']) {
         const response = await app.inject({

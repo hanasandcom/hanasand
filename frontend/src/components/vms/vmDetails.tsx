@@ -16,7 +16,7 @@ export default function VMDetails({ vm, details }: VMDetailsProps) {
     return (
         <VmPanel title='Details'>
             {details ? <div>
-                <Field title='Status' value={vm.status.toLowerCase() === 'frozen' ? 'Paused' : operationalStateLabel(vm.status)} />
+                <Field title='Status' value={operationalStateLabel(vm.status)} />
                 {uniquePowerState && <Field title='Last power state' value={details.volatile_last_state_power} />}
                 <Field title='Operating System (OS)' value={`${details.config_image_os} ${details.config_image_version}`} />
                 <Field title='Config Image Release' value={details.config_image_release} />

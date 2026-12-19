@@ -213,3 +213,24 @@ test.serial('LXD refuses to reuse a legacy container as a VM and leaves it untou
     expect(calls.some(call => call.path === '/1.0/instances/hei2' && call.options?.method === 'PATCH')).toBe(false)
     expect(calls.some(call => call.path === '/1.0/instances' && call.options?.method === 'POST')).toBe(false)
 })
+
+test('existing VM start confirms host power without waiting for guest telemetry', async () => {
+    const { startExistingVm } = await import('../../src/utils/vms/lxd.ts')
+    created = { name: 'demo', status: 'Running' }
+    await startExistingVm('demo', { name: 'demo', status: 'Stopped' })
+    expect(calls.map(call => [call.options?.method || 'GET', call.path])).toEqual([
+        ['PUT', '/1.0/instances/demo/state'],
+        ['GET', '/1.0/operations/start/wait?timeout=30'],
+        ['GET', '/1.0/instances/demo'],
+    ])
+    created.status = 'Stopped'
+    await expect(startExistingVm('demo', { name: 'demo', status: 'Stopped' })).rejects.toThrow('running state')
+})
+
+test('existing VM start respects deletion markers and already running VMs', async () => {
+    const { startExistingVm } = await import('../../src/utils/vms/lxd.ts')
+    await startExistingVm('demo', { name: 'demo', status: 'Running' })
+    const config = { 'user.hanasand.delete_after': 'scheduled' }
+    await expect(startExistingVm('demo', { name: 'demo', config })).rejects.toThrow('Restore')
+    expect(calls).toHaveLength(0)
+})

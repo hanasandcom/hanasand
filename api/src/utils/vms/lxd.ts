@@ -171,6 +171,17 @@ export async function updateLocalLxdConfig(name: string, configValues: Record<st
     if (response.operation) await waitForLxdOperation(response.operation, 30)
 }
 
+// A power action needs host confirmation only. Guest network and disk telemetry
+// are collected independently once the agent has booted.
+export async function startExistingVm(name: string, instance: LxdInstance) {
+    if (instance.config?.['user.hanasand.delete_after']) throw new Error('Restore this VM before starting.')
+    if (instance.status?.toLowerCase() === 'running') return
+    const response = await requestStateTransition(name, 'start')
+    await waitForLxdOperation(response.operation, 90)
+    const current = await getLocalLxdInstance(name)
+    if (current.status?.toLowerCase() !== 'running') throw new Error('VM did not reach running state.')
+}
+
 export async function setLocalLxdInstanceState(name: string, action: 'start' | 'stop' | 'restart', options: { tolerateAlready?: boolean } = {}) {
     if (action === 'restart') {
         await setLocalLxdInstanceState(name, 'stop', { tolerateAlready: true })

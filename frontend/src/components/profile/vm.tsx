@@ -24,7 +24,7 @@ type VmRowProps = {
     update: () => void
     now: number
     onFeedback?: NotifyVmAction
-    onPowerChanged?: (status: 'FROZEN' | 'RUNNING') => void
+    onPowerChanged?: (status: 'STOPPED' | 'RUNNING') => void
 }
 
 export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: VmRowProps) {
@@ -42,7 +42,6 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: V
     const lastUsed = vm.last_used ? formatUtcDateTime(vm.last_used) : vm.last_checked ? `Checked ${formatUtcDateTime(vm.last_checked)}` : 'Telemetry pending'
     const rawStatusNote = (vm as VM & { status_reason?: string }).status_reason || ''
     const hideStatusNote = status === 'Provisioning'
-        || (status === 'Paused' && /^VM is frozen\.?$/i.test(rawStatusNote.trim()))
         || (status === 'Stopped' && /^VM is stopped\.?$/i.test(rawStatusNote.trim()))
     const statusNote = hideStatusNote ? '' : rawStatusNote
     const editors = vm.access_users?.length || 0
