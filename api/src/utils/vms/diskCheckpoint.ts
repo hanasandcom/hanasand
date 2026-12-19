@@ -8,8 +8,8 @@ export function checkpointPatch(vm: LxdInstance) {
     const root = vm.devices?.root
     if (vm.type !== 'virtual-machine' || vm.status !== 'Stopped' || vm.ephemeral || vm.stateful
         || config['migration.stateful'] || config['user.hanasand.delete_after'] || config['raw.qemu']
-        || config['raw.qemu.conf'] || !/^[1-4]GiB$/.test(memory || '') || !root || root.path !== '/'
-        || root.pool !== 'data' || root['size.state']) return
+        || config['raw.qemu.conf'] || !/^[1-9][0-9]?GiB$/.test(memory || '') || !root || root.path !== '/'
+        || !['data', 'default'].includes(root.pool) || root['size.state']) return
     const devices: NonNullable<LxdInstance['devices']> = { ...vm.devices, root: { ...root, 'size.state': memory } }
     for (const [name, device] of Object.entries(vm.expanded_devices || vm.devices || {})) {
         if (name === 'root' || device.type === 'nic') continue
@@ -29,5 +29,5 @@ export function canCheckpoint(vm: LxdInstance) {
     return vm.status === 'Running' && vm.type === 'virtual-machine' && !vm.ephemeral
         && vm.config?.['user.hanasand.disk_checkpoint'] === 'true' && vm.config['migration.stateful'] === 'true'
         && !vm.config['user.hanasand.delete_after'] && vm.config['user.hanasand.always_running'] !== 'true'
-        && /^[1-4]GiB$/.test(vm.config['limits.memory'] || '')
+        && /^[1-9][0-9]?GiB$/.test(vm.config['limits.memory'] || '')
 }

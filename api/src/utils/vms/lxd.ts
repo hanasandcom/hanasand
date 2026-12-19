@@ -187,7 +187,9 @@ export async function startExistingVm(name: string, instance: LxdInstance) {
                 ephemeral: false, devices: patch.devices, config: { ...instance.config, ...patch.config },
             } })
             await waitForLxdOperation(result.operation, 30)
+            instance = await getLocalLxdInstance(name)
         }
+        if (!instance.stateful) await demandPage('cold', instance)
     }
     if (instance.stateful && await demandPage('start', instance)) return
     const response = await requestStateTransition(name, 'start', instance.stateful === true)
@@ -212,14 +214,20 @@ export async function setLocalLxdInstanceState(name: string, action: 'start' | '
     await waitForInstanceOperations(lxdRequest, name, 120)
 
     const stateful = action === 'start' ? instance.stateful === true : options.save === true && canCheckpoint(instance)
-    if (action === 'start' && stateful && await demandPage('start', instance)) return refreshLocalLxdDetails(name)
-    const response = await requestStateTransition(name, action, stateful)
-    await waitForLxdOperation(response.operation, 90)
+    if (action === 'start' && config.vm_host_id === 'inspur' && !config.lxd_project && current === 'stopped') {
+        await startExistingVm(name, instance)
+        return refreshLocalLxdDetails(name)
+    }
+    const saved = action === 'stop' && stateful && await demandPage('save', instance)
+    if (!saved) {
+        const response = await requestStateTransition(name, action, stateful)
+        await waitForLxdOperation(response.operation, 90)
+    }
     const details = await refreshLocalLxdDetails(name)
     if (action === 'stop' && (details.status.toLowerCase() !== 'stopped' || (stateful && !details.stateful))) {
         throw new Error('The host did not confirm the requested shutdown.')
     }
-    if (action === 'stop' && stateful) {
+    if (action === 'stop' && stateful && !saved) {
         // The original, full LXD checkpoint remains usable if conversion fails.
         await demandPage('prepare', { ...instance, stateful: true }).catch(error => {
             console.warn('Unable to prepare demand-paged VM checkpoint', name, error.message)

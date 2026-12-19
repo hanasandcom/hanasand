@@ -62,3 +62,11 @@ test('only the completed installer cache can be detached on a cold start', () =>
     expect(checkpointPatch({ ...base, devices })?.devices).toEqual({ root: { ...root, 'size.state': '2GiB' } })
     expect(checkpointPatch({ ...base, devices, config: { 'limits.memory': '2GiB' } })).toBeUndefined()
 })
+
+test('allows both Inspur directory pools and larger guests', () => {
+    for (const pool of ['default', 'data']) {
+        const patch = checkpointPatch({ ...base, config: { 'limits.memory': '8GiB' }, devices: { root: { ...root, pool } } })
+        expect(patch?.devices.root['size.state']).toBe('8GiB')
+    }
+    expect(checkpointPatch({ ...base, devices: { root: { ...root, pool: 'unknown' } } })).toBeUndefined()
+})
