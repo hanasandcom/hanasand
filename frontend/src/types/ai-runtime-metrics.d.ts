@@ -12,6 +12,12 @@ type GptSocketMessage = {
     client?: GPT_Client
     clients?: GPT_Client[]
     conversationId?: string
+    title?: string
+    updatedAt?: string
+    pinned?: boolean
+    archived?: boolean
+    sidebarPinnedAt?: string | null
+    archivedAt?: string | null
     messageId?: string
     count?: number
     index?: number

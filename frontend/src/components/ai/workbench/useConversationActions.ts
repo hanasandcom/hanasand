@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react'
 import { aiClientRequest } from '@/utils/ai/client'
-import { toConversationPayload } from './helpers'
+import { conversationPatch } from './conversationUpdate'
 
 type UseConversationActionsProps = {
     conversations: AIConversation[]
@@ -65,7 +65,7 @@ export function useConversationActions({
         setStatusNotice(null)
         void aiClientRequest(`/ai/conversations/${id}`, {
             method: 'PUT',
-            body: JSON.stringify(toConversationPayload({ id, ...patch } as AIConversation)),
+            body: JSON.stringify(conversationPatch(id, patch)),
         }).then((response) => {
             if (!response.ok) {
                 throw new Error('Unable to save conversation changes.')

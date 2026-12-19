@@ -1,3 +1,4 @@
+import { applyConversationUpdate, conversationPatch } from '../src/components/ai/workbench/conversationUpdate'
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -107,4 +108,32 @@ test('branch creates a new chat, copies its completed history, and retains repos
         if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument)
         else Reflect.deleteProperty(globalThis, 'document')
     }
+})
+
+test('authenticated history events update inactive chats without replacing messages or unrelated metadata', () => {
+    const rows = [conversation('active', 'Current'), conversation('other', 'Original', { sidebarProject: 'App' })]
+    const event = {
+        type: 'conversation_updated', conversationId: 'other', title: 'Renamed', pinned: true, archived: false,
+        updatedAt: '2026-11-02T00:00:00.000Z', sidebarPinnedAt: '2026-11-01T00:00:00.000Z', archivedAt: null,
+    }
+    const next = applyConversationUpdate(rows, event)
+    expect(next[0]).toBe(rows[0])
+    expect(next[1].messages).toBe(rows[1].messages)
+    expect(next[1].title).toBe('Renamed')
+    expect(next[1].workspaceMeta).toEqual({ sidebarProject: 'App', sidebarPinnedAt: event.sidebarPinnedAt })
+    expect(groupConversations(next)[0].conversations).toEqual([next[1]])
+    expect(applyConversationUpdate(next, event)).toBe(next)
+    expect(applyConversationUpdate(next, { ...event, conversationId: 'absent' })).toBe(next)
+    expect(applyConversationUpdate(next, { ...event, updatedAt: 'invalid' })).toBe(next)
+    const later = '2026-12-02T00:00:00.000Z'
+    const archived = applyConversationUpdate(next, { ...event, pinned: false, archived: true, archivedAt: later, updatedAt: later })
+    expect(archived[1].archivedAt).toBe(later)
+    expect(archived[1].workspaceMeta.sidebarPinnedAt).toBeNull()
+    expect(applyConversationUpdate(archived, event)).toBe(archived)
+    expect(applyConversationUpdate(archived, { ...event, updatedAt: '2026-12-03T00:00:00Z' })[1].archivedAt).toBeNull()
+})
+
+test('a rename sends no defaults that could clear a pin, archive or workspace', () => {
+    expect(conversationPatch('one', { title: 'Renamed' })).toEqual({ id: 'one', title: 'Renamed' })
+    expect(conversationPatch('one', { archivedAt: null })).toEqual({ id: 'one', archivedAt: null })
 })

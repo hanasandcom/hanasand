@@ -1,3 +1,4 @@
+import { applyConversationUpdate } from './conversationUpdate'
 import { useLiveBrowser } from './liveBrowser'
 import { useEffect, useState } from 'react'
 import { applyImageEvent, type ImageBatches } from './imageSlots'
@@ -22,7 +23,7 @@ export function useSocketMessageHandler(
         return () => clearTimeout(timer)
     }, [batches])
     useEffect(() => { setBatches([]) }, [state.currentUserId, state.isAuthenticated])
-    const { handleSocketMessageRef, setParticipants, setClients, setConversations, conversationsRef } = state
+    const { isAuthenticated, handleSocketMessageRef, setParticipants, setClients, setConversations, conversationsRef } = state
     useEffect(() => {
         handleSocketMessageRef.current = (message: GptSocketMessage) => {
             if (message.type === 'join') {
@@ -52,6 +53,11 @@ export function useSocketMessageHandler(
                 return
             }
             if (!message.conversationId) return
+            if (message.type === 'conversation_updated') {
+                if (!isAuthenticated) return
+                updateConversationState(conversationsRef, setConversations, rows => applyConversationUpdate(rows, message))
+                return
+            }
             if (message.type === 'prompt_browser') return receiveBrowser(message)
             if (message.type === 'image_slots' || message.type === 'image_ready'
                 || message.type === 'image_preview' || message.type === 'prompt_started') {
@@ -104,7 +110,7 @@ export function useSocketMessageHandler(
                 setTimeout(() => void persistAssistantMessageFromEvent(message), 0)
             }
         }
-    }, [conversationsRef, handleSocketMessageRef, persistAssistantMessageFromEvent,
+    }, [conversationsRef, handleSocketMessageRef, isAuthenticated, persistAssistantMessageFromEvent,
         receiveBrowser, setClients, setConversations, setParticipants])
     return { imageBatches: batches, browser }
 }
