@@ -35,9 +35,13 @@ export default async function actionInternalVm(req: FastifyRequest, res: Fastify
         }
         if (action === 'start') {
             await startExistingVm(name, instance)
-            return res.send({ ok: true, name, status: 'running', message: `Powered on ${name}. Guest services may still be starting.` })
+            const message = instance.stateful ? `Restored ${name} from disk.` : `Powered on ${name}. Guest services may still be starting.`
+            return res.send({ ok: true, name, status: 'running', message })
         }
-        const details = await setLocalLxdInstanceState(name, action as 'stop' | 'restart', { tolerateAlready: true })
+        const details = await setLocalLxdInstanceState(name, action as 'stop' | 'restart', { tolerateAlready: true, save: action === 'stop' })
+        if (action === 'stop' && details.stateful) {
+            return res.send({ ok: true, name, status: 'stopped', message: `Saved ${name} to disk and released its memory.` })
+        }
         const message = `${action === 'stop' ? 'Stopped' : 'Restarted'} ${name}.`
         return res.send({ ok: true, name, status: details.status, message })
     } catch (error) {

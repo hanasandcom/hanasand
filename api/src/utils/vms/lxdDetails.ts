@@ -3,6 +3,7 @@ import config from '#constants'
 
 export type LxdInstance = {
     name: string
+    etag?: string
     status?: string
     type?: string
     architecture?: string

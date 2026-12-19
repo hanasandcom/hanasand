@@ -62,6 +62,7 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
             UPDATE vm_details
             SET status = $2,
                 volatile_last_state_power = UPPER($2),
+                stateful = CASE WHEN $2 = 'running' THEN false ELSE stateful END,
                 last_checked = NOW()
             WHERE name = $1
         `, [vm.name, nextStatus]).catch((error) => {

@@ -1,3 +1,4 @@
+import { checkpointPatch, canCheckpoint } from './diskCheckpoint.ts'
 import { publicInstances, resolveInstancePath } from './nginxInstances.ts'
 import { ubuntuAptCacheDevice } from './ubuntuAptCache.ts'
 import { createHash } from 'node:crypto'
@@ -160,7 +161,7 @@ function parseSetupState(raw: string) {
 
 export async function getLocalLxdInstance(name: string) {
     const response = await lxdRequest<LxdInstance>(`/1.0/instances/${encodeURIComponent(name)}`)
-    return { ...response.metadata, name }
+    return { ...response.metadata, name, etag: response.etag }
 }
 
 export async function updateLocalLxdConfig(name: string, configValues: Record<string, string>) {
@@ -176,13 +177,24 @@ export async function updateLocalLxdConfig(name: string, configValues: Record<st
 export async function startExistingVm(name: string, instance: LxdInstance) {
     if (instance.config?.['user.hanasand.delete_after']) throw new Error('Restore this VM before starting.')
     if (instance.status?.toLowerCase() === 'running') return
-    const response = await requestStateTransition(name, 'start')
+    if (config.vm_host_id === 'inspur' && !config.lxd_project) {
+        const patch = checkpointPatch(instance)
+        if (patch && instance.etag) {
+            const path = `/1.0/instances/${encodeURIComponent(name)}`
+            const result = await lxdRequest(path, { method: 'PUT', ifMatch: instance.etag, body: {
+                architecture: instance.architecture, description: instance.description, profiles: instance.profiles,
+                ephemeral: false, devices: patch.devices, config: { ...instance.config, ...patch.config },
+            } })
+            await waitForLxdOperation(result.operation, 30)
+        }
+    }
+    const response = await requestStateTransition(name, 'start', instance.stateful === true)
     await waitForLxdOperation(response.operation, 90)
     const current = await getLocalLxdInstance(name)
     if (current.status?.toLowerCase() !== 'running') throw new Error('VM did not reach running state.')
 }
 
-export async function setLocalLxdInstanceState(name: string, action: 'start' | 'stop' | 'restart', options: { tolerateAlready?: boolean } = {}) {
+export async function setLocalLxdInstanceState(name: string, action: 'start' | 'stop' | 'restart', options: { tolerateAlready?: boolean, save?: boolean } = {}) {
     if (action === 'restart') {
         await setLocalLxdInstanceState(name, 'stop', { tolerateAlready: true })
         return setLocalLxdInstanceState(name, 'start', { tolerateAlready: true })
@@ -197,9 +209,14 @@ export async function setLocalLxdInstanceState(name: string, action: 'start' | '
 
     await waitForInstanceOperations(lxdRequest, name, 120)
 
-    const response = await requestStateTransition(name, action)
+    const stateful = action === 'start' ? instance.stateful === true : options.save === true && canCheckpoint(instance)
+    const response = await requestStateTransition(name, action, stateful)
     await waitForLxdOperation(response.operation, 90)
-    return refreshLocalLxdDetails(name)
+    const details = await refreshLocalLxdDetails(name)
+    if (action === 'stop' && (details.status.toLowerCase() !== 'stopped' || (stateful && !details.stateful))) {
+        throw new Error('The host did not confirm the requested shutdown.')
+    }
+    return details
 }
 
 export async function refreshLocalLxdDetails(name: string, requireState = false) {
@@ -217,12 +234,12 @@ export async function waitForLxdOperation<T = unknown>(operation: string | undef
     return waitForOperation<T>(lxdRequest, operation, timeoutSeconds)
 }
 
-async function requestStateTransition(name: string, action: 'start' | 'stop') {
+async function requestStateTransition(name: string, action: 'start' | 'stop', stateful: boolean) {
     const path = `/1.0/instances/${encodeURIComponent(name)}/state`
     const body = {
         action,
         timeout: 60,
-        force: true,
+        ...(stateful ? { stateful: true } : { force: true }),
     }
 
     for (let attempt = 0; attempt < 3; attempt += 1) {

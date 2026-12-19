@@ -1,12 +1,13 @@
 import http from 'node:http'
 
-export type LxdRequestOptions = { method?: string, body?: unknown, timeout?: number }
+export type LxdRequestOptions = { method?: string, body?: unknown, timeout?: number, ifMatch?: string }
 
 export type LxdResponse<T> = {
     status_code: number
     status: string
     error?: string
     metadata: T
+    etag?: string
     operation?: string
 }
 
@@ -21,6 +22,7 @@ export function requestLxdJson<T>(socketPath: string, path: string, options: Lxd
             method: options.method || 'GET',
             headers: {
                 Accept: 'application/json',
+                ...(options.ifMatch ? { 'If-Match': options.ifMatch } : {}),
                 ...(body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } : {}),
             },
             timeout: options.timeout ?? 125000,
@@ -36,7 +38,9 @@ export function requestLxdJson<T>(socketPath: string, path: string, options: Lxd
             response.on('end', () => {
                 clearTimeout(deadline)
                 try {
-                    resolve(JSON.parse(data || '{}') as LxdResponse<T>)
+                    const result = JSON.parse(data || '{}') as LxdResponse<T>
+                    if (response.headers.etag) result.etag = response.headers.etag
+                    resolve(result)
                 } catch (error) {
                     reject(error)
                 }

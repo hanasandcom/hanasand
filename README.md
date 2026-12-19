@@ -241,5 +241,13 @@ The worker replaces unused reserves after a day. Other configurations or an empt
 provisioning. Set the size to 0 to stop replenishment while retaining name resolution for assigned VMs.
 A claimed guest stays with its owner until normal VM deletion. Never reset its pool marker or reuse its disk.
 
-Stop releases VM memory. Start confirms that LXD has powered on the same VM from disk.
-Guest services become available as the operating system boots.
+On Inspur, the first cold Start prepares eligible 1–4 GiB VMs on the data pool for disk checkpoints.
+LXD requires a stopped VM to change its virtual hardware. After setup, the API detaches only the
+platform’s read-only APT installer mount because LXD cannot checkpoint shared directories.
+VMs with custom shared devices, custom QEMU settings or existing migration policies keep their configuration.
+
+On subsequent user Stops, LXD saves CPU, device and guest memory state to disk and exits QEMU.
+Start restores the same VM. Restore failures are surfaced without automatically discarding the checkpoint.
+Restart of a running VM still boots from disk. A guest shutdown or host watchdog stop does not create a checkpoint.
+Allow disk space for the guest’s configured memory and protect checkpoint storage like the guest disk.
+The 4 GiB rollout limit bounds checkpoint transfer time under the existing 90-second operation timeout.
