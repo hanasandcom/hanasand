@@ -23,22 +23,22 @@ export function useSocketMessageHandler(
         return () => clearTimeout(timer)
     }, [batches])
     useEffect(() => { setBatches([]) }, [state.currentUserId, state.isAuthenticated])
-    const { isAuthenticated, handleSocketMessageRef, setParticipants, setClients, setConversations, conversationsRef } = state
+    const { isAuthenticated, handleSocketMessageRef, setParticipants, setClients,
+        setModelAvailability, setConversations, conversationsRef } = state
     useEffect(() => {
         handleSocketMessageRef.current = (message: GptSocketMessage) => {
             if (message.type === 'join') {
-                setParticipants(message.participants || 0)
-                return
+                setParticipants(message.participants || 0); return
             }
             if (message.type === 'snapshot') {
                 const normalized = (message.clients || []).map(normalizeClient)
-                setParticipants(message.participants || normalized.length)
-                setClients(normalized)
+                setParticipants(message.participants || normalized.length); setClients(normalized)
+                if (message.availability) setModelAvailability(message.availability)
                 return
             }
             if (message.type === 'update' && message.client) {
                 const normalizedClient = normalizeClient(message.client)
-                setParticipants(message.participants || 0)
+                if (message.availability) setModelAvailability(message.availability); setParticipants(message.participants || 0)
                 setClients((prev) => {
                     const existing = prev.find((client) => client.name === normalizedClient.name)
                     return existing
@@ -111,7 +111,7 @@ export function useSocketMessageHandler(
             }
         }
     }, [conversationsRef, handleSocketMessageRef, isAuthenticated, persistAssistantMessageFromEvent,
-        receiveBrowser, setClients, setConversations, setParticipants])
+        receiveBrowser, setClients, setConversations, setModelAvailability, setParticipants])
     return { imageBatches: batches, browser }
 }
 

@@ -20,6 +20,7 @@ type ChatPaneProps = {
     isThinking: boolean
     blockedReason: string | null
     modelAvailable: boolean
+    modelAvailability?: AIModelAvailability | null
     participants: number
     readOnly?: boolean
     onComposerChange: (value: string) => void
@@ -47,7 +48,7 @@ type ChatPaneProps = {
 
 export default function ChatPane({
     browser, activeConversation, importedRepos, composer, queuedPrompts, isAuthenticated, readOnly = false, provider, canUseChatGPT,
-    composerAwaitingResponse, isThinking, blockedReason, modelAvailable, promptFiles, promptBusy,
+    composerAwaitingResponse, isThinking, blockedReason, modelAvailable, modelAvailability, promptFiles, promptBusy,
     promptError, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
     onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
     onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend,
@@ -93,6 +94,7 @@ export default function ChatPane({
                 value={composer}
                 blockedReason={blockedReason}
                 modelAvailable={modelAvailable}
+                modelAvailability={modelAvailability}
                 awaitingResponse={composerAwaitingResponse}
                 readOnly={readOnly}
                 provider={provider}

@@ -1,7 +1,7 @@
 import { useCommandSearch } from '@/components/header/siteSearch/CommandSearch'
 import { ArrowUp, ChevronDown, LoaderCircle } from 'lucide-react'
 import ChatComposerAttachments from './chatComposerAttachments'
-import { ThinkingIndicator } from './ThinkingIndicator'
+import { ComposerStatus } from './ComposerStatus'
 import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -12,6 +12,7 @@ export function ChatComposer({
     value,
     blockedReason,
     modelAvailable,
+    modelAvailability,
     awaitingResponse,
     readOnly,
     provider,
@@ -34,6 +35,7 @@ export function ChatComposer({
     value: string;
     blockedReason: string | null;
     modelAvailable: boolean;
+    modelAvailability?: AIModelAvailability | null;
     awaitingResponse: boolean;
     readOnly: boolean;
     provider: 'hanasand' | 'chatgpt';
@@ -55,6 +57,7 @@ export function ChatComposer({
 }) {
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const blocked = Boolean(blockedReason) || !modelAvailable
+    const showModelStarting = modelAvailability?.state === 'starting' || modelAvailability?.state === 'unavailable'
     const search = useCommandSearch(value, Boolean(promptFiles?.length), onSend, blocked || promptBusy, () => onChange(''))
     useEffect(() => {
         const textarea = textareaRef.current
@@ -91,16 +94,7 @@ export function ChatComposer({
                         </p>
                     )
                     : null}
-                {blockedReason
-                    ? (
-                        <p
-                            id='ai-composer-blocked-reason'
-                            className='mb-2 px-3 text-xs text-ui-muted'
-                        >
-                            {blockedReason === 'Thinking' ? <ThinkingIndicator /> : blockedReason}
-                        </p>
-                    )
-                    : null}
+                <ComposerStatus blockedReason={blockedReason} availability={modelAvailability} />
                 <QueuedPromptList
                     queuedPrompts={queuedPrompts}
                     onMove={onMoveQueuedPrompt}
@@ -141,11 +135,15 @@ export function ChatComposer({
                         <button
                             type='button'
                             aria-label={awaitingResponse ? 'Queue message' : 'Send'}
-                            aria-describedby={blockedReason ? 'ai-composer-blocked-reason' : undefined}
+                            aria-describedby={showModelStarting
+                                ? 'ai-model-availability'
+                                : blockedReason ? 'ai-composer-blocked-reason' : undefined}
                             title={
-                                blockedReason || (!modelAvailable
-                                    ? 'Reconnecting…'
-                                    : awaitingResponse ? 'Add message to queue' : 'Send (Enter)')
+                                blockedReason || (showModelStarting
+                                    ? 'AI is temporarily unavailable while the model starts'
+                                    : !modelAvailable
+                                        ? 'Reconnecting…'
+                                        : awaitingResponse ? 'Add message to queue' : 'Send (Enter)')
                             }
                             disabled={blocked || promptBusy || (!value.trim() && !promptFiles?.length)}
                             onClick={onSend}

@@ -106,6 +106,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
         attachRepo,
         attachShare,
         clients: state.clients,
+        modelAvailability: state.modelAvailability,
         composer: state.composer,
         queuedPrompts,
         moveQueuedPrompt,

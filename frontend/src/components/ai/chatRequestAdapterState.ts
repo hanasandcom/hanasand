@@ -5,6 +5,7 @@ export function resolveChatRequestAdapterState(
     clientCount: number,
     statusNotice: string | null = null,
     isSessionRecoveryPending = false,
+    modelAvailability: AIModelAvailability | null = null,
 ) {
     const portalPending = Boolean(conversation?.messages.some(message => message.pending && typeof message.metadata?.promptPortalId === 'string'))
     const hanasandPending = Boolean(conversation?.messages.at(-1)?.pending && typeof conversation?.messages.at(-1)?.metadata?.promptPortalId !== 'string')
@@ -23,11 +24,27 @@ export function resolveChatRequestAdapterState(
         ? 'Reviewer mode: you can inspect this repository but cannot send prompts.'
         : !usingChatGPT && !connected
             ? connectionBlockedReason
-            : !usingChatGPT && clientCount === 0
+            : !usingChatGPT && clientCount === 0 && !modelAvailability
                 ? 'Connected, waiting for a Hanasand GPT model…'
                 : null
     return {
         composerAwaitingResponse: !usingChatGPT && waiting, isThinking, hasReadyModel,
         modelAvailable: hasReadyModel, readOnly, blockedReason,
+        modelAvailability: usingChatGPT ? null : modelAvailability,
     }
+}
+
+export function resolveChatRequestAdapterStateForRuntime(
+    conversation: AIConversation | null,
+    usingChatGPT: boolean,
+    runtime: Pick<{
+        isConnected: boolean
+        clients: GPT_Client[]
+        statusNotice: string | null
+        isSessionRecoveryPending: boolean
+        modelAvailability: AIModelAvailability | null
+    }, 'isConnected' | 'clients' | 'statusNotice' | 'isSessionRecoveryPending' | 'modelAvailability'>,
+) {
+    return resolveChatRequestAdapterState(conversation, usingChatGPT, runtime.isConnected, runtime.clients.length,
+        runtime.statusNotice, runtime.isSessionRecoveryPending, runtime.modelAvailability)
 }

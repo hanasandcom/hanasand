@@ -11,6 +11,7 @@ type GptSocketMessage = {
     participants?: number
     client?: GPT_Client
     clients?: GPT_Client[]
+    availability?: AIModelAvailability
     conversationId?: string
     title?: string
     updatedAt?: string
@@ -52,6 +53,12 @@ type GptSocketMessage = {
         state?: string
         canManage?: boolean
     }>
+}
+
+type AIModelAvailability = {
+    state: 'ready' | 'starting' | 'unavailable'
+    since: string
+    expectedWaitSeconds?: number
 }
 
 type GPT_ChatMessage = {

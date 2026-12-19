@@ -1,6 +1,12 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk006 = [
     {
+        id: 'route:/reset-password',
+        title: 'Reset Password',
+        detail: 'Page · /reset-password',
+        href: '/reset-password',
+    },
+    {
         id: 'route:/reset-password-again',
         title: 'Reset Password Again',
         detail: 'Page · /reset-password-again',
@@ -113,11 +119,5 @@ export const routeChunk006 = [
         title: 'Ti · Darkweb · Index',
         detail: 'Page · /ti/darkweb/index',
         href: '/ti/darkweb/index',
-    },
-    {
-        id: 'route:/ti/profiles',
-        title: 'Ti · Profiles',
-        detail: 'Page · /ti/profiles',
-        href: '/ti/profiles',
     },
 ] as const

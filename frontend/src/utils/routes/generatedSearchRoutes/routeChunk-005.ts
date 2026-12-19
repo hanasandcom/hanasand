@@ -37,6 +37,12 @@ export const routeChunk005 = [
         href: '/game/shop',
     },
     {
+        id: 'route:/help/email-encryption',
+        title: 'Help · Email Encryption',
+        detail: 'Page · /help/email-encryption',
+        href: '/help/email-encryption',
+    },
+    {
         id: 'route:/login',
         title: 'Login',
         detail: 'Page · /login',
@@ -113,11 +119,5 @@ export const routeChunk005 = [
         title: 'Reserved Usernames',
         detail: 'Page · /reserved-usernames',
         href: '/reserved-usernames',
-    },
-    {
-        id: 'route:/reset-password',
-        title: 'Reset Password',
-        detail: 'Page · /reset-password',
-        href: '/reset-password',
     },
 ] as const

@@ -43,6 +43,7 @@ export function useWorkbenchState({
     )
     const refreshRuntimeRef = useRef<() => Promise<void>>(async () => {})
     const [clients, setClients] = useState<GPT_Client[]>([])
+    const [modelAvailability, setModelAvailability] = useState<AIModelAvailability | null>(null)
     const [participants, setParticipants] = useState(initialRuntimeState?.connectedClientCount || 0)
     const [isConnected, setIsConnected] = useState(Boolean(initialRuntimeState?.connectedClientCount))
     const [statusNotice, setStatusNotice] = useState<string | null>(initialWorkspaceUnavailable
@@ -128,7 +129,7 @@ export function useWorkbenchState({
         socketRef, reconnectTimerRef, shouldReconnectRef, bootstrappedRef, conversationsRef,
         createNewConversationRef, hydrateShareRef, hydrateShareFileRef, handleSocketMessageRef, originatingTurnIdsRef,
         executeAssistantToolsRef, continueAfterToolResultsRef, drainQueuedPromptsRef,
-        runToolCallRef, refreshRuntimeRef, clients, setClients,
+        runToolCallRef, refreshRuntimeRef, clients, setClients, modelAvailability, setModelAvailability,
         participants, setParticipants, isConnected, setIsConnected, statusNotice, setStatusNotice,
         isSessionRecoveryPending, setIsSessionRecoveryPending,
         runtimeSnapshot, setRuntimeSnapshot, aiApiAvailable, setAiApiAvailable, conversations,

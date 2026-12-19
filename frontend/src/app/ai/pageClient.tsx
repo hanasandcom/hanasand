@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { withImageSlots } from '@/components/ai/workbench/imageSlots'
 import ChatPane from '@/components/ai/chatPane'
 import { ChatGPTQueueControls } from '@/components/ai/chat/chatGPTQueueControls'
-import { resolveChatRequestAdapterState } from '@/components/ai/chatRequestAdapterState'
+import { resolveChatRequestAdapterStateForRuntime } from '@/components/ai/chatRequestAdapterState'
 import WorkspacePane from '@/components/ai/workspacePane'
 import useAiWorkbench from '@/components/ai/useAiWorkbench'
 import type { AIWorkbenchInitialData } from '@/components/ai/workbench/initialData'
@@ -46,8 +46,7 @@ export default function AIPageClient({
             messages: mergeConversationMessages(ai.activeConversation.messages, portal.chatGPTConversation.messages),
         }
     }, [ai.activeConversation, portal.chatGPTConversation])
-    const adapterState = resolveChatRequestAdapterState(
-        ai.activeConversation, usingChatGPT, ai.isConnected, ai.clients.length, ai.statusNotice, ai.isSessionRecoveryPending)
+    const adapterState = resolveChatRequestAdapterStateForRuntime(ai.activeConversation, usingChatGPT, ai)
     const queuedPrompts = useMemo(() => usingChatGPT
         ? portal.queueOrder.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length }))
         : ai.queuedPrompts.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length })),
