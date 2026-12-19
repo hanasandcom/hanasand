@@ -9,6 +9,7 @@ import { agentTargetSelect, type AgentTargetVmRow } from '#utils/vms/agentTarget
 import { withLiveVmStatuses } from '#utils/vms/status.ts'
 import { hostConsoleNames, inspectHost, runSshCommand, targetFor } from '#utils/hostSshTransport.ts'
 import { hasVmAccess } from '#utils/vms/access.ts'
+import { confirmedPowerState } from '#utils/vms/powerReceipt.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
 import { internalHostFetch } from '#utils/vms/hostTransport.ts'
 import { inspectAgentVmRuntime, readShutdownQueue } from '#utils/vms/agentRuntime.ts'
@@ -337,11 +338,11 @@ async function runAgentVmPowerAction(req: FastifyRequest, res: FastifyReply, act
         try { payload = text ? JSON.parse(text) as Record<string, unknown> : {} } catch { return res.status(502).send({ error: text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || `Unable to ${String(action)} ${vm.name}.` }) }
         if (!response.ok) return res.status(response.status).send({ error: payload.error || `Unable to ${String(action)} ${vm.name}.` })
         const expectedStatus = action === 'stop' ? 'stopped' : 'running'
-        let status = 'transitioning'
-        let confirmed = false
+        let status = confirmedPowerState(payload, vm.name, expectedStatus) || 'transitioning'
+        let confirmed = status === expectedStatus
         try {
             const deadline = Date.now() + 5000
-            while (Date.now() < deadline) {
+            while (!confirmed && Date.now() < deadline) {
                 const statusResponse = await internalHostFetch(vm.primary_host, `/vms/internal/${encodeURIComponent(vm.name)}/status`, { signal: AbortSignal.timeout(1500) })
                 if (statusResponse.ok) {
                     const live = await statusResponse.json() as { status?: unknown }
