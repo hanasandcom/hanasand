@@ -128,7 +128,7 @@ function isInternalStatusPath(path: string) {
 }
 
 function isInternalActionPath(path: string) {
-    const match = /^\/vms\/internal\/([^/]+)\/(start|stop|restart)$/.exec(path)
+    const match = /^\/vms\/internal\/([^/]+)\/(start|stop|restart|pause|resume)$/.exec(path)
     if (!match) return false
     try {
         return /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(decodeURIComponent(match[1]))

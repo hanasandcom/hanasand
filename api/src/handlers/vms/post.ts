@@ -1,3 +1,4 @@
+import { reserveName } from '#utils/vms/nginxInstances.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import run from '#db'
@@ -61,6 +62,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
     if (!name || !owner || !created_by) {
         return res.status(400).send({ error: 'Missing required fields' })
     }
+    if (reserveName.test(name)) return res.status(400).send({ error: 'Choose another VM name. This name is reserved.' })
     if (owner.toLowerCase() === 'ownerless') {
         return res.status(400).send({ error: 'Choose a real VM owner.' })
     }

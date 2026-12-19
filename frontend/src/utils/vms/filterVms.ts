@@ -30,7 +30,8 @@ export function filterVms(vms: VM[], filters: VmFilters, diskTotalsMb: Map<strin
         if (filters.lifecycle === 'scheduled' && !scheduled) return false
         if (filters.lifecycle === 'active' && scheduled) return false
         const status = (vm.status || '').toLocaleLowerCase()
-        if (filters.status === 'running' && !['running', 'frozen', 'starting'].includes(status)) return false
+        if (filters.status === 'running' && !['running', 'starting'].includes(status)) return false
+        if (filters.status === 'frozen' && status !== 'frozen') return false
         if (filters.status === 'stopped' && !['stopped', 'shut off'].includes(status)) return false
         return true
     })

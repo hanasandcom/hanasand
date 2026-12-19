@@ -21,7 +21,7 @@ export async function applyAlwaysRunning(vm: AlwaysRunningVm, enabled: boolean) 
         await waitForLxdOperation(operation.operation, 90)
     }
     // Read the actual state; the dashboard's cached status may be stale.
-    if (enabled) await setLocalLxdInstanceState(vm.name, 'start', { tolerateAlready: true })
+    if (enabled && instance.status?.toLowerCase() !== 'frozen') await setLocalLxdInstanceState(vm.name, 'start', { tolerateAlready: true })
 }
 
 export default async function ensureAlwaysRunningVms() {

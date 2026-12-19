@@ -1,3 +1,4 @@
+import { publicInstances } from './nginxInstances.ts'
 import config from '#constants'
 import run from '#db'
 import { guestRootDiskUsage } from './guestDiskUsage.ts'
@@ -7,7 +8,7 @@ export const VM_METRICS_JOB_ID = 'api-vm-metrics'
 type Network = { host_name?: string, counters?: { bytes_received?: number, bytes_sent?: number } }
 export type Instance = {
     name: string, status: string, type?: string, last_used_at?: string,
-    expanded_config?: Record<string, string>, expanded_devices?: Record<string, Record<string, string>>,
+    config?: Record<string, string>, expanded_config?: Record<string, string>, expanded_devices?: Record<string, Record<string, string>>,
     state?: { cpu?: { usage?: number }, memory?: { usage?: number, total?: number }, network?: Record<string, Network>, disk?: Record<string, { usage?: number, total?: number }> }
 }
 type Counter = { at: number, cpu: number | null, received: number | null, sent: number | null, boot?: string }
@@ -101,7 +102,7 @@ async function collect() {
         'SELECT name FROM vms WHERE LOWER(primary_host) = LOWER($1) AND deleted_at IS NULL',
         [config.vm_host_id],
     )).rows.map(row => row.name))
-    const instances = response.metadata.filter(instance => registered.has(instance.name))
+    const instances = publicInstances(response.metadata).filter(instance => registered.has(instance.name))
     const missing = [...registered].filter(name => !instances.some(instance => instance.name === name))
     const samples = await sampleInstances(instances, Date.now())
     for (const name of previous.keys()) if (!instances.some(instance => instance.name === name)) previous.delete(name)

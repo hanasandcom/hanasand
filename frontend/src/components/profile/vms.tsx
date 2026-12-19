@@ -15,7 +15,7 @@ import getLatestVMMetrics from '@/utils/vms/fetch/metrics/getLatestVMMetrics'
 import useVmInventory from './useVmInventory'
 
 export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, initialNow: number }) {
-    const { organizationId, organizations, loading: organizationsLoading, unavailable: organizationsUnavailable, organizationName } = useWorkspace()
+    const { organizationId, organizations, loading: organizationsLoading, unavailable: organizationsUnavailable } = useWorkspace()
     const { vms, setVms, unavailable: inventoryUnavailable, checkingEmpty: checkingEmptyInventory, update } = useVmInventory(serverVMs, organizationId)
     const [now, setNow] = useState(initialNow)
     const router = useRouter()
@@ -31,9 +31,9 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const diskMetricsGeneration = useRef(0)
     const { items, notify, dismiss } = useVmActionFeedback()
     const activeOrganization = organizations.find(organization => organization.id === organizationId)
-    const hasOrganizationContext = Boolean(organizationId || organizationName)
+    const hasOrganizationContext = Boolean(organizationId)
     const canCreateInWorkspace = !hasOrganizationContext || (!organizationsLoading && !organizationsUnavailable && ['owner', 'admin'].includes(activeOrganization?.role || ''))
-    const createPermissionMessage = organizationsUnavailable
+    const createPermissionMessage = !hasOrganizationContext ? '' : organizationsUnavailable
         ? 'Organization access could not be checked. Reload to try again.'
         : organizationsLoading
             ? 'Checking organization access…'
@@ -149,7 +149,10 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
             {checkingEmptyInventory && <p role='status' className='text-sm text-ui-muted'>Refreshing the VM inventory…</p>}
             {vms.length > 0 ? (
                 visibleVms.length > 0 ? <div className='grid gap-2'>
-                    {visibleVms.map(vm => <VMRow update={update} key={vm.name} vm={vm} now={now} onFeedback={notify} />)}
+                    {visibleVms.map(vm => <VMRow update={update} key={vm.name} vm={vm} now={now} onFeedback={notify}
+                        onPowerChanged={status => setVms(current => current.map(item =>
+                            item.name === vm.name ? { ...item, status, status_reason: '' } : item))}
+                    />)}
                 </div> : filteredVms.length > 0 && scheduledVms.length > 0 && !showScheduledDeletions ? (
                     <div className='rounded-xl border border-dashed border-ui-border bg-ui-canvas/50 px-4 py-8 text-center'>
                         <p className='text-sm font-medium text-ui-text'>Scheduled virtual machines are hidden.</p>

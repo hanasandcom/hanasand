@@ -41,6 +41,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      VM_NGINX_POOL_SIZE: ${VM_NGINX_POOL_SIZE:-}
+      VM_APT_CACHE_ENABLED: ${VM_APT_CACHE_ENABLED:-false}
       PUBLIC_STATUS_INGEST_URL: ${PUBLIC_STATUS_INGEST_URL:-https://status.hanasand.com/api/monitoring/ingest}
       PUBLIC_STATUS_INGEST_TOKEN: ${VM_STATUS_INGEST_TOKEN:-}
       TI_SCRAPER_API_BASE: ${TI_SCRAPER_API_BASE:-http://ti-scraper:8097}

@@ -82,7 +82,10 @@ export default function VMClient({ vm: serverVM, details: serverDetails, metrics
                         <h1 className='mt-1.5 text-xl font-medium text-ui-text sm:text-2xl'>{vm.name}</h1>
                     </div>
                     <div className='flex flex-wrap items-center gap-2'>
-                        <RestartButtons vm={vm} onUpdated={() => void handleRefresh()} onFeedback={notify} />
+                        <RestartButtons vm={vm} onUpdated={() => void handleRefresh()} onFeedback={notify} onPowerChanged={status => {
+                            setVM(current => ({ ...current, status, status_reason: '' }))
+                            setDetails(current => current && { ...current, status, volatile_last_state_power: status })
+                        }} />
                         <Link href={`/vms/${encodeURIComponent(vm.name)}/console`} aria-label={`Open ${vm.name} console`} title='Open console' className={`${vmActionStyle} w-9 text-ui-primary`}><TerminalSquare className='h-4 w-4' /></Link>
                         <button
                             type='button'

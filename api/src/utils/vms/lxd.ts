@@ -1,3 +1,5 @@
+import { publicInstances, resolveInstancePath } from './nginxInstances.ts'
+import { ubuntuAptCacheDevice } from './ubuntuAptCache.ts'
 import { createHash } from 'node:crypto'
 import config from '#constants'
 import { requestLxdJson, type LxdRequestOptions, type LxdResponse } from './lxdTransport.ts'
@@ -78,6 +80,11 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
         throw new Error(`The existing LXD instance is a ${existing.type || 'container'}, not a virtual machine. It was left untouched.`)
     }
     if (!existing) {
+        if (!config.lxd_project && process.env.VM_NGINX_POOL_SIZE && selectedOs === 'ubuntu-24.04') {
+            const { claimNginx } = await import('./nginxPool.ts')
+            const plan = { ...options, resources: selectedResources, services: selectedServices }
+            if (await claimNginx(name, plan, setupHash)) return refreshLocalLxdDetails(name, true)
+        }
         const rootDiskPool = await localRootDiskPool()
         const cs2Cache = selectedOs === 'ubuntu-24.04' && selectedServices.includes('game-cs2')
             && await lxdRequest('/1.0/instances/original-cs2/snapshots/clean').then(() => true).catch(() => false)
@@ -96,7 +103,10 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                 name,
                 type: 'virtual-machine',
                 profiles: ['default'],
-                devices: { root: { type: 'disk', path: '/', pool: rootDiskPool, size: selectedResources.disk } },
+                devices: {
+                    ...(selectedServices.length || selectedAptPackages.length ? ubuntuAptCacheDevice(selectedOs) : {}),
+                    root: { type: 'disk', path: '/', pool: rootDiskPool, size: selectedResources.disk },
+                },
                 config: {
                     'limits.cpu': selectedResources.cpu,
                     'limits.memory': selectedResources.memory,
@@ -150,7 +160,7 @@ function parseSetupState(raw: string) {
 
 export async function getLocalLxdInstance(name: string) {
     const response = await lxdRequest<LxdInstance>(`/1.0/instances/${encodeURIComponent(name)}`)
-    return response.metadata
+    return { ...response.metadata, name }
 }
 
 export async function updateLocalLxdConfig(name: string, configValues: Record<string, string>) {
@@ -236,11 +246,15 @@ export async function lxdRequest<T>(path: string, options: LxdRequestOptions = {
 }
 
 async function defaultLxdRequest<T>(path: string, options: LxdRequestOptions = {}) {
-    const response = await requestLxdJson<T>(config.lxd_socket_path, lxdProjectPath(path, config.lxd_project), options)
+    const scoped = lxdProjectPath(await resolveInstancePath(path), config.lxd_project)
+    const response = await requestLxdJson<T>(config.lxd_socket_path, scoped, options)
     if (response.status_code >= 400 || response.error) {
         throw new Error(response.error || `LXD returned ${response.status_code}`)
     }
 
+    if (path === '/1.0/instances?recursion=1' && Array.isArray(response.metadata)) {
+        response.metadata = publicInstances(response.metadata) as T
+    }
     return response
 }
 

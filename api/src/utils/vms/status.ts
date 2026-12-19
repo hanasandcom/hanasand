@@ -1,3 +1,4 @@
+import { physicalName, publicInstances } from './nginxInstances.ts'
 import config from '#constants'
 import { internalHostFetch } from './hostTransport.ts'
 import { getLocalLxdInstance, lxdProjectPath, updateLocalLxdConfig } from './lxd.ts'
@@ -22,17 +23,18 @@ export function invalidateLiveVmStatus(name: string) {
 
 export async function localVmStatus(name: string, statusOptions: { allowHostWorkerProbe?: boolean } = {}): Promise<State> {
     const options: RequestInit & { unix: string } = { unix: config.lxd_socket_path, signal: AbortSignal.timeout(1500) }
-    const statePath = lxdProjectPath(`/1.0/instances/${encodeURIComponent(name)}/state`, config.lxd_project)
+    const statePath = lxdProjectPath(`/1.0/instances/${encodeURIComponent(await physicalName(name))}/state`, config.lxd_project)
     const response = await fetch(`http://localhost${statePath}`, options)
     if (!response.ok) throw new Error(response.status === 404 ? 'VM is unavailable on its host.' : 'VM host is not responding.')
     const body = await response.json() as { metadata?: State }
     if (!body.metadata?.status) throw new Error('VM host did not report a state.')
+    if (body.metadata.status.toLowerCase() === 'frozen') return body.metadata
     if (body.metadata.status.toLowerCase() !== 'running') {
         // A failed cloud-init run can leave a stale `Running` marker. Preserve
         // the power state unless the guest's own result proves setup failed.
         const instance = await getLocalLxdInstance(name)
         if (!instance.config?.['user.hanasand.setup_plan']) return body.metadata
-        const setupPath = lxdProjectPath(`/1.0/instances/${encodeURIComponent(name)}/files?path=${encodeURIComponent('/var/lib/hanasand-vm-setup/status')}`, config.lxd_project)
+        const setupPath = await guestFilePath(name, '/var/lib/hanasand-vm-setup/status')
         const setupOptions: RequestInit & { unix: string } = { unix: config.lxd_socket_path, signal: AbortSignal.timeout(1500) }
         const setupResponse = await fetch(`http://localhost${setupPath}`, setupOptions).catch(() => null)
         const rawState = setupResponse?.ok ? await setupResponse.text().catch(() => '') : ''
@@ -65,7 +67,7 @@ export async function localVmStatus(name: string, statusOptions: { allowHostWork
     if (!planHash) return body.metadata
 
     const setupOptions: RequestInit & { unix: string } = { unix: config.lxd_socket_path, signal: AbortSignal.timeout(1500) }
-    const setupPath = lxdProjectPath(`/1.0/instances/${encodeURIComponent(name)}/files?path=${encodeURIComponent('/var/lib/hanasand-vm-setup/status')}`, config.lxd_project)
+    const setupPath = await guestFilePath(name, '/var/lib/hanasand-vm-setup/status')
     const setupResponse = await fetch(`http://localhost${setupPath}`, setupOptions).catch(() => null)
     const rawState = setupResponse?.ok ? await setupResponse.text().catch(() => '') : ''
     const [setupStatus, ...messageParts] = rawState.trim().split('\t')
@@ -126,15 +128,20 @@ async function hostWorkerSetupStatus(name: string): Promise<State | undefined> {
     }
 }
 
+async function guestFilePath(name: string, file: string) {
+    const id = encodeURIComponent(await physicalName(name))
+    return lxdProjectPath(`/1.0/instances/${id}/files?path=${encodeURIComponent(file)}`, config.lxd_project)
+}
+
 async function hasCloudInitFinished(name: string) {
-    const path = lxdProjectPath(`/1.0/instances/${encodeURIComponent(name)}/files?path=${encodeURIComponent('/var/lib/cloud/instance/boot-finished')}`, config.lxd_project)
+    const path = await guestFilePath(name, '/var/lib/cloud/instance/boot-finished')
     const options: RequestInit & { unix: string } = { unix: config.lxd_socket_path, signal: AbortSignal.timeout(1500) }
     const response = await fetch(`http://localhost${path}`, options).catch(() => null)
     return response?.ok === true
 }
 
 async function hasCloudInitSetupErrors(name: string) {
-    const path = lxdProjectPath(`/1.0/instances/${encodeURIComponent(name)}/files?path=${encodeURIComponent('/var/lib/cloud/data/result.json')}`, config.lxd_project)
+    const path = await guestFilePath(name, '/var/lib/cloud/data/result.json')
     const options: RequestInit & { unix: string } = { unix: config.lxd_socket_path, signal: AbortSignal.timeout(1500) }
     const response = await fetch(`http://localhost${path}`, options).catch(() => null)
     if (!response?.ok) return false
@@ -253,9 +260,12 @@ function localVmStatusInventory() {
         if (!response.ok) throw new Error('VM host is not responding.')
         const body = await response.json() as { metadata?: LocalInstance[] }
         if (!Array.isArray(body.metadata)) throw new Error('VM host did not return its instances.')
-        return new Map(body.metadata
+        return new Map(publicInstances(body.metadata)
             .filter((instance): instance is LocalInstance & { name: string; status: string } => Boolean(instance.name && instance.status))
-            .map(instance => [instance.name.toLowerCase(), provisioningState(instance) || { status: instance.status }]))
+            .map(instance => [
+                instance.name.toLowerCase(),
+                instance.status === 'Frozen' ? { status: instance.status } : provisioningState(instance) || { status: instance.status },
+            ] as [string, State]))
     })()
     localInventory = { expires: Date.now() + 5000, result }
     return result

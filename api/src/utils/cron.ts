@@ -103,6 +103,10 @@ function isDatabaseUnavailable(error: unknown) {
 }
 
 export default function cron() {
+    if (process.env.VM_NGINX_POOL_SIZE) schedule('* * * * *', async () => {
+        try { await (await import('./vms/nginxPool.ts')).replenishNginx() }
+        catch (error) { console.error('Nginx reserve refresh failed', error instanceof Error ? error.message : 'Unknown error') }
+    })
     schedule('* * * * *', async() => {
         try {
             const jobs = Object.keys(apiMinuteCronRunners)

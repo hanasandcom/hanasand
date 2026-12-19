@@ -1,4 +1,4 @@
-const vmLifecycleActions = new Set(['start', 'stop', 'restart', 'restore'])
+const vmLifecycleActions = new Set(['start', 'stop', 'restart', 'pause', 'resume', 'restore'])
 export const vmCreateTimeoutMs = 180_000
 export const vmCreateTimeoutMessage = 'The create request timed out. The VM may still be provisioning; refresh the list before trying again.'
 

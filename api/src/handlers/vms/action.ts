@@ -1,3 +1,4 @@
+import config from '#constants'
 import { hasVmAccess } from '#utils/vms/access.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
@@ -9,7 +10,7 @@ import { internalHostFetch } from '#utils/vms/hostTransport.ts'
 import { invalidateLiveVmStatus } from '#utils/vms/status.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 
-const allowedActions = new Set(['start', 'stop', 'restart'])
+const allowedActions = new Set(['start', 'stop', 'restart', 'pause', 'resume'])
 
 export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
     const { valid, id: userId } = await tokenWrapper(req, res)
@@ -37,14 +38,18 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
                 return res.status(403).send({ error: 'You do not have access to manage this virtual machine.' })
             }
 
-            if (vm.deleted_at) return res.status(409).send({ error: 'This VM is scheduled for deletion. Restore it before starting.' })
+            if (vm.deleted_at || vm.delete_after) {
+                return res.status(409).send({ error: 'Restore this scheduled VM before changing its power state.' })
+            }
 
-            const internalRes = await internalHostFetch(vm.primary_host, `/vms/internal/${encodeURIComponent(vm.name)}/${action}`, {
-                method: 'POST',
-                headers: {
-                    'User-Agent': 'hanasand_internal',
-                },
-            })
+            const localPauseAction = (action === 'pause' || action === 'resume')
+                && vm.primary_host.toLowerCase() === config.vm_host_id.toLowerCase()
+            const internalRes = localPauseAction
+                ? await (await import('#utils/vms/pauseVm.ts')).pauseOrResumeVm(vm.name, action, vm.owner)
+                : await internalHostFetch(vm.primary_host, `/vms/internal/${encodeURIComponent(vm.name)}/${action}`, {
+                    method: 'POST',
+                    headers: { 'User-Agent': 'hanasand_internal' },
+                })
 
             const text = await internalRes.text()
             const payload = parseInternalPayload(text)
@@ -57,20 +62,20 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
             }
 
             invalidateLiveVmStatus(vm.name)
-            const nextStatus = action === 'stop' ? 'stopped' : 'running'
+            const nextStatus = action === 'stop' ? 'stopped' : action === 'pause' ? 'frozen' : 'running'
             await run(`
             UPDATE vm_details
             SET status = $2,
                 volatile_last_state_power = UPPER($2),
                 last_checked = NOW()
             WHERE name = $1
-        `, [id, nextStatus]).catch((error) => {
+        `, [vm.name, nextStatus]).catch((error) => {
                 req.log.warn({ err: error, id, action }, 'Unable to update cached VM status after action.')
             })
             await run(`UPDATE vms SET powered_off_at = CASE
                 WHEN $2 = 'stopped' AND owner = 'anonymous' THEN COALESCE(powered_off_at, NOW())
                 WHEN $2 <> 'stopped' THEN NULL
-                ELSE powered_off_at END WHERE name = $1`, [id, nextStatus]).catch((error) => {
+                ELSE powered_off_at END WHERE name = $1`, [vm.name, nextStatus]).catch((error) => {
                 req.log.warn({ err: error, id, action }, 'Unable to update VM power-off time.')
             })
 
@@ -78,8 +83,8 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
                 actionType: `vm.${action}`,
                 actorId: userId,
                 targetType: 'vm',
-                targetId: id,
-                context: { status: nextStatus, execution: 'internal_vm_api' },
+                targetId: vm.name,
+                context: { status: nextStatus, execution: localPauseAction ? 'local_lxd' : 'internal_vm_api' },
             })
 
             return res.send(payload)
@@ -97,7 +102,7 @@ export default async function vmAction(req: FastifyRequest, res: FastifyReply) {
 
 async function loadManageableVm(id: string) {
     const result = await run(`
-        SELECT name, owner, created_by, access_users, primary_host, deleted_at
+        SELECT name, owner, created_by, access_users, primary_host, deleted_at, delete_after
         FROM vms
         WHERE LOWER(name) = LOWER($1)
         LIMIT 1
@@ -110,6 +115,7 @@ async function loadManageableVm(id: string) {
         access_users: string[] | null
         primary_host: string
         deleted_at: string | null
+        delete_after: string | null
     } | undefined
 }
 

@@ -2,9 +2,10 @@ import config from '@/config'
 import fetchWithRetry from '@/utils/fetchWithRetry'
 import { getCookie } from 'hanasand/cookies'
 
+export type VMAction = 'start' | 'stop' | 'restart' | 'pause' | 'resume'
 export type VMActionResult = { ok: true, message: string } | { ok: false, message: string }
 
-export default async function manageVM(id: string, action: 'start' | 'stop' | 'restart'): Promise<VMActionResult> {
+export default async function manageVM(id: string, action: VMAction): Promise<VMActionResult> {
     try {
         if (!id.trim()) {
             return { ok: false, message: 'This virtual machine is missing its instance name.' }

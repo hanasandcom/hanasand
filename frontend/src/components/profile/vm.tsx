@@ -19,7 +19,15 @@ import VMConnectLocally from '../vms/vmConnectLocally'
 import type { NotifyVmAction } from '../vms/vmActionFeedback'
 import FloatingActionMenu from '../vms/floatingActionMenu'
 
-export default function VMRow({ vm, update, now, onFeedback }: { vm: VM, update: () => void, now: number, onFeedback?: NotifyVmAction }) {
+type VmRowProps = {
+    vm: VM
+    update: () => void
+    now: number
+    onFeedback?: NotifyVmAction
+    onPowerChanged?: (status: 'FROZEN' | 'RUNNING') => void
+}
+
+export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: VmRowProps) {
     const router = useRouter()
     const [confirmingDelete, setConfirmingDelete] = useState(false)
     const [busy, setBusy] = useState(false)
@@ -33,7 +41,10 @@ export default function VMRow({ vm, update, now, onFeedback }: { vm: VM, update:
     const image = os || formatDescription(vm.config_image_description)
     const lastUsed = vm.last_used ? formatUtcDateTime(vm.last_used) : vm.last_checked ? `Checked ${formatUtcDateTime(vm.last_checked)}` : 'Telemetry pending'
     const rawStatusNote = (vm as VM & { status_reason?: string }).status_reason || ''
-    const statusNote = status === 'Provisioning' || status === 'Stopped' && /^VM is stopped\.?$/i.test(rawStatusNote.trim()) ? '' : rawStatusNote
+    const hideStatusNote = status === 'Provisioning'
+        || (status === 'Paused' && /^VM is frozen\.?$/i.test(rawStatusNote.trim()))
+        || (status === 'Stopped' && /^VM is stopped\.?$/i.test(rawStatusNote.trim()))
+    const statusNote = hideStatusNote ? '' : rawStatusNote
     const editors = vm.access_users?.length || 0
 
     function openDetails() {
@@ -114,7 +125,7 @@ export default function VMRow({ vm, update, now, onFeedback }: { vm: VM, update:
                         </FloatingActionMenu>
                     </div>}
                     {!deleted && <div className='col-span-2 row-start-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 sm:col-auto sm:row-auto sm:order-1'>
-                        <RestartButtons vm={vm} onFeedback={onFeedback} showLabels />
+                        <RestartButtons vm={vm} onFeedback={onFeedback} onPowerChanged={onPowerChanged} showLabels />
                         <Link href={`/vms/${encodeURIComponent(name)}/console`} aria-label={`Open ${name} console`} title='Open console' className={`${vmActionStyle} w-auto px-2.5 text-ui-primary`}>
                             <TerminalSquare className='h-4 w-4' /> <span className='hidden sm:inline'>Console</span>
                         </Link>

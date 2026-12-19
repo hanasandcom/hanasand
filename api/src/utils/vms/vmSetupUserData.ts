@@ -1,6 +1,7 @@
 import type { VmProvisionOptions } from './provisionOnHost.ts'
 import { validateVmLoginName } from './vmLoginUserData.ts'
 import { normalizeUbuntuAptPackages } from './ubuntuAptPackages.ts'
+import { aptCacheSetup } from './ubuntuAptCache.ts'
 import { normalizeNextjsProjectFiles } from './nextjsProject.ts'
 import { gameServerSetupScript, isGameServerService } from './gameServers.ts'
 
@@ -130,8 +131,13 @@ wait_for_ready() {
 curl() {
   command timeout --signal=TERM --kill-after=10s 190s curl --connect-timeout 15 --max-time 180 --retry 3 --retry-delay 2 "$@"
 }
+${aptCacheSetup}
 fetch_apt_key() {
   local url=$1 path=$2
+  if [[ "$url" == https://nginx.org/keys/nginx_signing.key && -f "$apt_cache_root/nginx.asc" ]] &&
+     printf '%s  %s\\n' '55385da31d198fa6a5012d40ae98ecb272a6c4e8fffffba94719ffd3e87de37a' "$apt_cache_root/nginx.asc" |
+       sha256sum --check --status &&
+     install -m 0644 "$apt_cache_root/nginx.asc" "$path"; then return 0; fi
   for attempt in 1 2 3; do
     if timeout --signal=TERM --kill-after=5s 45s python3 -c 'from urllib.request import urlopen; import os,sys; response=urlopen(sys.argv[1], timeout=30); data=response.read(1048577); response.close(); len(data) > 1048576 and sys.exit("key response is too large"); temp=sys.argv[2]+".tmp"; open(temp,"wb").write(data); os.replace(temp,sys.argv[2])' "$url" "$path"; then return 0; fi
     sleep "$((attempt * 2))"
@@ -321,6 +327,7 @@ if (( \${#apt_packages[@]} > 0 )); then
   set_stage 'Installing selected packages'
   refresh_apt_metadata
   apt_install_once() {
+    stage_cached_archives "\${apt_packages[@]}"
     apt_progress_file="$(mktemp /run/hanasand-apt-progress.XXXXXX)"
     # Database packages can take several minutes to unpack and configure on small LXD guests.
     # Ubuntu images can start unattended-upgrades while cloud-init starts this

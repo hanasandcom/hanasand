@@ -227,3 +227,19 @@ Follow [AGENTS.md](AGENTS.md) and [copy style](docs/copy-style.md). Keep changes
 Identity is an independent service and is not rebuilt or restarted by the website Compose project. Website/API changes that alter the authentication protocol must be coordinated with the Identity project and deployed against its compatible API.
 
 Mobile and desktop sign-in use the same Identity passkey records and RP ID as the website. iOS and macOS passkey access requires each app's `webcredentials:hanasand.com` entitlement and an app identifier in `frontend/src/app/.well-known/apple-app-site-association`; Android sharing requires `public/.well-known/assetlinks.json` to list the app signing certificate. Keep Identity's exact `PASSKEY_ALLOWED_ORIGINS` in sync with the Android signing key. Mobile and desktop SSO start at `/api/auth/mobile/sso/start`; the website binds the short-lived Identity handoff code to the client's PKCE challenge and returns only that code through the registered app scheme. Release the desktop app and website SSO/association changes together. When Google Play App Signing is enabled, include its signing certificate fingerprint as well as the EAS upload certificate.
+
+### VM startup and resume on Inspur
+
+Run `bash api/scripts/seed-vm-apt-cache.sh noble` as hanasand to populate the dedicated
+`/home/hanasand/.cache/hanasand-vm-apt` cache. Add package names to seed a smaller selection.
+With `VM_APT_CACHE_ENABLED=true`, Ubuntu guests mount it read-only and check each archive
+against signed APT metadata. A miss downloads normally. Refresh regularly to pick up new versions.
+
+Set `VM_NGINX_POOL_SIZE=2` on the production VM host after deploying the internal host service.
+The API maintains up to four single-use Small Ubuntu 24.04 guests for Nginx and static sites.
+The worker replaces unused reserves after a day. Other configurations or an empty pool use normal
+provisioning. Set the size to 0 to stop replenishment while retaining name resolution for assigned VMs.
+A claimed guest stays with its owner until normal VM deletion. Never reset its pool marker or reuse its disk.
+
+Pause keeps the VM in RAM. Resume continues execution without booting. Stop releases RAM and Start
+boots the VM from disk. A paused VM cannot serve requests and its live memory will not survive host loss.
