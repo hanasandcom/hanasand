@@ -3,6 +3,7 @@ import hasInternalToken from '#utils/auth/internalToken.ts'
 import hasVmPortRouteToken from '#utils/auth/vmPortRouteToken.ts'
 
 export const internalTokenRoutes = new Map<string, string>([
+    ['POST /api/internal/ai-agent-tools', 'service:ai-agent-tools'],
     ['GET /api/vms/names', 'service:vm-sync'],
     ['POST /api/vm', 'service:vm-sync'],
     ['POST /api/vm/details', 'service:vm-sync'],
