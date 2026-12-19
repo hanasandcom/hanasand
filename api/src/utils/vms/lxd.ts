@@ -1,3 +1,4 @@
+import { demandPage } from './demandPaging.ts'
 import { checkpointPatch, canCheckpoint } from './diskCheckpoint.ts'
 import { publicInstances, resolveInstancePath } from './nginxInstances.ts'
 import { ubuntuAptCacheDevice } from './ubuntuAptCache.ts'
@@ -188,6 +189,7 @@ export async function startExistingVm(name: string, instance: LxdInstance) {
             await waitForLxdOperation(result.operation, 30)
         }
     }
+    if (instance.stateful && await demandPage('start', instance)) return
     const response = await requestStateTransition(name, 'start', instance.stateful === true)
     await waitForLxdOperation(response.operation, 90)
     const current = await getLocalLxdInstance(name)
@@ -210,11 +212,18 @@ export async function setLocalLxdInstanceState(name: string, action: 'start' | '
     await waitForInstanceOperations(lxdRequest, name, 120)
 
     const stateful = action === 'start' ? instance.stateful === true : options.save === true && canCheckpoint(instance)
+    if (action === 'start' && stateful && await demandPage('start', instance)) return refreshLocalLxdDetails(name)
     const response = await requestStateTransition(name, action, stateful)
     await waitForLxdOperation(response.operation, 90)
     const details = await refreshLocalLxdDetails(name)
     if (action === 'stop' && (details.status.toLowerCase() !== 'stopped' || (stateful && !details.stateful))) {
         throw new Error('The host did not confirm the requested shutdown.')
+    }
+    if (action === 'stop' && stateful) {
+        // The original, full LXD checkpoint remains usable if conversion fails.
+        await demandPage('prepare', { ...instance, stateful: true }).catch(error => {
+            console.warn('Unable to prepare demand-paged VM checkpoint', name, error.message)
+        })
     }
     return details
 }

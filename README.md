@@ -251,3 +251,10 @@ Start restores the same VM. Restore failures are surfaced without automatically 
 Restart of a running VM still boots from disk. A guest shutdown or host watchdog stop does not create a checkpoint.
 Allow disk space for the guest’s configured memory and protect checkpoint storage like the guest disk.
 The 4 GiB rollout limit bounds checkpoint transfer time under the existing 90-second operation timeout.
+
+The Inspur demand-paging worker in the ops repository prepares eligible saved checkpoints during Stop.
+It preserves the full LXD stream and maps guest memory privately from disk during Start.
+Only the prior restore’s page offsets are used for read-ahead, independent of applications.
+A guest must already be serving traffic when stopped to resume serving it immediately.
+Keep the worker installed while managed checkpoints exist. See scripts/hanasand/demand-paging in ops
+for recovery and version constraints.
