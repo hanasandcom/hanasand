@@ -1,3 +1,4 @@
+import { normalizeTheme } from '@/components/theme/palette'
 import { NextRequest, NextResponse } from 'next/server'
 import { appPagePath, canonicalAppPath } from './utils/routes/appRoutes'
 import pathIsAllowedWhileUnauthorized from './utils/proxy/pathIsAllowedWhileUnauthorized'
@@ -45,7 +46,7 @@ export async function proxy(req: NextRequest) {
         'x-auth-state',
     ])
         requestHeaders.delete(header)
-    const theme = req.cookies.get('theme')?.value === 'light' ? 'light' : 'dark'
+    const theme = normalizeTheme(req.cookies.get('theme')?.value)
     const impersonationToken = req.cookies.get('impersonation_token')?.value || ''
     const impersonatingId = req.cookies.get('impersonating_id')?.value || ''
     const impersonatingName = req.cookies.get('impersonating_name')?.value || ''

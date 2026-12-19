@@ -19,6 +19,7 @@ test('separate view-only cards display the real site icons and cursor for this t
     expect(html).not.toContain('https://test')
     expect(html).toContain('AI pointer')
     expect(html).toContain('radial-gradient')
+    for (const token of ['start', 'end', 'edge', 'glow']) expect(html).toContain('var(--pointer-' + token + ')')
     expect(html).toContain('left:3.333')
     expect(html).toContain('top:5%')
     const gradients = Array.from(html.matchAll(/<linearGradient id="([^"]+)"/g), match => match[1])

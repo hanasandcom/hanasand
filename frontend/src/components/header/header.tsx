@@ -79,6 +79,7 @@ export default function Header({
                             {token && <div className='[body:has([data-mail-message-reader])_&]:hidden'>
                                 <OrganizationSwitcher />
                             </div>}
+                            <ThemeSwitch />
                             <AIReconnectStatus active={aiReconnecting} />
                             <AICommandShortcut id={id} isAuthenticated={token} />
                             <AccountMenu

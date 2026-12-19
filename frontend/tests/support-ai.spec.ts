@@ -97,7 +97,7 @@ for (const width of [390, 1440]) {
         })
         const live = await mockSupportLive(page)
         await page.goto('/contact')
-        if (width === 390) await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+        if (width === 390) await page.getByTestId('theme-switch').getByRole('combobox').selectOption('obsidian')
         await page.getByLabel('Open support assistant').click()
         const dialog = page.getByRole('dialog', { name: 'Support assistant' })
         await expect(dialog.getByRole('heading', { name: 'What can we help with?' })).toBeVisible()

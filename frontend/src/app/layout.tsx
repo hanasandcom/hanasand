@@ -1,3 +1,4 @@
+import { normalizeTheme, themeSurfaces } from '@/components/theme/palette'
 import WorkspaceProvider from '@/components/organizations/workspaceProvider'
 import { readWorkspace, WORKSPACE_COOKIE } from '@/utils/organizations/workspace'
 import { NAVIGATION_COOKIE, readNavigationPreferences } from '@/utils/layout/navigationPreferences'
@@ -16,7 +17,12 @@ import fetchUser from '@/utils/users/fetchUser'
 import { decodeInternalHeaderValue } from '@/utils/proxy/internalHeaderValue'
 import Script from 'next/script'
 export { default as metadata } from './metadata'
-export { viewport } from './metadata'
+import { viewport } from './metadata'
+
+export async function generateViewport() {
+    const theme = normalizeTheme((await cookies()).get('theme')?.value)
+    return { ...viewport, themeColor: themeSurfaces[theme][0] }
+}
 
 export default async function layout({ children }: { children: ReactNode }) {
     const Cookies = await cookies()
@@ -25,7 +31,7 @@ export default async function layout({ children }: { children: ReactNode }) {
     const id = Cookies.get('id')?.value || ''
     const token = Boolean(accessToken && id)
     const themeCookie = Cookies.get('theme')?.value
-    const theme = themeCookie === 'light' ? 'light' : 'dark'
+    const theme = normalizeTheme(themeCookie)
     const path = Headers.get('x-current-path') || ''
     const isAiPage = path === '/ai' || path.startsWith('/ai/')
     const tokenValue = Cookies.get('access_token')?.value || ''
@@ -50,7 +56,7 @@ export default async function layout({ children }: { children: ReactNode }) {
     } satisfies ComponentProps<typeof DashboardSidebar>
 
     return (
-        <html lang='en' className={theme}>
+        <html lang='en' data-theme={theme} className={theme === 'light' ? 'light' : 'dark'}>
             <head>
                 <Script src='/device-proof-client.js' strategy='beforeInteractive' />
                 <Script src='/site-session-client.js' strategy='beforeInteractive' />

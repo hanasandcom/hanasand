@@ -8,7 +8,12 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
     return (
         <html lang='en' className='dark'>
             <head>
-                <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.className = document.cookie.split("; ").some(cookie => cookie === "theme=light") ? "light" : "dark"' }} />
+                <script dangerouslySetInnerHTML={{ __html: `
+                    const root = document.documentElement
+                    const mode = document.cookie.match(/(?:^|; *)theme=(light|graphite)(?:;|$)/)
+                    root.dataset.theme = mode ? mode[1] : 'obsidian'
+                    root.className = root.dataset.theme === 'light' ? 'light' : 'dark'
+                ` }} />
             </head>
             <body className='min-h-screen bg-ui-canvas text-ui-primary dark:text-ui-text'>
                 <main className='min-h-screen px-4 py-5 sm:px-8 sm:py-7'>

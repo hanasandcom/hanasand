@@ -5,7 +5,7 @@ import interpretQuery from './interpretQuery'
 import Result from './result'
 import Button from './button'
 import performAction from './performAction'
-import { getCookie, setCookie } from 'hanasand/cookies'
+import { toggleTheme } from '@/components/theme/themeSwitch'
 import { useRouter } from 'next/navigation'
 
 type SearchProps = {
@@ -125,24 +125,6 @@ export default function Search({
             setAction(null)
         }
     }, [action])
-
-    const [theme, setTheme] = useState<'dark' | 'light'>('dark')
-
-    useEffect(() => {
-        const savedTheme = getCookie('theme') as 'dark' | 'light'
-        if (savedTheme) {
-            setTheme(savedTheme)
-        }
-
-        document.documentElement.classList.remove('dark', 'light')
-        document.documentElement.classList.add(theme)
-    }, [theme])
-
-    function toggleTheme() {
-        const newTheme = theme === 'dark' ? 'light' : 'dark'
-        setCookie('theme', newTheme)
-        setTheme(newTheme)
-    }
 
     if (!visible) {
         return null
