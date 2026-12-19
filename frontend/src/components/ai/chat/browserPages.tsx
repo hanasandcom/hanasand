@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Globe2, MousePointer2, X } from 'lucide-react'
+import { BrowserPointer } from './browserPointer'
+import { Globe2, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 
 type Props = { browser: LiveBrowser, conversationId: string, messageId: string }
@@ -19,19 +20,13 @@ export function viewportPoint(frame: { width: number, height: number }, rect: DO
     }
 }
 
-function Viewport({ page }: { page: BrowserPage }) {
+function Viewport({ page, expanded = false }: { page: BrowserPage, expanded?: boolean }) {
     const { frame, cursor } = page
     if (!frame) return <span className='grid aspect-video place-items-center'>{page.live ? 'Opening page…' : 'Page closed'}</span>
     return <>
         <img src={'data:image/jpeg;base64,' + frame.image} alt={'Browser preview of ' + page.host}
             className='pointer-events-none block h-auto w-full' draggable={false} />
-        {cursor && <span className='pointer-events-none absolute' aria-label={cursor.source === 'ai' ? 'AI pointer' : 'User pointer'}
-            style={{ left: cursor.x / frame.width * 100 + '%', top: cursor.y / frame.height * 100 + '%' }}>
-            {cursor.clicked && <span key={page.lastUpdate}
-                className='absolute -left-2 -top-2 h-4 w-4 rounded-full bg-sky-400/70 motion-safe:animate-ping' />}
-            <MousePointer2 size={18} strokeWidth={1.6} className={'-translate-x-0.5 -translate-y-0.5 text-white drop-shadow-md '
-                + (cursor.source === 'ai' ? 'fill-sky-600' : 'fill-black')} />
-        </span>}
+        {cursor && <BrowserPointer cursor={cursor} frame={frame} expanded={expanded} timestamp={page.lastUpdate} />}
     </>
 }
 
@@ -101,7 +96,7 @@ function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) 
                         e.preventDefault()
                         e.stopPropagation()
                     }}>
-                    <Viewport page={page} />
+                    <Viewport page={page} expanded />
                 </div>
                 {notice && <p role='alert'>{notice}</p>}
             </>}
