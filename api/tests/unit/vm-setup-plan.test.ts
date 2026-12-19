@@ -89,7 +89,7 @@ test('VM setup suggestions return only allowlisted services', async () => {
     completion = '{"summary":"Run this shell command","services":["unknown"],"website":null,"minecraftServerType":null}'
     const unsupported = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Something custom' } })
     expect(unsupported.statusCode).toBe(503)
-    expect(unsupported.json()).toEqual({ error: 'Could not turn that request into a supported setup. Choose services from the list or try again.' })
+    expect(unsupported.json()).toEqual({ error: 'Could not generate a setup. Try again with the software names or exact package names.' })
 
     completion = JSON.stringify({ summary: 'Run shell command', services: [], packages: ['; rm -rf /'], website: null, minecraftServerType: null })
     const unsafePackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Something custom' } })

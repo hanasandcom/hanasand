@@ -121,6 +121,16 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                     const nextSocket = await openWorkspaceConsoleSocket(config.url.api_wss, host, name, getCookie('id') || '', decodeURIComponent(getCookie('access_token') || ''), controller.signal, () => setStatus('Opening console…'))
                     if (disposed || attempt !== connectionAttempt) { nextSocket.close(); return }
                     socket = nextSocket
+                    // Boot and service installation can outlast the initial workspace ticket.
+                    if (!host) {
+                        ticketRefresh = refreshWorkspaceConsoleTicket(nextSocket, name || '', () => {
+                            if (disposed || attempt !== connectionAttempt || nextSocket.readyState !== WebSocket.OPEN) return
+                            failed = true
+                            setOpening(false)
+                            setStatus('This VM is not available in the current workspace.')
+                            nextSocket.close(1008)
+                        })
+                    }
                 } catch (error) {
                     if (!disposed) { failed = true; setOpening(false); setStatus(error instanceof Error ? error.message : 'VM console authorization is unavailable.') }
                     return
@@ -142,13 +152,6 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                             setOpening(false)
                             sendSize()
                             terminal.focus()
-                            if (!host && socket) {
-                                ticketRefresh = refreshWorkspaceConsoleTicket(socket, name || '', () => {
-                                    failed = true
-                                    setStatus('This VM is not available in the current workspace.')
-                                    socket?.close(1008)
-                                })
-                            }
                         } else if (message.type === 'error') {
                             failed = true
                             setOpening(false)

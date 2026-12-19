@@ -4,7 +4,7 @@ import { requestAiCompletion } from '#utils/ai/client.ts'
 import { isSupportedSetupService, supportedSetupServices } from '#utils/vms/supportedSetupServices.ts'
 import { normalizeGeneratedNextjsProjectFiles } from '#utils/vms/nextjsProject.ts'
 import { normalizeUbuntuAptPackages } from '#utils/vms/ubuntuAptPackages.ts'
-import { isVmWebsitePlan, type VmWebsitePlan } from '#utils/vms/website.ts'
+import { isVmWebsitePlan } from '#utils/vms/website.ts'
 import { gameServerCatalog, isGameServerService } from '#utils/vms/gameServers.ts'
 
 const servicePackageAliases: Partial<Record<typeof supportedSetupServices[number], ReadonlySet<string>>> = {
@@ -38,7 +38,7 @@ const minecraftServerTypePatterns = [
 
 const setupPlanInstructions = [
     'Return JSON with summary, unsupportedReason, services, packages, website, minecraftServerType, and projectFiles. Use only allowlisted VM services and exact packages from the selected operating system archive.',
-    `Allowed services: ${supportedSetupServices.join(', ')}. Use packages only for explicitly requested software not covered by a service. Never use PPAs, third-party repositories, shell commands, credentials, or arbitrary install scripts.`,
+    `Allowed services: ${supportedSetupServices.join(', ')}. Software outside this list is allowed. For explicitly requested software without a preset, put up to 12 exact archive package names in packages, never in services. For example, installing ripgrep and jq on Ubuntu uses services: [] and packages: ["ripgrep", "jq"]. Never use PPAs, third-party repositories, shell commands, credentials, or arbitrary install scripts.`,
     'Use website for a simple informational site. For a custom interactive web app, return projectFiles with a complete Next.js App Router app: src/app/page.jsx, src/app/layout.jsx, and any required src/app/globals.css. Optional files may live only under src/app, src/lib, or public and must end in .js, .jsx, .css, or .json. Do not return package.json; the server adds a fixed manifest with only Next.js and React. Do not use external packages, environment variables, secrets, third-party APIs, or external images. Keep generated code self-contained and use browser storage for local data. Select nodejs when returning projectFiles; do not select website or any game server with projectFiles.',
     `Game servers available: Minecraft Java (minecraft-java), ${gameServerCatalog.map(game => `${game.label} (${game.id})`).join(', ')}. Select only one game server per VM. A game server is installed by its selected service; do not add arbitrary packages, shell commands, or Docker just to install it. Do not generate game servers outside this list or substitute a different game. Do not generate arbitrary TCP/UDP daemons or deployment configuration. For unsupported requests, return empty services and packages, projectFiles null, website null, minecraftServerType null, and explain the limit in unsupportedReason.`,
     'For a static website, include website and nginx only; do not add Node.js unless the user asks for an interactive app. Never invent image URLs or email addresses. Gallery URLs must be HTTPS and supplied by the user. Contact email creates a mailto link, not a form. Uploaded images, server-side form handling, payments, and external APIs are unsupported; say so instead of claiming they are ready.',
@@ -73,7 +73,17 @@ function requestedGameServer(prompt: string) {
     return isServerRequest ? matches[0][0] : null
 }
 
-function parseSetupPlan(content: string) {
+type GeneratedPlan = {
+    summary?: unknown
+    services?: unknown
+    packages?: unknown
+    website?: unknown
+    minecraftServerType?: unknown
+    projectFiles?: unknown
+    unsupportedReason?: unknown
+}
+
+function parseSetupPlan(content: string): GeneratedPlan {
     if (content.length > 140_000) throw new Error('Generated setup plan is too large.')
 
     // Bound rescans when a malformed response contains many opening braces.
@@ -111,6 +121,56 @@ function parseSetupPlan(content: string) {
     throw new Error('Invalid plan format.')
 }
 
+function archivePackages(value: unknown) {
+    const packages = normalizeUbuntuAptPackages(value)
+    if (packages?.some(name => /^(?:nginx-|libnginx-mod-)/.test(name))) return null
+    return packages
+}
+
+function validatedPlan(content: string, prompt: string, usesDnf: boolean) {
+    const plan = parseSetupPlan(content)
+    if (!Array.isArray(plan.services)) throw new Error('Invalid service list.')
+    const packages = Array.isArray(plan.packages) ? [...plan.packages] : plan.packages ?? []
+    const selectedServices = new Set<typeof supportedSetupServices[number]>()
+    const requestedNames = new Set(prompt.toLowerCase().replace(/\.(?=\s|$)/g, '').split(/[^a-z0-9+.-]+/))
+    for (const raw of plan.services) {
+        const name = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+        if (isSupportedSetupService(name)) selectedServices.add(name)
+        else if (!usesDnf && Array.isArray(packages) && requestedNames.has(name) && name) packages.push(name)
+        else throw new Error('Invalid service name.')
+    }
+
+    const selectedPackages = archivePackages(packages)
+    const hasProject = plan.projectFiles != null && !(Array.isArray(plan.projectFiles) && !plan.projectFiles.length)
+    const projectFiles = hasProject ? normalizeGeneratedNextjsProjectFiles(plan.projectFiles) : null
+    const websiteDraft = plan.website && typeof plan.website === 'object' && !Array.isArray(plan.website)
+        ? { tagline: '', sections: [], ...plan.website }
+        : plan.website
+    const website = isVmWebsitePlan(websiteDraft) ? websiteDraft : null
+    const minecraftServerType = plan.minecraftServerType ?? null
+    if (typeof plan.summary !== 'string' || !selectedPackages
+        || (hasProject && !projectFiles)
+        || (plan.unsupportedReason != null && typeof plan.unsupportedReason !== 'string')
+        || (minecraftServerType !== null && !minecraftServerTypePatterns.some(([type]) => minecraftServerType === type))
+        || (minecraftServerType && !selectedServices.has('minecraft-java'))
+        || (websiteDraft != null && !website)
+        || (selectedServices.has('website') && !website)
+        || (projectFiles && (website || selectedServices.has('minecraft-java') || [...selectedServices].some(isGameServerService)))) {
+        throw new Error('Invalid VM setup plan.')
+    }
+    return {
+        summary: plan.summary, services: [...selectedServices], packages: selectedPackages, website,
+        unsupportedReason: plan.unsupportedReason, minecraftServerType, projectFiles,
+    }
+}
+
+function simpleNginxWebsite(prompt: string) {
+    const words = prompt.toLowerCase().replace(/[.,!"'?-]/g, ' ').trim().split(/\s+/)
+    return words.includes('nginx') && /\bhello\s+world\b/.test(words.join(' '))
+        && words.every(word => ['please', 'create', 'build', 'make', 'set', 'up', 'a', 'an', 'simple', 'basic', 'static',
+            'nginx', 'hello', 'world', 'web', 'page', 'pgae', 'site', 'website', 'with', 'on', 'using', 'serve', 'server'].includes(word))
+}
+
 export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyReply) {
     const auth = await tokenWrapper(req, res)
     if (!auth.valid || !auth.id) return res.status(401).send({ error: 'Unauthorized.' })
@@ -141,9 +201,30 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
         })
     }
 
+    if (simpleNginxWebsite(prompt)) {
+        if (operatingSystem === 'fedora-44') return res.status(422).send({ error: 'Choose another operating system to install Nginx.' })
+        return res.send({
+            summary: 'Serve a Hello World page with Nginx.', services: ['nginx', 'website'], packages: [],
+            website: { title: 'Hello World', tagline: '', sections: [], gallery: [], contactEmail: '' }, minecraftServerType: null,
+        })
+    }
+
+    const usesDnf = ['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(operatingSystem)
+    const explicitPackages = /^(?:apt(?:-get)? install|install (?:apt )?packages?:?)\s+([a-z0-9+.,\s-]+)$/i.exec(prompt.trim())
+    if (explicitPackages && !usesDnf) {
+        const packages = archivePackages(explicitPackages[1].replace(/\.$/, '').split(/[\s,]+/).filter(name => name !== 'and'))
+        if (!packages?.length) {
+            return res.status(422).send({ error: 'Specify up to 12 valid package names. For Nginx, use the nginx package.' })
+        }
+        return res.send({
+            summary: `Install ${packages.join(', ')}.`, services: packages.includes('nginx') ? ['nginx'] : [],
+            packages: packages.filter(name => name !== 'nginx'), website: null, minecraftServerType: null,
+        })
+    }
+
     try {
         const packageOs = operatingSystem === 'ubuntu-24.04-desktop' ? 'ubuntu-24.04' : operatingSystem
-        const packageGuidance = ['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(operatingSystem)
+        const packageGuidance = usesDnf
             ? 'This Enterprise Linux distribution uses DNF, so return an empty packages array and choose only supported services.'
             : operatingSystem === 'kali' ? 'Use package names from the Kali rolling archive.' : 'Use package names from the selected Ubuntu or Debian archive.'
         const messages = [
@@ -154,37 +235,24 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
             { role: 'user' as const, content: prompt.trim() },
         ]
         let content = await requestAiCompletion(messages, 40_000, 2400)
-        let plan: { summary?: unknown, unsupportedReason?: unknown, services?: unknown, packages?: unknown, website?: unknown, minecraftServerType?: unknown, projectFiles?: unknown }
+        let plan: ReturnType<typeof validatedPlan>
         try {
-            plan = parseSetupPlan(content)
+            plan = validatedPlan(content, prompt, usesDnf)
         } catch {
             content = await requestAiCompletion([...messages, {
                 role: 'system',
-                content: 'The previous response was not a complete JSON plan. Return one compact, complete JSON object only. Use the exact keys summary, unsupportedReason, services, packages, website, minecraftServerType, and projectFiles. For a short request for a blog or informational website, use a static website plan with no projectFiles, no invented contact email, and no invented image URLs.',
+                content: 'The previous plan did not match the required schema. Use exact service IDs and put other requested software in packages. Use null for unused website, minecraftServerType and projectFiles. Return one compact, complete JSON object only. Use the exact keys summary, unsupportedReason, services, packages, website, minecraftServerType, and projectFiles. For a short request for a blog or informational website, use a static website plan with no projectFiles, no invented contact email, and no invented image URLs.',
             }], 40_000, 2400)
-            plan = parseSetupPlan(content)
+            plan = validatedPlan(content, prompt, usesDnf)
         }
-        const packages = normalizeUbuntuAptPackages(plan.packages)
-        if (['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(operatingSystem) && packages?.length) {
-            return res.status(422).send({ error: 'Custom packages are not available for this Enterprise Linux image yet. Choose an installable service instead.' })
-        }
-        const projectFiles = plan.projectFiles === undefined || plan.projectFiles === null
-            ? null
-            : normalizeGeneratedNextjsProjectFiles(plan.projectFiles)
-        if (typeof plan.summary !== 'string' || !Array.isArray(plan.services)
-            || plan.services.some(service => !isSupportedSetupService(service))
-            || !packages
-            || (plan.projectFiles !== undefined && plan.projectFiles !== null && !projectFiles)
-            || (plan.unsupportedReason !== undefined && plan.unsupportedReason !== null && typeof plan.unsupportedReason !== 'string')
-            || (plan.minecraftServerType !== null && !['PAPER', 'VANILLA', 'FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'PURPUR', 'FOLIA'].includes(String(plan.minecraftServerType)))
-            || (plan.website !== null && !isVmWebsitePlan(plan.website))) {
-            throw new Error('The plan used unsupported services.')
+        const { packages, projectFiles } = plan
+        if (usesDnf && packages.length) {
+            return res.status(422).send({ error: 'Choose Ubuntu, Debian or Kali to install custom APT packages.' })
         }
         if (typeof plan.unsupportedReason === 'string' && plan.unsupportedReason.trim()) {
             return res.status(422).send({ error: plan.unsupportedReason.trim().slice(0, 400) })
         }
-        if (plan.minecraftServerType && !plan.services.includes('minecraft-java')) throw new Error('A Minecraft plan needs the Minecraft Java service.')
-        const selectedServices = [...new Set(plan.services.filter(isSupportedSetupService))]
+        const selectedServices = plan.services
         const selectedGames = selectedServices.filter(isGameServerService)
         if (selectedGames.length > 1 || (selectedGames.length && selectedServices.includes('minecraft-java'))) {
             return res.status(422).send({ error: 'Choose one game server per VM.' })
@@ -199,10 +267,7 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
             if (!selectedServices.includes('nginx')) selectedServices.push('nginx')
         }
         if (projectFiles && !selectedServices.includes('nodejs')) selectedServices.push('nodejs')
-        if (projectFiles && (selectedServices.includes('website') || selectedServices.includes('minecraft-java') || selectedGames.length || plan.minecraftServerType)) {
-            throw new Error('Generated web projects cannot also select incompatible setup types.')
-        }
-        const generatedWebsite = plan.website as VmWebsitePlan | null
+        const generatedWebsite = plan.website
         const contactEmail = generatedWebsite?.contactEmail || ''
         const websitePlan = generatedWebsite
             ? {
@@ -216,7 +281,7 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
             && !(websitePlan && ['node', 'nodejs', 'npm', 'nginx'].includes(packageName)),
         )
         if (!selectedServices.length && !selectedPackages.length && !websitePlan && !projectFiles) {
-            return res.status(422).send({ error: plan.summary.trim().slice(0, 400) || 'That setup is not available yet. Choose a service from the list or describe a supported setup.' })
+            return res.status(422).send({ error: plan.summary.trim().slice(0, 400) || 'Describe the software you want to install or specify exact package names.' })
         }
         const summary = websitePlan && /\bnext\.?js\b/i.test(plan.summary)
             ? 'A responsive static website based on your description.'
@@ -224,6 +289,6 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
         return res.send({ summary, services: selectedServices, packages: selectedPackages, website: websitePlan, minecraftServerType: requestedMinecraftServerType(prompt) || plan.minecraftServerType || null, ...(projectFiles ? { projectFiles } : {}) })
     } catch (error) {
         req.log.warn({ err: error }, 'Unable to create a supported VM setup plan.')
-        return res.status(503).send({ error: 'Could not turn that request into a supported setup. Choose services from the list or try again.' })
+        return res.status(503).send({ error: 'Could not generate a setup. Try again with the software names or exact package names.' })
     }
 }

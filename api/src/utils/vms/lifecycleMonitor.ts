@@ -13,7 +13,7 @@ const ISOLATED_STAGING_NETWORK = 'hanai-stage0'
 
 type LxdRequest = <T>(socketPath: string, path: string, options?: LxdRequestOptions) => Promise<LxdResponse<T>>
 type MonitorConfig = { enabled: boolean, target: string | null, socketPath: string | null, project: string | null, imageServer: string | null, imageAlias: string | null }
-type Instance = { name?: string, type?: string, status?: string, config?: Record<string, string> }
+type Instance = { name?: string, type?: string, status?: string, created_at?: string, config?: Record<string, string> }
 type LxdProject = { name?: string, config?: Record<string, string> }
 type LxdProfile = { name?: string, devices?: Record<string, Record<string, string>> }
 type OperationResult = { err?: string, status_code?: number }
@@ -116,7 +116,7 @@ export async function publishVmLifecycleStatus(result: { status: 'up' | 'degrade
             message: result.status === 'up' ? 'Virtual machine lifecycle is operating normally.' : 'Virtual machine lifecycle needs attention.',
         }),
         cache: 'no-store',
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(15_000),
     })
     if (!response.ok) throw new Error(`Public VM lifecycle status ingest failed with HTTP ${response.status}.`)
 }
@@ -144,6 +144,7 @@ export async function exerciseDisposableInstance(settings: MonitorConfig, reques
     let primaryError: unknown
     try {
         const rootDiskPool = await assertRestrictedStagingProject(settings.socketPath, settings.project, request)
+        await reclaimInterruptedProbes(settings.socketPath, settings.project, request)
         createSubmitted = true
         const created = await request(settings.socketPath, scopedPath('/1.0/instances', settings.project), {
             method: 'POST',
@@ -152,7 +153,7 @@ export async function exerciseDisposableInstance(settings: MonitorConfig, reques
                 type: 'virtual-machine',
                 profiles: ['default'],
                 devices: { root: { type: 'disk', path: '/', pool: rootDiskPool, size: RESOURCE_LIMITS.disk } },
-                config: { 'limits.cpu': RESOURCE_LIMITS.cpu, 'limits.memory': RESOURCE_LIMITS.memory },
+                config: { 'limits.cpu': RESOURCE_LIMITS.cpu, 'limits.memory': RESOURCE_LIMITS.memory, 'user.hanasand.disposable_probe': name },
                 source: { type: 'image', mode: 'pull', server: settings.imageServer, protocol: 'simplestreams', alias: settings.imageAlias },
             },
         })
@@ -195,15 +196,8 @@ export async function exerciseDisposableInstance(settings: MonitorConfig, reques
                 await finishOperation(request, settings.socketPath, settings.project, createResponse, 'cleanup create', VM_CREATE_OPERATION_TIMEOUT_SECONDS).catch(() => {})
             }
             const existing = await request(settings.socketPath, scopedPath(`/1.0/instances/${encodeURIComponent(name)}`, settings.project)).catch(() => null)
-            if (existing?.status_code === 200) {
-                if ((existing.metadata as Instance).status?.toLowerCase() === 'running') {
-                    const stopped = await request(settings.socketPath, scopedPath(`/1.0/instances/${encodeURIComponent(name)}/state`, settings.project), {
-                        method: 'PUT', body: { action: 'stop', timeout: 60, force: true },
-                    })
-                    await finishOperation(request, settings.socketPath, settings.project, stopped, 'cleanup stop')
-                }
-                const deleted = await request(settings.socketPath, scopedPath(`/1.0/instances/${encodeURIComponent(name)}`, settings.project), { method: 'DELETE' })
-                await finishOperation(request, settings.socketPath, settings.project, deleted, 'cleanup delete')
+            if (existing?.status_code === 200 && (existing.metadata as Instance).config?.['user.hanasand.disposable_probe'] === name) {
+                await removeProbe(settings.socketPath, settings.project, request, name, existing.metadata as Instance)
             }
             const inventory = await checkedRequest<Array<Instance>>(request, settings.socketPath, scopedPath('/1.0/instances?recursion=1', settings.project))
             if (inventory.some(instance => instance.name === name)) throw new Error('Disposable VM remained after deletion.')
@@ -214,6 +208,29 @@ export async function exerciseDisposableInstance(settings: MonitorConfig, reques
         }
     }
     if (primaryError) throw primaryError
+}
+
+// A process restart can interrupt creation before the configuration update or cleanup.
+// One hour exceeds both create waits and the bounded state operations combined.
+async function reclaimInterruptedProbes(socketPath: string, project: string | null, request: LxdRequest) {
+    const inventory = await checkedRequest<Instance[]>(request, socketPath, scopedPath('/1.0/instances?recursion=1', project))
+    for (const vm of inventory) {
+        if (vm.type !== 'virtual-machine' || !vm.name || !/^hanasand-vm-monitor-[a-f0-9]{8}-[a-f0-9]{3}$/.test(vm.name)) continue
+        if (vm.config?.['user.hanasand.disposable_probe'] !== vm.name || !vm.created_at) continue
+        if (Date.parse(vm.created_at) < Date.now() - 3_600_000) await removeProbe(socketPath, project, request, vm.name, vm)
+    }
+}
+
+async function removeProbe(socketPath: string, project: string | null, request: LxdRequest, name: string, vm: Instance) {
+    const path = `/1.0/instances/${encodeURIComponent(name)}`
+    if (vm.status?.toLowerCase() === 'running') {
+        const stopped = await request(socketPath, scopedPath(`${path}/state`, project), {
+            method: 'PUT', body: { action: 'stop', timeout: 60, force: true },
+        })
+        await finishOperation(request, socketPath, project, stopped, 'cleanup stop')
+    }
+    const deleted = await request(socketPath, scopedPath(path, project), { method: 'DELETE' })
+    await finishOperation(request, socketPath, project, deleted, 'cleanup delete')
 }
 
 async function assertRestrictedStagingProject(socketPath: string, project: string | null, request: LxdRequest) {
@@ -240,7 +257,7 @@ async function assertRestrictedStagingProject(socketPath: string, project: strin
 
 async function finishOperation(request: LxdRequest, socketPath: string, project: string | null, response: LxdResponse<unknown>, label: string, timeoutSeconds = 120) {
     if (!response.operation) {
-        if (response.status_code < 200 || response.status_code >= 300) throw new Error(`LXD ${label} failed with status ${response.status_code}.`)
+        if (response.status_code < 200 || response.status_code >= 300) throw new Error(`LXD ${label} failed: ${response.error || response.status_code}.`)
         return
     }
     const operationPath = response.operation.includes('/1.0/operations/')

@@ -122,8 +122,10 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 <input id={promptId} value={setupPrompt} onChange={event => { setSetupPrompt(event.target.value); setSelectedServices([]); setWebsitePlan(starterWebsitePlan); setProjectFiles([]); setCustomAptPackages([]); setSetupSuggestion(''); setSuggestedSetupKey('') }} maxLength={1200} placeholder='A portfolio, a custom app, or Node.js with PostgreSQL' disabled={creating || suggestingSetup} className='h-10 min-w-0 flex-1 rounded-lg border border-ui-border bg-ui-raised px-3 text-sm text-ui-text placeholder:text-ui-muted' />
                 <button type='button' onClick={suggestSetup} disabled={creating || suggestingSetup || setupPrompt.trim().length < 3} className='h-10 rounded-lg border border-ui-border bg-ui-raised px-3 text-sm font-medium text-ui-text hover:bg-ui-panel disabled:opacity-50'>{suggestingSetup ? 'Creating…' : 'Generate setup'}</button>
             </div>
+            {!setupSuggestion && !['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(operatingSystem) &&
+                <p className='text-xs text-ui-muted'>You can also request packages outside the list, for example “install packages jq, ripgrep”.</p>}
             {setupSuggestion && <p role='status' className='text-sm text-ui-muted'>{setupSuggestion}</p>}
-            {customAptPackages.length > 0 && <p className='text-xs text-ui-muted'>Additional Ubuntu packages: {customAptPackages.join(', ')}</p>}
+            {customAptPackages.length > 0 && <p className='text-xs text-ui-muted'>Additional packages: {customAptPackages.join(', ')}</p>}
         </div>
         <div className='grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3'>
             <label className='grid min-w-0 gap-1 text-sm text-ui-muted'>VM name<input ref={nameInput} value={name} onChange={event => setName(event.target.value)} required pattern='[a-z][a-z0-9-]{0,61}[a-z0-9]' minLength={2} maxLength={63} title='2–63 lowercase letters, numbers or hyphens, starting with a letter' disabled={creating} className='h-10 w-full min-w-0 rounded-lg border border-ui-border bg-ui-raised px-3 text-ui-text' /></label>
@@ -194,7 +196,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
         </>}
         {selectedGame && <VmGameServerDetails game={selectedGame} />}
         {!canCreate && permissionMessage && <p role='status' className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5 text-sm leading-5 text-ui-muted'>{permissionMessage}</p>}
-        {unresolvedSetupPrompt && <p role='status' className='text-xs leading-5 text-ui-muted'>Generate a supported setup for this description, or clear it to create a blank VM.</p>}
+        {unresolvedSetupPrompt && <p role='status' className='text-xs leading-5 text-ui-muted'>Generate a setup or clear the description to create a blank VM.</p>}
         <button disabled={creating || Boolean(permissionMessage) || unresolvedSetupPrompt} aria-disabled={!canCreate || undefined} className={`h-10 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-50 ${!canCreate ? 'cursor-not-allowed opacity-50' : ''}`}>{creating ? 'Creating VM…' : 'Create VM'}</button>
         {creationError && <p role='alert' className='rounded-lg border border-ui-danger/25 bg-ui-danger/5 px-3 py-2.5 text-sm leading-5 text-ui-danger'>{creationError}</p>}
     </form>}
