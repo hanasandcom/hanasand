@@ -9,6 +9,7 @@ export default async function ensureVmLifecycleSchema() {
     await ensureColumn(run, 'vms', 'failover_premium', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS failover_premium BOOLEAN NOT NULL DEFAULT FALSE')
     await ensureColumn(run, 'vms', 'failover_enabled', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS failover_enabled BOOLEAN NOT NULL DEFAULT FALSE')
     await ensureColumn(run, 'vms', 'primary_host', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS primary_host TEXT NOT NULL DEFAULT $$ovhcloud$$')
+    await ensureColumn(run, 'vms', 'metrics_missing_acknowledged_host', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS metrics_missing_acknowledged_host TEXT')
     await ensureColumn(run, 'vms', 'failover_host', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS failover_host TEXT')
     await ensureColumn(run, 'vms', 'deleted_at', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ')
     await ensureColumn(run, 'vms', 'delete_after', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS delete_after TIMESTAMPTZ')

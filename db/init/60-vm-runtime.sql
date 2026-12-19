@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS vms (
     failover_premium BOOLEAN NOT NULL DEFAULT FALSE,
     failover_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     primary_host TEXT NOT NULL DEFAULT 'ovhcloud',
+    metrics_missing_acknowledged_host TEXT,
     failover_host TEXT
 );
 

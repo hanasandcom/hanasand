@@ -2,13 +2,14 @@ import { afterEach, describe, expect, mock, test } from 'bun:test'
 
 const queries: { sql: string, values?: unknown[] }[] = []
 let includeMissingActive = false
+let acknowledgedHost: string | null = null
 let restoreDiskReader = () => {}
 mock.module('#constants', () => ({ default: { vm_host_id: 'ovhcloud', lxd_socket_path: '/tmp/lxd.sock' } }))
 mock.module('#db', () => ({
     default: async(sql: string, values?: unknown[]) => {
         queries.push({ sql, values })
-        if (sql.includes('SELECT name FROM vms')) {
-            const local = [{ name: 'ovh-vm' }, ...(includeMissingActive ? [{ name: 'missing-active-vm' }] : []), { name: 'soft-deleted-vm' }]
+        if (sql.includes('SELECT name, metrics_missing_acknowledged_host FROM vms')) {
+            const local = [{ name: 'ovh-vm' }, ...(includeMissingActive ? [{ name: 'missing-active-vm', metrics_missing_acknowledged_host: acknowledgedHost }] : []), { name: 'soft-deleted-vm' }]
             const rows = sql.includes('primary_host') ? local : [...local, { name: 'inspur-vm' }]
             return { rows: sql.includes('deleted_at IS NULL') ? rows.filter(row => row.name !== 'soft-deleted-vm') : rows }
         }
@@ -25,6 +26,7 @@ afterEach(() => {
     globalThis.fetch = originalFetch
     queries.length = 0
     includeMissingActive = false
+    acknowledgedHost = null
 })
 
 describe('VM metrics host routing', () => {
@@ -39,7 +41,7 @@ describe('VM metrics host routing', () => {
         }) as typeof fetch
 
         await expect(collectVmMetrics()).resolves.toEqual({ sampled: 1 })
-        const select = queries.find(query => query.sql.includes('SELECT name FROM vms'))
+        const select = queries.find(query => query.sql.includes('SELECT name, metrics_missing_acknowledged_host FROM vms'))
         expect(select?.sql).toContain('LOWER(primary_host) = LOWER($1)')
         expect(select?.sql).toContain('deleted_at IS NULL')
         expect(select?.values).toEqual(['ovhcloud'])
@@ -56,8 +58,22 @@ describe('VM metrics host routing', () => {
         }) as typeof fetch
 
         await expect(collectVmMetrics()).rejects.toThrow('VM metrics: 1 registered instances are missing from the host.')
-        const select = queries.find(query => query.sql.includes('SELECT name FROM vms'))
+        const select = queries.find(query => query.sql.includes('SELECT name, metrics_missing_acknowledged_host FROM vms'))
         expect(select?.sql).toContain('deleted_at IS NULL')
+    })
+
+    test('acknowledgement ends on recovery and only applies to the affected host', async() => {
+        includeMissingActive = true
+        const metadata = [{ name: 'ovh-vm', status: 'Stopped' }]
+        globalThis.fetch = mock(async() => Response.json({ metadata })) as typeof fetch
+        acknowledgedHost = 'inspur'
+        await expect(collectVmMetrics()).rejects.toThrow('1 registered instances')
+        acknowledgedHost = 'ovhcloud'
+        await expect(collectVmMetrics()).resolves.toEqual({ sampled: 1 })
+        expect(queries.some(q => q.sql.includes('UPDATE vms'))).toBe(false)
+        metadata.push({ name: 'missing-active-vm', status: 'Stopped' })
+        await expect(collectVmMetrics()).resolves.toEqual({ sampled: 2 })
+        expect(queries.find(q => q.sql.includes('UPDATE vms'))?.values).toEqual(['ovhcloud', ['missing-active-vm']])
     })
 
     test('uses guest filesystem usage when a running VM reports zero disk usage through LXD', async() => {

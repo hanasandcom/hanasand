@@ -98,12 +98,20 @@ async function lxd(path: string) {
 async function collect() {
     const response = await (await lxd('/1.0/instances?recursion=2')).json() as { metadata?: Instance[] }
     if (!Array.isArray(response.metadata)) throw new Error('VM metrics: host did not return its instances.')
-    const registered = new Set<string>((await run(
-        'SELECT name FROM vms WHERE LOWER(primary_host) = LOWER($1) AND deleted_at IS NULL',
+    const { rows } = await run(
+        'SELECT name, metrics_missing_acknowledged_host FROM vms WHERE LOWER(primary_host) = LOWER($1) AND deleted_at IS NULL',
         [config.vm_host_id],
-    )).rows.map(row => row.name))
+    )
+    const registered = new Set<string>(rows.map(row => row.name))
     const instances = publicInstances(response.metadata).filter(instance => registered.has(instance.name))
-    const missing = [...registered].filter(name => !instances.some(instance => instance.name === name))
+    const present = new Set(instances.map(instance => instance.name))
+    // An acknowledged loss only covers this host and this uninterrupted absence.
+    const missing = rows.filter(row => !present.has(row.name) && row.metrics_missing_acknowledged_host !== config.vm_host_id)
+    const recovered = rows.filter(row => row.metrics_missing_acknowledged_host && present.has(row.name))
+    if (recovered.length) await run(
+        'UPDATE vms SET metrics_missing_acknowledged_host = NULL WHERE LOWER(primary_host) = LOWER($1) AND name = ANY($2::text[])',
+        [config.vm_host_id, recovered.map(row => row.name)],
+    )
     const samples = await sampleInstances(instances, Date.now())
     for (const name of previous.keys()) if (!instances.some(instance => instance.name === name)) previous.delete(name)
     if (samples.length) await run(`
