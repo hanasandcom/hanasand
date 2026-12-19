@@ -15,7 +15,8 @@ import { inspectAgentVmRuntime, readShutdownQueue } from '#utils/vms/agentRuntim
 import { invalidateLiveVmStatus } from '#utils/vms/status.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 import sanitize from '#utils/sanitize.ts'
-import { getMailAccess, listAccessibleMailAccounts } from '#utils/mail/accounts.ts'
+import { MailAccessDenied } from '#utils/mail/shared.ts'
+import { getMailAccess } from '#utils/mail/accounts.ts'
 import { getMailboxList, getMessageWithSession, searchMessagePageWithSession } from '#utils/mail/jmap.ts'
 
 type AgentToolAction =
@@ -87,7 +88,14 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
     if (!account.rows.length) return res.status(404).send({ error: 'Account not found.' })
 
     if (action === 'tool_catalog') return handleToolCatalog(req, res, actorId, body)
-    if (action === 'search_mail' || action === 'read_mail') return runAgentMailAction(req, res, actorId, body)
+    if (action === 'search_mail' || action === 'read_mail') {
+        try {
+            return await runAgentMailAction(req, res, actorId, body)
+        } catch (error) {
+            if (error instanceof MailAccessDenied) return res.status(403).send({ error: 'This mailbox is not available to your account.' })
+            throw error
+        }
+    }
 
     if (action === 'list_vms') {
         const result = await run(`
@@ -221,59 +229,38 @@ async function runAgentMailAction(_req: FastifyRequest, res: FastifyReply, actor
     if (body.action === 'search_mail') {
         const query = typeof body.query === 'string' ? body.query.trim() : ''
         if (!query || query.length > 200) return res.status(400).send({ error: 'Enter a mail search of 1 to 200 characters.' })
-        const accounts = await listAccessibleMailAccounts(actorId)
-        const selectedAccounts = requestedMailbox
-            ? accounts.filter(account => account.id === requestedMailbox)
-            : accounts.slice(0, 12)
-        if (requestedMailbox && !selectedAccounts.length) {
-            return res.status(403).send({ error: 'This mailbox is not available to your account.' })
-        }
-
+        const access = await getMailAccess(actorId, requestedMailbox || actorId)
+        const mailboxData = await getMailboxList(access.username, access.password)
         const results: Array<Record<string, unknown>> = []
-        let searchTruncated = !requestedMailbox && accounts.length > selectedAccounts.length
-        let searchedMailboxes = 0
-        for (const account of selectedAccounts) {
-            const access = await getMailAccess(actorId, account.id)
-            const mailboxData = await getMailboxList(access.username, access.password)
-            if (mailboxData.mailboxes.length > 16) searchTruncated = true
-            for (const mailbox of mailboxData.mailboxes.slice(0, 16)) {
-                if (searchedMailboxes >= 40) {
-                    searchTruncated = true
-                    break
-                }
-                searchedMailboxes += 1
-                const page = await searchMessagePageWithSession(
-                    access.username,
-                    access.password,
-                    mailboxData.session,
-                    mailboxData.accountId,
-                    mailbox.id,
-                    query,
-                    undefined,
-                    8
-                )
-                for (const message of page.messages) {
-                    results.push({
-                        id: message.id,
-                        subject: cleanMailField(message.subject, 300),
-                        from: message.from
-                            .map(address => ({
-                                name: cleanMailField(address.name || '', 150),
-                                email: cleanMailField(address.email, 254),
-                            }))
-                            .slice(0, 5),
-                        receivedAt: cleanMailField(message.receivedAt, 80),
-                        preview: cleanMailField(message.preview, 500),
-                        hasAttachment: message.hasAttachment,
-                        mailboxUser: account.id,
-                        mailboxId: mailbox.id,
-                        mailboxName: mailbox.name,
-                    })
-                }
-            }
-            if (searchedMailboxes >= 40) {
-                searchTruncated = true
-                break
+        let searchTruncated = mailboxData.mailboxes.length > 16
+        for (const mailbox of mailboxData.mailboxes.slice(0, 16)) {
+            const page = await searchMessagePageWithSession(
+                access.username,
+                access.password,
+                mailboxData.session,
+                mailboxData.accountId,
+                mailbox.id,
+                query,
+                undefined,
+                8
+            )
+            for (const message of page.messages) {
+                results.push({
+                    id: message.id,
+                    subject: cleanMailField(message.subject, 300),
+                    from: message.from
+                        .map(address => ({
+                            name: cleanMailField(address.name || '', 150),
+                            email: cleanMailField(address.email, 254),
+                        }))
+                        .slice(0, 5),
+                    receivedAt: cleanMailField(message.receivedAt, 80),
+                    preview: cleanMailField(message.preview, 500),
+                    hasAttachment: message.hasAttachment,
+                    mailboxUser: access.targetUser,
+                    mailboxId: mailbox.id,
+                    mailboxName: mailbox.name,
+                })
             }
         }
         const uniqueResults = [...new Map(results.map(result => [`${result.mailboxUser}:${result.id}`, result])).values()]
@@ -282,7 +269,7 @@ async function runAgentMailAction(_req: FastifyRequest, res: FastifyReply, actor
         return res.send({
             query,
             results: uniqueResults.slice(0, 20),
-            searchedAccounts: selectedAccounts.length,
+            searchedAccounts: 1,
             searchTruncated,
         })
     }

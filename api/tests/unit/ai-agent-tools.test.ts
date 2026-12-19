@@ -13,8 +13,21 @@ const sshCalls: Array<{ target: unknown, command: string }> = []
 const activeActors = new Set(['viewer', 'editor'])
 
 mock.module('#constants', () => ({ default: {} }))
-mock.module('#utils/mail/accounts.ts', () => ({ getMailAccess: async () => null, listAccessibleMailAccounts: async () => [] }))
-mock.module('#utils/mail/jmap.ts', () => ({ getMailboxList: mock(), getMessageWithSession: mock(), searchMessagePageWithSession: mock() }))
+class MailAccessDenied extends Error {}
+mock.module('#utils/mail/shared.ts', () => ({ MailAccessDenied }))
+mock.module('#utils/mail/accounts.ts', () => ({
+    getMailAccess: async (actor: string, target = actor) => {
+        if (target !== actor && target !== 'shared:support') throw new MailAccessDenied()
+        return { targetUser: target, username: target, password: 'fixture' }
+    },
+}))
+mock.module('#utils/mail/jmap.ts', () => ({
+    getMailboxList: async () => ({ mailboxes: [{ id: 'inbox', name: 'Inbox' }] }),
+    getMessageWithSession: mock(),
+    searchMessagePageWithSession: async (username: string) => ({
+        messages: [{ id: username + '-match', subject: 'Fixture', from: [], preview: '', receivedAt: '' }],
+    }),
+}))
 mock.module('#utils/auth/tokenWrapper.ts', () => ({ default: async () => ({ valid: true, id: 'editor' }) }))
 mock.module('#utils/systemEvent.ts', () => ({ recordSystemEvent: async () => {} }))
 mock.module('#utils/hostSsh.ts', () => ({ hostConsoleNames: ['inspur', 'ovh'], inspectHost: async () => ({ status: 'online' }) }))
@@ -138,4 +151,18 @@ test('active workloads require confirmation and unknown activity blocks dispatch
     workloadResult = 'unknown'
     expect((await request(body)).statusCode).toBe(503)
     expect(sshCalls.every(call => call.command.includes('list-units'))).toBe(true)
+})
+
+test('mail searches use only the actor or the selected authorized shared mailbox', async () => {
+    const body = { actorId: 'viewer', action: 'search_mail', query: 'fixture' }
+    for (const mailboxUser of [undefined, 'shared:support']) {
+        const response = await request({ ...body, mailboxUser })
+        expect(response.statusCode).toBe(200)
+        expect(response.json().searchedAccounts).toBe(1)
+        expect(response.json().results.map((item: { mailboxUser: string }) => item.mailboxUser)).toEqual([mailboxUser || 'viewer'])
+    }
+    for (const action of ['search_mail', 'read_mail']) {
+        const response = await request({ ...body, action, mailboxUser: 'editor', messageId: 'message', mailboxId: 'inbox' })
+        expect(response.statusCode).toBe(403)
+    }
 })

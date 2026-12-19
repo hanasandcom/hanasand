@@ -7,7 +7,7 @@ mock.module('../../src/utils/db.ts', () => ({ default: async (sql: string) => {
     if (sql.includes('FROM mail_accounts')) return { rows: [{ mail_username: 'member', mail_address: 'member@example.test', mail_password_encrypted: 'encrypted' }] }
     return { rows: [] }
 } }))
-mock.module('../../src/utils/auth/organizationPageAccess.ts', () => ({ hasHanasandInternalPageAccess: async (id: string) => internalMember && id === 'member' }))
+mock.module('../../src/utils/auth/organizationPageAccess.ts', () => ({ hasHanasandInternalPageAccess: async (id: string) => internalMember && ['member', 'colleague'].includes(id) }))
 mock.module('../../src/utils/mail/config.ts', () => ({ requireMailAdminConfig: () => { throw new Error('unused') }, mailConfig: { domain: 'example.test', systemSenderLocalPart: 'noreply', userAliases: new Map() } }))
 mock.module('../../src/utils/mail/crypto.ts', () => ({ tryDecryptMailSecret: () => 'test-secret', encryptMailSecret: () => 'encrypted', generateMailSecret: () => 'test-secret' }))
 mock.module('../../src/utils/mail/stalwartAdmin.ts', () => ({ createPrincipal: () => { throw new Error('Unexpected provisioning') }, findPrincipalByName: () => null, patchPrincipal: () => {}, setDomainCatchAllAddress: () => {}, ensureSetting: () => {} }))
@@ -43,5 +43,7 @@ test('Hanasand organization members can send from noreply and unknown shared IDs
 
 test('Hanasand organization members cannot open private customer mailboxes even with a direct mailbox parameter', async () => {
     internalMember = true
+    expect((await listAccessibleMailAccounts('member')).filter(account => !account.shared).map(a => a.id)).toEqual(['member'])
+    await expect(getMailAccess('member', 'colleague')).rejects.toThrow('do not have access')
     await expect(getMailAccess('member', 'private-user')).rejects.toThrow('do not have access')
 })
