@@ -32,15 +32,20 @@ async function request<T>(path: string, options?: LxdRequestOptions) {
 
 async function change(path: string, method: string, body?: unknown) {
     const result = await request(path, { method, body })
-    return waitForLxdOperation<{ metadata?: { return?: number } }>(request, result.operation, 180)
+    return waitForLxdOperation<{ metadata?: { return?: number, output?: Record<string, string> } }>(request, result.operation, 180)
 }
 
 async function exec(vm: LxdInstance, script: string, ...args: string[]) {
     const result = await change(pathFor(vm) + '/exec', 'POST', {
         command: ['/bin/bash', '-euc', script, 'nginx-pool', ...args],
-        'wait-for-websocket': false, interactive: false,
+        // LXD 5.21's VM agent terminates detached commands without an output stream.
+        'record-output': true, 'wait-for-websocket': false, interactive: false,
     })
-    return result?.metadata.metadata?.return === 0
+    const metadata = result?.metadata.metadata
+    for (const path of Object.values(metadata?.output || {})) {
+        if (path.startsWith(pathFor(vm) + '/logs/exec-output/')) await request(path, { method: 'DELETE' }).catch(() => {})
+    }
+    return metadata?.return === 0
 }
 
 const health = `cloud-init status | grep -qx 'status: done'

@@ -7,12 +7,17 @@ const guest = {
     config: { 'user.hanasand.nginx_pool': 'ready', 'limits.cpu': '1', 'limits.memory': '2GiB' } as Record<string, string>,
     expanded_devices: { root: { size: '10GiB' } },
 }
-let commands: string[][] = []
+const commands: string[][] = []
 mock.module('../../src/utils/vms/lxdTransport.ts', () => ({
-    requestLxdJson: async (_socket: string, path: string, options?: { body: { config?: object, command?: string[] } }) => {
+    requestLxdJson: async (_socket: string, path: string, options?: {
+        body: { config?: object, command?: string[], 'record-output'?: boolean }
+    }) => {
         if (path.includes('?recursion')) return { metadata: [guest] }
         if (path.includes('/wait?')) return { metadata: { status: 'Success', metadata: { return: 0 } } }
-        if (options?.body.command) commands.push(options.body.command)
+        if (options?.body?.command) {
+            expect(options.body['record-output']).toBe(true)
+            commands.push(options.body.command)
+        }
         Object.assign(guest.config, options?.body.config)
         return { operation: '/1.0/operations/test' }
     },
