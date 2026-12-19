@@ -9,6 +9,7 @@ import postCertificate from '../handlers/certificates/post.ts'
 import putCertificate from '../handlers/certificates/put.ts'
 import deleteCertificate from '../handlers/certificates/delete.ts'
 import getUserCertificates from '../handlers/certificates/getUserCertificates.ts'
+import getWidgetDiagnostics from '../handlers/vms/widgetDiagnostics.ts'
 import getVM from '../handlers/vms/get.ts'
 import postVM from '../handlers/vms/post.ts'
 import postVmSetupPlan from '../handlers/vms/postSetupPlan.ts'
@@ -131,6 +132,7 @@ export function registerOrganizationsAndComputeRoutes(fastify: FastifyInstance) 
     fastify.post('/host-overview/:name/power', postHostPowerAction)
 
     // Vms
+    fastify.get('/vms/widget/diagnostics', getWidgetDiagnostics)
     fastify.get('/vms/agent/targets', getAgentTargets)
     fastify.get('/vm/metrics', getVMMetrics)
     fastify.get('/vm/metrics/:id', getVMMetrics)
