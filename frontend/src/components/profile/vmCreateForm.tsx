@@ -1,15 +1,14 @@
 'use client'
 
+import VmSetupPrompt from './vmSetupPrompt'
 import suggestVmSetup, { type VmWebsitePlan } from '@/utils/vms/fetch/suggestVmSetup'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isVmGameServer, vmGameServers, vmMinecraftServerTypes, vmOperatingSystems, vmResourceOptions, vmServiceTabs, vmServices } from '@/utils/vms/createOptions'
 import type { NotifyVmAction } from '@/components/vms/vmActionFeedback'
 import VmOperatingSystemPicker from './vmOperatingSystemPicker'
 import VmResourcePicker from './vmResourcePicker'
 import VmCustomResourceFields from './vmCustomResourceFields'
-import VmMinecraftAddonPicker from './vmMinecraftAddonPicker'
-import VmMinecraftServerPicker from './vmMinecraftServerPicker'
-import VmGameServerDetails from './vmGameServerDetails'
+import VmGameSettings from './vmGameSettings'
 import VmSetupFeedback from './vmSetupFeedback'
 import VmWebsiteEditor from './vmWebsiteEditor'
 import { getVmResourceAllocation, getVmResourceError } from '@/utils/vms/resourceAllocation'
@@ -27,8 +26,6 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     onCreated: (vm: VM | undefined, name: string) => void
 }) {
     const nameInput = useRef<HTMLInputElement>(null)
-    const serviceTabRefs = useRef<Array<HTMLButtonElement | null>>([])
-    const promptId = useId()
     const [name, setName] = useState('')
     const [operatingSystem, setOperatingSystem] = useState<string>(vmOperatingSystems[0].id)
     const [resourcePlan, setResourcePlan] = useState<string>(vmResourceOptions[0].id)
@@ -36,7 +33,6 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     const [customMemory, setCustomMemory] = useState('4')
     const [customDisk, setCustomDisk] = useState('40')
     const [selectedServices, setSelectedServices] = useState<string[]>([])
-    const [activeServiceTab, setActiveServiceTab] = useState<(typeof vmServiceTabs)[number]['id']>('development')
     const [customAptPackages, setCustomAptPackages] = useState<string[]>([])
     const [minecraftServerType, setMinecraftServerType] = useState<typeof vmMinecraftServerTypes[number]['id']>('PAPER')
     const [minecraftAddons, setMinecraftAddons] = useState<string[]>([])
@@ -115,18 +111,14 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
             setSuggestedSetupKey('')
         } finally { setSuggestingSetup(false) }
     }
-
     return <form id={id} onSubmit={create} className={visible ? 'grid gap-4 rounded-xl border border-ui-border bg-ui-canvas/50 p-4' : 'hidden'}>
-        <div className='grid gap-2 rounded-lg border border-ui-border bg-ui-panel p-3'>
-            <label htmlFor={promptId} className='text-sm font-medium text-ui-text'>Describe what you want to build</label>
-            <div className='flex flex-wrap items-center gap-2'>
-                <input id={promptId} value={setupPrompt} onChange={event => { setSetupPrompt(event.target.value); setSelectedServices([]); setWebsitePlan(starterWebsitePlan); setProjectFiles([]); setCustomAptPackages([]); setSetupSuggestion(''); setSuggestedSetupKey('') }} maxLength={1200} placeholder='A portfolio, a custom app, or Node.js with PostgreSQL' disabled={creating || suggestingSetup} className='h-10 min-w-0 flex-1 rounded-lg border border-ui-border bg-ui-raised px-3 text-sm text-ui-text placeholder:text-ui-muted' />
-                <button type='button' onClick={suggestSetup} disabled={creating || suggestingSetup || setupPrompt.trim().length < 3} className='h-10 rounded-lg border border-ui-border bg-ui-raised px-3 text-sm font-medium text-ui-text hover:bg-ui-panel disabled:opacity-50'>{suggestingSetup ? 'Creating…' : 'Generate setup'}</button>
-            </div>
-            <VmSetupFeedback os={operatingSystem} suggestion={setupSuggestion} packages={customAptPackages} />
-        </div>
-        <div className='grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-            <label className='grid min-w-0 gap-1 text-sm text-ui-muted'>VM name<input ref={nameInput} value={name} onChange={event => setName(event.target.value)} required pattern='[a-z][a-z0-9-]{0,61}[a-z0-9]' minLength={2} maxLength={63} title='2–63 lowercase letters, numbers or hyphens, starting with a letter' disabled={creating} className='h-10 w-full min-w-0 rounded-lg border border-ui-border bg-ui-raised px-3 text-ui-text' /></label>
+        <div className='grid min-w-0 gap-3 md:grid-cols-[1fr_1fr_1.35fr]'>
+            <label className='grid min-w-0 gap-1 text-sm text-ui-muted'>VM name
+                <input ref={nameInput} value={name} onChange={event => setName(event.target.value)}
+                    required pattern='[a-z][a-z0-9-]{0,61}[a-z0-9]' minLength={2} maxLength={63}
+                    title='2–63 lowercase letters, numbers or hyphens, starting with a letter' disabled={creating}
+                    className='h-11 w-full min-w-0 rounded-xl border border-ui-border bg-ui-raised px-3 text-ui-text' />
+            </label>
             <VmOperatingSystemPicker value={operatingSystem} onChange={value => {
                 setOperatingSystem(value)
                 if (value === 'fedora-44') setSelectedServices(current => current.filter(service => service !== 'nginx' && service !== 'website'))
@@ -144,32 +136,26 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 setSuggestedSetupKey('')
                 if (setupPrompt.trim()) setSetupSuggestion('The operating system changed. Generate the setup again to check package compatibility.')
                 if ((value === 'ubuntu-24.04-desktop' || value === 'kali') && resourcePlan !== 'custom') setResourcePlan('large')
-            }} disabled={creating} />
+            }} disabled={creating || suggestingSetup} />
             <VmResourcePicker value={resourcePlan} onChange={setResourcePlan} disabled={creating} availableOptions={availableResources} />
         </div>
         {resourcePlan === 'custom' && <VmCustomResourceFields cpu={customCpu} memory={customMemory} disk={customDisk} minimumMemory={minimumMemory} minimumDisk={minimumDisk} disabled={creating} onCpuChange={setCustomCpu} onMemoryChange={setCustomMemory} onDiskChange={setCustomDisk} />}
         {operatingSystem === 'ubuntu-24.04-desktop' && <p className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5 text-xs leading-5 text-ui-muted'>After creation, open the VM's Access panel and use its SSH details with <code className='rounded bg-ui-raised px-1 py-0.5 text-ui-text'>-N -L 3389:127.0.0.1:3389</code> added. Then open Remote Desktop at <code className='rounded bg-ui-raised px-1 py-0.5 text-ui-text'>127.0.0.1:3389</code> and sign in with your VM username and password.</p>}
-        <fieldset disabled={creating} className='grid gap-2'>
-            <legend className='mb-1 text-sm font-medium text-ui-text'>Install services</legend>
-            <div role='tablist' aria-label='Service categories' onKeyDown={event => {
-                const currentIndex = vmServiceTabs.findIndex(tab => tab.id === activeServiceTab)
-                const nextIndex = event.key === 'ArrowRight' ? (currentIndex + 1) % vmServiceTabs.length
-                    : event.key === 'ArrowLeft' ? (currentIndex - 1 + vmServiceTabs.length) % vmServiceTabs.length
-                        : event.key === 'Home' ? 0
-                            : event.key === 'End' ? vmServiceTabs.length - 1 : -1
-                if (nextIndex < 0) return
-                event.preventDefault()
-                setActiveServiceTab(vmServiceTabs[nextIndex].id)
-                serviceTabRefs.current[nextIndex]?.focus()
-            }} className='grid grid-cols-3 gap-1 rounded-lg border border-ui-border bg-ui-panel p-1'>
-                {vmServiceTabs.map((tab, index) => <button key={tab.id} ref={element => { serviceTabRefs.current[index] = element }} type='button' role='tab' id={`${promptId}-service-tab-${tab.id}`} aria-selected={activeServiceTab === tab.id} aria-controls={`${promptId}-service-panel`} tabIndex={activeServiceTab === tab.id ? 0 : -1} onClick={() => setActiveServiceTab(tab.id)} className={`min-h-10 min-w-0 rounded-md px-1.5 text-xs font-medium leading-4 transition-colors sm:px-3 sm:text-sm ${activeServiceTab === tab.id ? 'bg-ui-raised text-ui-text shadow-sm' : 'text-ui-muted hover:bg-ui-raised/60 hover:text-ui-text'}`}>
-                    {tab.label}
-                </button>)}
-            </div>
-            <section role='tabpanel' id={`${promptId}-service-panel`} aria-labelledby={`${promptId}-service-tab-${activeServiceTab}`} tabIndex={0} className='grid min-w-0 gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ui-primary/20'>
-                {vmServiceTabs.find(tab => tab.id === activeServiceTab)?.groups.map(group => <section key={group} aria-label={`${group} services`} className='grid gap-2'>
-                    <h3 className='text-xs font-medium uppercase tracking-wide text-ui-muted'>{group}</h3>
-                    <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-4'>
+        <VmSetupPrompt value={setupPrompt} creating={creating} busy={suggestingSetup} generate={suggestSetup}
+            onChange={value => {
+                setSetupPrompt(value); setSelectedServices([]); setWebsitePlan(starterWebsitePlan)
+                setProjectFiles([]); setCustomAptPackages([]); setSetupSuggestion(''); setSuggestedSetupKey('')
+            }} />
+        {(setupSuggestion || customAptPackages.length > 0) &&
+            <VmSetupFeedback os={operatingSystem} suggestion={setupSuggestion} packages={customAptPackages} />}
+        <details key={String(visible)} className='min-w-0'>
+            <summary className='w-fit cursor-pointer text-sm font-medium text-ui-muted hover:text-ui-text'>Or select manually</summary>
+            <fieldset disabled={creating || suggestingSetup} className='mt-3 grid min-w-0 gap-2'>
+                <legend className='sr-only'>Install services</legend>
+                {vmServiceTabs.flatMap(tab => tab.groups).map(group => <details key={group}
+                    className='rounded-lg border border-ui-border px-3'>
+                    <summary className='cursor-pointer py-2.5 text-sm font-medium text-ui-text'>{group}</summary>
+                    <div className='grid gap-2 pb-3 sm:grid-cols-2 xl:grid-cols-4'>
                         {vmServices.filter(service => service.group === group).map(service => <label key={service.id} className='flex cursor-pointer items-start gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5'>
                             <input type='checkbox' checked={selectedServices.includes(service.id)} disabled={(operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id)) || (projectFiles.length > 0 && ['nodejs', 'website', 'minecraft-java'].includes(service.id)) || (projectFiles.length > 0 && isVmGameServer(service.id))} onChange={event => {
                                 setSelectedServices(current => event.target.checked
@@ -184,17 +170,29 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                             <span className='grid'><span className='text-sm font-medium text-ui-text'>{service.label}</span><span className='text-xs text-ui-muted'>{operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id) ? 'Unavailable until Fedora provides a fixed Nginx package' : service.description}</span></span>
                         </label>)}
                     </div>
-                </section>)}
-            </section>
-        </fieldset>
-        {selectedServices.includes('website') && <VmWebsiteEditor plan={websitePlan} onChange={setWebsitePlan} disabled={creating} />}
-        {selectedServices.includes('minecraft-java') && <>
-            <VmMinecraftServerPicker value={minecraftServerType} onChange={type => { setMinecraftServerType(type); setMinecraftAddons([]); if (['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(type) && resourcePlan === 'small') setResourcePlan('standard') }} disabled={creating} />
-            <VmMinecraftAddonPicker serverType={minecraftServerType} value={minecraftAddons} onChange={setMinecraftAddons} disabled={creating} />
-        </>}
-        {selectedGame && <VmGameServerDetails game={selectedGame} />}
+                </details>)}
+            </fieldset>
+            {selectedServices.includes('website') && <details className='mt-3'>
+                <summary className='cursor-pointer text-sm text-ui-text'>Website settings</summary>
+                <VmWebsiteEditor plan={websitePlan} onChange={setWebsitePlan} disabled={creating} />
+            </details>}
+            <VmGameSettings minecraft={selectedServices.includes('minecraft-java')} game={selectedGame}
+                serverType={minecraftServerType} addons={minecraftAddons} setAddons={setMinecraftAddons}
+                disabled={creating || suggestingSetup}
+                onChange={type => {
+                    setMinecraftServerType(type); setMinecraftAddons([])
+                    if (resourcePlan === 'small' && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(type))
+                        setResourcePlan('standard')
+                }} />
+        </details>
         {!canCreate && permissionMessage && <p role='status' className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5 text-sm leading-5 text-ui-muted'>{permissionMessage}</p>}
-        {unresolvedSetupPrompt && <p role='status' className='text-xs leading-5 text-ui-muted'>Generate a setup or clear the description to create a blank VM.</p>}
-        <button disabled={creating || Boolean(permissionMessage) || unresolvedSetupPrompt} aria-disabled={!canCreate || undefined} className={`h-10 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-50 ${!canCreate ? 'cursor-not-allowed opacity-50' : ''}`}>{creating ? 'Creating VM…' : 'Create VM'}</button>
+        {unresolvedSetupPrompt && <p role='status' className='text-xs leading-5 text-ui-muted'>
+            Press Enter to generate a setup or clear the description to create a blank VM.</p>}
+        <button disabled={creating || suggestingSetup || Boolean(permissionMessage) || unresolvedSetupPrompt}
+            aria-disabled={!canCreate || undefined}
+            className={'h-10 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-50 '
+                + (!canCreate ? 'cursor-not-allowed opacity-50' : '')}>
+            {creating ? 'Creating VM…' : 'Create VM'}</button>
         {creationError && <p role='alert' className='rounded-lg border border-ui-danger/25 bg-ui-danger/5 px-3 py-2.5 text-sm leading-5 text-ui-danger'>{creationError}</p>}
-    </form>}
+    </form>
+}
