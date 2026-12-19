@@ -154,11 +154,13 @@ test('staging probe refuses to create a VM when its project profile has no root 
 
 test('a failed VM state check records failure and stops then deletes the disposable VM', async () => {
     const lxd = fakeLxd({ failAt: 'running-state' })
+    const waits: number[] = []
     const observations: { status: string, message: string }[] = []
     const published: { status: string, message: string }[] = []
     await expect(runVmLifecycleCheck({
         settings: safeSettings,
         request: lxd.request,
+        wait: async ms => { waits.push(ms) },
         now: () => 1_800_000_000_000,
         record: async (_service, _name, result) => { observations.push(result) },
         publish: async result => { published.push(result) },
@@ -168,9 +170,40 @@ test('a failed VM state check records failure and stops then deletes the disposa
     expect(observations[0].status).toBe('down')
     expect(published).toEqual([expect.objectContaining({ status: 'down' })])
     expect(lxd.calls.some(call => new URL(call.path, 'http://lxd').pathname.endsWith('/state') && call.method === 'PUT')).toBe(true)
-    expect(lxd.calls.filter(call => call.action).map(call => call.action)).toEqual(['start', 'stop'])
-    expect(lxd.calls.filter(call => call.method === 'DELETE')).toHaveLength(1)
+    expect(lxd.calls.filter(call => call.action).map(call => call.action)).toEqual(Array(5).fill(['start', 'stop']).flat())
+    expect(lxd.calls.filter(call => call.method === 'DELETE')).toHaveLength(5)
+    expect(waits).toEqual([5000, 5000, 5000, 5000])
     expect(lxd.calls.at(-1)?.path).toBe('/1.0/instances?recursion=1&project=hns-stage')
+})
+
+test('a fresh VM passes after cleanup and only the recovered result is published', async () => {
+    const first = fakeLxd({ failAt: 'running-state' })
+    const second = fakeLxd()
+    let current = first
+    const results: string[] = []
+    await runVmLifecycleCheck({
+        settings: safeSettings,
+        request: (socket, path, options) => current.request(socket, path, options),
+        wait: async ms => {
+            expect(ms).toBe(5000)
+            expect(first.calls.at(-1)?.path).toBe('/1.0/instances?recursion=1&project=hns-stage')
+            current = second
+        },
+        record: async (_service, _name, row) => { results.push(row.status) },
+        publish: async row => { results.push(row.status) },
+    })
+    expect(results).toEqual(['up', 'up'])
+    expect(second.calls.filter(call => call.method === 'DELETE')).toHaveLength(1)
+})
+
+test('unconfirmed cleanup prevents creating another disposable VM', async () => {
+    const lxd = fakeLxd({ failAt: 'running-state', failCleanup: true })
+    await expect(runVmLifecycleCheck({
+        settings: safeSettings, request: lxd.request,
+        wait: async () => { throw new Error('unexpected retry') },
+        record: async () => {}, publish: async () => {},
+    })).rejects.toThrow('Cleanup also failed')
+    expect(lxd.calls.filter(call => call.method === 'POST')).toHaveLength(1)
 })
 
 test('cleanup failure is reported alongside the lifecycle failure', async () => {

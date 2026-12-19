@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import { requestLxdJson, type LxdRequestOptions, type LxdResponse } from './lxdTransport.ts'
 import { recordServiceCheckCase } from '../status/serviceCheckCase.ts'
@@ -17,6 +18,8 @@ type Instance = { name?: string, type?: string, status?: string, created_at?: st
 type LxdProject = { name?: string, config?: Record<string, string> }
 type LxdProfile = { name?: string, devices?: Record<string, Record<string, string>> }
 type OperationResult = { err?: string, status_code?: number }
+
+class ProbeCleanupError extends Error {}
 
 let nextRunAt = 0
 let activeRun: Promise<unknown> | null = null
@@ -58,10 +61,11 @@ export async function runVmLifecycleCheck(options: {
     request?: LxdRequest
     record?: typeof recordServiceCheckCase
     publish?: typeof publishVmLifecycleStatus
+    wait?: (ms: number) => Promise<void>
     now?: () => number
 }) {
-    const startedAt = (options.now || Date.now)()
-    const checkedAt = new Date(startedAt).toISOString()
+    const now = options.now || Date.now
+    const wait = options.wait || delay
     const settings = options.settings || vmLifecycleMonitorConfig()
     const request = options.request || requestLxdJson
     const record = options.record || recordServiceCheckCase
@@ -69,24 +73,35 @@ export async function runVmLifecycleCheck(options: {
 
     if (!isSafeTarget(settings)) {
         const message = 'Missing isolated staging LXD configuration. VM lifecycle verification has no data.'
-        const result = { status: 'degraded' as const, checkedAt, latencyMs: 0, message }
+        const result = { status: 'degraded' as const, checkedAt: new Date(now()).toISOString(), latencyMs: 0, message }
         await record('virtual-machines', VM_LIFECYCLE_MONITOR_CHECK, result)
         await publish(result)
         return { status: 'no-data', message }
     }
 
+    let startedAt = now()
     let lifecycleError: unknown
-    let lifecycleFailed = false
-    try {
-        await exerciseDisposableInstance(settings, request)
-    } catch (error) {
-        lifecycleFailed = true
-        lifecycleError = error
+    let passed = false
+    for (let attempt = 1; attempt <= 5; attempt++) {
+        startedAt = now()
+        try {
+            await exerciseDisposableInstance(settings, request)
+            passed = true
+            break
+        } catch (error) {
+            lifecycleError = error
+            // Never create another VM while the previous instance may still exist.
+            if (error instanceof ProbeCleanupError || attempt === 5) break
+            await wait(5_000)
+        }
     }
-    if (lifecycleFailed) {
+    const finishedAt = now()
+    const checkedAt = new Date(finishedAt).toISOString()
+    const latencyMs = Math.max(0, finishedAt - startedAt)
+    if (!passed) {
         const message = `Disposable staging VM lifecycle failed: ${lifecycleError instanceof Error ? lifecycleError.message : 'LXD request failed.'}`
         try {
-            const result = { status: 'down' as const, checkedAt, latencyMs: Math.max(0, (options.now || Date.now)() - startedAt), message }
+            const result = { status: 'down' as const, checkedAt, latencyMs, message }
             await record('virtual-machines', VM_LIFECYCLE_MONITOR_CHECK, result)
             await publish(result)
         } catch (recordError) {
@@ -95,7 +110,7 @@ export async function runVmLifecycleCheck(options: {
         throw lifecycleError
     }
     const message = 'Disposable staging VM lifecycle passed: create, inspect, update configuration, start, stop, and delete all succeeded.'
-    const result = { status: 'up' as const, checkedAt, latencyMs: Math.max(0, (options.now || Date.now)() - startedAt), message }
+    const result = { status: 'up' as const, checkedAt, latencyMs, message }
     await record('virtual-machines', VM_LIFECYCLE_MONITOR_CHECK, result)
     await publish(result)
     return { status: 'up', message }
@@ -116,7 +131,7 @@ export async function publishVmLifecycleStatus(result: { status: 'up' | 'degrade
             message: result.status === 'up' ? 'Virtual machine lifecycle is operating normally.' : 'Virtual machine lifecycle needs attention.',
         }),
         cache: 'no-store',
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) throw new Error(`Public VM lifecycle status ingest failed with HTTP ${response.status}.`)
 }
@@ -203,8 +218,8 @@ export async function exerciseDisposableInstance(settings: MonitorConfig, reques
             if (inventory.some(instance => instance.name === name)) throw new Error('Disposable VM remained after deletion.')
         } catch (cleanupError) {
             const reason = cleanupError instanceof Error ? cleanupError.message : 'LXD cleanup request failed.'
-            if (primaryError) throw new Error(`${primaryError instanceof Error ? primaryError.message : 'Lifecycle probe failed.'} Cleanup also failed: ${reason}`, { cause: cleanupError })
-            throw new Error(`Lifecycle probe succeeded but cleanup failed: ${reason}`, { cause: cleanupError })
+            if (primaryError) throw new ProbeCleanupError(`${primaryError instanceof Error ? primaryError.message : 'Lifecycle probe failed.'} Cleanup also failed: ${reason}`, { cause: cleanupError })
+            throw new ProbeCleanupError(`Lifecycle probe succeeded but cleanup failed: ${reason}`, { cause: cleanupError })
         }
     }
     if (primaryError) throw primaryError
