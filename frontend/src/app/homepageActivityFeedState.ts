@@ -1,6 +1,6 @@
-import { dedupeItems, normalizeIncidentFeed, type IncidentFeed, type IncidentFeedItem } from './incidentFeed'
+import { normalizeIncidentFeed, type IncidentFeed, type IncidentFeedItem } from './incidentFeed'
 
-export const HOMEPAGE_ACTIVITY_CACHE_KEY = 'hanasand-home-incidents-v1'
+export const HOMEPAGE_ACTIVITY_CACHE_KEY = 'hanasand-home-incidents-v2'
 export const LEGACY_HOMEPAGE_ACTIVITY_CACHE_KEY = 'hanasand-home-exposure-queue-v1'
 export const HOMEPAGE_ACTIVITY_CACHE_SIZE = 100
 
@@ -19,7 +19,7 @@ export function restoreCachedActivity(raw: string): CachedActivityState | null {
     const saved = normalizeIncidentFeed(JSON.parse(raw))
     if (!saved.items.length) return null
 
-    const items = dedupeItems(saved.items).slice(0, HOMEPAGE_ACTIVITY_CACHE_SIZE)
+    const items = saved.items.slice(0, HOMEPAGE_ACTIVITY_CACHE_SIZE)
     const total = saved.page?.total ?? saved.counts?.total
     const hasMore = typeof total === 'number'
         ? total > items.length
