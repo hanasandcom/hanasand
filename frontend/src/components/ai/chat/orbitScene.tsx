@@ -93,8 +93,6 @@ export default function OrbitScene({ objects, title }: { objects: Solid[], title
         reset.current = () => controls.reset()
         let frame = 0
         let refine = 0
-        // Bound worst-case overdraw for large user-supplied meshes on software-only devices.
-        const triangles = objects.reduce((sum, obj) => sum + (obj.type === 'mesh' ? obj.faces.length : 0), 0)
         const render = (draft = false) => {
             const width = host.clientWidth, height = host.clientHeight
             if (!width || !height) return
@@ -102,9 +100,22 @@ export default function OrbitScene({ objects, title }: { objects: Solid[], title
             const extent = new T.Box3()
             const matrix = new T.Matrix4()
             const point = new T.Vector3()
+            // Estimate covered pixels, so a finely tessellated shape keeps its full resolution.
+            let area = 0
+            const triangle = new T.Box3()
             for (const mesh of meshes) {
                 matrix.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
                 const positions = mesh.geometry.attributes.position
+                const indices = mesh.geometry.index
+                if (!renderer && indices) {
+                    for (let i = 0; i < indices.count; i += 3) {
+                        triangle.makeEmpty()
+                        for (let j = i; j < i + 3; j++) {
+                            triangle.expandByPoint(point.fromBufferAttribute(positions, indices.getX(j)).applyMatrix4(matrix))
+                        }
+                        area += (triangle.max.x - triangle.min.x) * (triangle.max.y - triangle.min.y)
+                    }
+                }
                 for (let i = 0; i < positions.count; i++) {
                     extent.expandByPoint(point.fromBufferAttribute(positions, i).applyMatrix4(matrix))
                 }
@@ -119,7 +130,7 @@ export default function OrbitScene({ objects, title }: { objects: Solid[], title
             camera.updateProjectionMatrix()
             drawShadow(shadow, meshes, camera, floor, size, scale, width, height)
             const budget = draft ? 16000000 : 90000000
-            const limit = Math.sqrt(budget / (width * height * Math.max(1, triangles)))
+            const limit = Math.sqrt(budget / (Math.max(1, area / (scale * scale))))
             const ratio = renderer ? 2 : Math.min(draft ? 0.85 : 2, Math.max(0.3, limit))
             const w = Math.round(width * ratio), h = Math.round(height * ratio)
             if (renderer) {
