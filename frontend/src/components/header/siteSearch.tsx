@@ -26,6 +26,7 @@ export default function SiteSearch(props: Props) {
         <button type='button' onClick={() => setOpen(true)} aria-label='Open search'
             title='Search (⌘K)' aria-keyshortcuts='Meta+K Control+K'
             className={['inline-flex h-10 items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-3',
+                'max-md:w-10 max-md:justify-center max-md:px-0',
                 'text-sm font-semibold text-ui-muted transition hover:bg-ui-canvas hover:text-ui-text'].join(' ')}>
             <Search className='h-4 w-4' />
             <span className='hidden lg:inline'>Search</span>

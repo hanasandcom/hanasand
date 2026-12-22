@@ -132,7 +132,16 @@ export function mergeIncidentFeedItems(current: IncidentFeedItem[], nextItems: I
 
 export function dedupeItems(items: IncidentFeedItem[]) {
     const seen = new Set<string>()
+    const days = new Set<string>()
     return items.filter((item) => {
+        // A new capture can replace the daily representative between page loads.
+        const date = Date.parse(item.claimTime || item.collectedAt || '')
+        const company = item.company.trim().toLowerCase().replace(/\s+/g, ' ').replace(/\.+$/, '')
+        if (company && company !== 'unknown company' && Number.isFinite(date)) {
+            const key = company + ':' + new Date(date).toISOString().slice(0, 10)
+            if (days.has(key)) return false
+            days.add(key)
+        }
         if (seen.has(item.id)) return false
         seen.add(item.id)
         return true

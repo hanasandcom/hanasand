@@ -120,7 +120,7 @@ export function useHomepageActivityFeed(initialFeed: IncidentFeed) {
         }, { root: viewportRef.current, rootMargin: '160px 0px' })
         observer.observe(node)
         return () => observer.disconnect()
-    }, [loadMore])
+    }, [loadMore, items.length])
 
     return { feed, items, visibleCount, nextOffset, loadingMore, refreshing, error, sentinelRef, viewportRef, refresh, loadMore }
 }

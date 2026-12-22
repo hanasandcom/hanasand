@@ -108,11 +108,15 @@ export default function Header({
                 brandHref={token ? '/dashboard' : '/'}
                 logoSrc='/hanasand-logo-transparent.png'
                 links={[]}
-                className='mx-auto h-18 w-full max-w-7xl justify-between gap-2 sm:gap-5'
+                className={[
+                    'mx-auto h-18 w-full max-w-7xl flex-nowrap! justify-between gap-2! sm:gap-5!',
+                    '[&>nav:empty]:hidden! [&>div]:min-w-0 [&>div]:flex-1',
+                    'max-[440px]:[&>a>span]:sr-only',
+                ].join(' ')}
                 actions={
                     <div className='flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2'>
                         <PublicDesktopNavigation />
-                        {token && <div className='[body:has([data-mail-message-reader])_&]:hidden'>
+                        {token && <div className='min-w-0 [body:has([data-mail-message-reader])_&]:hidden'>
                             <OrganizationSwitcher />
                         </div>}
                         {token
@@ -131,11 +135,11 @@ export default function Header({
                                 <IdentitySignInLink
                                     returnToPath={pathname}
                                     className={[
-                                        'inline-flex h-10 items-center gap-2 rounded-lg border border-ui-border px-3 text-sm',
+                                        'inline-flex h-10 items-center rounded-lg border border-ui-border px-2 text-sm max-[360px]:text-xs',
                                         'font-semibold text-ui-muted transition hover:bg-ui-raised hover:text-ui-text sm:px-4',
                                     ].join(' ')}
                                 >
-                                    <span>Go to Dashboard</span>
+                                    <span>Dashboard</span>
                                 </IdentitySignInLink>
                             )}
                         <SiteSearch id={id} token={token} />

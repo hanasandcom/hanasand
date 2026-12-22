@@ -55,7 +55,8 @@ export function HomepageActivityFeedView(props: FeedViewProps) {
             {items.length > 0 && feed.status !== 'live' && (
                 <p role='status' className='text-xs text-ui-muted'>Feed is stale. Showing saved reports while reconnecting.</p>
             )}
-            <div ref={viewportRef} className='max-h-180 min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto'>
+            <div ref={viewportRef} className='max-h-180 min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto
+                [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                 {items.length ? (
                     <ul className='divide-y divide-ui-border/50'>
                         {visibleItems.map(item => <VictimRow key={item.id} item={item} now={now} />)}
@@ -91,6 +92,11 @@ function relativeAge(elapsed: number) {
     return `${days} day${days === 1 ? '' : 's'} ago`
 }
 
+function victimDate(timestamp: number, now: number) {
+    const [year, month, day] = new Date(timestamp).toISOString().slice(0, 10).split('-')
+    return Number(year) === new Date(now).getUTCFullYear() ? `${day}.${month}` : `${day}.${month}.${year}`
+}
+
 function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
     const initial = Array.from(item.company.trim())[0]?.toUpperCase() || '?'
     const country = disclosed(item.country)
@@ -116,7 +122,8 @@ function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
                     {details && <span>{details}</span>}
                     {Number.isFinite(claimed) && (
                         <span className='inline-flex items-center gap-1 tabular-nums'>
-                            <CalendarDays className='size-3' aria-hidden />{new Date(claimed).toISOString().slice(0, 10)}
+                            <CalendarDays className='size-3' aria-hidden />
+                            <time dateTime={new Date(claimed).toISOString()}>{victimDate(claimed, now)}</time>
                         </span>
                     )}
                 </div>

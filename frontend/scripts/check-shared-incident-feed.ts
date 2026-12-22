@@ -4,7 +4,19 @@ import dotenv from 'dotenv'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fetchSharedIncidentFeed } from '../src/utils/dwm/sharedIncidentFeed'
-import { incidentFeedFallback } from '../src/app/incidentFeed'
+import { incidentFeedFallback, mergeIncidentFeedItems, normalizeIncidentFeed } from '../src/app/incidentFeed'
+
+const daily = normalizeIncidentFeed({ items: [
+    { id: 'latest', company: 'Example Ltd', actor: 'A', claimTime: '2026-12-12T23:00:00Z' },
+    { id: 'repeat', company: 'EXAMPLE  Ltd.', actor: 'B', claimTime: '2026-12-12T01:00:00Z' },
+    { id: 'prior', company: 'Example Ltd', actor: 'A', claimTime: '2026-12-11T23:59:00Z' },
+] }).items
+for (const mode of ['append', 'replace'] as const) {
+    const latest = daily.slice(0, 1)
+    const older = daily.slice(1)
+    const merged = mode === 'append' ? mergeIncidentFeedItems(latest, older, mode) : mergeIncidentFeedItems(older, latest, mode)
+    assert.deepEqual(merged.map(item => item.id), ['latest', 'prior'])
+}
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.resolve(scriptDir, '../.env.local') })

@@ -108,7 +108,7 @@ export function PublicMobileMenu(
                 type='button'
                 onClick={() => setOpen((next) => !next)}
                 className={[
-                    'grid h-11 w-11 place-items-center rounded-lg border border-ui-border text-ui-muted',
+                    'grid size-10 place-items-center rounded-lg border border-ui-border text-ui-muted',
                     'transition hover:bg-ui-raised hover:text-ui-text',
                 ].join(' ')}
                 aria-label={mobile.enabled
@@ -173,7 +173,7 @@ export function PublicMobileMenu(
                                     'hover:bg-ui-raised',
                                 ].join(' ')}
                             >
-                                Go to Dashboard
+                                Dashboard
                             </Link>
                         )
                         : (
@@ -184,7 +184,7 @@ export function PublicMobileMenu(
                                     'hover:bg-ui-raised',
                                 ].join(' ')}
                             >
-                                Go to Dashboard
+                                Dashboard
                             </IdentitySignInLink>
                         )}
                 </nav>
