@@ -1,3 +1,4 @@
+import { searchSuggestions } from './suggestions'
 import { NextRequest, NextResponse } from 'next/server'
 import { authApiUrl } from '@/utils/auth/authApiUrl'
 import { proxyApiTiRequest } from '../../findings/_tiProxy'
@@ -7,7 +8,11 @@ export const dynamic = 'force-dynamic'
 const PUBLIC_TI_SEARCH_TIMEOUT_MS = 13_000
 
 export async function GET(request: NextRequest) {
-    return search(request.nextUrl.searchParams.get('q')?.trim() || '', 'search')
+    const query = request.nextUrl.searchParams.get('q')?.trim() || ''
+    if (request.nextUrl.searchParams.get('similar') === '1' && query.length >= 2 && query.length <= 200) {
+        return searchSuggestions(query)
+    }
+    return search(query, 'search')
 }
 
 async function search(query: string, endpoint: 'search' | 'actor-match' | 'actor-intent') {

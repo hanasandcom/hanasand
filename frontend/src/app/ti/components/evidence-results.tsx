@@ -120,7 +120,14 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
             <section data-ti-workspace='true' className='grid gap-4 rounded-lg border border-ui-border bg-ui-panel p-4 shadow-sm dark:border-ui-border dark:bg-ui-panel'>
                 <div className={`grid gap-4 ${actorQuery ? 'xl:grid-cols-[minmax(20rem,0.8fr)_minmax(0,1.2fr)]' : ''} xl:items-start`}>
                     <div className='grid gap-4'>
-                        <ActorProfileHeader result={result} title={humanizeSlug(result.query)} actor={actorIntel} aliases={result.aliases} summary={actorProfileSummary} references={actorReferences} actorQuery={actorQuery} activeCitation={activeCitation} onCitationClick={setActiveCitation} />
+                        {actorQuery ? <ActorProfileHeader result={result} title={humanizeSlug(result.query)} actor={actorIntel}
+                            aliases={result.aliases} summary={actorProfileSummary} references={actorReferences}
+                            actorQuery={actorQuery} activeCitation={activeCitation} onCitationClick={setActiveCitation} /> : <>
+                            <h1 className='wrap-break-word text-3xl font-semibold text-ui-text'>
+                                {result.queryKind === 'cve' ? result.query.toUpperCase() : humanizeSlug(result.query)}
+                            </h1>
+                            <p className='text-sm text-ui-muted'>{result.summary}</p>
+                        </>}
                     </div>
                     {actorQuery ? <section data-ti-map='true' className='min-w-0'>
                         <ThreatActorMap actor={actorIntel} result={result} onSelectCountry={(country) => selectArtifactBy('country', country)} compact />

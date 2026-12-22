@@ -42,7 +42,8 @@ export function actorSummary(input: ActorSummaryInput) {
         : aliases.length ? `${name} is a threat actor also known as ${join(aliases)}`
             : actorClass && !/cataloged threat group|observed threat actor|unclassified query|named threat actor/.test(actorClass)
                 ? `${name} is a ${actorClass}`
-                : `${name} is a threat actor identified in the ATT&CK catalog`
+                : actorClass === 'cataloged threat group'
+                    ? `${name} is a cataloged threat group` : `Threat intelligence results for ${name}`
 
     if (sectors.length) sentence += ` targeting ${join(sectors)}`
     if (geographies.length) sentence += `${sectors.length ? ' in' : ' with reported activity in'} ${join(geographies)}`
