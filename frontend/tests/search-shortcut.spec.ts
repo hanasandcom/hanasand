@@ -23,7 +23,7 @@ test('search waits for actor matches, expands the same chat on turn two, and res
     await page.route('**/api/ti/search?match=intent', route => {
         const { query } = route.request().postDataJSON()
         classified.push(query)
-        return route.fulfill({ json: { actors: query === 'look up threat actor gubbe' ? [{ name: 'gubbe' }] : [] } })
+        return route.fulfill({ json: { target: query === 'look up threat actor gubbe' ? 'gubbe' : null } })
     })
     const hydrated = page.waitForRequest('**/api/status?summary=true')
     await page.goto('/')
@@ -67,9 +67,41 @@ test('search waits for actor matches, expands the same chat on turn two, and res
     expect(turns).toHaveLength(3)
     await page.keyboard.press('Escape')
     await open.click()
-    expect(classified).toEqual(['Write a friendly greeting', 'Write a haiku about clouds'])
+    expect(classified).toEqual(['Write a friendly greeting', 'Make it shorter please', 'Write a haiku about clouds'])
     await field.fill('look up threat actor gubbe')
     await field.press('Enter')
     await expect(page).toHaveURL(/\/ti\/gubbe$/, { timeout: 15000 })
     expect(turns).toHaveLength(3)
 })
+
+for (const [query, slug, expanded] of [
+    ['apt29', 'apt29', false],
+    ['CVE-2024-3094', 'cve-2024-3094', true],
+    ['Cozy Bear', 'cozy%20bear', true],
+    ['Microsoft', 'microsoft', false],
+    ['Example AG', 'example%20ag', true],
+] as const) {
+    test('direct intelligence navigation without a prompt for ' + query, async ({ page }) => {
+        let prompts = 0
+        await page.routeWebSocket('**/client/ws/gpt*', socket => {
+            socket.send(JSON.stringify({ type: 'snapshot', participants: 1, clients: [{ name: 'inspur', displayName: 'Test' }] }))
+            socket.onMessage(raw => { if (JSON.parse(String(raw)).type === 'prompt_request') prompts++ })
+        })
+        await page.route('**/api/ti/search?match=actor', route => route.fulfill({
+            json: { actors: query === 'Cozy Bear' ? [{ name: 'cozy bear' }] : [] },
+        }))
+        await page.route('**/api/ti/search?match=intent', route => route.fulfill({
+            json: { target: ['Microsoft', 'Example AG'].includes(query) ? query : null },
+        }))
+        const hydrated = page.waitForRequest('**/api/status?summary=true')
+        await page.goto('/')
+        await hydrated
+        await page.keyboard.press('Meta+k')
+        if (expanded) await page.getByLabel('Open fullscreen', { exact: true }).click()
+        const input = page.getByRole('dialog').locator(expanded ? 'textarea[aria-label="Message"]' : 'input[role="combobox"]')
+        await input.fill(query)
+        await input.press('Enter')
+        await expect(page).toHaveURL(new RegExp('/ti/' + slug + '$'), { timeout: 15000 })
+        expect(prompts).toBe(0)
+    })
+}

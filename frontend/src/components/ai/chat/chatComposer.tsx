@@ -118,7 +118,7 @@ export function ChatComposer({
                                 if (search.handleKey(event)) return
                                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                                     event.preventDefault()
-                                    onSend()
+                                    search.submit()
                                 }
                             }}
                             placeholder={search.enabled ? 'Search pages or ask AI…' : 'Message…'}
@@ -134,7 +134,7 @@ export function ChatComposer({
                         />
                         <button
                             type='button'
-                            aria-label={awaitingResponse ? 'Queue message' : 'Send'}
+                            aria-label={search.checking ? 'Checking search' : awaitingResponse ? 'Queue message' : 'Send'}
                             aria-describedby={showModelStarting
                                 ? 'ai-model-availability'
                                 : blockedReason ? 'ai-composer-blocked-reason' : undefined}
@@ -145,14 +145,14 @@ export function ChatComposer({
                                         ? 'Reconnecting…'
                                         : awaitingResponse ? 'Add message to queue' : 'Send (Enter)')
                             }
-                            disabled={blocked || promptBusy || (!value.trim() && !promptFiles?.length)}
-                            onClick={onSend}
+                            disabled={search.checking || blocked || promptBusy || (!value.trim() && !promptFiles?.length)}
+                            onClick={search.submit}
                             className={[
                                 'mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ui-text text-ui-canvas',
                                 'transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45',
                             ].join(' ')}
                         >
-                            {promptBusy
+                            {promptBusy || search.checking
                                 ? <LoaderCircle className='h-4 w-4 animate-spin' />
                                 : <ArrowUp className='h-4 w-4 stroke-[2.8]' />}
                         </button>

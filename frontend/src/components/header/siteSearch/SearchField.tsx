@@ -3,7 +3,8 @@ import { Loader2, Search, Sparkles } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCommandRoutes } from './CommandSearch'
 import { matchCommand } from './commandRoutes'
-import { filterItems, loadActors } from './searchData'
+import { directIntelligence, intelligenceTarget } from './intelligence'
+import { filterItems } from './searchData'
 import { useSearchData } from './useSearchData'
 import ResultGroup from './ResultGroup'
 import type { SearchGroup } from './types'
@@ -25,12 +26,15 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
     const lookup = useRef<AbortController | null>(null)
     useEffect(() => () => lookup.current?.abort(), [])
     const term = query.trim().toLowerCase()
+    const direct = directIntelligence(term)
     const routes = useCommandRoutes()
-    const { cases, actors, savedSearches, watchTerms, loading, casesLoading } = useSearchData(true, token, term)
-    const pages = (term ? matchCommand(routes, term) : routes).map(({ href, label }) => ({
+    const { cases, actors, savedSearches, watchTerms, loading, casesLoading } = useSearchData(true, token, direct ? '' : term)
+    const matches = term && !direct ? matchCommand(routes, term) : []
+    const partial = Boolean(matches.length && matches[0].score < 3)
+    const pages = (term ? matches : routes).map(({ href, label }) => ({
         id: 'page:' + href, title: label, href, detail: 'Page · ' + href,
     }))
-    const profiles = actors
+    const profiles = direct ? [direct] : actors
     const tickets = token ? filterItems(cases, term).slice(0, 6) : []
     const groups: SearchGroup[] = [
         { title: 'ROUTES', icon: 'route', items: pages },
@@ -40,33 +44,34 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
         { title: 'WATCHLISTS', icon: 'actor', items: filterItems(watchTerms, term).slice(0, 4) },
     ]
     const results = groups.flatMap(group => group.items)
-    const pending = loading || casesLoading
+    const pending = !direct && (loading || casesLoading)
     const unmatched = Boolean(term && !pages.length && !profiles.length && !tickets.length)
-    const selected = index !== null && results[index] ? index : unmatched ? -1 : 0
+    const manual = index !== null && Boolean(results[index])
+    const preferred = partial && profiles.length ? pages.length : 0
+    const selected = manual ? index : unmatched ? -1 : preferred
     const active = results[selected]
     const activeId = active && 'site-search-result-' + active.id
     useEffect(() => {
         if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
     }, [activeId])
     useEffect(() => {
-        if (!submitted || handled.current || (pending && !pages.length)) return
+        if (!submitted || handled.current || (pending && (!pages.length || partial) && !manual)) return
         handled.current = true
-        if (active) {
+        if (active && (manual || !partial || profiles.length)) {
             router.push(active.href)
             close()
         } else if (term) {
             const controller = new AbortController()
             lookup.current = controller
-            const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
-            void loadActors(query.trim(), signal, 'intent').catch(() => []).then(([actor]) => {
+            void intelligenceTarget(query, controller.signal, true).catch(() => null).then(href => {
                 if (controller.signal.aborted) return
-                if (!actor) return ask()
-                router.push(actor.href)
+                const destination = href || active?.href
+                if (!destination) return ask()
+                router.push(destination)
                 close()
             })
-        }
-        else setSubmitted(false)
-    }, [submitted, pending, pages.length, active, term, query, router, close, ask])
+        } else setSubmitted(false)
+    }, [submitted, pending, pages.length, partial, manual, profiles.length, active, term, query, router, close, ask])
 
     return <>
         <div className='flex h-16 items-center gap-2 border-b border-ui-border px-3 sm:gap-3 sm:px-4'>

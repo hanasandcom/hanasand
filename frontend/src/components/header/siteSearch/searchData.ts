@@ -28,9 +28,9 @@ export async function loadCases(signal: AbortSignal): Promise<SearchItem[]> {
         .filter(isSearchItem)
 }
 
-export async function loadActors(query: string, signal: AbortSignal, mode: 'actor' | 'intent' = 'actor'): Promise<SearchItem[]> {
+export async function loadActors(query: string, signal: AbortSignal): Promise<SearchItem[]> {
     if (!query || query.length > 200) return []
-    const response = await fetch('/api/ti/search?match=' + mode, {
+    const response = await fetch('/api/ti/search?match=actor', {
         method: 'POST', cache: 'no-store', signal,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query }),
     })
