@@ -90,3 +90,12 @@ function browserStorage(): DraftStorage | null {
     if (typeof window === 'undefined') return null
     try { return window.localStorage } catch { return null }
 }
+
+export function completeGuestTurn(draft: AIConversation | null, conversationId: string, reply: AIConversationMessage) {
+    if (!draft || draft.id !== conversationId || reply.pending || reply.role !== 'assistant') return null
+    const index = draft.messages.findIndex(item => item.role === 'assistant' && item.id === reply.id && item.pending)
+    if (index < 0) return null
+    const messages = [...draft.messages]
+    messages[index] = reply
+    return { ...draft, messages, updatedAt: new Date().toISOString() }
+}

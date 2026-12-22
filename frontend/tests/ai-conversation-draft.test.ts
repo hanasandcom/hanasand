@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import {
     clearPendingConversationDraft,
+    completeGuestTurn,
     promoteDraftOnce,
     readPendingConversationDraft,
     reusePendingConversationDraft,
@@ -23,7 +24,7 @@ const draft = { id: 'draft-1', title: 'New chat', messages: [], shareIds: [], wo
 test('pending draft and composer restore from local storage and clear after promotion', () => {
     const storage = memoryStorage()
     writePendingConversationDraft({ conversation: draft, composer: 'Keep this text' }, storage)
-    assert.deepEqual(readPendingConversationDraft(storage), { conversation: draft, composer: 'Keep this text' })
+    assert.deepEqual(readPendingConversationDraft(storage), { guest: true, conversation: draft, composer: 'Keep this text' })
     clearPendingConversationDraft(storage)
     assert.equal(readPendingConversationDraft(storage), null)
 })
@@ -99,4 +100,22 @@ test('a draft is published and promoted only after the socket accepts its first 
     assert.equal(promoted, false)
     assert.equal(readPendingConversationDraft(storage)?.conversation.id, draft.id)
     assert.equal(reusePendingConversationDraft(null, readPendingConversationDraft(storage), () => ({ ...draft, id: 'second-draft' })).id, draft.id)
+})
+
+test('guest reload keeps a completed visualization and never updates a different pending reply', () => {
+    const storage = memoryStorage()
+    const reply: AIConversationMessage = {
+        id: 'reply', role: 'assistant', content: 'Orders', createdAt: new Date().toISOString(), pending: false,
+        metadata: { artifacts: [{ kind: 'visualization', title: 'Orders', data: {
+            version: 1, sections: [{ type: 'metrics', items: [{ label: 'Total', value: 45 }] }],
+        } }] },
+    }
+    const pending = { ...draft, messages: [{ ...reply, content: '', pending: true, metadata: {} }] }
+    assert.equal(completeGuestTurn(pending, 'different', reply), null)
+    assert.equal(completeGuestTurn(pending, draft.id, { ...reply, id: 'other' }), null)
+    const conversation = completeGuestTurn(pending, draft.id, reply)
+    assert.ok(conversation)
+    writePendingConversationDraft({ conversation, composer: 'Next' }, storage)
+    assert.deepEqual(readPendingConversationDraft(storage)?.conversation.messages, [reply])
+    assert.equal(completeGuestTurn(conversation, draft.id, reply), null)
 })

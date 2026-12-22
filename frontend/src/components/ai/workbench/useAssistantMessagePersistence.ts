@@ -1,3 +1,4 @@
+import { completeGuestTurn } from './conversationDraftStorage'
 import { useCallback } from 'react'
 import { stripToolTags } from './toolTags'
 import { findLatestAssistantIndex, updateConversationState } from './conversationModel'
@@ -8,6 +9,7 @@ export function useAssistantMessagePersistence(
     persistMessage: (conversationId: string, message: AIConversationMessage) => Promise<void>
 ) {
     const {
+        isAuthenticated, pendingConversationDraftRef, setPendingConversationDraft,
         conversationsRef, setConversations, drainQueuedPromptsRef, setStatusNotice, originatingTurnIdsRef,
     } = state
     return useCallback(async (message: GptSocketMessage) => {
@@ -49,20 +51,18 @@ export function useAssistantMessagePersistence(
             if (index >= 0) messages[index] = assistantMessage
             return { ...entry, updatedAt: new Date().toISOString(), messages }
         }))
-        if (message.type === 'prompt_complete') {
-            if (originatingTurnIdsRef.current.delete(assistantMessage.id)) {
-                drainQueuedPromptsRef.current(conversation.id)
-            }
-        } else {
-            if (originatingTurnIdsRef.current.delete(assistantMessage.id)) {
-                drainQueuedPromptsRef.current(conversation.id)
-            }
+        if (!isAuthenticated) {
+            const draft = completeGuestTurn(pendingConversationDraftRef.current, conversation.id, assistantMessage)
+            if (draft) setPendingConversationDraft(draft)
+        }
+        if (originatingTurnIdsRef.current.delete(assistantMessage.id)) {
+            drainQueuedPromptsRef.current(conversation.id)
         }
         void persistMessage(message.conversationId, assistantMessage).catch(() => {
             setStatusNotice('Chat history is syncing slowly. The live response is still available.')
         })
     }, [
         conversationsRef, drainQueuedPromptsRef, originatingTurnIdsRef,
-        persistMessage, setConversations, setStatusNotice,
+        persistMessage, setConversations, setStatusNotice, isAuthenticated, pendingConversationDraftRef, setPendingConversationDraft,
     ])
 }
