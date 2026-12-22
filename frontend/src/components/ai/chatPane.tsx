@@ -62,7 +62,12 @@ export default function ChatPane({
 
     useEffect(() => {
         const container = scrollRef.current
-        if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
+        if (!container) return
+        const card = container.querySelector('article:last-child [data-visualization]')
+        const top = card && card.clientHeight > container.clientHeight - 32
+            ? container.scrollTop + card.getBoundingClientRect().top - container.getBoundingClientRect().top - 16
+            : container.scrollHeight
+        container.scrollTo({ top, behavior: 'smooth' })
     }, [isThinking, lastMessageKey])
 
     const latestArtifacts = activeConversation?.messages.flatMap(message =>

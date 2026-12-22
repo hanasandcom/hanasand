@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { VisualizationCard } from '../src/components/ai/chat/visualizationCard'
-import { chartScale } from '../src/components/ai/chat/visualization'
+import { chartScale, repeatsCardTitle } from '../src/components/ai/chat/visualization'
 
 const items = [{ label: 'Mon', value: 12 }, { label: 'Tue', value: 18 }, { label: 'Wed', value: 15 }]
 const sections = [
@@ -38,4 +38,11 @@ test('signed values share a zero baseline and flat data has finite coordinates',
     expect(scale(-10, 0, 30)).toEqual({ zero: 25, points: [0, 25, 100] })
     expect(scale(0)).toEqual({ zero: 0, points: [0] })
     expect(scale(-3, -3)).toEqual({ zero: 100, points: [0, 0] })
+})
+
+test('skip only the exact repeated title of a valid card', () => {
+    const artifact: AIArtifact = { kind: 'visualization', title: 'Orders', data: { version: 1, sections } }
+    expect(repeatsCardTitle('Orders', [artifact])).toBe(true)
+    expect(repeatsCardTitle('Orders rose on Tuesday', [artifact])).toBe(false)
+    expect(repeatsCardTitle('Orders', [{ ...artifact, data: {} }])).toBe(false)
 })

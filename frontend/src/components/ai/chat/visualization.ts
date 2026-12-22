@@ -50,3 +50,7 @@ export function chartScale(items: Datum[]) {
     const percent = (v: number) => (v - low) / (high - low || 1) * 100
     return { zero: percent(0), points: values.map(percent) }
 }
+
+export function repeatsCardTitle(content: string, artifacts: AIArtifact[]) {
+    return artifacts.some(item => item.kind === 'visualization' && item.title === content.trim() && validCard(item))
+}
