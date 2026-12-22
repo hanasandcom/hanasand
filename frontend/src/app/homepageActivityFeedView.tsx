@@ -53,7 +53,7 @@ export function HomepageActivityFeedView(props: FeedViewProps) {
                 </Link>
             </div>
             {items.length > 0 && feed.status !== 'live' && (
-                <p role='status' className='text-xs text-ui-muted'>Showing saved reports while the feed reconnects.</p>
+                <p role='status' className='text-xs text-ui-muted'>Feed is stale. Showing saved reports while reconnecting.</p>
             )}
             <div ref={viewportRef} className='max-h-180 min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto'>
                 {items.length ? (
