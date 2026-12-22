@@ -59,6 +59,7 @@ export const productTasks: TestTask[] = [
     { id: 'share-tree-paths', title: 'Share tree paths and runtime capability', command: [bun, 'test', 'tests/share-tree-paths.test.ts'] },
     { id: 'share-tree-delete-dialog', title: 'Share tree file and folder delete confirmations', command: [bun, 'test', 'tests/share-tree-delete-dialog.test.tsx'] },
     { id: 'repository-share-pruning', title: 'Repository sync removes stale shares in safe order', command: [bun, 'test', 'tests/sync-repository-prune.test.ts'] },
+    { id: 'ai-visualization', title: 'AI visualization cards', command: [bun, 'test', 'tests/ai-visualization.test.tsx'] },
     { id: 'ai-github-requests', title: 'AI GitHub request and error contracts', command: [bun, 'test', 'tests/ai-github-requests.test.ts'] },
     { id: 'share-git-workspace-operations', title: 'Share Git operation lifecycle and sync metadata', command: [bun, 'test', 'tests/share-git-workspace-operations.test.ts'] },
     { id: 'ai-tool-completion-text', title: 'AI tool completion messages stay consistent across browser flows', command: [bun, 'test', 'tests/ai-project-tools/toolCompletionText.test.ts'] },

@@ -1,3 +1,4 @@
+import { VisualizationCard } from './visualizationCard'
 import { BrowserPages } from './browserPages'
 import { HostPowerPreview } from './hostPowerPreview'
 import type { RefObject } from 'react'
@@ -76,7 +77,8 @@ export function ChatTranscript({
                             ? null : <>
                                 <MailArtifacts artifacts={artifacts} />
                                 {message.role === 'assistant' && !message.pending && !message.error && artifacts.map((item, i) =>
-                                    item.kind === 'host_power_preview' ? <HostPowerPreview key={i} data={item.data} /> : null)}
+                                    item.kind === 'visualization' ? <VisualizationCard key={i} artifact={item} />
+                                        : item.kind === 'host_power_preview' ? <HostPowerPreview key={i} data={item.data} /> : null)}
                                 <NavigationArtifacts artifacts={artifacts} />
                                 <ArtifactList artifacts={standardArtifacts} onPreview={onPreview} />
                             </>}

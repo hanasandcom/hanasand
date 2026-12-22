@@ -14,7 +14,7 @@ type AIConversationMessage = {
 
 type AIArtifact = {
     kind: 'screenshot' | 'log' | 'command' | 'http' | 'file' | 'link' | 'diff' | 'mail_search_results' | 'mail_message'
-        | 'app_navigation' | 'host_power_preview'
+        | 'app_navigation' | 'host_power_preview' | 'visualization'
     title: string
     path?: string | null
     url?: string | null
