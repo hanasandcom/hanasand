@@ -3,7 +3,7 @@ import { Loader2, Search, Sparkles } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCommandRoutes } from './CommandSearch'
 import { matchCommand } from './commandRoutes'
-import { filterItems } from './searchData'
+import { filterItems, loadActors } from './searchData'
 import { useSearchData } from './useSearchData'
 import ResultGroup from './ResultGroup'
 import type { SearchGroup } from './types'
@@ -22,6 +22,8 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
     const [index, select] = useState<number | null>(null)
     const [submitted, setSubmitted] = useState(false)
     const handled = useRef(false)
+    const lookup = useRef<AbortController | null>(null)
+    useEffect(() => () => lookup.current?.abort(), [])
     const term = query.trim().toLowerCase()
     const routes = useCommandRoutes()
     const { cases, actors, savedSearches, watchTerms, loading, casesLoading } = useSearchData(true, token, term)
@@ -52,9 +54,19 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
         if (active) {
             router.push(active.href)
             close()
-        } else if (term) ask()
+        } else if (term) {
+            const controller = new AbortController()
+            lookup.current = controller
+            const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
+            void loadActors(query.trim(), signal, 'intent').catch(() => []).then(([actor]) => {
+                if (controller.signal.aborted) return
+                if (!actor) return ask()
+                router.push(actor.href)
+                close()
+            })
+        }
         else setSubmitted(false)
-    }, [submitted, pending, pages.length, active, term, router, close, ask])
+    }, [submitted, pending, pages.length, active, term, query, router, close, ask])
 
     return <>
         <div className='flex h-16 items-center gap-2 border-b border-ui-border px-3 sm:gap-3 sm:px-4'>
@@ -63,7 +75,13 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
             <input autoFocus role='combobox' aria-expanded={results.length > 0} aria-controls='site-results'
                 aria-label='Search routes and workspace' aria-activedescendant={activeId}
                 value={query}
-                onChange={event => { setQuery(event.target.value); select(null); setSubmitted(false); handled.current = false }}
+                onChange={event => {
+                    lookup.current?.abort()
+                    setQuery(event.target.value)
+                    select(null)
+                    setSubmitted(false)
+                    handled.current = false
+                }}
                 onKeyDown={event => {
                     if (event.nativeEvent.isComposing) return
                     if (event.key === 'Enter' && (term || active)) {
@@ -76,13 +94,13 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
                 }}
                 placeholder='Search routes, cases, threat actors or ask AI.'
                 className='h-full min-w-0 flex-1 bg-transparent text-base text-ui-text outline-none placeholder:text-ui-muted sm:text-lg' />
-            {pending && <Loader2 className='h-4 w-4 animate-spin text-ui-muted' />}
+            {(submitted || pending) && <Loader2 className='h-4 w-4 animate-spin text-ui-muted' />}
             {children}
         </div>
         <div className='max-h-[60dvh] overflow-auto p-3'>
-            {unmatched && !pending && <button type='button' onClick={ask}
+            {unmatched && !pending && <button type='button' disabled={submitted} onClick={() => { select(null); setSubmitted(true) }}
                 className='flex w-full items-center gap-3 rounded-lg bg-ui-raised px-3 py-3 text-sm text-ui-text'>
-                <Sparkles className='h-4 w-4' />Ask AI<span className='ml-auto text-ui-muted'>Enter ↵</span>
+                <Sparkles className='h-4 w-4' />{submitted ? 'Checking…' : 'Ask AI'}<span className='ml-auto text-ui-muted'>Enter ↵</span>
             </button>}
             <div id='site-results' role='listbox' aria-label='Search results'>
                 {groups.map(group => <ResultGroup key={group.title} {...group} selectedIndex={selected}

@@ -19,6 +19,12 @@ test('search waits for actor matches, expands the same chat on turn two, and res
     await page.route('**/api/ti/search?*', route => route.fulfill({
         json: route.request().postDataJSON().query === 'apt29' ? { actors: [{ name: 'APT29' }] } : { actors: [] },
     }))
+    const classified: string[] = []
+    await page.route('**/api/ti/search?match=intent', route => {
+        const { query } = route.request().postDataJSON()
+        classified.push(query)
+        return route.fulfill({ json: { actors: query === 'look up threat actor gubbe' ? [{ name: 'gubbe' }] : [] } })
+    })
     const hydrated = page.waitForRequest('**/api/status?summary=true')
     await page.goto('/')
     await hydrated
@@ -58,5 +64,12 @@ test('search waits for actor matches, expands the same chat on turn two, and res
     await field.fill('Keep this draft')
     await expand.click()
     await expect(composer).toHaveValue('Keep this draft')
+    expect(turns).toHaveLength(3)
+    await page.keyboard.press('Escape')
+    await open.click()
+    expect(classified).toEqual(['Write a friendly greeting', 'Write a haiku about clouds'])
+    await field.fill('look up threat actor gubbe')
+    await field.press('Enter')
+    await expect(page).toHaveURL(/\/ti\/gubbe$/, { timeout: 15000 })
     expect(turns).toHaveLength(3)
 })

@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyPluginOptions, FastifyRequest } from 'fastify'
+import { actorIntent } from './actorIntent.ts'
 import { publicTiOpenApi } from '../../contracts/publicTiOpenApi.ts'
 import { normalizeBatchQueries, normalizeTiSearchQuery, TI_BATCH_MAX_QUERIES } from './search.ts'
 import { registerPublicTiCollections } from './publicTiCollections.ts'
@@ -40,6 +41,12 @@ export default async function publicTiApi(fastify: FastifyInstance, options: Pub
     })
 
     fastify.get('/openapi.json', async () => publicTiOpenApi)
+
+    fastify.post<{ Body: { query?: unknown } }>('/ti/actor-intent', async (req, reply) => {
+        const query = normalizeQueryBody(req.body)
+        if (!query) return sendError(reply, req.id, 400, 'invalid_query', 'query must contain 2-200 characters.')
+        return { actors: await actorIntent(query) }
+    })
 
     // Header autocomplete reads the catalog only. It must never start evidence collection for a draft prompt.
     fastify.post<{ Body: { query?: unknown } }>('/ti/actor-match', async (req, reply) => {
