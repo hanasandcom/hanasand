@@ -1,7 +1,9 @@
 'use client'
 
-import { useState } from 'react'
-import { chartScale, validCard, type Datum, type Section } from './visualization'
+import { lazy, Suspense, useState } from 'react'
+import { chartScale, validCard, type Datum, type Panel, type Section } from './visualization'
+
+const OrbitScene = lazy(() => import('./orbitScene'))
 
 const tones = {
     neutral: 'text-ui-text', positive: 'text-ui-success', warning: 'text-ui-warning', negative: 'text-ui-danger',
@@ -30,7 +32,20 @@ export function VisualizationCard({ artifact }: { artifact: AIArtifact }) {
     </section>
 }
 
-function SectionBody({ section }: { section: Section }) {
+function SectionBody({ section }: { section: Panel }) {
+    if (section.type === 'scene3d') return <Suspense fallback={
+        <div className='aspect-[4/3] max-h-96' role='status'>Loading 3D view…</div>
+    }>
+        <OrbitScene objects={section.objects} title={section.title} />
+    </Suspense>
+    if (section.type === 'drawing') return <svg role='img' aria-label={section.title || 'Drawing'}
+        viewBox={`0 0 ${section.width} ${section.height}`} className='max-h-[65dvh] w-full' strokeLinejoin='round' strokeLinecap='round'>
+        {section.elements.map((el, i) => el.type === 'path'
+            ? <path key={i} d={el.commands.map(cmd => cmd.join(' ')).join(' ')}
+                fill={el.fill ?? 'none'} stroke={el.stroke} strokeWidth={el.strokeWidth ?? 2} />
+            : <text key={i} x={el.x} y={el.y} dominantBaseline='text-before-edge'
+                fill={el.fill ?? 'currentColor'} fontSize={el.size ?? 16}>{el.text}</text>)}
+    </svg>
     const { type, items, unit } = section
     if (type === 'line' || type === 'bars') return <Chart section={section} />
     if (type === 'metrics') return <dl className='grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2'>

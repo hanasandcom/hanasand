@@ -46,3 +46,27 @@ test('skip only the exact repeated title of a valid card', () => {
     expect(repeatsCardTitle('Orders rose on Tuesday', [artifact])).toBe(false)
     expect(repeatsCardTitle('Orders', [{ ...artifact, data: {} }])).toBe(false)
 })
+
+const arrow = {
+    type: 'path', commands: [['M', 0, 0], ['C', 2, 4, 5, 8, 9, 8], ['L', 7, 6], ['M', 9, 8], ['L', 6, 9]], stroke: '#4078aa',
+}
+const drawing = { type: 'drawing', width: 10, height: 10, elements: [arrow] }
+const mesh = { type: 'mesh', vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], faces: [[0, 1, 2]], color: '#117755' }
+const cylinder = { type: 'cylinder', size: [1, 2, 1], position: [0, 0, 0], rotation: [90, 0, 0], color: '#aaaaaa' }
+
+test('custom drawing and 3D panels replay in authored order, including repeats', () => {
+    const scene = { type: 'scene3d', objects: [mesh, cylinder] }
+    const html = render(JSON.parse(JSON.stringify({ version: 1, sections: [drawing, sections[0], scene, drawing] })))
+    expect(html.match(/data-section="\w+"/g)).toEqual(['drawing', 'metrics', 'scene3d', 'drawing'].map(t => 'data-section="' + t + '"'))
+    expect(html).toContain('M 0 0 C 2 4 5 8 9 8')
+})
+
+test('reject unsafe paths, excessive geometry and invalid face indices', () => {
+    for (const section of [{ ...drawing, elements: [{ ...arrow, stroke: 'url(#x)' }] },
+        { ...drawing, elements: [{ ...arrow, commands: [['M', 1, 1], ['X']] }] },
+        { ...drawing, elements: Array(65).fill(arrow) },
+        ...[[{ ...mesh, faces: [[0, 1, 3]] }], [{ ...cylinder, size: [0, 1, 1] }], Array(49).fill(cylinder)]
+            .map(objects => ({ type: 'scene3d', objects }))]) {
+        expect(render({ version: 1, sections: [section, section] })).toBe('')
+    }
+})
