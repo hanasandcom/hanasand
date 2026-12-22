@@ -3,7 +3,6 @@ import {
     BellRing,
     BookOpen,
     Code2,
-    FileJson,
     Gauge,
     LockKeyhole,
     Radar,
@@ -14,45 +13,39 @@ import {
 export const productItems = [
     {
         title: 'Dark Web Monitoring',
-        detail: 'Company and vendor alerts from watched exposure sources.',
+        detail: 'Notifies you when your company appears on the dark web.',
         href: '/findings',
         icon: BellRing,
     },
     {
         title: 'Security Monitoring',
-        detail: 'Find suspicious logins and other security events.',
+        detail: 'Detect threats across your entire environment.',
         href: '/solutions/security-monitoring',
         icon: ShieldAlert,
     },
     {
         title: 'Security Scanner',
-        detail: 'Safe validation scans for approved Hanasand assets.',
+        detail: 'Scan your environment for vulnerabilities.',
         href: '/solutions/scanner',
         icon: ShieldAlert,
     },
     {
         title: 'Threat Search',
-        detail: 'Search companies, groups, source changes, and alert context.',
+        detail: 'Search threat actors for targets and techniques, or companies for recent attacks and likely attackers.',
         href: '/ti',
         icon: Radar,
     },
     {
         title: 'Browser Sandbox',
-        detail: 'Investigate websites in an isolated browser session.',
+        detail: 'Investigate websites safely.',
         href: '/sandbox',
         icon: Code2,
-    },
-    {
-        title: 'Organizations',
-        detail: 'Manage members, shared watchlists, alert scope, and destinations.',
-        href: '/organizations',
-        icon: ShieldCheck,
     },
 ]
 
 export const developerItems = [
     {
-        title: 'API overview',
+        title: 'API',
         detail: 'Get started with the Hanasand API.',
         href: '/developers',
         icon: Code2,
@@ -64,47 +57,35 @@ export const developerItems = [
         icon: ShieldCheck,
     },
     {
-        title: 'API reference',
+        title: 'Documentation',
         detail: 'Browse endpoints, access requirements, and key scopes.',
         href: '/developers#endpoints',
         icon: BookOpen,
-    },
-    {
-        title: 'TypeScript client',
-        detail: 'Generate types and connect your application.',
-        href: '/developers#clients',
-        icon: Code2,
-    },
-    {
-        title: 'OpenAPI JSON',
-        detail: 'Download the API specification.',
-        href: '/api/openapi/ti',
-        icon: FileJson,
     },
 ]
 
 export const resourceItems = [
     {
         title: 'Status',
-        detail: 'Service health and current uptime.',
+        detail: 'Service health and uptime.',
         href: '/status',
         icon: ActivityIcon,
     },
     {
         title: 'Service Checks',
-        detail: 'Permitted endpoint checks for URLs you control.',
+        detail: 'Load test your websites and APIs.',
         href: '/test',
         icon: Gauge,
     },
     {
         title: 'Check Password',
-        detail: 'Check a password hash while sending only a short prefix.',
+        detail: 'Check whether a password has been compromised.',
         href: '/pwned',
         icon: LockKeyhole,
     },
     {
-        title: 'About Hanasand',
-        detail: 'Product notes, ownership, and current Hanasand direction.',
+        title: 'About',
+        detail: 'Meet the team, our vision, and history.',
         href: '/about',
         icon: BookOpen,
     },

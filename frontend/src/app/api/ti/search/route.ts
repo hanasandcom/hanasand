@@ -7,13 +7,18 @@ export const dynamic = 'force-dynamic'
 const PUBLIC_TI_SEARCH_TIMEOUT_MS = 13_000
 
 export async function GET(request: NextRequest) {
-    const query = request.nextUrl.searchParams.get('q')?.trim() || ''
+    return search(request.nextUrl.searchParams.get('q')?.trim() || '', false)
+}
+
+async function search(query: string, actorMatch: boolean) {
     if (query.length < 2 || query.length > 200) {
         return NextResponse.json({ error: 'invalid_query', message: 'query must contain 2-200 characters' }, { status: 400, headers: { 'cache-control': 'no-store' } })
     }
 
     try {
-        const response = await fetch(`${authApiUrl().replace(/\/$/, '')}/v1/ti/search`, {
+        const base = (actorMatch && process.env.FRONTEND_INTERNAL_API) || authApiUrl()
+        const endpoint = actorMatch ? 'actor-match' : 'search'
+        const response = await fetch(`${base.replace(/\/$/, '')}/v1/ti/${endpoint}`, {
             method: 'POST',
             cache: 'no-store',
             headers: { 'content-type': 'application/json' },
@@ -30,5 +35,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+    if (request.nextUrl.searchParams.get('match') === 'actor') {
+        const body = await request.json().catch(() => null)
+        return search(typeof body?.query === 'string' ? body.query.trim() : '', true)
+    }
     return proxyApiTiRequest(request, '/v1/ti/search', { method: 'POST' })
 }

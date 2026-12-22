@@ -6,6 +6,7 @@ import { hasAuthenticatedPrincipal } from './publicTiAuth.ts'
 import { normalizeError, publicError, sendError } from './publicTiErrors.ts'
 export { normalizeError } from './publicTiErrors.ts'
 import { executePublicSearch } from './publicTiSearchProjection.ts'
+import { fetchCanonicalScraperSearch } from '#utils/ti/scraperSearch.ts'
 import { searchThreatIntel } from '#utils/ti/search.ts'
 
 type PublicApiOptions = FastifyPluginOptions & {
@@ -39,6 +40,16 @@ export default async function publicTiApi(fastify: FastifyInstance, options: Pub
     })
 
     fastify.get('/openapi.json', async () => publicTiOpenApi)
+
+    // Header autocomplete reads the catalog only. It must never start evidence collection for a draft prompt.
+    fastify.post<{ Body: { query?: unknown } }>('/ti/actor-match', async (req, reply) => {
+        const query = normalizeQueryBody(req.body)
+        if (!query) return sendError(reply, req.id, 400, 'invalid_query', 'query must contain 2-200 characters.')
+        const base = process.env.TI_SCRAPER_API_BASE
+        const match = base && await fetchCanonicalScraperSearch(base, query, 'actor', { cachedOnly: true })
+        if (!match) return sendError(reply, req.id, 503, SEARCH_UNAVAILABLE.code, SEARCH_UNAVAILABLE.message)
+        return { actors: matchedActorNames(match) }
+    })
 
     fastify.post('/ti/search', async (req: FastifyRequest<{ Body: { query?: unknown } }>, reply) => {
         const query = normalizeQueryBody(req.body)
@@ -94,4 +105,10 @@ async function mapConcurrent<T, R>(items: T[], concurrency: number, mapper: (ite
     }
     await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker))
     return results
+}
+
+export function matchedActorNames(match: Awaited<ReturnType<typeof fetchCanonicalScraperSearch>>) {
+    if (!match || match.queryKind !== 'actor' || (match.status !== 'ready' && match.status !== 'partial')) return []
+    if (!match.actorIntelligence?.actorClass && !match.sources.length) return []
+    return [{ name: match.query }]
 }

@@ -7,7 +7,6 @@ import { hasAppSidebar, isStudioPath } from '@/utils/routes/appRoutes'
 import Menu from '@/components/menu/menu'
 import Link from 'next/link'
 import SiteSearch from './siteSearch'
-import AICommandShortcut from './aiCommandShortcut'
 import AccountMenu from './accountMenu'
 import IdentitySignInLink from './identitySignInLink'
 import { PublicDesktopNavigation, PublicMobileMenu } from './publicNavigation'
@@ -81,7 +80,7 @@ export default function Header({
                             </div>}
                             <ThemeSwitch />
                             <AIReconnectStatus active={aiReconnecting} />
-                            <AICommandShortcut id={id} isAuthenticated={token} />
+                            <SiteSearch id={id} token={token} />
                             <AccountMenu
                                 token={token}
                                 id={id}
@@ -139,8 +138,7 @@ export default function Header({
                                     <span>Go to Dashboard</span>
                                 </IdentitySignInLink>
                             )}
-                        <SiteSearch token={token} />
-                        <AICommandShortcut id={id} isAuthenticated={token} />
+                        <SiteSearch id={id} token={token} />
                         <span className='[&_button]:w-10'>
                             <ThemeSwitch />
                         </span>

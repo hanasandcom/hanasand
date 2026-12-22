@@ -7,7 +7,8 @@ export function useSearchData(open: boolean, token: boolean, query: string) {
     const [actors, setActors] = useState<SearchItem[]>([])
     const [savedSearches, setSavedSearches] = useState<SearchItem[]>([])
     const [watchTerms, setWatchTerms] = useState<SearchItem[]>([])
-    const [loading, setLoading] = useState(false)
+    const [resolvedQuery, setResolvedQuery] = useState('')
+    const loading = open && query.length >= 2 && resolvedQuery !== query
     const [casesLoading, setCasesLoading] = useState(false)
     const casesLoadedAt = useRef(0)
 
@@ -52,7 +53,7 @@ export function useSearchData(open: boolean, token: boolean, query: string) {
         if (casesLoadedAt.current) return
         const controller = new AbortController()
         setCasesLoading(true)
-        loadCases(controller.signal).then(items => {
+        loadCases(AbortSignal.any([controller.signal, AbortSignal.timeout(3000)])).then(items => {
             if (controller.signal.aborted) return
             setCases(items)
             casesLoadedAt.current = Date.now()
@@ -67,18 +68,19 @@ export function useSearchData(open: boolean, token: boolean, query: string) {
     useEffect(() => {
         if (!open || query.length < 2) {
             setActors([])
-            setLoading(false)
+            setResolvedQuery('')
             return
         }
         const controller = new AbortController()
+        setResolvedQuery('')
         const timer = window.setTimeout(async () => {
-            setLoading(true)
             try {
-                setActors(await loadActors(query, controller.signal))
+                const items = await loadActors(query, AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]))
+                if (!controller.signal.aborted) setActors(items)
             } catch {
                 if (!controller.signal.aborted) setActors([])
             } finally {
-                if (!controller.signal.aborted) setLoading(false)
+                if (!controller.signal.aborted) setResolvedQuery(query)
             }
         }, 220)
         return () => {
@@ -87,5 +89,6 @@ export function useSearchData(open: boolean, token: boolean, query: string) {
         }
     }, [open, query])
 
-    return { cases, actors, savedSearches, watchTerms: authorizedWatchlistItems(token, watchTerms), loading, casesLoading }
+    return { cases, actors: loading ? [] : actors, savedSearches,
+        watchTerms: authorizedWatchlistItems(token, watchTerms), loading, casesLoading }
 }

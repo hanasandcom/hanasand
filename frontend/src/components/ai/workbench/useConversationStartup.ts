@@ -12,7 +12,7 @@ import {
 } from './recoveryNotice'
 export { buildRecoveryNotice } from './recoveryNotice'
 
-export function useConversationStartup(state: WorkbenchState) {
+export function useConversationStartup(state: WorkbenchState, startFresh = false) {
     const {
         conversations, isAuthenticated, initialConversationId, initialRuntimeState,
         initialWorkspaceUnavailable = false,
@@ -29,6 +29,13 @@ export function useConversationStartup(state: WorkbenchState) {
     useEffect(() => {
         if (!state.workspaceLoaded) return
         if (typeof window === 'undefined') {
+            setConversationDraftRestored(true)
+            return
+        }
+        if (startFresh) {
+            const draft = pendingConversationDraftRef.current ?? createConversation()
+            setPendingConversationDraft(draft)
+            setActiveConversationId(draft.id)
             setConversationDraftRestored(true)
             return
         }
@@ -81,7 +88,7 @@ export function useConversationStartup(state: WorkbenchState) {
     }, [
         conversationsRef, initialConversationId, initialRuntimeState, pendingConversationDraftRef,
         setActiveConversationId, setConversationDraftRestored, setPendingConversationDraft,
-        setResumeNotice, state.workspaceLoaded,
+        setResumeNotice, state.workspaceLoaded, startFresh,
     ])
 
     useEffect(() => {

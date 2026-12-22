@@ -41,6 +41,10 @@ export function CommandSearch({ id, close, children }: { id: string, close: () =
     return <context.Provider value={{ routes, navigate: href => { close(); router.push(href) } }}>{children}</context.Provider>
 }
 
+export function useCommandRoutes() {
+    return useContext(context)?.routes ?? []
+}
+
 export function useCommandSearch(value: string, attached: boolean, ask: () => void, blocked: boolean, clear: () => void) {
     const command = useContext(context)
     const [selection, setSelection] = useState<{ value: string, href: string } | null>(null)

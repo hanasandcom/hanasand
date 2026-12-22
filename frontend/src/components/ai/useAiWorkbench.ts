@@ -23,7 +23,7 @@ import { useWorkbenchPolling } from './workbench/useWorkbenchPolling'
 import { useConversationStartup } from './workbench/useConversationStartup'
 import { useWorkspaceHydration } from './workbench/useWorkspaceHydration'
 
-export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
+export default function useAiWorkbench(initialData: AIWorkbenchInitialData, startFresh = false) {
     const state = useWorkbenchState(initialData)
 
     const {
@@ -48,7 +48,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
 
 
     const markUnauthorized = useWorkbenchApiAccess(state)
-    const { createNewConversation } = useConversationStartup(state)
+    const { createNewConversation } = useConversationStartup(state, startFresh)
     useWorkbenchPolling(state, markUnauthorized)
     useWorkbenchConnection(state)
 
@@ -96,6 +96,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData) {
 
     return {
         imageBatches, browser,
+        draftReady: state.conversationDraftRestored && activeConversation?.id === state.pendingConversationDraft?.id,
         activeConversation,
         hydrateWorkspace,
         activeConversationId: resolvedActiveConversationId,

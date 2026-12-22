@@ -1,4 +1,5 @@
 'use client'
+import { useShortcutPrompt, type Shortcut } from './useShortcutPrompt'
 import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { withImageSlots } from '@/components/ai/workbench/imageSlots'
@@ -19,23 +20,22 @@ import { useAIWorkspaceLoader } from './useAIWorkspaceLoader'
 import { useAIPageQueueActions } from './useAIPageQueueActions'
 import { useAIPageNavigation } from './useAIPageNavigation'
 type AIPageMode = 'landing' | 'workspace' | 'compact'
-
 export default function AIPageClient({
-    mode = 'landing', canUseChatGPT = false,
+    mode = 'landing', canUseChatGPT = false, shortcut,
     ...initialData
 }: AIWorkbenchInitialData & {
-    mode?: AIPageMode
+    shortcut?: Shortcut, mode?: AIPageMode
     canUseChatGPT?: boolean
 }) {
     const router = useRouter()
     const pathname = usePathname()
-    const ai = useAiWorkbench(initialData)
+    const ai = useAiWorkbench(initialData, Boolean(shortcut))
     const { hydrateWorkspace, isAuthenticated, setIsAuthenticated, setStatusNotice } = ai
     const [mobileChatsOpen, setMobileChatsOpen] = useState(false)
     const [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
     const portal = usePromptPortal(chatGPTEnabled, ai.activeConversation)
     const [detailsOpen, setDetailsOpen] = useState(false)
-    const showWorkspaceRail = mode !== 'landing'
+    const showWorkspaceRail = mode !== 'landing' && (!shortcut || shortcut.fullscreen)
     const activeConversationId = ai.activeConversation?.id || ''
     const { provider, preferences, setPreferences, changeProvider } = useConversationProvider(activeConversationId)
     const usingChatGPT = chatGPTEnabled && provider === 'chatgpt'
@@ -61,12 +61,13 @@ export default function AIPageClient({
         ai.executeAssistantToolMessage, ai.setStatusNotice)
     async function sendPrompt() {
         if (usingChatGPT) {
-            if (await portal.submit(ai.composer.trim())) ai.setComposer('')
+            if (await portal.submit(ai.composer.trim())) { ai.setComposer(''); shortcut?.onSubmitted() }
             return
         }
         if (!adapterState.modelAvailable) return
-        return ai.sendPrompt(visibleConversation?.messages, portal.files, () => portal.setFiles(null))
+        return ai.sendPrompt(visibleConversation?.messages, portal.files, () => { portal.setFiles(null); shortcut?.onSubmitted() })
     }
+    useShortcutPrompt(shortcut, ai, adapterState.modelAvailable && !adapterState.blockedReason, sendPrompt)
     const queueActions = useAIPageQueueActions(ai, portal, usingChatGPT)
     const { selectFromSidebar, branchChat } = useAIPageNavigation(
         ai, mode, pathname, router, { provider, preferences, setPreferences, changeProvider },
@@ -79,7 +80,7 @@ export default function AIPageClient({
         <div className='h-full enterprise-console relative w-full overflow-hidden bg-ui-canvas text-ui-text'>
             <div className='flex h-full min-h-0 flex-col'>
                 <div className={`grid min-h-0 w-full max-w-full flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden ${showWorkspaceRail ? (detailsOpen ? 'lg:grid-cols-[14rem_minmax(0,1fr)_22rem]' : 'lg:grid-cols-[14rem_minmax(0,1fr)]') : ''}`}>
-                    <div className='hidden min-h-0 lg:block'>
+                    <div className={showWorkspaceRail ? 'hidden min-h-0 lg:block' : 'hidden'}>
                         <PageChatSidebar
                             ai={ai}
                             onNewConversation={() => { void ai.createNewConversation(); setMobileChatsOpen(false) }}
@@ -187,7 +188,6 @@ export default function AIPageClient({
                         />
                     </div>
                 </div> : null}
-
                 {usingChatGPT ? null : <AIPageNotices
                     statusNotice={ai.statusNotice}
                     resumeNotice={ai.resumeNotice}
