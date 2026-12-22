@@ -87,6 +87,8 @@ services:
       HANASAND_IDENTITY_SERVICE_URL: http://hanasand_identity_staging_primary:8081
       HANASAND_IDENTITY_FDW_HOST: ""
       HANASAND_IDENTITY_DB_ENABLED: "0"
+      # Let the staging env_file supply the key instead of inheriting the production override.
+      SUPPORT_SERVICE_KEY: !reset null
       AI_API_BASE: http://172.31.254.6:19182
       VM_HOST_ID: staging-disabled
       DWM_WEBHOOK_LIVE_DELIVERY: "false"

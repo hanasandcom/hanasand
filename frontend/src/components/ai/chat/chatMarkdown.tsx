@@ -32,6 +32,8 @@ const codeBlockClassName = [
 ].join(' ')
 
 export function MarkdownBlock({ content }: { content: string }) {
+    // A number followed by a period is otherwise parsed as an empty ordered list.
+    if (/^\s*\d+\.\s*$/.test(content)) return <div className={markdownClassName}>{content}</div>
     return <div className={markdownClassName}>
         <ReactMarkdown
             remarkPlugins={[remarkGfm]}

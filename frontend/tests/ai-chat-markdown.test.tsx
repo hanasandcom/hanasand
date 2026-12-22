@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
-import { highlightMarkdownCode } from '../src/components/ai/chat/chatMarkdown'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { highlightMarkdownCode, MarkdownBlock } from '../src/components/ai/chat/chatMarkdown'
 
 test('user prompts and assistant replies share safe quote, inline code, and fenced code rendering', async () => {
     const transcript = await readFile(new URL('../src/components/ai/chat/chatTranscript.tsx', import.meta.url), 'utf8')
@@ -11,4 +12,9 @@ test('user prompts and assistant replies share safe quote, inline code, and fenc
     expect(markdown).toContain('highlight.js')
     expect(highlightMarkdownCode('const answer = 42', 'javascript')).toContain('hljs-keyword')
     expect(highlightMarkdownCode('<img src=x onerror=alert(1)>', 'html')).not.toContain('<img')
+})
+
+test('numeric replies stay readable without changing numbered lists', () => {
+    expect(renderToStaticMarkup(<MarkdownBlock content='16.' />)).toContain('>16.</div>')
+    expect(renderToStaticMarkup(<MarkdownBlock content='1. First' />)).toContain('<li>First</li>')
 })
