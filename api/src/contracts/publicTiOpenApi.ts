@@ -97,6 +97,16 @@ for (const [schemaName] of Object.values(resourceDefinitions)) {
 schemas.DeliveryResponse = { oneOf: [ref('TimelinessCollection'), object({ generatedAt: dateTime(), summary: object({ recordCount: integer(), needsReportCount: integer(), unresolvedReferenceCount: integer(), criticalThreshold: integer({ const: 10 }), status: string({ enum: ['ok', 'critical'] }) }) })] }
 
 const paths: Record<string, unknown> = {
+    '/feed': {
+        get: {
+            operationId: 'getThreatFeed',
+            summary: 'Page through recent global threat incidents',
+            description: 'Returns 25 newest available incidents per page. Anonymous visitors receive at most 100 results. Signed-in users receive 500 results, with active feedResults entitlements supporting 1,000, 2,000, 5,000, or 10,000 results.',
+            security: [],
+            parameters: [{ $ref: '#/components/parameters/Page' }],
+            responses: { '200': jsonResponse('Threat feed page', ref('ThreatFeedResponse')), ...errorResponses },
+        },
+    },
     '/ti/search': {
         post: {
             operationId: 'searchThreatIntelligence',
@@ -118,6 +128,9 @@ const paths: Record<string, unknown> = {
         },
     },
 }
+
+schemas.ThreatFeedAccess = object({ authenticated: boolean(), maxResults: integer(), loginRequired: boolean(), upgradeRequired: boolean(), contactRequired: boolean() }, ['authenticated', 'maxResults', 'loginRequired'])
+schemas.ThreatFeedResponse = object({ data: { type: 'array', items: ref('Incident') }, pagination: object({ page: integer(), limit: integer({ const: 25 }), total: integer(), totalPages: integer(), nextPage: { type: ['integer', 'null'] }, nextCursor: { type: 'null' } }, ['page', 'limit', 'total', 'totalPages', 'nextPage', 'nextCursor']), access: ref('ThreatFeedAccess') }, ['data', 'pagination', 'access'])
 
 for (const [path, [schemaName, summary, operationId]] of Object.entries(resourceDefinitions)) {
     paths[path] = {

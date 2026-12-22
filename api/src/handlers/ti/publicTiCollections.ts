@@ -1,4 +1,6 @@
 import { getDeliverySummary } from '../../utils/ti/delivery.ts'
+import run from '#db'
+import { feedPageLimit } from './publicTiFeed.ts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { apiKeyOrganizationId, hasAuthenticatedPrincipal } from './publicTiAuth.ts'
 import { sendError } from './publicTiErrors.ts'
@@ -18,6 +20,29 @@ const RESOURCE_ROUTES = {
 } as const
 
 export function registerPublicTiCollections(fastify: FastifyInstance, fetchImpl: typeof fetch) {
+    fastify.get<{ Querystring: { page?: unknown } }>('/feed', async (req, reply) => {
+        const pageValue = req.query.page === undefined ? 1 : Number(req.query.page)
+        if (!Number.isSafeInteger(pageValue) || pageValue < 1) return sendError(reply, req.id, 400, 'invalid_pagination', 'page must be a positive integer.')
+        const session = (req as FastifyRequest & { rateLimitSession?: { user?: { id?: string } } }).rateLimitSession
+        const apiKey = (req as FastifyRequest & { apiKeyAuth?: { ownerId?: string } }).apiKeyAuth
+        const userId = session?.user?.id || apiKey?.ownerId
+        let entitlement: unknown
+        if (userId) {
+            try {
+                const result = await run('SELECT COALESCE(MAX((quotas ->> $2)::int), 0)::int AS quota FROM billing_entitlements WHERE user_id = $1 AND active IS TRUE AND quotas ? $2', [userId, 'feedResults'])
+                entitlement = result.rows[0]?.quota
+            } catch { return sendError(reply, req.id, 503, 'entitlement_unavailable', 'Feed access could not be checked. Please try again.') }
+        }
+        const maxPages = feedPageLimit(Boolean(userId), entitlement)
+        if (pageValue > maxPages) return sendError(reply, req.id, 400, 'page_limit_reached', userId ? 'This feed page limit has been reached. Contact us for higher access.' : 'Log in to see more.')
+        try {
+            const result = await fetchCollection(fetchImpl, 'incidents', 'incidents', { page: pageValue, limit: 25, cursor: (pageValue - 1) * 25, q: '' })
+            const data = result.records.map(publicIncident).filter(item => typeof item.id === 'string')
+            const hasMore = (pageValue * 25) < result.total && pageValue < maxPages
+            const visibleTotal = Math.min(result.total, maxPages * 25)
+            return { data, pagination: { page: pageValue, limit: 25, total: visibleTotal, totalPages: Math.ceil(visibleTotal / 25), nextPage: hasMore ? pageValue + 1 : null, nextCursor: null }, access: { authenticated: Boolean(userId), maxResults: maxPages * 25, loginRequired: !userId && pageValue === maxPages && result.total > pageValue * 25, upgradeRequired: Boolean(userId) && pageValue === maxPages && result.total > pageValue * 25 && maxPages === 20, contactRequired: Boolean(userId) && pageValue === maxPages && result.total > pageValue * 25 && maxPages === 400 } }
+        } catch { return sendError(reply, req.id, 503, 'upstream_unavailable', 'The intelligence feed is temporarily unavailable.') }
+    })
     for (const [route, [upstream, responseKey, project]] of Object.entries({ ...RESOURCE_ROUTES, '/claims': RESOURCE_ROUTES['/findings'] })) {
         fastify.get(route, async (req: FastifyRequest<{ Querystring: { q?: unknown, limit?: unknown, page?: unknown, cursor?: unknown, summary?: unknown } }>, reply) => {
             if (!hasAuthenticatedPrincipal(req)) return sendError(reply, req.id, 401, 'authentication_required', 'An API key or authenticated session is required.')

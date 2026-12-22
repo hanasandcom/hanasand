@@ -6,6 +6,7 @@ let userExists = true
 let failWrite = false
 let events = new Map<string, string>()
 let writes: string[] = []
+let entitlementQuotas: string[] = []
 const query = async (sql: string, params: unknown[] = []) => {
     if (sql.includes('INSERT INTO stripe_webhook_events')) {
         const id = String(params[0])
@@ -17,7 +18,8 @@ const query = async (sql: string, params: unknown[] = []) => {
     else if (sql.includes('SELECT user_id, plan_id')) return { rows: [], rowCount: 0 }
     else if (sql.includes('INSERT INTO billing_')) {
         if (failWrite) throw new Error('Database unavailable')
-        writes.push(sql.includes('billing_entitlements') ? String(params[2]) : 'write')
+        if (sql.includes('billing_entitlements')) { writes.push(String(params[2])); entitlementQuotas.push(String(params[3])) }
+        else writes.push('write')
     }
     return { rows: [{}], rowCount: 1 }
 }
@@ -31,9 +33,9 @@ const { receiveStripeWebhook } = await import('../../src/handlers/billing.ts')
 const secret = 'webhook-unit-test-secret'
 const previousSecret = 'webhook-previous-unit-test-secret'
 
-beforeEach(() => { process.env.STRIPE_WEBHOOK_SECRET = secret; process.env.STRIPE_WEBHOOK_SECRET_PREVIOUS = previousSecret; userExists = true; failWrite = false; events = new Map(); writes = [] })
-async function deliver(type = 'customer.subscription.deleted', validSignature = true, signingSecret = secret) {
-    const body = JSON.stringify({ id: 'evt_test', type, data: { object: { id: 'sub_test', customer: 'cus_test', subscription: 'sub_test', status: 'active', metadata: { user_id: 'member', plan_id: 'monitoring' } } } })
+beforeEach(() => { process.env.STRIPE_WEBHOOK_SECRET = secret; process.env.STRIPE_WEBHOOK_SECRET_PREVIOUS = previousSecret; userExists = true; failWrite = false; events = new Map(); writes = []; entitlementQuotas = [] })
+async function deliver(type = 'customer.subscription.deleted', validSignature = true, signingSecret = secret, planId = 'monitoring') {
+    const body = JSON.stringify({ id: 'evt_test', type, data: { object: { id: 'sub_test', customer: 'cus_test', subscription: 'sub_test', status: 'active', metadata: { user_id: 'member', plan_id: planId } } } })
     const timestamp = Math.floor(Date.now() / 1000)
     const digest = createHmac('sha256', signingSecret).update(`${timestamp}.${body}`).digest('hex')
     const req = { body, headers: { 'stripe-signature': `t=${timestamp},v1=${validSignature ? digest : '00'}` } } as unknown as FastifyRequest
@@ -69,6 +71,14 @@ test('applies cancellation once and does not repeat it on duplicate delivery', a
     expect(writes).toEqual(['write', 'write', 'false'])
     expect((await deliver()).payload).toEqual({ received: true, duplicate: true })
     expect(writes).toHaveLength(3)
+})
+test('maps each paid threat feed tier to its server-enforced result quota', async () => {
+    for (const [plan, limit] of [['threat-feed-1000', 1000], ['threat-feed-2000', 2000], ['threat-feed-5000', 5000], ['threat-feed-10000', 10000]]) {
+        await deliver('checkout.session.completed', true, secret, plan)
+        expect(entitlementQuotas.at(-1)).toBe(JSON.stringify({ feedResults: limit }))
+        events = new Map()
+        entitlementQuotas = []
+    }
 })
 test('failed processing rolls back its event receipt so a retry can succeed', async () => {
     failWrite = true

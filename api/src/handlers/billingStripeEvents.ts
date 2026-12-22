@@ -3,6 +3,10 @@ import run from '#db'
 
 const plans = {
     'threat-intelligence': { quotas: { searchesPerDay: 100 }, features: ['actor profiles', 'intelligence search', 'API access', 'saved searches'] },
+    'threat-feed-1000': { quotas: { feedResults: 1000 }, features: ['threat feed: 1,000 results'] },
+    'threat-feed-2000': { quotas: { feedResults: 2000 }, features: ['threat feed: 2,000 results'] },
+    'threat-feed-5000': { quotas: { feedResults: 5000 }, features: ['threat feed: 5,000 results'] },
+    'threat-feed-10000': { quotas: { feedResults: 10000 }, features: ['threat feed: 10,000 results'] },
     monitoring: { quotas: { watchTerms: 25 }, features: ['customer watchlists', 'evidence-backed alerts', 'case workflow', 'source freshness'] },
 } as const
 
