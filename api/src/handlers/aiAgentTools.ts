@@ -1,3 +1,4 @@
+import { workloadScript } from '#utils/vms/agentWorkload.ts'
 import { executeHostPower } from './hostDetails.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import run from '#db'
@@ -21,10 +22,12 @@ import { getMailAccess } from '#utils/mail/accounts.ts'
 import { getMailboxList, getMessageWithSession, searchMessagePageWithSession } from '#utils/mail/jmap.ts'
 
 type AgentToolAction =
+    | 'run_workload' | 'preview_nginx'
     | 'list_vms' | 'list_hosts' | 'inspect_host' | 'run_host_task'
     | 'power_vm' | 'list_vm_services' | 'power_host'
     | 'search_mail' | 'read_mail' | 'tool_catalog'
 type AgentToolBody = {
+    command?: unknown
     actorId?: unknown
     action?: unknown
     host?: unknown
@@ -139,6 +142,54 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
         return res.send({ vmName: vm.name, ...await inspectAgentVmRuntime(vm, vm.manage === true) })
     }
 
+    if (action === 'run_workload' || action === 'preview_nginx') {
+        if (recoveryReadOnly()) return res.status(503).send({ error: 'Workloads paused during recovery.' })
+        const preview = action === 'preview_nginx'
+        const command = preview ? 'nginx' : body.command
+        if (typeof command !== 'string' || !command.trim() || Buffer.byteLength(command) > 8192 || command.includes('\0')) {
+            return res.status(400).send({ error: 'Invalid workload command.' })
+        }
+        async function execute(host: string, vm?: string) {
+            if (host !== 'inspur' && host !== 'ovh') return res.status(400).send({ error: 'Unsupported host.' })
+            try {
+                const script = workloadScript(vm, command as string, preview)
+                await recordSystemEvent(req, { actionType: 'ai.workload', actorId, targetType: vm ? 'vm' : 'host',
+                    targetId: vm || host, context: { preview } })
+                const output = await runSshCommand(targetFor(host), 'timeout 150 python3 -', script,
+                    { timeoutMs: 155000, maxOutputBytes: 65536 })
+                const receipt = JSON.parse(output)
+                if (preview) {
+                    if (!vm || receipt.ok !== true || !Number.isInteger(receipt.port)
+                        || receipt.port < 1 || receipt.port > 65535) throw new Error()
+                    return res.send({ ok: true, expiresInSeconds: 900,
+                        url: 'https://' + receipt.port + '-' + vm.toLowerCase() + '.hanasand.com' })
+                }
+                return res.send({ ok: receipt.ok === true, exitCode: receipt.exitCode,
+                    output: String(receipt.output).slice(0, 8192), truncated: receipt.truncated === true })
+            } catch {
+                return res.status(502).send({
+                    error: 'Could not verify workload. Check Docker availability and target status before retrying.',
+                })
+            }
+        }
+        if (body.host !== undefined) {
+            if (preview || body.vmName !== undefined || typeof body.host !== 'string') {
+                return res.status(400).send({ error: 'Choose one target.' })
+            }
+            if (!await hasHanasandInternalPageAccess(actorId)) return res.status(403).send({ error: 'Host access required.' })
+            return execute(body.host)
+        }
+        const name = body.vmName
+        if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/i.test(name)) return res.status(400).send({ error: 'Invalid VM name.' })
+        return vmLifecycleLock(name, async () => {
+            const result = await run('SELECT name, primary_host FROM vms WHERE LOWER(name) = LOWER($1) AND deleted_at IS NULL', [name])
+            const vm = result.rows[0]
+            if (result.rows.length !== 1 || !await hasVmAccess(vm.name, actorId, true)) {
+                return res.status(403).send({ error: 'VM management access required.' })
+            }
+            return execute(vm.primary_host === 'ovhcloud' ? 'ovh' : vm.primary_host, vm.name)
+        })
+    }
     if (action === 'power_vm') return runAgentVmPowerAction(req, res, actorId, body)
 
     if (!await hasHanasandInternalPageAccess(actorId)) {
@@ -375,6 +426,7 @@ function redactHostOutput(value: string) {
 
 function isAgentToolAction(value: unknown): value is AgentToolAction {
     return value === 'list_vms' || value === 'list_hosts' || value === 'inspect_host'
+        || value === 'run_workload' || value === 'preview_nginx'
         || value === 'run_host_task' || value === 'power_vm' || value === 'list_vm_services'
         || value === 'power_host'
         || value === 'search_mail' || value === 'read_mail' || value === 'tool_catalog'
