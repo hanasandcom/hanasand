@@ -1,13 +1,12 @@
 import Link from 'next/link'
-import { Maximize2 } from 'lucide-react'
-import Marquee from '@/components/shared/marquee'
+import { useEffect, useState } from 'react'
+import { ArrowRight, CalendarDays, MapPin, Radio, RefreshCw } from 'lucide-react'
 import { formatClaimTime, type IncidentFeed, type IncidentFeedItem } from './incidentFeed'
 
 type FeedViewProps = {
     feed: IncidentFeed
     items: IncidentFeedItem[]
     visibleItems: IncidentFeedItem[]
-    total: number
     loadingMore: boolean
     refreshing: boolean
     error: string
@@ -19,112 +18,117 @@ type FeedViewProps = {
 }
 
 export function HomepageActivityFeedView(props: FeedViewProps) {
-    const { feed, items, visibleItems, total, loadingMore, refreshing, error, visibleCount, nextOffset, sentinelRef, viewportRef, onRefresh } = props
-    const subtitle = latestActivitySubtitle(feed, items, refreshing)
+    const { feed, items, visibleItems, loadingMore, refreshing, error,
+        visibleCount, nextOffset, sentinelRef, viewportRef, onRefresh } = props
+    const [now, setNow] = useState(() => Date.parse(feed.generatedAt))
+    useEffect(() => {
+        const tick = () => setNow(Date.now())
+        const timer = window.setInterval(tick, 15_000)
+        const first = window.setTimeout(tick, 0)
+        return () => {
+            window.clearInterval(timer)
+            window.clearTimeout(first)
+        }
+    }, [])
 
     return (
-        <div className='landing-surface-border overflow-hidden rounded-lg border border-ui-border bg-ui-panel shadow-sm' data-incident-feed-source='live-api' data-home-incident-panel='true'>
-            <div className='landing-surface-divider flex flex-wrap items-center justify-between gap-3 border-b border-ui-border px-4 py-3' data-home-incident-panel-header='true'>
-                <div className='min-w-0'>
-                    <h3 className='text-sm font-semibold text-ui-text'>Latest activity</h3>
-                    <Marquee text={subtitle} className='text-xs text-ui-muted' />
-                </div>
-                <div className='flex flex-wrap items-center gap-2'>
-                    <FeedStatusBadge feed={feed} items={items} refreshing={refreshing} total={total} />
-                    <span className='text-xs text-ui-muted'>{formatRefreshCadence(feed.scheduler?.cadenceSeconds)}</span>
-                    <button type='button' onClick={onRefresh} disabled={refreshing} className='landing-surface-border rounded-md border border-ui-border bg-ui-raised px-2.5 py-1 text-xs font-semibold text-ui-primary transition hover:border-ui-primary disabled:cursor-wait disabled:opacity-60'>
-                        {refreshing ? 'Checking...' : 'Check now'}
-                    </button>
-                    <Link href='/activity' aria-label='Open fullscreen activity' className='grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-ui-border bg-ui-raised text-ui-muted transition hover:border-ui-primary hover:text-ui-primary focus:outline-none focus:ring-2 focus:ring-ui-primary/20'>
-                        <Maximize2 className='h-4 w-4' />
-                    </Link>
-                </div>
+        <div className='landing-surface-border overflow-hidden rounded-lg border border-ui-border bg-ui-panel px-3 sm:px-5'
+            data-incident-feed-source='live-api' data-home-incident-panel='true'>
+            <div className='flex items-center gap-2 pt-4 pb-2 sm:gap-3' data-home-incident-panel-header='true'>
+                <span className='hidden size-8 place-items-center rounded-lg border border-ui-success/25 bg-ui-success/10 text-ui-success
+                    min-[380px]:grid'>
+                    <Radio className='size-4' aria-hidden />
+                </span>
+                <h2 id='latest-activity-title' className='mr-auto text-base font-semibold tracking-tight text-ui-text sm:text-lg'>
+                    Latest victims
+                </h2>
+                <button type='button' onClick={onRefresh} disabled={refreshing} aria-label='Refresh victims' title='Refresh victims'
+                    className='grid size-8 place-items-center rounded-full text-ui-muted hover:bg-ui-raised
+                        hover:text-ui-text disabled:cursor-wait'>
+                    <RefreshCw className={refreshing ? 'size-3.5 motion-safe:animate-spin' : 'size-3.5'} aria-hidden />
+                </button>
+                <Link href='/activity' className='inline-flex items-center gap-1 rounded-full border border-ui-border
+                    px-2.5 py-1.5 text-xs text-ui-muted hover:text-ui-text'>
+                    All victims <ArrowRight className='size-3.5' aria-hidden />
+                </Link>
             </div>
-            <div ref={viewportRef} className='max-h-136 min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto'>
-                <ActivityRows feed={feed} items={items} visibleItems={visibleItems} refreshing={refreshing} />
+            {items.length > 0 && feed.status !== 'live' && (
+                <p role='status' className='text-xs text-ui-muted'>Showing saved reports while the feed reconnects.</p>
+            )}
+            <div ref={viewportRef} className='max-h-180 min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto'>
+                {items.length ? (
+                    <ul className='divide-y divide-ui-border/50'>
+                        {visibleItems.map(item => <VictimRow key={item.id} item={item} now={now} />)}
+                    </ul>
+                ) : <EmptyActivityState status={feed.status} refreshing={refreshing} />}
                 <div ref={sentinelRef} className='px-4 py-4 text-center text-xs text-ui-muted'>
                     {loadingMore ? 'Loading...' : visibleCount < items.length || nextOffset !== null ? 'Scroll for more' : items.length ? 'End of list' : ''}
                 </div>
             </div>
-            {error ? <p className='border-t border-ui-danger/35 bg-ui-raised/10 px-4 py-2 text-xs font-semibold text-ui-text'>{error}</p> : null}
+            {error ? <p className='border-t border-ui-danger/35 px-4 py-2 text-xs font-semibold text-ui-text'>{error}</p> : null}
         </div>
     )
 }
 
-function FeedStatusBadge({ feed, items, refreshing, total }: Pick<FeedViewProps, 'feed' | 'items' | 'refreshing' | 'total'>) {
-    const label = items.length
-        ? refreshing ? 'Saved rows · updating' : feed.status !== 'live' ? 'Saved rows · reconnecting' : `${items.length}/${total}`
-        : feed.status === 'unavailable' ? 'Unavailable' : 'Checking'
-    return <span className='landing-surface-border rounded-full border border-ui-border bg-ui-raised px-2.5 py-1 text-xs font-semibold text-ui-muted'>{label}</span>
+const colors = [
+    'bg-amber-500/10 text-[color-mix(in_srgb,var(--color-amber-500)_60%,var(--ui-text))]',
+    'bg-violet-500/10 text-[color-mix(in_srgb,var(--color-violet-500)_60%,var(--ui-text))]',
+    'bg-sky-500/10 text-[color-mix(in_srgb,var(--color-sky-500)_60%,var(--ui-text))]',
+    'bg-rose-500/10 text-[color-mix(in_srgb,var(--color-rose-500)_60%,var(--ui-text))]',
+    'bg-emerald-500/10 text-[color-mix(in_srgb,var(--color-emerald-500)_60%,var(--ui-text))]',
+]
+
+function disclosed(value?: string) {
+    return value && !/^(not disclosed.*|unknown|n\/a|—)$/i.test(value.trim()) ? value.trim() : ''
 }
 
-function ActivityRows({ feed, items, visibleItems, refreshing }: Pick<FeedViewProps, 'feed' | 'items' | 'visibleItems' | 'refreshing'>) {
+function relativeAge(elapsed: number) {
+    const minutes = Math.floor(elapsed / 60000)
+    if (minutes < 1) return 'Just now'
+    if (minutes < 60) return `${minutes} min ago`
+    if (minutes < 1440) return `${Math.floor(minutes / 60)} hr ago`
+    const days = Math.floor(minutes / 1440)
+    return `${days} day${days === 1 ? '' : 's'} ago`
+}
+
+function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
+    const initial = Array.from(item.company.trim())[0]?.toUpperCase() || '?'
+    const country = disclosed(item.country)
+    const details = [disclosed(item.claimedData), disclosed(item.claimedDataSize)].filter(Boolean).join(' · ')
+    const claimed = Date.parse(item.claimTime || '')
+    const collected = Date.parse(item.collectedAt || '')
+    const seen = Number.isFinite(collected) ? collected : claimed
     return (
-        <>
-            <div className='hidden w-full min-w-4xl xl:block'>
-                <ActivityTableHeader />
-                <div>
-                    {items.length ? visibleItems.map((item) => <DesktopActivityRow key={item.id} item={item} generatedAt={feed.generatedAt} />) : <EmptyActivityState status={feed.status} refreshing={refreshing} />}
+        <li className='flex items-center gap-2.5 py-3 sm:gap-3.5'>
+            <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl border border-ui-border/60
+                text-lg font-bold sm:size-11 ${colors[initial.charCodeAt(0) % colors.length]}`}>
+                {initial}
+            </span>
+            <div className='min-w-0 flex-1'>
+                <p className='wrap-anywhere text-sm font-semibold text-ui-text sm:text-base'>{item.company}</p>
+                <div className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere text-xs text-ui-muted'>
+                    <span className='rounded-full border border-ui-success/30 bg-ui-success/10 px-2 py-0.5 font-mono text-ui-success'>
+                        {item.actor}
+                    </span>
+                    {country && (
+                        <span className='inline-flex items-center gap-1'><MapPin className='size-3 shrink-0' aria-hidden />{country}</span>
+                    )}
+                    {details && <span>{details}</span>}
+                    {Number.isFinite(claimed) && (
+                        <span className='inline-flex items-center gap-1 tabular-nums'>
+                            <CalendarDays className='size-3' aria-hidden />{new Date(claimed).toISOString().slice(0, 10)}
+                        </span>
+                    )}
                 </div>
             </div>
-            <div className='divide-y divide-ui-border xl:hidden'>
-                {items.length ? visibleItems.map((item) => <MobileActivityRow key={item.id} item={item} generatedAt={feed.generatedAt} />) : <EmptyActivityState status={feed.status} refreshing={refreshing} />}
-            </div>
-        </>
+            {Number.isFinite(seen) && Number.isFinite(now) && (
+                <time className='shrink-0 rounded-full bg-ui-raised px-2 py-1 text-[11px] text-ui-muted tabular-nums sm:text-xs'
+                    dateTime={new Date(seen).toISOString()} title={formatClaimTime(new Date(seen).toISOString())}>
+                    {relativeAge(now - seen)}
+                </time>
+            )}
+        </li>
     )
-}
-
-function ActivityTableHeader() {
-    return (
-        <div className='landing-surface-divider sticky top-0 z-10 grid grid-cols-[7rem_minmax(12rem,1fr)_11rem_9rem_9rem_11rem] gap-3 border-b border-ui-border bg-ui-panel px-4 py-2 text-[0.68rem] font-semibold uppercase text-ui-muted' data-home-incident-panel-table-header='true'>
-            <span>Group</span><span>Company</span><span>Data mentioned</span><span>Size</span><span>Country</span><span>Seen</span>
-        </div>
-    )
-}
-
-function DesktopActivityRow({ item, generatedAt }: { item: IncidentFeedItem, generatedAt: string }) {
-    const { id, actor, company, claimedData, claimedDataSize, country, claimTime, collectedAt } = item
-    return (
-        <div key={id} className='grid min-w-0 grid-cols-[7rem_minmax(12rem,1fr)_11rem_9rem_9rem_11rem] items-center gap-3 border-b border-ui-border px-4 py-3 text-sm last:border-b-0'>
-            <Marquee text={actor} innerClassName='font-semibold text-ui-text' />
-            <Marquee text={company} innerClassName='text-ui-text' />
-            <Marquee text={claimedData} innerClassName='text-ui-muted' />
-            <Marquee text={claimedDataSize} innerClassName='text-ui-muted' />
-            <Marquee text={country || 'Not disclosed by TA'} innerClassName='text-ui-muted' />
-            <time dateTime={claimTime || collectedAt || generatedAt} className='truncate whitespace-nowrap text-xs font-semibold text-ui-muted'>{formatClaimTime(claimTime || collectedAt)}</time>
-        </div>
-    )
-}
-
-function MobileActivityRow({ item, generatedAt }: { item: IncidentFeedItem, generatedAt: string }) {
-    const { id, actor, company, claimedData, claimedDataSize, country, claimTime, collectedAt } = item
-    return (
-        <article key={id} className='grid min-w-0 gap-2 px-4 py-3'>
-            <div className='flex min-w-0 items-start justify-between gap-3'>
-                <div className='min-w-0'>
-                    <p className='wrap-break-word text-sm font-semibold text-ui-text'>{company}</p>
-                    <p className='mt-0.5 wrap-break-word text-xs text-ui-muted'>{actor}</p>
-                </div>
-                <time dateTime={claimTime || collectedAt || generatedAt} className='shrink-0 text-right text-[0.68rem] font-semibold text-ui-muted'>{formatClaimTime(claimTime || collectedAt)}</time>
-            </div>
-            <div className='grid grid-cols-2 gap-x-3 gap-y-1 text-xs'>
-                <span className='min-w-0 wrap-break-word text-ui-muted'><span className='font-semibold text-ui-text'>Data: </span>{claimedData}</span>
-                <span className='min-w-0 wrap-break-word text-ui-muted'><span className='font-semibold text-ui-text'>Size: </span>{claimedDataSize || '—'}</span>
-                <span className='col-span-2 min-w-0 wrap-break-word text-ui-muted'><span className='font-semibold text-ui-text'>Country: </span>{country || 'Not disclosed'}</span>
-            </div>
-        </article>
-    )
-}
-
-function latestActivitySubtitle(feed: IncidentFeed, items: IncidentFeedItem[], refreshing: boolean) {
-    if (!items.length && feed.status === 'unavailable') return 'Live incident feed is temporarily unavailable.'
-    if (!items.length && feed.status === 'checking') return 'Monitoring company mentions across incident sources.'
-    if (items.length && (refreshing || feed.status !== 'live')) return 'Showing saved activity while the live feed reconnects.'
-    const age = feed.freshness?.collectionAgeMinutes ?? feed.freshness?.ageMinutes
-    if (feed.status === 'live' && typeof age === 'number') return `New company mentions found; latest ${age}m ago`
-    if (feed.status === 'stale' && items.length) return `Feed is stale; latest mention ${formatClaimTime(feed.freshness?.latestClaimAt || items[0]?.claimTime)}`
-    if (items.length) return `Latest mention ${formatClaimTime(feed.freshness?.latestClaimAt || items[0]?.claimTime)}`
-    return 'New company mentions will show here'
 }
 
 function latestActivityEmptyTitle(status: string) {
@@ -144,13 +148,4 @@ function EmptyActivityState({ status, refreshing }: { status: string, refreshing
             </div>
         </div>
     )
-}
-
-function formatRefreshCadence(seconds?: number) {
-    if (!seconds || seconds <= 0) return 'Refreshes automatically'
-    if (seconds % 60 === 0) {
-        const minutes = seconds / 60
-        return `Refreshes every ${minutes} minute${minutes === 1 ? '' : 's'}`
-    }
-    return `Refreshes every ${seconds} seconds`
 }

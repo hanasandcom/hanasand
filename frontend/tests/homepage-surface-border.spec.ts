@@ -10,11 +10,12 @@ test('homepage incident feed empty state reads like monitoring product copy', as
         'src/app/homepageActivityFeedView.tsx',
     ].map((file) => readFile(path.join(root, file), 'utf8'))).then((files) => files.join('\n'))
 
-    expect(source).toContain('w-full min-w-[56rem]')
-    expect(source).toContain('border-b border-ui-border px-4 py-3 text-sm last:border-b-0')
-    expect(source).toContain('Monitoring company mentions across incident sources.')
+    expect(source).toContain('Latest victims')
+    expect(source).toContain('All victims')
+    expect(source).toContain('min ago')
+    expect(source).not.toContain('ActivityTableHeader')
+    expect(source).not.toContain('>Seen<')
     expect(source).toContain('Monitoring incident sources.')
-    expect(source).toContain('Live incident feed is temporarily unavailable.')
     expect(source).toContain('Incident feed temporarily unavailable.')
     expect(source).toMatch(/if \(status === 'unavailable'\) return 'Incident feed temporarily unavailable\.'/)
     expect(source).not.toContain('Checking for new company mentions...')
@@ -22,7 +23,7 @@ test('homepage incident feed empty state reads like monitoring product copy', as
 })
 
 test('site atmosphere layer stays inside the viewport', async () => {
-    const source = await readFile(path.join(root, 'src/app/globals.css'), 'utf8')
+    const source = await readFile(path.join(root, 'src/app/global-styles/site-atmosphere.css'), 'utf8')
     const block = source.match(/\.site-atmosphere\s*\{[^}]+\}/)?.[0] || ''
     const afterBlock = source.match(/\.site-atmosphere::after\s*\{[^}]+\}/)?.[0] || ''
 

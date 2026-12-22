@@ -72,15 +72,6 @@ export default function Page() {
 
             <section className='home-section home-activity' aria-labelledby='latest-activity-title'>
                 <div className='home-wrap grid gap-8 px-5 py-20 md:px-10 md:py-28 lg:px-16'>
-                    <div className='flex flex-wrap items-end justify-between gap-5'>
-                        <div className='grid gap-3'>
-                            <p className='home-eyebrow'>Live intelligence</p>
-                            <h2 id='latest-activity-title' className='text-3xl font-medium tracking-[-0.04em] md:text-5xl'>Latest activity</h2>
-                        </div>
-                        <Link href='/activity' className='home-text-link inline-flex items-center gap-2 text-sm font-semibold'>
-                            Open activity <ArrowRight className='h-4 w-4' />
-                        </Link>
-                    </div>
                     <HomepageActivityFeed initialFeed={incidentFeed} />
                 </div>
             </section>
