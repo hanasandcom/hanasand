@@ -2,6 +2,7 @@ export function publicActor(value: unknown) { const row = record(value); return 
 export function publicAlias(value: unknown) { const row = record(value); return compact({ id: text(row.id), actorProfileId: text(row.actorProfileId), alias: text(row.alias), normalizedAlias: text(row.normalizedAlias), confidence: confidence(row.confidence), firstSeenAt: iso(row.firstSeenAt), lastSeenAt: iso(row.lastSeenAt), evidenceCount: nonNegativeInteger(row.evidenceCount), sourceIds: strings(row.sourceIds), updatedAt: iso(row.updatedAt) }) }
 export function publicIncident(value: unknown) {
     const row = record(value)
+    const display = incidentDisplay(row.title, row.summary)
     const attribution = record(row.actorAttribution)
     const provenance = record(attribution.provenance)
     const automatic = record(row.automaticReview)
@@ -33,8 +34,8 @@ export function publicIncident(value: unknown) {
     const runtimeModel = boundedIncidentText(runtime.model)
     return compact({
         id: boundedIncidentText(row.id),
-        title: boundedIncidentText(row.title, 500),
-        summary: boundedIncidentText(row.summary, 4000),
+        title: boundedIncidentText(display.title, 500),
+        summary: boundedIncidentText(display.summary, 4000),
         firstSeenAt: incidentIso(row.firstSeenAt),
         confidence: confidence(row.confidence),
         assertionKind: 'inferred',
@@ -60,6 +61,20 @@ export function publicIncident(value: unknown) {
         }) : undefined,
         extractorVersion: boundedIncidentText(row.extractorVersion),
     })
+}
+function incidentDisplay(titleValue: unknown, summaryValue: unknown) {
+    const title = text(titleValue)
+    const summary = text(summaryValue)
+    const genericSummary = summary?.match(/^Sensitive source metadata for (.+?)\.\s*$/i)
+    const claim = (genericSummary?.[1] ?? title)?.match(/^(?:([^:]+?) ransomware claim:\s*)?(.+?)$/i)
+    const actor = claim?.[1]?.trim()
+    const victim = claim?.[2]?.replace(/[.\s]+$/, '').trim()
+    if (!genericSummary || !actor || !victim) return { title, summary }
+
+    return {
+        title: `${actor} lists ${victim} as a ransomware victim`,
+        summary: `A victim listing was observed on the ${actor} source. This is the source's claim and does not independently verify an intrusion or data theft.`,
+    }
 }
 export function publicClaim(value: unknown) { const row = record(value); return compact({ id: text(row.id), claimType: text(row.claimType), subjectType: text(row.subjectType), subjectId: text(row.subjectId), value: publicClaimValue(row.value), summary: text(row.summary), confidence: confidence(row.confidence), evidenceStage: text(row.evidenceStage), extractionMethod: text(row.extractionMethod), extractorVersion: text(row.extractorVersion), reviewState: text(row.reviewState), corroborationState: text(row.corroborationState), sourceCount: nonNegativeInteger(row.sourceCount), evidenceCount: nonNegativeInteger(row.evidenceCount), firstSeenAt: iso(row.firstSeenAt), lastSeenAt: iso(row.lastSeenAt), sourceIds: strings(row.sourceIds), captureIds: strings(row.captureIds), uncertaintyReasons: strings(row.uncertaintyReasons), legalHold: boolean(row.legalHold), retentionClass: text(row.retentionClass), createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt) }) }
 export function publicEvidence(value: unknown) { const row = record(value); return compact({ id: text(row.id), captureId: text(row.captureId), subjectType: text(row.subjectType), subjectId: text(row.subjectId), relationship: text(row.relationship), confidence: confidence(row.confidence), extractorVersion: text(row.extractorVersion), createdAt: iso(row.createdAt) }) }

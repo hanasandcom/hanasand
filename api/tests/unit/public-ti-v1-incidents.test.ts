@@ -75,6 +75,13 @@ describe('public TI v1', () => {
                     },
                     automaticReview: { ...automaticReview, action: 'reject', claimValidity: 'invalid', confidence: 0.2 },
                 },
+                {
+                    ...baseIncident,
+                    id: 'incident-sensitive-victim-listing',
+                    reviewState: 'needs_review',
+                    title: 'SafePay ransomware claim: mfrc.org',
+                    summary: 'Sensitive source metadata for SafePay ransomware claim: mfrc.org.',
+                },
             ],
             total: 3,
         }))
@@ -101,6 +108,10 @@ describe('public TI v1', () => {
         })
         expect(body.data[1].actorAttribution).toBeNull()
         expect(body.data[2].actorAttribution).toBeNull()
+        expect(body.data[3]).toMatchObject({
+            title: 'SafePay lists mfrc.org as a ransomware victim',
+            summary: 'A victim listing was observed on the SafePay source. This is the source\'s claim and does not independently verify an intrusion or data theft.',
+        })
         const serialized = JSON.stringify(body)
         for (const forbidden of [
             'internal-task-must-not-leak',
