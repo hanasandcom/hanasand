@@ -130,7 +130,14 @@ const paths: Record<string, unknown> = {
 }
 
 schemas.ThreatFeedAccess = object({ authenticated: boolean(), maxResults: integer(), loginRequired: boolean(), upgradeRequired: boolean(), contactRequired: boolean() }, ['authenticated', 'maxResults', 'loginRequired'])
-schemas.ThreatFeedResponse = object({ data: { type: 'array', items: ref('Incident') }, pagination: object({ page: integer(), limit: integer({ const: 25 }), total: integer(), totalPages: integer(), nextPage: { type: ['integer', 'null'] }, nextCursor: { type: 'null' } }, ['page', 'limit', 'total', 'totalPages', 'nextPage', 'nextCursor']), access: ref('ThreatFeedAccess') }, ['data', 'pagination', 'access'])
+schemas.ThreatFeedResponse = object({
+    data: { type: 'array', items: ref('Incident') },
+    pagination: object({
+        page: integer(), limit: integer({ const: 25 }), total: integer(), totalPages: integer(),
+        nextPage: { type: ['integer', 'null'] }, nextCursor: { type: 'null', deprecated: true },
+    }, ['page', 'limit', 'total', 'totalPages', 'nextPage', 'nextCursor']),
+    access: ref('ThreatFeedAccess'),
+}, ['data', 'pagination', 'access'])
 
 for (const [path, [schemaName, summary, operationId]] of Object.entries(resourceDefinitions)) {
     paths[path] = {

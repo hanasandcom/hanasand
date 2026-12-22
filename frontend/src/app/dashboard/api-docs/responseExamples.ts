@@ -59,6 +59,15 @@ export const responseExamples: Record<string, ResponseExample> = {
     'POST /ti/search/batch': example({ generatedAt: at, count: 1, partial: false, results: [{ query: search.query, status: 'ok', result: search }] }),
     'GET /actors': collection({ id: 'actor_example', canonicalName: 'Copper Finch', aliases: ['Finch Group'], confidence: 0.78, sourceIds: ['source_example'], captureIds: ['capture_example'] }),
     'GET /aliases': collection({ id: 'alias_example', actorProfileId: 'actor_example', alias: 'Finch Group', normalizedAlias: 'finch group', confidence: 0.78, sourceIds: ['source_example'] }),
+    'GET /feed': example({
+        data: [{
+            id: 'incident_example', title: 'Reported disruption at Cedar Bay Studio',
+            summary: 'A public advisory describes a brief website outage. Attribution remains unconfirmed.',
+            assertionKind: 'inferred', reviewState: 'needs_review', actorAttribution: null,
+        }],
+        pagination: { page: 1, limit: 25, total: 1, totalPages: 1, nextPage: null, nextCursor: null },
+        access: { authenticated: false, maxResults: 100, loginRequired: false, upgradeRequired: false, contactRequired: false },
+    }),
     'GET /incidents': collection({ id: 'incident_example', title: 'Reported disruption at Cedar Bay Studio', summary: 'A public advisory describes a brief website outage. Attribution remains unconfirmed.', assertionKind: 'inferred', reviewState: 'needs_review', actorAttribution: null }),
     'GET /findings': collection({ id: 'finding_example', claimType: 'domain_mention', subjectType: 'domain', subjectId: 'cedar-bay.example.com', value: { value: 'cedar-bay.example.com', summary: 'Domain named in a public advisory.' }, summary: 'A public advisory mentions the monitored domain.', confidence: 0.72, reviewState: 'needs_review', sourceIds: ['source_example'], captureIds: ['capture_example'] }),
     'GET /evidence': collection({ id: 'evidence_example', captureId: 'capture_example', subjectType: 'incident', subjectId: 'incident_example', relationship: 'supports', confidence: 0.72 }),
