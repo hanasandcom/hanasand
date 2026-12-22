@@ -45,7 +45,7 @@ function publicSearchResult(result: TiSearchResponse) {
 
 export async function executePublicSearch(searchImpl: typeof searchThreatIntel, query: string) {
     try {
-        const result = await searchImpl({ query, preflightHealth: true })
+        const result = await searchImpl({ query })
         if (result.status === 'unavailable' || result.mode === 'unavailable') return { status: 'unavailable' as const }
         return { status: 'ok' as const, value: publicSearchResult(result) }
     } catch {
