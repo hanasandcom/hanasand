@@ -31,7 +31,7 @@ export const productItems = [
     },
     {
         title: 'Threat Search',
-        detail: 'Search threat actors for targets and techniques, or companies for recent attacks and likely attackers.',
+        detail: 'Search threat actors for targets and techniques.',
         href: '/ti',
         icon: Radar,
     },
