@@ -98,7 +98,7 @@ export type OrganizationLifecycleReadiness = {
             archiveOrganization: Array<'owner' | 'admin'>
             deleteOrganization: Array<'owner' | 'admin'>
             manageInvites: Array<'owner' | 'admin'>
-            mutateWatchlists: Array<'owner' | 'admin' | 'editor'>
+            mutateWatchlists: Array<'owner' | 'admin' | 'content'>
             readSharedWatchlists: OrganizationRole[]
         }
         actorPermissions: {

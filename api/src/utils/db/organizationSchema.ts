@@ -37,7 +37,7 @@ export default async function ensureOrganizationSchema() {
             CREATE TABLE IF NOT EXISTS organization_members (
                 organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                role TEXT NOT NULL DEFAULT 'reader' CHECK (role IN ('owner', 'admin', 'editor', 'reader', 'member', 'viewer')),
+                role TEXT NOT NULL DEFAULT 'reader' CHECK (role IN ('owner', 'admin', 'content', 'reader', 'member', 'viewer')),
                 status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'removed')),
                 invited_by TEXT REFERENCES users(id) ON DELETE SET NULL,
                 joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -50,7 +50,7 @@ export default async function ensureOrganizationSchema() {
                 id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
                 organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
                 email TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'reader' CHECK (role IN ('admin', 'editor', 'reader', 'member', 'viewer')),
+                role TEXT NOT NULL DEFAULT 'reader' CHECK (role IN ('admin', 'content', 'reader', 'member', 'viewer')),
                 invited_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'revoked')),
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

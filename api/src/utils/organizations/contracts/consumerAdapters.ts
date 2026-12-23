@@ -39,9 +39,9 @@ export type OrganizationSharedWatchlistConsumerReadiness = {
         dashboardReadinessReady: boolean
     }
     roleGates: {
-        mutateWatchlists: Array<'owner' | 'admin' | 'editor'>
+        mutateWatchlists: Array<'owner' | 'admin' | 'content'>
         exportTerms: OrganizationRole[]
-        manualWebhookTrigger: Array<'owner' | 'admin' | 'editor'>
+        manualWebhookTrigger: Array<'owner' | 'admin' | 'content'>
         assignCase: OrganizationAlertCaseRole[]
     }
     blockers: string[]

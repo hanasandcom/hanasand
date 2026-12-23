@@ -33,7 +33,7 @@ export function webhookBridgeSection(context: DownstreamProofContext): Pick<Orga
                 roleGates: {
                     automaticDeliveryAllowed: downstreamAuthorization.downstream.webhook.canUseDefaultDestinations,
                     manualTriggerAllowed: webhookDeliveryAllowedByRole && downstreamAuthorization.organizationLifecycleState === 'active',
-                    manualTriggerAllowedRoles: ['owner', 'admin', 'editor'],
+                    manualTriggerAllowedRoles: ['owner', 'admin', 'content'],
                     memberManualTriggerAllowed: false,
                     denialReason: webhookManualDenialReason,
                 },

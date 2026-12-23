@@ -49,9 +49,9 @@ export default function OrganizationWorkspaceClient({ page = 'overview' }: { pag
     })
     const { selectedOrganization, loadOrganizations, loadOrganizationBundle, selectOrganization, selectActivitySubject } = data
     const canManage = ['owner', 'admin'].includes(selectedOrganization?.role?.toLowerCase() || '')
-    const canEdit = canManage || selectedOrganization?.role?.toLowerCase() === 'editor'
+    const canEdit = canManage || selectedOrganization?.role?.toLowerCase() === 'content'
     const requireManage = () => { if (!canManage) throw new Error('Owner or admin required.') }
-    const requireEdit = () => { if (!canEdit) throw new Error('Editor access required.') }
+    const requireEdit = () => { if (!canEdit) throw new Error('Content access required.') }
     const { active: activeWatchlistCount, paused: pausedWatchlistCount } = watchlistStatusCounts(state.bundle.watchlists)
     const activeMemberCount = state.bundle.members.filter(item => item.status.toLowerCase() === 'active').length
     const pendingInviteCount = state.bundle.invites.filter(item => item.status.toLowerCase() === 'pending').length

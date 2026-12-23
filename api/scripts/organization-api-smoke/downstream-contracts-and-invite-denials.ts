@@ -46,8 +46,9 @@ export async function runDownstreamContractsAndInviteDenials(ctx: OrganizationAp
     assert.equal(memberAlertTermsDenial.alertGenerationConsumerDenial.canExportAlertTerms, false)
     assert.equal(memberAlertTermsDenial.alertGenerationConsumerDenial.canMutateWatchlists, false)
     assert.deepEqual(memberAlertTermsDenial.alertGenerationConsumerDenial.allowedExportRoles, ['owner', 'admin'])
-    assert.deepEqual(memberAlertTermsDenial.alertGenerationConsumerDenial.readSharedWatchlistRoles, ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'])
-    assert.deepEqual(memberAlertTermsDenial.alertGenerationConsumerDenial.mutateWatchlistRoles, ['owner', 'admin', 'editor'])
+    assert.deepEqual(memberAlertTermsDenial.alertGenerationConsumerDenial.readSharedWatchlistRoles,
+        ['owner', 'admin', 'content', 'reader', 'member', 'viewer'])
+    assert.deepEqual(memberAlertTermsDenial.alertGenerationConsumerDenial.mutateWatchlistRoles, ['owner', 'admin', 'content'])
     assert.equal(memberAlertTermsDenial.alertGenerationConsumerDenial.denialReason, 'role_not_allowed')
     assert.equal(memberAlertTermsDenial.alertGenerationConsumerDenial.nonmemberEnumeration, false)
     assert.equal(memberAlertTermsDenial.alertGenerationConsumerDenial.removedMemberDenied, 'member_revoked')

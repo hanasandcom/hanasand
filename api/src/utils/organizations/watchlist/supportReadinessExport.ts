@@ -56,7 +56,7 @@ export function buildOrganizationConsumerReadiness(input: ConsumerReadinessInput
             dashboardReadinessReady: true,
         },
         roleGates: {
-            mutateWatchlists: ['owner', 'admin', 'editor'],
+            mutateWatchlists: ['owner', 'admin', 'content'],
             exportTerms: visibility.visibility.allowedRoles,
             manualWebhookTrigger: webhook.roleGates.manualTriggerAllowedRoles,
             assignCase: visibility.roleActionMatrix.roleGates.assign_case,

@@ -23,7 +23,7 @@ export async function runMemberRoleChanges(ctx: OrganizationApiSmokeContext, jou
     assert.equal(memberRoleUpdateDenial.denialReason, 'role_not_allowed')
     assert.equal(memberRoleUpdateDenial.statusCode, 403)
     assert.deepEqual(memberRoleUpdateDenial.allowedRoles, ['owner', 'admin'])
-    assert.deepEqual(memberRoleUpdateDenial.adminAllowedTargetRoles, ['editor', 'reader'])
+    assert.deepEqual(memberRoleUpdateDenial.adminAllowedTargetRoles, ['content', 'reader'])
     assert.equal(memberRoleUpdateDenial.nonmemberEnumeration, false)
     assert.equal(memberRoleUpdateDenial.serviceLogAction, 'organization_member_mutation_denied')
     assert.equal(memberRoleUpdateDenial.requestId, 'smoke-member-role-denied')
@@ -46,7 +46,7 @@ export async function runMemberRoleChanges(ctx: OrganizationApiSmokeContext, jou
         method: 'PATCH',
         url: `/api/organizations/${organization.id}/members/org_smoke_viewer/role`,
         headers: authHeaders('org_smoke_owner', 'owner-token'),
-        payload: { role: 'editor', reason: 'Temporary rollout support.', requestId: 'smoke-viewer-role-editor' },
+        payload: { role: 'content', reason: 'Temporary rollout support.', requestId: 'smoke-viewer-role-editor' },
     }, 200)
     const ownerRoleChange = parseBody(ownerUpdatesViewerRoleResponse.body).roleChange
     assert.equal(ownerRoleChange.schemaVersion, 'organization.member_role_change.v1')
@@ -54,7 +54,7 @@ export async function runMemberRoleChanges(ctx: OrganizationApiSmokeContext, jou
     assert.equal(ownerRoleChange.actorId, 'org_smoke_owner')
     assert.equal(ownerRoleChange.targetUserId, 'org_smoke_viewer')
     assert.equal(ownerRoleChange.previousRole, 'reader')
-    assert.equal(ownerRoleChange.newRole, 'editor')
+    assert.equal(ownerRoleChange.newRole, 'content')
     assert.equal(ownerRoleChange.reason, 'Temporary rollout support.')
     assert.equal(ownerRoleChange.requestId, 'smoke-viewer-role-editor')
     assert.equal(ownerRoleChange.serviceLogAction, 'organization_member_role_updated')
@@ -63,7 +63,7 @@ export async function runMemberRoleChanges(ctx: OrganizationApiSmokeContext, jou
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.actorId, 'org_smoke_owner')
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.targetUserId, 'org_smoke_viewer')
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.previousRole, 'reader')
-    assert.equal(ownerRoleChange.consumerVisibilityReceipt.newRole, 'editor')
+    assert.equal(ownerRoleChange.consumerVisibilityReceipt.newRole, 'content')
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.membershipStatus, 'active')
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.routes.sharedWatchlists, 'GET /api/organizations/:id/watchlists')
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.routes.alertTermsExport, 'GET /api/organizations/:id/watchlists/alert-terms')
@@ -78,7 +78,7 @@ export async function runMemberRoleChanges(ctx: OrganizationApiSmokeContext, jou
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.before.canMutateSharedWatchlists, false)
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.before.canDryRunWebhookDelivery, false)
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.before.canReadWebhookDeliverySummary, true)
-    assert.equal(ownerRoleChange.consumerVisibilityReceipt.after.role, 'editor')
+    assert.equal(ownerRoleChange.consumerVisibilityReceipt.after.role, 'content')
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.after.canReadSharedWatchlists, true)
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.after.canExportAlertTerms, false)
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.after.canMutateSharedWatchlists, true)
@@ -97,7 +97,7 @@ export async function runMemberRoleChanges(ctx: OrganizationApiSmokeContext, jou
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.organizationId, organization.id)
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.targetUserId, 'org_smoke_viewer')
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.previousRole, 'reader')
-    assert.equal(ownerRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.newRole, 'editor')
+    assert.equal(ownerRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.newRole, 'content')
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.roleChanged, true)
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.before.sharedWatchlistReadReady, true)
     assert.equal(ownerRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.before.alertGenerationExportReady, false)
@@ -119,11 +119,11 @@ export async function runMemberRoleChanges(ctx: OrganizationApiSmokeContext, jou
     }, 200)
     assert.equal(parseBody(ownerRestoresViewerRoleResponse.body).member.role, 'reader')
     const restoreRoleChange = parseBody(ownerRestoresViewerRoleResponse.body).roleChange
-    assert.equal(restoreRoleChange.previousRole, 'editor')
+    assert.equal(restoreRoleChange.previousRole, 'content')
     assert.equal(restoreRoleChange.newRole, 'reader')
     assert.equal(restoreRoleChange.reason, 'Restore least privilege after rollout.')
     assert.equal(restoreRoleChange.requestId, 'smoke-viewer-role-restore')
-    assert.equal(restoreRoleChange.consumerVisibilityReceipt.previousRole, 'editor')
+    assert.equal(restoreRoleChange.consumerVisibilityReceipt.previousRole, 'content')
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.newRole, 'reader')
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.before.canReadSharedWatchlists, true)
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.before.canMutateSharedWatchlists, true)
@@ -132,7 +132,7 @@ export async function runMemberRoleChanges(ctx: OrganizationApiSmokeContext, jou
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.after.canMutateSharedWatchlists, false)
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.after.canDryRunWebhookDelivery, false)
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.deliveryReadiness.contract, 'organization.webhook_alert_delivery_readiness.v1')
-    assert.equal(restoreRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.previousRole, 'editor')
+    assert.equal(restoreRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.previousRole, 'content')
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.newRole, 'reader')
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.after.alertGenerationExportReady, false)
     assert.equal(restoreRoleChange.consumerVisibilityReceipt.downstreamReadinessReceipt.after.watchlistMutationReady, false)

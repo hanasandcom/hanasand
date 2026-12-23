@@ -54,7 +54,7 @@ export default async function requireApiSession(
             response: authError(
                 403,
                 'organization_access_required',
-                'Active Hanasand organization owner or editor access is required.',
+                'Active Hanasand organization owner or Content member access is required.',
             ),
         }
     }

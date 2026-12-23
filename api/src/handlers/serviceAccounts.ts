@@ -13,7 +13,8 @@ async function authorize(req: FastifyRequest, res: FastifyReply) {
     res.header('Cache-Control', 'no-store')
     const auth = await tokenWrapper(req, res)
     if (!auth.valid) { res.status(401).send({ error: 'Unauthorized.' }); return null }
-    if (!(await hasHanasandInternalRouteAccess(req)).valid) { res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' }); return null }
+    if (!(await hasHanasandInternalRouteAccess(req)).valid) {
+        res.status(403).send({ error: 'Hanasand Content access or higher required.' }); return null }
     return auth.id
 }
 

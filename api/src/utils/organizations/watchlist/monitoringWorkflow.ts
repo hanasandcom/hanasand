@@ -84,7 +84,7 @@ export function organizationSharedWatchlistMonitoringWorkflow(input: {
                 storageModule: 'scraper/src/api/caseRoutes.ts',
                 requiredPayloadFields: ['organizationId', 'tenantId', 'alertId', 'casePath', 'watchlistItemIds', 'evidence.provenance'],
                 requiredAuditActions: ['organization_watchlist_alert_terms_exported'],
-                allowedRoles: ['owner', 'admin', 'editor', 'analyst'],
+                allowedRoles: ['owner', 'admin', 'content', 'analyst'],
                 state: caseLinkReady ? 'ready' : 'blocked',
                 blockerCodes: caseLinkReady ? [] : Array.from(new Set(input.caseBlockers.length ? input.caseBlockers : ['role_not_allowed'])).sort(),
                 redactedFields: ['activeTerms[].term', 'case.evidence.rawContent'],

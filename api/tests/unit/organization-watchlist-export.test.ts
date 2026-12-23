@@ -70,7 +70,7 @@ test('watchlist owner context keeps a stable shared response contract', () => {
         actorId: 'member-1',
         actorRole: 'reader',
         visibilityPolicy: 'members',
-        allowedViewerRoles: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+        allowedViewerRoles: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
         sourceFamily: 'organization_watchlist',
         route: 'organization_watchlist',
         alertBridgeFields: [

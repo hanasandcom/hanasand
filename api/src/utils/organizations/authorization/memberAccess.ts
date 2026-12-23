@@ -17,7 +17,7 @@ export function organizationMemberAccessContract(
     }, {
         owner: 0,
         admin: 0,
-        editor: 0,
+        content: 0,
         reader: 0,
         member: 0,
         viewer: 0,
@@ -51,7 +51,7 @@ export function organizationMemberAccessContract(
             activeMemberCount: activeMembers.length,
             ownerCount: roleCounts.owner,
             adminCount: roleCounts.admin,
-            editorCount: roleCounts.editor,
+            contentCount: roleCounts.content,
             readerCount: roleCounts.reader + roleCounts.member + roleCounts.viewer,
             memberCount: roleCounts.member,
             viewerCount: roleCounts.viewer,
@@ -90,8 +90,8 @@ export function organizationMemberAccessContract(
                 serviceLogAction: 'organization_member_role_updated',
             },
             removal: {
-                ownerCanRemove: ['admin', 'editor', 'reader'],
-                adminCanRemove: ['editor', 'reader'],
+                ownerCanRemove: ['admin', 'content', 'reader'],
+                adminCanRemove: ['content', 'reader'],
                 lastOwnerBlocked: true,
                 ownerRemovalRequiresTransfer: true,
                 removedMemberStatus: 'removed',

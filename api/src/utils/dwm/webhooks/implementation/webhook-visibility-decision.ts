@@ -11,7 +11,7 @@ export function webhookVisibilityDecision(visibility: DwmWebhookEvidenceVisibili
             allowed: true,
             reason: null,
             alertVisibilityPolicy: 'members' as const,
-            allowedRoles: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'] as OrganizationRole[],
+            allowedRoles: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'] as OrganizationRole[],
         }
 }
 

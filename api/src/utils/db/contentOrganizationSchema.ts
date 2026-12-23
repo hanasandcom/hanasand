@@ -20,7 +20,7 @@ RETURNS BOOLEAN LANGUAGE SQL STABLE AS $$
         SELECT 1 FROM organization_members m JOIN organizations o ON o.id = m.organization_id
         WHERE m.organization_id = org_id AND m.user_id = viewer_id
           AND m.status = 'active' AND o.status = 'active'
-          AND (NOT editing OR m.role IN ('owner', 'admin', 'editor'))
+          AND (NOT editing OR m.role IN ('owner', 'admin', 'content'))
     )
 $$;
 `

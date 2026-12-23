@@ -112,7 +112,10 @@ export function WatchlistItemRow({ item, watchlists, activeTerms, members, canMa
                                     {status !== 'archived' && <ConfirmActionButton ariaLabel='Archive watchlist term' disabled={Boolean(busy)} onConfirm={() => onDelete(item)} icon={<Trash2 className='h-4 w-4' />} />}
                                 </>
                             ) : (
-                                <span className='inline-flex min-h-10 items-center rounded-lg border border-ui-border bg-ui-raised px-3 text-xs font-semibold text-ui-muted dark:border-ui-border dark:bg-ui-raised dark:text-ui-muted' aria-disabled='true' title='Editor access required' aria-label='Watchlist actions: Editor access required'>
+                                <span className='inline-flex min-h-10 items-center rounded-lg border border-ui-border bg-ui-raised
+                                    px-3 text-xs font-semibold text-ui-muted dark:border-ui-border dark:bg-ui-raised dark:text-ui-muted'
+                                aria-disabled='true' title='Content access required'
+                                aria-label='Watchlist actions: Content access required'>
                                     Read-only
                                 </span>
                             )}

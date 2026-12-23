@@ -37,7 +37,7 @@ export type OrganizationWatchlistAlertTermsExportDenial = {
         canMutateWatchlists: boolean
         allowedExportRoles: OrganizationRole[]
         readSharedWatchlistRoles: OrganizationRole[]
-        mutateWatchlistRoles: Array<'owner' | 'admin' | 'editor'>
+        mutateWatchlistRoles: Array<'owner' | 'admin' | 'content'>
         denialReason: OrganizationVisibilityDenyReason | 'alert_export_unavailable'
         safeFields: Array<'organizationId' | 'tenantId' | 'member.role' | 'allowedExportRoles' | 'denialReason' | 'requestId'>
         noLeakFields: Array<'activeTerms[]' | 'activeWatchlistTerms[]' | 'alertGeneratorKeys[]' | 'watchlistScope.alertGeneratorKeys' | 'otherOrg.watchlistItemIds'>

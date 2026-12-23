@@ -100,7 +100,7 @@ export function assertAdminWorkflowState(adminAlertCaseVisibility: Row, adminRea
     assert.deepEqual(adminAlertCaseVisibility.workflowState.caseAssignment.watchlistScope.watchlistItemIds.sort(), adminAlertCaseVisibility.workflowState.alertRecord.watchlistItemIds.sort())
     assert.equal(adminAlertCaseVisibility.workflowState.caseAssignment.watchlistScope.crossTenantCollisionAllowed, false)
     assert.equal(adminAlertCaseVisibility.workflowState.caseAssignment.allowed, true)
-    assert.deepEqual(adminAlertCaseVisibility.workflowState.caseAssignment.allowedRoles, ['owner', 'admin', 'editor', 'analyst'])
+    assert.deepEqual(adminAlertCaseVisibility.workflowState.caseAssignment.allowedRoles, ['owner', 'admin', 'content', 'analyst'])
     assert.equal(adminAlertCaseVisibility.workflowState.caseAssignment.actorRole, 'admin')
     assert.equal(adminAlertCaseVisibility.workflowState.caseAssignment.denialReason, null)
     assert.deepEqual(adminAlertCaseVisibility.workflowState.caseAssignment.blockerCodes, [])

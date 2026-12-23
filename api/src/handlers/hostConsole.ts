@@ -62,7 +62,7 @@ export default function registerHostConsole(fastify: FastifyInstance) {
             terminal?.close()
         }
         const fail = (message: string) => { send({ type: 'error', message }); close() }
-        const deadline = setTimeout(() => fail('Sign in as an active Hanasand organization owner or editor to open this console.'), 10000)
+        const deadline = setTimeout(() => fail('Hanasand Content access or higher required.'), 10000)
         const origin = request.headers.origin
         if (origin && origin !== 'https://hanasand.com' && !(process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127.0.0.1)(:\d+)?$/.test(origin))) {
             clearTimeout(deadline)
@@ -76,11 +76,15 @@ export default function registerHostConsole(fastify: FastifyInstance) {
                 if (Buffer.byteLength(raw.toString()) > 32768) return fail('Console input is too large.')
                 const message = JSON.parse(raw.toString())
                 if (!authenticated) {
-                    if (starting || message.type !== 'auth' || typeof message.id !== 'string' || typeof message.token !== 'string' || message.id.length > 200 || message.token.length > 512) return fail('Sign in as an active Hanasand organization owner or editor to open this console.')
+                    if (starting || message.type !== 'auth' || typeof message.id !== 'string'
+                        || typeof message.token !== 'string' || message.id.length > 200 || message.token.length > 512)
+                        return fail('Hanasand Content access or higher required.')
                     starting = true
                     credentials = { id: message.id, token: message.token }
                     if (recoveryReadOnly()) return fail('Console access is paused during recovery.')
-                    if (!await canOpenHostConsole(credentials.id, credentials.token, deviceProofFromWebSocket(request, message.dpop))) return fail('Active Hanasand organization owner or editor access is required.')
+                    if (!await canOpenHostConsole(credentials.id, credentials.token,
+                        deviceProofFromWebSocket(request, message.dpop)))
+                        return fail('Hanasand Content access or higher required.')
                     if (socket.readyState !== WebSocket.OPEN) return
                     clearTimeout(deadline)
                     authenticated = true

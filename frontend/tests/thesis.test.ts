@@ -11,7 +11,7 @@ import { asFetch } from './helpers/fetch'
 
 test('thesis access follows active Hanasand organization roles', async() => {
     const originalFetch = globalThis.fetch
-    const roles = new Map([['org-owner', 'owner'], ['org-editor', 'editor'], ['org-reader', 'reader']])
+    const roles = new Map([['org-owner', 'owner'], ['org-editor', 'content'], ['org-reader', 'reader']])
     let stored = { title: '# Thesis', body: '', revision: 0 }
     let fail = false
     globalThis.fetch = asFetch((async(url: unknown, options?: RequestInit) => {
@@ -21,22 +21,22 @@ test('thesis access follows active Hanasand organization roles', async() => {
         const token = headers.get('Authorization')?.replace(/^Bearer /, '') || ''
         if (target.pathname.includes('/auth/token/')) {
             const valid = roles.has(id) && token === `valid-${id}`
-            const canEditInternalPages = ['owner', 'editor'].includes(roles.get(id) || '')
+            const canEditInternalPages = ['owner', 'content'].includes(roles.get(id) || '')
             return valid ? Response.json({ token, canViewInternalPages: roles.has(id), canEditInternalPages }) : Response.json({}, { status: 401 })
         }
         if (target.pathname.endsWith('/thesis/access')) {
             const role = roles.get(id)
             const member = Boolean(role)
-            return Response.json({ member, canEdit: member && ['owner', 'editor'].includes(role || '') })
+            return Response.json({ member, canEdit: member && ['owner', 'content'].includes(role || '') })
         }
         if (target.pathname.endsWith('/thesis')) {
             if (fail) return Response.json({}, { status: 500 })
             if (!roles.has(id) || token !== `valid-${id}`) return Response.json({}, { status: 401 })
             if (options?.method === 'PUT') {
-                if (!['owner', 'editor'].includes(roles.get(id) || '')) return Response.json({}, { status: 403 })
+                if (!['owner', 'content'].includes(roles.get(id) || '')) return Response.json({}, { status: 403 })
                 stored = { ...JSON.parse(String(options.body)), revision: stored.revision + 1 }
             }
-            return Response.json(stored, { headers: { 'X-Thesis-Can-Edit': String(['owner', 'editor'].includes(roles.get(id) || '')) } })
+            return Response.json(stored, { headers: { 'X-Thesis-Can-Edit': String(['owner', 'content'].includes(roles.get(id) || '')) } })
         }
         throw new Error(`Unexpected request ${target}`)
     }))

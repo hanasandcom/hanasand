@@ -113,7 +113,7 @@ export function organizationInviteListContract(organization: OrganizationRow, in
             acceptInvite: 'POST /api/organizations/invites/:inviteId/accept',
             inviteActions: 'POST /api/organizations/:id/invites/:inviteId/actions',
         },
-        supportedRoles: ['admin', 'editor', 'reader'],
+        supportedRoles: ['admin', 'content', 'reader'],
         supportedActions: ['revoke', 'resend'],
         idempotentActions: ['revoke', 'resend'],
         defaultExpiryDays: 14,

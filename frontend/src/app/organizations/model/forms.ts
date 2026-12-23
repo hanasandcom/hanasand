@@ -1,5 +1,5 @@
 import type { OrganizationInvite, OrganizationSettings, OrganizationMember, OrganizationRole } from '../types/organization'
-import { cleanString, numberValue, sentenceCase } from './labels'
+import { cleanString, numberValue, organizationRoleLabel, sentenceCase } from './labels'
 import { slugifyOrganizationName } from './organization'
 import { roleOptions } from '../constants/options'
 
@@ -70,7 +70,7 @@ export function inviteStatusCounts(invites: OrganizationInvite[]) {
 
 export function inviteRoleStatusCounts(invites: OrganizationInvite[]) {
     return countOptions(invites, roleOptions, invite => invite.role)
-        .map(({ value: role, ...count }) => ({ role, ...count }))
+        .map(({ value: role, ...count }) => ({ role, ...count, label: organizationRoleLabel(role) }))
 }
 
 export function memberStatusCounts(members: OrganizationMember[]) {
@@ -79,9 +79,9 @@ export function memberStatusCounts(members: OrganizationMember[]) {
 }
 
 export function memberRoleStatusCounts(members: OrganizationMember[]) {
-    const roles: OrganizationRole[] = ['owner', 'admin', 'editor', 'reader']
+    const roles: OrganizationRole[] = ['owner', 'admin', 'content', 'reader']
     return countOptions(members, roles, member => member.role)
-        .map(({ value: role, ...count }) => ({ role, ...count }))
+        .map(({ value: role, ...count }) => ({ role, ...count, label: organizationRoleLabel(role) }))
 }
 
 function countOptions<T, Value extends string>(rows: T[], values: Value[], getValue: (row: T) => string) {

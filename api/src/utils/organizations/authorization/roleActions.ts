@@ -3,10 +3,10 @@ import type { OrganizationAlertCaseAction, OrganizationAlertCaseRole } from '../
 
 const organizationRoleGates = {
     managers: ['owner', 'admin'],
-    watchlistEditors: ['owner', 'admin', 'editor'],
-    sharedWatchlistReaders: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
-    alertCaseActors: ['owner', 'admin', 'editor', 'analyst'],
-    adminAssignableRoles: ['editor', 'reader'],
+    watchlistEditors: ['owner', 'admin', 'content'],
+    sharedWatchlistReaders: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
+    alertCaseActors: ['owner', 'admin', 'content', 'analyst'],
+    adminAssignableRoles: ['content', 'reader'],
 } as const
 
 export function organizationRolesFor<TGate extends keyof typeof organizationRoleGates>(gate: TGate) {

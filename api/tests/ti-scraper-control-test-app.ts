@@ -51,7 +51,7 @@ export async function postControl(payload: unknown) {
         })
         return Response.json({ accepted: true })
     }
-    const app = controlApp('editor')
+    const app = controlApp('content')
     try {
         const response = await app.inject({ method: 'POST', url: '/api/ti/scraper/control', headers: { authorization: 'Bearer session-token' }, payload })
         return { response, requests }

@@ -49,7 +49,7 @@ export async function actorHasHanasandInternalAccess(actorId: string) {
         JOIN users ON users.id = member.user_id
         WHERE member.user_id = $1 AND organization.id = $2
           AND organization.status = 'active' AND member.status = 'active'
-          AND member.role IN ('owner', 'editor')
+          AND member.role IN ('owner', 'content')
           AND users.active IS TRUE AND users.deletion_scheduled_at IS NULL
         LIMIT 1
     `, [actorId, '3e735e7b-4d7f-444d-9806-231fa26cfcec'])

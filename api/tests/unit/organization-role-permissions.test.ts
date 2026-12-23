@@ -10,7 +10,7 @@ test('legacy roles and invitations become Reader without gaining permissions', (
         expect(organizationAlertCaseRoleActions(legacy as OrganizationRole)).toEqual([])
     }
     expect(normalizeInviteInput({ email: 'person@example.com' }).role).toBe('reader')
-    expect(normalizeInviteInput({ email: 'person@example.com', role: 'editor' }).role).toBe('editor')
+    expect(normalizeInviteInput({ email: 'person@example.com', role: 'content' }).role).toBe('content')
 })
 test('organization roles grant only their documented case and management actions', () => {
     const allManagementActions = [
@@ -25,9 +25,14 @@ test('organization roles grant only their documented case and management actions
         expect(roleCanEditOrganization(role)).toBe(true)
         expect(organizationAlertCaseRoleActions(role)).toEqual(allManagementActions)
     }
-    expect(roleCanManageOrganization('editor')).toBe(false)
-    expect(roleCanEditOrganization('editor')).toBe(true)
-    expect(organizationAlertCaseRoleActions('editor')).toEqual(editorActions)
+    expect(roleCanManageOrganization('content')).toBe(false)
+    expect(roleCanEditOrganization('content')).toBe(true)
+    expect(roleCanEditOrganization('editor')).toBe(false)
+    for (const product of ['ti', 'ai', 'images', 'infra']) {
+        expect(roleCanEditOrganization(product)).toBe(false)
+        expect(roleCanManageOrganization(product)).toBe(false)
+    }
+    expect(organizationAlertCaseRoleActions('content')).toEqual(editorActions)
     expect(organizationAlertCaseRoleActions('analyst')).toEqual(analystActions)
 
     for (const role of ['reader', 'member', 'viewer'] as const) {
@@ -38,7 +43,7 @@ test('organization roles grant only their documented case and management actions
     expect(roleCanEditOrganization('unexpected')).toBe(false)
 })
 test('member role targets stay aligned across validation and access contracts', () => {
-    const roleTargets = ['admin', 'editor', 'reader']
+    const roleTargets = ['admin', 'content', 'reader']
     const access = organizationMemberAccessContract({
         id: 'org',
         role: 'owner',
@@ -50,7 +55,7 @@ test('member role targets stay aligned across validation and access contracts', 
         actorId: 'owner',
         actorRole: 'owner',
         targetUserId: 'member',
-        targetRole: 'editor',
+        targetRole: 'content',
         action,
         message: 'Member role change is not allowed.',
     }))
@@ -63,13 +68,13 @@ test('member role targets stay aligned across validation and access contracts', 
 })
 test('alert visibility policies allow only the roles named by each policy', () => {
     const policies = [
-        { policy: 'members', allowed: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'] },
+        { policy: 'members', allowed: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'] },
         { policy: 'admins', allowed: ['owner', 'admin'] },
         { policy: 'owners', allowed: ['owner'] },
     ] as const
 
     for (const { policy, allowed } of policies) {
-        for (const candidate of ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'] as const) {
+        for (const candidate of ['owner', 'admin', 'content', 'reader', 'member', 'viewer'] as const) {
             const decision = organizationVisibilityDecision({
                 role: candidate,
                 status: 'active',
@@ -82,7 +87,7 @@ test('alert visibility policies allow only the roles named by each policy', () =
         }
     }
 
-    expect(organizationVisibilityDecision({ role: 'editor', status: 'removed', userActive: true }).reason).toBe('member_removed')
-    expect(organizationVisibilityDecision({ role: 'editor', status: 'active', userActive: false }).reason).toBe('member_deactivated')
+    expect(organizationVisibilityDecision({ role: 'content', status: 'removed', userActive: true }).reason).toBe('member_removed')
+    expect(organizationVisibilityDecision({ role: 'content', status: 'active', userActive: false }).reason).toBe('member_deactivated')
     expect(organizationVisibilityDecision({ status: 'active', userActive: true }).reason).toBe('not_member')
 })

@@ -21,7 +21,7 @@ export async function assertOwnershipTransferGuards(ctx: OrganizationApiSmokeCon
     assert.equal(memberRemoveViewerDenial.requestedRole, null)
     assert.equal(memberRemoveViewerDenial.denialReason, 'role_not_allowed')
     assert.deepEqual(memberRemoveViewerDenial.allowedRoles, ['owner', 'admin'])
-    assert.deepEqual(memberRemoveViewerDenial.allowedTargetRoles, ['admin', 'editor', 'reader'])
+    assert.deepEqual(memberRemoveViewerDenial.allowedTargetRoles, ['admin', 'content', 'reader'])
     assert.equal(memberRemoveViewerDenial.nonmemberEnumeration, false)
     assert.equal(memberRemoveViewerDenial.serviceLogAction, 'organization_member_mutation_denied')
 

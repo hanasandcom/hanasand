@@ -73,7 +73,7 @@ export function organizationSharedWatchlistAlertQueueVisibility(
             allowedActionsByRole: {
                 owner: organizationAlertCaseRoleActions('owner'),
                 admin: organizationAlertCaseRoleActions('admin'),
-                editor: organizationAlertCaseRoleActions('editor'),
+                content: organizationAlertCaseRoleActions('content'),
                 reader: organizationAlertCaseRoleActions('reader'),
                 analyst: organizationAlertCaseRoleActions('analyst'),
                 member: organizationAlertCaseRoleActions('member'),

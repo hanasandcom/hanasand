@@ -75,7 +75,8 @@ export async function runWatchlistMemberContracts(ctx: OrganizationApiSmokeConte
     assert.equal(ownerWatchlistOperation.mutationReceipt.enabledAfter, true)
     assert.equal(ownerWatchlistOperation.mutationReceipt.disabledReasonAfter, null)
     assert.deepEqual(ownerWatchlistOperation.mutationReceipt.roleGates.mutateWatchlists, ['owner', 'admin'])
-    assert.deepEqual(ownerWatchlistOperation.mutationReceipt.roleGates.readSharedWatchlists, ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'])
+    assert.deepEqual(ownerWatchlistOperation.mutationReceipt.roleGates.readSharedWatchlists,
+        ['owner', 'admin', 'content', 'reader', 'member', 'viewer'])
     assert.equal(ownerWatchlistOperation.mutationReceipt.downstreamRoutes.alertTermsExport, 'GET /api/organizations/:id/watchlists/alert-terms')
     assert.equal(ownerWatchlistOperation.mutationReceipt.downstreamRoutes.alertCaseVisibility, 'GET /api/organizations/:id/alert-case-visibility')
     assert.equal(ownerWatchlistOperation.mutationReceipt.downstreamRefs.alertGeneration, 'organization.watchlist_alert_generation_consumer.v1')
@@ -173,7 +174,7 @@ export async function runWatchlistMemberContracts(ctx: OrganizationApiSmokeConte
     assert.equal(memberSharedWatchlistContract.permissions.canWrite, false)
     assert.equal(memberSharedWatchlistContract.permissions.nonmemberEnumeration, false)
     assert.deepEqual(memberSharedWatchlistContract.permissions.writeRoles, ['owner', 'admin'])
-    assert.deepEqual(memberSharedWatchlistContract.permissions.readRoles, ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'])
+    assert.deepEqual(memberSharedWatchlistContract.permissions.readRoles, ['owner', 'admin', 'content', 'reader', 'member', 'viewer'])
     assert.equal(memberSharedWatchlistContract.ownership.crossOrgEnumerationAllowed, false)
     assert.deepEqual(memberSharedWatchlistContract.ownership.activeItemIds, [ownerWatchlistItem.id])
     assert.deepEqual(memberSharedWatchlistContract.ownership.creatorUserIds, ['org_smoke_owner'])

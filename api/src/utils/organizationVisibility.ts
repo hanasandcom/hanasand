@@ -20,7 +20,7 @@ export type OrganizationVisibilityDecision = {
 export function allowedOrganizationVisibilityRoles(policy: OrganizationAlertVisibilityPolicy): OrganizationRole[] {
     if (policy === 'owners') return ['owner']
     if (policy === 'admins') return ['owner', 'admin']
-    return ['owner', 'admin', 'editor', 'reader', 'member', 'viewer']
+    return ['owner', 'admin', 'content', 'reader', 'member', 'viewer']
 }
 
 export function organizationVisibilityDecision(input: OrganizationVisibilityDecisionInput): OrganizationVisibilityDecision {

@@ -27,7 +27,7 @@ function rulePackSlug(packName: string) {
 export async function postRulePack(req: FastifyRequest, res: FastifyReply) {
     const access = await organizationAccess(req, res)
     if (!access) return
-    if (!canManageRules(access.role)) return res.status(403).send({ error: 'Editor access is required to import rules.' })
+    if (!canManageRules(access.role)) return res.status(403).send({ error: 'Content access required to import rules.' })
     const body = req.body as { packName?: unknown, packVersion?: unknown, sourceReference?: unknown, rules?: unknown } | undefined
     const metadata = rulePackMetadata(body, 'open-source')
     if ('error' in metadata) return res.status(400).send({ error: metadata.error })
@@ -56,7 +56,7 @@ export async function postRulePack(req: FastifyRequest, res: FastifyReply) {
 export async function postEventSigmaPack(req: FastifyRequest, res: FastifyReply) {
     const access = await organizationAccess(req, res)
     if (!access) return
-    if (!canManageRules(access.role)) return res.status(403).send({ error: 'Editor access is required to import Sigma rules.' })
+    if (!canManageRules(access.role)) return res.status(403).send({ error: 'Content access required to import Sigma rules.' })
     const body = req.body as { packName?: unknown, packVersion?: unknown, sourceReference?: unknown, yaml?: unknown } | undefined
     const metadata = rulePackMetadata(body, 'Sigma')
     if ('error' in metadata) return res.status(400).send({ error: metadata.error })

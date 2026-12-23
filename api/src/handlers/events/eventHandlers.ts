@@ -153,7 +153,8 @@ export async function postEventAction(req: FastifyRequest<{ Params: { id: string
     `, [req.params.id, access.organizationId])
     const row = result.rows[0]
     if (!row) return res.status(404).send({ error: 'Event not found.' })
-    if (row.ingestion_id === 'logs' && !(await hasHanasandInternalRouteAccess(req)).valid) return res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+    if (row.ingestion_id === 'logs' && !(await hasHanasandInternalRouteAccess(req)).valid)
+        return res.status(403).send({ error: 'Hanasand Content access or higher required.' })
     const event: NormalizedEvent = {
         timestamp: new Date(row.event_timestamp).toISOString(),
         eventType: String(row.event_type), action: String(row.action), outcome: String(row.outcome),

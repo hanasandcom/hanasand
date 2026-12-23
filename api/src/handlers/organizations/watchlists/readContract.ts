@@ -123,7 +123,7 @@ export function organizationSharedWatchlistContract(organization: OrganizationRo
             canArchive: roleCanWriteWatchlist(organization.role),
             canCleanup: roleCanManageOrganization(organization.role),
             writeRoles: ['owner', 'admin'],
-            readRoles: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+            readRoles: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
             nonmemberEnumeration: false,
         },
     }

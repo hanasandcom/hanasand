@@ -1,12 +1,12 @@
 import { normalizeOrganizationRole, type OrganizationRole } from '../../organizationRoles.ts'
 import { cleanText } from './text.ts'
 
-const inviteRoles = new Set<OrganizationRole>(['admin', 'editor', 'reader'])
+const inviteRoles = new Set<OrganizationRole>(['admin', 'content', 'reader'])
 
 export function normalizeInviteRole(value: unknown): OrganizationRole {
     const role = normalizeOrganizationRole((cleanText(value).toLowerCase() || 'reader') as OrganizationRole)
     if (!inviteRoles.has(role as OrganizationRole)) {
-        throw new Error('Invite role must be admin, editor, or reader.')
+        throw new Error('Invite role must be admin, content, or reader.')
     }
 
     return role as OrganizationRole

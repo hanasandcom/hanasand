@@ -1,5 +1,6 @@
 'use client'
 
+import { organizationRoleLabel } from '@/app/organizations/model/labels'
 import useClearStateAfter from '@/hooks/useClearStateAfter'
 import EditUserDialog from './editUserDialog'
 import DeleteAccountButton from './deleteAccountButton'
@@ -13,6 +14,11 @@ import { useId, useRef, useState } from 'react'
 import ErrorNotice from '../error/errorNotice'
 import DashboardUserOrganizations from './dashboardUserOrganizations'
 import './usersList.css'
+
+function roleRank(label: string) {
+    const rank = ['Owner', 'Admin', 'Content', 'Reader'].indexOf(label)
+    return rank < 0 ? 4 : rank
+}
 
 export default function DashboardUser({ user, accessibleOrganizationIds }: { user: User, accessibleOrganizationIds: string[] }) {
     const { condition: deleted, setCondition: setDeleted } = useClearStateAfter()
@@ -60,8 +66,9 @@ export default function DashboardUser({ user, accessibleOrganizationIds }: { use
     const [editing, setEditing] = useState(false)
     const organizations = user.organization_memberships || []
     const roles = [...new Set([
+        ...organizations.flatMap(org => org.role ? [organizationRoleLabel(org.role)] : [])
+            .sort((a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b)),
         ...(user.account_roles || []),
-        ...organizations.flatMap(org => org.role ? [org.role[0].toUpperCase() + org.role.slice(1)] : []),
     ])].join(', ')
 
     return (

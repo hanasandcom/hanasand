@@ -30,7 +30,7 @@ export type OrganizationWebhookDestinationAccessReceipts = {
             status: 'active'
         }
         allowed: boolean
-        allowedRoles: Array<'owner' | 'admin' | 'editor'>
+        allowedRoles: Array<'owner' | 'admin' | 'content'>
         summaryVisibleRoles: OrganizationRole[]
         deniedRoles: Array<'reader' | 'member' | 'viewer'>
         denialReason: 'role_not_allowed' | 'manual_webhook_selection_required' | null
@@ -83,8 +83,8 @@ export type OrganizationWebhookDestinationAccessReceipts = {
             idempotencyKeyFields: Array<'eventType' | 'organizationId' | 'destinationId' | 'alert.dedupeKey'>
         }
         roleGates: {
-            automaticDelivery: Array<'owner' | 'admin' | 'editor'>
-            manualTrigger: Array<'owner' | 'admin' | 'editor'>
+            automaticDelivery: Array<'owner' | 'admin' | 'content'>
+            manualTrigger: Array<'owner' | 'admin' | 'content'>
             readDeliverySummary: OrganizationRole[]
         }
         blockerCodes: string[]
@@ -106,8 +106,8 @@ export type OrganizationWebhookDestinationAccessReceipts = {
         dryRunReady: boolean
         blockerReason: string | null
         roleGates: {
-            automaticDelivery: Array<'owner' | 'admin' | 'editor'>
-            manualTrigger: Array<'owner' | 'admin' | 'editor'>
+            automaticDelivery: Array<'owner' | 'admin' | 'content'>
+            manualTrigger: Array<'owner' | 'admin' | 'content'>
             readDeliverySummary: OrganizationRole[]
         }
         destinationScope: {

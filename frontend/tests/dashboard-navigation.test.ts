@@ -116,11 +116,11 @@ test('server-loaded thesis sheets are available under Content before opening The
 })
 
 test('Hanasand owners and editors get internal pages from organization membership', () => {
-    for (const role of ['owner', 'editor']) {
+    for (const role of ['owner', 'content']) {
         assert.equal(canViewHanasandInternalPages([{ id: HANASAND_ORGANIZATION_ID, role, lifecycleStatus: 'active' }]), true)
     }
     assert.equal(canViewHanasandInternalPages([{ id: HANASAND_ORGANIZATION_ID, role: 'reader', lifecycleStatus: 'active' }]), true)
-    assert.equal(canViewHanasandInternalPages([{ id: HANASAND_ORGANIZATION_ID, role: 'editor', lifecycleStatus: 'archived' }]), false)
+    assert.equal(canViewHanasandInternalPages([{ id: HANASAND_ORGANIZATION_ID, role: 'content', lifecycleStatus: 'archived' }]), false)
     assert.equal(canViewHanasandInternalPages([{ id: 'another-org', role: 'owner', lifecycleStatus: 'active' }]), false)
 
     const links = navigationLinks(getDashboardNavigation({

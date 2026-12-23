@@ -9,7 +9,7 @@ test('Editor can remove a delivery target; Reader and legacy roles cannot', asyn
         expect((await app.inject({ method: 'DELETE', url: '/targets/target' })).statusCode).toBe(403)
         expect(state.archived).toBe(false)
     }
-    state.role = 'editor'
+    state.role = 'content'
     const response = await app.inject({ method: 'DELETE', url: '/targets/target' })
     expect(response.statusCode).toBe(200)
     expect(state.archived).toBe(true)
@@ -65,7 +65,7 @@ test('invite revoke reports accepted-invite conflict when acceptance wins the up
     expect(state.systemEvents).toHaveLength(0)
 })
 test('Editor and Reader are denied administrative mutations without domain writes', async () => {
-    for (const actorRole of ['reader', 'editor'] as const) {
+    for (const actorRole of ['reader', 'content'] as const) {
         state.role = actorRole
         const requests = [
             { method: 'PUT', url: '/org/org/settings', payload: { name: 'Changed' } },
@@ -80,7 +80,7 @@ test('Editor and Reader are denied administrative mutations without domain write
     }
 })
 test('removed Editors and cross-organization requests are denied', async () => {
-    state.role = 'editor'; state.active = false
+    state.role = 'content'; state.active = false
     expect((await app.inject({ method: 'DELETE', url: '/targets/target' })).statusCode).toBe(404)
     expect(state.archived).toBe(false)
     state.active = true

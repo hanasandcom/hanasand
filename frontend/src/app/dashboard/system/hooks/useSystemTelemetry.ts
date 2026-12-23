@@ -81,7 +81,9 @@ export function useSystemTelemetry({ id, token, systemTelemetry, dockerTelemetry
             }
             socket.onclose = event => {
                 if (disposed) return
-                setSystemUnavailableReason(event.code === 1008 ? 'Sign in as a Hanasand organization owner or editor to view live telemetry.' : 'System telemetry is reconnecting.')
+                setSystemUnavailableReason(event.code === 1008
+                    ? 'Hanasand Content or Owner access is required to view live telemetry.'
+                    : 'System telemetry is reconnecting.')
                 if (event.code !== 1008) retry = setTimeout(connect, 2000)
             }
         }

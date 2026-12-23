@@ -59,7 +59,7 @@ export default function TuningPage({ initialData = null, initialError = '' }: { 
     const [sortField, setSortField] = useState<SortField>('event_count')
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
     const canManage = organizations.some(organization => organization.id === data?.organizationId
-        && ['owner', 'admin', 'editor'].includes(organization.role?.toLowerCase() || ''))
+        && ['owner', 'admin', 'content'].includes(organization.role?.toLowerCase() || ''))
 
     const refresh = useCallback(async (signal?: AbortSignal, cache: RequestCache = 'default', version = cacheBuster) => {
         if (document.visibilityState !== 'visible') return

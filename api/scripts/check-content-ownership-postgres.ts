@@ -18,7 +18,7 @@ try {
         await query(contentOrganizationSchema)
         await query(`INSERT INTO users VALUES ('editor'), ('reader'), ('outsider'), ('removed');
             INSERT INTO organizations VALUES ('hanasand', 'active'), ('other', 'active'), ('archived', 'archived');
-            INSERT INTO organization_members VALUES ('hanasand','editor','active','editor'), ('hanasand','reader','active','reader'),
+            INSERT INTO organization_members VALUES ('hanasand','editor','active','content'), ('hanasand','reader','active','reader'),
                 ('hanasand','removed','removed','owner'), ('archived','editor','active','owner');
             INSERT INTO share(id, owner, content, organization_id) VALUES ('public','anonymous','unchanged','hanasand');
             INSERT INTO notes(id, owner_id, content, organization_id) VALUES ('organization','outsider','private','hanasand'), ('personal','outsider','mine',NULL);

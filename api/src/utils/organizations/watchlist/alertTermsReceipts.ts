@@ -44,8 +44,8 @@ export function buildOrganizationAlertTermsReceipts(input: Input): Pick<Organiza
             },
             roleGates: {
                 exportTerms: sharedWatchlistAlertQueueVisibility.visibility.allowedRoles,
-                mutateWatchlists: ['owner', 'admin', 'editor'],
-                readSharedWatchlists: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+                mutateWatchlists: ['owner', 'admin', 'content'],
+                readSharedWatchlists: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
             },
             blockerCodes: Array.from(new Set([
                 ...alertGeneration.blockedReasons,

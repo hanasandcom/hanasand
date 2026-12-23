@@ -37,7 +37,7 @@ export async function runWatchlistCleanupAndRestore(ctx: OrganizationApiSmokeCon
     assert.equal(memberCleanupDenied.itemId, null)
     assert.equal(memberCleanupDenied.denialReason, 'role_not_allowed')
     assert.deepEqual(memberCleanupDenied.allowedRoles, ['owner', 'admin'])
-    assert.deepEqual(memberCleanupDenied.readRoles, ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'])
+    assert.deepEqual(memberCleanupDenied.readRoles, ['owner', 'admin', 'content', 'reader', 'member', 'viewer'])
     assert.equal(memberCleanupDenied.memberCanReadSharedWatchlists, true)
     assert.equal(memberCleanupDenied.memberCanMutateSharedWatchlists, false)
     assert.equal(memberCleanupDenied.viewerCanReadSharedWatchlists, true)
@@ -147,7 +147,8 @@ export async function runWatchlistCleanupAndRestore(ctx: OrganizationApiSmokeCon
         'link_case',
         'manage_invites',
     ])
-    assert.deepEqual(cleanupAfterArchiveExport.alertBridgeContract.alertCaseProof.roleActionContract.roleGates.restore_watchlist, ['owner', 'admin', 'editor'])
+    assert.deepEqual(cleanupAfterArchiveExport.alertBridgeContract.alertCaseProof.roleActionContract.roleGates.restore_watchlist,
+        ['owner', 'admin', 'content'])
     assert.equal(cleanupAfterArchiveExport.alertBridgeContract.alertCaseProof.roleActionContract.lifecycleDenials.archivedWatchlist, 'watchlist_archived')
 
     const restoreArchivedWatchlistResponse = await apiRequest({

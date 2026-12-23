@@ -10,8 +10,11 @@ SELECT
     u.deactivated_at,
     u.deactivated_by,
     ARRAY(
-        SELECT DISTINCT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-        WHERE ur.user_id = u.id ORDER BY r.name
+        SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = u.id
+        ORDER BY r.priority, CASE r.id
+            WHEN 'administrator' THEN 0 WHEN 'ti' THEN 1 WHEN 'ai' THEN 2 WHEN 'images' THEN 3 WHEN 'infra' THEN 4
+            ELSE 5 END, r.id
     ) AS account_roles,
     org.organization_names AS organization,
     org.organization_ids,

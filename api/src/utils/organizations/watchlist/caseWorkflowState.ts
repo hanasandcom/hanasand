@@ -131,7 +131,7 @@ export function organizationAlertCaseWorkflowState(
                 crossTenantCollisionAllowed: false as const,
             },
             allowed: caseWorkflow.actorActions.canAssignCase,
-            allowedRoles: ['owner', 'admin', 'editor', 'analyst'] as const,
+            allowedRoles: ['owner', 'admin', 'content', 'analyst'] as const,
             actorRole: downstreamAuthorization.member.role,
             denialReason: caseWorkflow.actorActions.canAssignCase
                 ? null

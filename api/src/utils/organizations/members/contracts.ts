@@ -44,7 +44,7 @@ export function organizationMemberMutationDenial(input: {
         statusCode: 403,
         allowedRoles: ['owner', 'admin'] as Array<'owner' | 'admin'>,
         allowedTargetRoles: [...memberRoleTargetRoles],
-        adminAllowedTargetRoles: ['editor', 'reader'] as Array<'editor' | 'reader'>,
+        adminAllowedTargetRoles: ['content', 'reader'] as Array<'content' | 'reader'>,
         ownerCanMutateOwners: true,
         adminCanMutateOwners: false,
         nonmemberEnumeration: false as const,

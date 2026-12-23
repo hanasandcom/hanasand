@@ -8,7 +8,7 @@ export async function requireLogAccess(req: FastifyRequest, res: FastifyReply) {
         return false
     }
     if (!(await hasHanasandInternalRouteAccess(req)).valid) {
-        res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+        res.status(403).send({ error: 'Hanasand Content access or higher required.' })
         return false
     }
     return true

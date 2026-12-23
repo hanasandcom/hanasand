@@ -28,8 +28,8 @@ function request(method: string, role: string, membershipStatus = 'active') {
 test('tuning route reuses the membership checked with the session and keeps method/role rules', async () => {
     expect(await hasHanasandInternalRouteAccess(request('GET', 'viewer'))).toEqual({ valid: true })
     expect(await hasHanasandInternalRouteAccess(request('POST', 'viewer'))).toEqual({ valid: false })
-    expect(await hasHanasandInternalRouteAccess(request('POST', 'editor'))).toEqual({ valid: true })
-    expect(await hasHanasandInternalRouteAccess(request('GET', 'editor', 'removed'))).toEqual({ valid: false })
+    expect(await hasHanasandInternalRouteAccess(request('POST', 'content'))).toEqual({ valid: true })
+    expect(await hasHanasandInternalRouteAccess(request('GET', 'content', 'removed'))).toEqual({ valid: false })
 })
 
 test('prompt page and API routes require Hanasand organization access', () => {

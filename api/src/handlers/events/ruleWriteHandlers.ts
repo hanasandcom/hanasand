@@ -12,7 +12,7 @@ export async function postRule(req: FastifyRequest, res: FastifyReply) {
     try {
         const access = await organizationAccess(req, res)
         if (!access) return
-        if (!canManageRules(access.role)) return res.status(403).send({ error: 'Editor access is required to manage rules.' })
+        if (!canManageRules(access.role)) return res.status(403).send({ error: 'Content access required to manage rules.' })
         const body = req.body as { name?: unknown, explanation?: unknown, severity?: unknown, conditions?: unknown, stage?: unknown, action?: unknown } | undefined
         const name = typeof body?.name === 'string' ? body.name.trim() : ''
         const explanation = typeof body?.explanation === 'string' ? body.explanation.trim() : ''
@@ -24,7 +24,8 @@ export async function postRule(req: FastifyRequest, res: FastifyReply) {
         const stage = body?.stage ?? 'match'
         const action = body?.action ?? 'keep'
         if (!['match', 'analyze', 'detect'].includes(String(stage)) || !['drop', 'keep'].includes(String(action)) || (stage !== 'analyze' && action !== 'keep')) return res.status(400).send({ error: 'Drop requires an Analyze rule.' })
-        if (stage === 'analyze' && !(await hasHanasandInternalRouteAccess(req)).valid) return res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required to change log retention.' })
+        if (stage === 'analyze' && !(await hasHanasandInternalRouteAccess(req)).valid)
+            return res.status(403).send({ error: 'Hanasand Content access or higher required to change log retention.' })
         const ruleId = `custom.${randomUUID().replaceAll('-', '').slice(0, 20)}.v1`
         const rule = await saveRule(req, access, { id: ruleId, version: '1', name, family: 'Custom', severity, explanation, evidence: [], definition: { match: 'all', conditions: conditionResult.conditions, stage: stage as RuleDefinition['stage'], action: action as RuleDefinition['action'] }, source: 'owned', enabled: true }, 'event.rule.created')
         return res.status(201).send({ rule })
@@ -37,12 +38,13 @@ export async function postRule(req: FastifyRequest, res: FastifyReply) {
 export async function postRuleAction(req: FastifyRequest<{ Params: { id: string }, Querystring: { organizationId?: string }, Body: { action?: unknown } }>, res: FastifyReply) {
     const access = await organizationAccess(req, res)
     if (!access) return
-    if (!canManageRules(access.role)) return res.status(403).send({ error: 'Editor access is required to manage rules.' })
+    if (!canManageRules(access.role)) return res.status(403).send({ error: 'Content access required to manage rules.' })
     const action = req.body?.action === 'enable' || req.body?.action === 'disable' ? req.body.action : null
     if (!action) return res.status(400).send({ error: 'Action must be enable or disable.' })
     const rule = findConfiguredRule(await readDatabase(() => loadConfiguredRules(access.organizationId)), req.params.id)
     if (!rule) return res.status(404).send({ error: 'Rule not found.' })
-    if (isPlatformRetentionRule(rule) && !(await hasHanasandInternalRouteAccess(req)).valid) return res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required to change platform log retention.' })
+    if (isPlatformRetentionRule(rule) && !(await hasHanasandInternalRouteAccess(req)).valid)
+        return res.status(403).send({ error: 'Hanasand Content access or higher required to change platform log retention.' })
     if (action === 'enable' && unavailableAnalysisRule(rule.id)) return res.status(409).send({ error: unavailableAnalysisRule(rule.id) })
     try {
         const saved = await saveRule(req, access, { ...rule, enabled: action === 'enable' }, 'event.rule.updated', rule.version)
@@ -67,10 +69,11 @@ function sendRuleDatabaseBusy(res: FastifyReply) {
 export async function putRule(req: FastifyRequest<{ Params: { id: string } }>, res: FastifyReply) {
     const access = await organizationAccess(req, res)
     if (!access) return
-    if (!canManageRules(access.role)) return res.status(403).send({ error: 'Editor access is required to manage rules.' })
+    if (!canManageRules(access.role)) return res.status(403).send({ error: 'Content access required to manage rules.' })
     const rule = (await loadConfiguredRules(access.organizationId)).find(rule => ruleSlug(rule.id) === ruleSlug(req.params.id))
     if (!rule) return res.status(404).send({ error: 'Rule not found.' })
-    if (isPlatformRetentionRule(rule) && !(await hasHanasandInternalRouteAccess(req)).valid) return res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required to change platform log retention.' })
+    if (isPlatformRetentionRule(rule) && !(await hasHanasandInternalRouteAccess(req)).valid)
+        return res.status(403).send({ error: 'Hanasand Content access or higher required to change platform log retention.' })
     const body = (req.body || {}) as Record<string, unknown>
     if (body.enabled === true && unavailableAnalysisRule(rule.id)) return res.status(409).send({ error: unavailableAnalysisRule(rule.id) })
     const name = typeof body.name === 'string' ? body.name.trim() : ''

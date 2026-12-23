@@ -1,5 +1,6 @@
 'use client'
 
+import { organizationRoleLabel } from '@/app/organizations/model/labels'
 import Link from 'next/link'
 import { useId, useRef, useState } from 'react'
 
@@ -58,7 +59,9 @@ export default function DashboardUserOrganizations({
                                 {organization.name}
                             </Link>
                             : <span title={organization.name} className='truncate px-2 py-1.5 text-ui-muted'>{organization.name}</span>}
-                        {organization.role && <span className='pr-2 text-right text-xs capitalize text-ui-muted'>{organization.role}</span>}
+                        {organization.role && (
+                            <span className='pr-2 text-right text-xs text-ui-muted'>{organizationRoleLabel(organization.role)}</span>
+                        )}
                     </li>)}
                 </ul>
             </div>

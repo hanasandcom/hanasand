@@ -104,7 +104,7 @@ export function alertBridgeSection(context: DownstreamProofContext): Pick<Organi
                     assignAllowed: alertReadAllowed && downstreamAuthorization.allowedActions.includes('assign_case'),
                     linkCaseAllowed: alertReadAllowed && downstreamAuthorization.allowedActions.includes('link_case'),
                     replayAllowed: alertReadAllowed && downstreamAuthorization.downstream.alertGeneration.canExportActiveTerms,
-                    mutateAllowedRoles: ['owner', 'admin', 'editor', 'analyst'],
+                    mutateAllowedRoles: ['owner', 'admin', 'content', 'analyst'],
                 },
                 requiredAlertFields: [
                     'organizationId',

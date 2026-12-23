@@ -36,7 +36,7 @@ export type OrganizationWatchlistAlertGenerationConsumer = {
     }
     roleGates: {
         exportTerms: OrganizationRole[]
-        mutateWatchlists: Array<'owner' | 'admin' | 'editor'>
+        mutateWatchlists: Array<'owner' | 'admin' | 'content'>
         readSharedWatchlists: OrganizationRole[]
     }
     denialContract: {
@@ -101,7 +101,7 @@ export type OrganizationWatchlistAlertGenerationConsumer = {
                 selectedDestinationIdField: 'webhookDestinationIds[]'
                 dryRunVisibility: {
                     allowed: boolean
-                    allowedRoles: Array<'owner' | 'admin' | 'editor'>
+                    allowedRoles: Array<'owner' | 'admin' | 'content'>
                     deniedRoles: Array<'reader' | 'member' | 'viewer'>
                     redactedFields: Array<'destination.secret' | 'destination.endpoint'>
                 }

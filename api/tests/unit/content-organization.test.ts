@@ -2,7 +2,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import Fastify from 'fastify'
 
 let user: string | null = 'member'
-let role = 'editor'
+let role = 'content'
 let active = true
 let legacyAdmin = false
 let shareOrganization: string | null = 'hanasand'
@@ -12,7 +12,7 @@ let gitTimestampCalls = 0
 const share = () => ({ id: 'code', path: 'code', content: 'hello', owner: 'anonymous', organization_id: shareOrganization, parent: '', alias: 'code', type: 'file', locked: false })
 mock.module('../../src/utils/db.ts', () => ({ default: async (sql: string, params: unknown[] = []) => {
     queries.push({ sql, params })
-    if (sql.startsWith('SELECT content_organization_access')) return { rows: [{ allowed: active && params[0] === 'hanasand' && params[1] === 'member' && (!params[2] || ['owner', 'admin', 'editor'].includes(role)) }] }
+    if (sql.startsWith('SELECT content_organization_access')) return { rows: [{ allowed: active && params[0] === 'hanasand' && params[1] === 'member' && (!params[2] || ['owner', 'admin', 'content'].includes(role)) }] }
     if (sql.includes('WITH RECURSIVE roots AS')) return { rows: [{ alias: 'code', owner: 'member', last_updated: '2026-10-16T10:00:00.000Z', file_count: '2', total_size: '10' }] }
     if (/^\s*(INSERT|UPDATE|DELETE)/.test(sql)) {
         writes.push({ sql, params })
@@ -60,7 +60,7 @@ app.get('/thoughts', getThoughts)
 app.get('/articles', getArticles)
 app.get('/article/:id', getArticle)
 const headers = { authorization: 'Bearer test-session', id: 'member', 'x-organization-id': 'hanasand' }
-beforeEach(() => { user = 'member'; role = 'editor'; active = true; legacyAdmin = false; shareOrganization = 'hanasand'; writes = []; queries = []; gitTimestampCalls = 0 })
+beforeEach(() => { user = 'member'; role = 'content'; active = true; legacyAdmin = false; shareOrganization = 'hanasand'; writes = []; queries = []; gitTimestampCalls = 0 })
 
 test('public shares, articles and thoughts stay readable without a session', async () => {
     user = null
@@ -102,7 +102,7 @@ test('workspace article lists use filesystem timestamps without spawning Git his
 })
 test('organization share writes and locks reject readers, anonymous users and stale membership', async () => {
     for (const state of ['reader', 'anonymous', 'removed']) {
-        role = state === 'reader' ? 'reader' : 'editor'; user = state === 'anonymous' ? null : 'member'; active = state !== 'removed'
+        role = state === 'reader' ? 'reader' : 'content'; user = state === 'anonymous' ? null : 'member'; active = state !== 'removed'
         for (const method of ['PUT', 'DELETE'] as const) {
             const response = await app.inject({ method, url: '/share/code', headers, ...(method === 'PUT' ? { payload: { content: 'changed' } } : {}) })
             expect(response.statusCode).toBe(403)

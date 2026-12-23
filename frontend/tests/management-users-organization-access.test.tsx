@@ -101,14 +101,16 @@ test('management users still redirects when the name cookie is missing', async (
 
 test('management shows distinct roles, never and edit access per row', () => {
     const user = {
-        id: 'sample', name: 'Sample', avatar: '', created_at: '2026-09-01T00:00:00Z', account_roles: ['Support'],
-        organization_memberships: ['A', 'B'].map(id => ({ id, name: id, slug: id, status: 'active', role: 'owner' })),
+        id: 'sample', name: 'Sample', avatar: '', created_at: '2026-09-01T00:00:00Z', account_roles: ['TI', 'AI', 'Images', 'Infra'],
+        organization_memberships: ['content', 'owner', 'admin', 'owner', 'reader'].map((role, index) => ({
+            id: String(index), name: role, slug: String(index), status: 'active', role,
+        })),
     }
     const render = (can_edit_details: boolean) => renderToStaticMarkup(
         <UsersList users={[{ ...user, can_edit_details }]} accessibleOrganizationIds={[]} />
     )
     const html = render(true)
-    expect(html).toContain('Support, Owner')
+    expect(html).toContain('Owner, Admin, Content, Reader, TI, AI, Images, Infra')
     expect(html).not.toContain('Owner, Owner')
     expect(html).toContain('01/09/2026')
     expect(html).toContain('>Never<')

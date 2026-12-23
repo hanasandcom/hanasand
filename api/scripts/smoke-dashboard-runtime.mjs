@@ -75,8 +75,8 @@ async function main() {
 
     await pool.query(`
         INSERT INTO organization_members (organization_id, user_id, role, status, invited_by)
-        VALUES ($1, $2, 'editor', 'active', $2)
-        ON CONFLICT (organization_id, user_id) DO UPDATE SET role = 'editor', status = 'active'
+        VALUES ($1, $2, 'content', 'active', $2)
+        ON CONFLICT (organization_id, user_id) DO UPDATE SET role = 'content', status = 'active'
     `, [hanasandOrganizationId, runId])
 
     const login = await apiRequest(`/auth/login/${runId}`, {

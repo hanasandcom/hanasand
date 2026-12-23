@@ -33,7 +33,8 @@ export function CaseDetail({ item, decision, note, ownerDraft, busyAction, compa
     const effectiveStatus = decision?.status ?? backedStatus ?? item.status
     const effectiveOwner = decision?.owner ?? backedOwner ?? item.owner
     const ownerValue = ownerDraft ?? (effectiveOwner === 'unassigned' ? '' : effectiveOwner)
-    const assignableMembers = orgContext?.members.filter(member => member.status === 'active' && ['owner', 'admin', 'editor', 'analyst'].includes(member.role)) || []
+    const assignableMembers = orgContext?.members.filter(member =>
+        member.status === 'active' && ['owner', 'admin', 'content', 'analyst'].includes(member.role)) || []
     const readOnly = caseDetail?.status === 'ready' && caseDetail.detail.access?.readOnly === true
     const sendDisabledReason = sendDeliveryDisabledReason(item, orgContext)
     return (

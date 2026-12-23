@@ -193,7 +193,7 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
     if (action === 'power_vm') return runAgentVmPowerAction(req, res, actorId, body)
 
     if (!await hasHanasandInternalPageAccess(actorId)) {
-        return res.status(403).send({ error: 'Active Hanasand owner or editor access is required.' })
+        return res.status(403).send({ error: 'Hanasand Content access or higher required.' })
     }
 
     if (action === 'list_hosts') {
@@ -511,7 +511,8 @@ async function handleToolCatalog(req: FastifyRequest, res: FastifyReply, actorId
          ORDER BY lower(organization.name), organization.id
     `, [actorId])
     const organizations = memberships.rows as Array<{ id: string; name: string; role: string }>
-    const canEditOrganization = (organizationId: string) => organizations.some(row => row.id === organizationId && ['owner', 'admin', 'editor'].includes(row.role))
+    const canEditOrganization = (organizationId: string) => organizations.some(row =>
+        row.id === organizationId && ['owner', 'admin', 'content'].includes(row.role))
     const canReadOrganization = (organizationId: string) => organizations.some(row => row.id === organizationId)
     const canEditCommon = await hasHanasandInternalPageAccess(actorId)
 
@@ -547,11 +548,12 @@ async function handleToolCatalog(req: FastifyRequest, res: FastifyReply, actorId
     if (scope === 'user') scopeId = actorId
     if (scope === 'organization') {
         if (!organizationId || !canReadOrganization(organizationId)) return res.status(403).send({ error: 'This organization tool catalog is unavailable to your account.' })
-        if (operation !== 'get' && operation !== 'list' && !canEditOrganization(organizationId)) return res.status(403).send({ error: 'Organization editors can change this tool catalog.' })
+        if (operation !== 'get' && operation !== 'list' && !canEditOrganization(organizationId))
+            return res.status(403).send({ error: 'Organization Content access required.' })
         scopeId = organizationId
     }
     if (scope === 'common' && operation !== 'get' && operation !== 'list' && !canEditCommon) {
-        return res.status(403).send({ error: 'Common tools can only be changed by a Hanasand internal editor. Save this tool to your user or organization catalog instead.' })
+        return res.status(403).send({ error: 'Common tools require Hanasand Content access. Try your own catalog.' })
     }
 
     if (operation === 'get') {

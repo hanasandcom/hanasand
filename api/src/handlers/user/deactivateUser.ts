@@ -12,7 +12,7 @@ export default async function deactivateUser(req: FastifyRequest, res: FastifyRe
 
     const canManageUsers = await hasHanasandInternalRouteAccess(req)
     if (!canManageUsers.valid) {
-        return res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+        return res.status(403).send({ error: 'Hanasand Content access or higher required.' })
     }
 
     const { id } = req.params as { id: string }

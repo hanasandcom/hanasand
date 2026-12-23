@@ -5,7 +5,7 @@ import { normalizeAlertVisibilityPolicy, normalizeAuditSafeMetadata, normalizeDe
 import { normalizeInviteExpiry, normalizeInviteRole, normalizeRequiredReason, normalizeRequestId } from './normalization/requestValues.ts'
 
 const inviteActions = new Set<OrganizationInviteAction>(['revoke', 'resend'])
-export const memberRoleTargetRoles: OrganizationRole[] = ['admin', 'editor', 'reader']
+export const memberRoleTargetRoles: OrganizationRole[] = ['admin', 'content', 'reader']
 const memberRoleTargets = new Set<OrganizationRole>(memberRoleTargetRoles)
 
 export function normalizeOrganizationInput(body: OrganizationInput | undefined) {
@@ -114,7 +114,7 @@ export function normalizeOwnershipTransferInput(body: OrganizationOwnershipTrans
 export function normalizeMemberRoleInput(body: OrganizationMemberRoleInput | undefined) {
     const role = normalizeOrganizationRole(cleanText(body?.role).toLowerCase() as OrganizationRole)
     if (!memberRoleTargets.has(role as OrganizationRole)) {
-        throw new Error('Member role must be admin, editor, or reader.')
+        throw new Error('Member role must be admin, content, or reader.')
     }
 
     const reason = normalizeRequiredReason(body?.reason, 'Member role change')

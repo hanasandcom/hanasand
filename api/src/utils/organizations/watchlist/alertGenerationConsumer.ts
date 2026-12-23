@@ -43,8 +43,8 @@ export function buildOrganizationAlertGenerationConsumer(input: BuildOrganizatio
         },
         roleGates: {
             exportTerms: sharedWatchlistAlertQueueVisibility.visibility.allowedRoles,
-            mutateWatchlists: ['owner', 'admin', 'editor'],
-            readSharedWatchlists: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+            mutateWatchlists: ['owner', 'admin', 'content'],
+            readSharedWatchlists: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
         },
         denialContract: {
             nonmember: 'organization.access_denial.v1',

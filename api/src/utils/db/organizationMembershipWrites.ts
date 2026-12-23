@@ -18,8 +18,8 @@ export async function upsertOrganizationMember(input: {
         UPDATE organization_members
            SET role = CASE
                    WHEN role = 'owner' THEN 'owner'
-                   WHEN role = 'admin' AND $3 IN ('editor', 'reader', 'member', 'viewer') THEN 'admin'
-                   WHEN role = 'editor' AND $3 IN ('reader', 'member', 'viewer') THEN 'editor'
+                   WHEN role = 'admin' AND $3 IN ('content', 'reader', 'member', 'viewer') THEN 'admin'
+                   WHEN role = 'content' AND $3 IN ('reader', 'member', 'viewer') THEN 'content'
                    ELSE $3
                END,
                status = $4,

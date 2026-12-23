@@ -66,7 +66,7 @@ test('organization bridge context defaults', () => {
         memberCount: 1,
         activeMemberCount: 1,
         ownerCount: 1,
-        allowedViewerRoles: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+        allowedViewerRoles: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
         removedMemberDenialReason: 'member_removed',
         deactivatedMemberDenialReason: 'member_deactivated',
         pendingInviteCount: 0,

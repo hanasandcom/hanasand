@@ -11,7 +11,7 @@ export default async function getHostOverview(req: FastifyRequest, res: FastifyR
         return res.status(401).send({ error: 'Unauthorized.' })
     }
     if (!(await hasHanasandInternalRouteAccess(req)).valid) {
-        return res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+        return res.status(403).send({ error: 'Hanasand Content access or higher required.' })
     }
     try {
         const [hosts, usersResult] = await Promise.all([

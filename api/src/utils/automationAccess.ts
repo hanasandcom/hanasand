@@ -10,11 +10,14 @@ export function needsSystemAutomationAccess(input: AccessInput) {
 }
 
 export async function automationAccessError(input: AccessInput, ownerId: string, hasInternalAccess: boolean) {
-    if (!hasInternalAccess && needsSystemAutomationAccess(input)) return 'System monitoring and server notification files require Hanasand organization editor access.'
+    if (!hasInternalAccess && needsSystemAutomationAccess(input))
+        return 'System monitoring and server notification files require Hanasand organization Content access.'
     if (!hasInternalAccess && [input.modelName, ...(input.notificationDestinations || [])].some(value => value && !isDiscordWebhookUrl(value))) return 'Use a valid Discord webhook URL for your notifications.'
     if (!input.organizationId) return input.actionType === 'organization_report' ? 'Organization reports need an organization.' : null
     const result = await run(`SELECT 1 FROM organizations o WHERE o.id = $1 AND o.status = 'active'
-        AND ($3::boolean OR EXISTS (SELECT 1 FROM organization_members m WHERE m.organization_id = o.id AND m.user_id = $2 AND m.status = 'active' AND m.role IN ('owner', 'admin', 'editor')))`, [input.organizationId, ownerId, hasInternalAccess])
+        AND ($3::boolean OR EXISTS (SELECT 1 FROM organization_members m WHERE m.organization_id = o.id
+            AND m.user_id = $2 AND m.status = 'active' AND m.role IN ('owner', 'admin', 'content')))`,
+    [input.organizationId, ownerId, hasInternalAccess])
     return result.rows.length ? null : 'You no longer have access to this organization.'
 }
 
@@ -34,7 +37,8 @@ export function automationReadScope(alias: string, internalAccess: string, owner
         AND COALESCE(${a}model_name, '') NOT LIKE 'discord-webhook-file:%'
         AND NOT EXISTS (SELECT 1 FROM unnest(${a}notification_destinations) destination WHERE destination LIKE 'discord-webhook-file:%')
         AND (${a}organization_id IS NULL OR EXISTS (SELECT 1 FROM organizations o JOIN organization_members m ON m.organization_id = o.id
-            WHERE o.id = ${a}organization_id AND o.status = 'active' AND m.user_id = ${owner} AND m.status = 'active' ${mutate ? 'AND m.role IN (\'owner\', \'admin\', \'editor\')' : ''}))))`
+            WHERE o.id = ${a}organization_id AND o.status = 'active' AND m.user_id = ${owner} AND m.status = 'active'
+            ${mutate ? 'AND m.role IN (\'owner\', \'admin\', \'content\')' : ''}))))`
 }
 
 export function automationWriteScope(alias: string, internalAccess: string, owner: string) {

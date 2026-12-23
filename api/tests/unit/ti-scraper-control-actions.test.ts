@@ -10,7 +10,7 @@ test('forwards a source status change for an internal editor', async () => {
         forwardedInit = init
         return Response.json({ source: { id: 'feed/one', status: 'paused' } })
     }
-    const app = controlApp('editor')
+    const app = controlApp('content')
 
     try {
         const response = await app.inject({
@@ -121,7 +121,7 @@ test.each([
         fetchCount++
         return Response.json({})
     }
-    const app = controlApp('editor')
+    const app = controlApp('content')
 
     try {
         const response = await app.inject({ method: 'POST', url: '/api/ti/scraper/control', headers: { authorization: 'Bearer session-token' }, payload: request })
@@ -140,7 +140,7 @@ test('rejects a non-string query before contacting the scraper', async () => {
         fetchCount++
         return Response.json({})
     }
-    const app = controlApp('editor')
+    const app = controlApp('content')
 
     try {
         const response = await app.inject({

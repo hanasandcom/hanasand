@@ -95,9 +95,9 @@ export function organizationWatchlistOperation(
             disabledReasonAfter: nextLifecycle.disabledReasonAfter,
             roleGates: {
                 mutateWatchlists: ['owner', 'admin'],
-                readSharedWatchlists: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+                readSharedWatchlists: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
                 exportAlertTerms: decision.allowedRoles,
-                assignCases: ['owner', 'admin', 'editor'],
+                assignCases: ['owner', 'admin', 'content'],
             },
             downstreamRoutes: {
                 sharedWatchlists: 'GET /api/organizations/:id/watchlists',

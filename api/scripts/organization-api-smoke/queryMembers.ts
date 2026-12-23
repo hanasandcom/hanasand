@@ -17,9 +17,10 @@ export const handleMemberQueries: SmokeQueryHandler = (compact, params, state) =
         const key = memberKey(organizationId, userId)
         const existing = state.members.get(key)
         if (!existing) return rows([])
-        const role = existing.role === 'owner' || existing.role === 'admin' && ['editor', 'reader', 'member', 'viewer'].includes(invitedRole)
+        const role = existing.role === 'owner' || existing.role === 'admin'
+            && ['content', 'reader', 'member', 'viewer'].includes(invitedRole)
             ? existing.role
-            : existing.role === 'editor' && ['reader', 'member', 'viewer'].includes(invitedRole)
+            : existing.role === 'content' && ['reader', 'member', 'viewer'].includes(invitedRole)
                 ? existing.role
                 : invitedRole
         const updated = {

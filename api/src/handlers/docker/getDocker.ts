@@ -9,7 +9,8 @@ export default async function getDocker(this: FastifyInstance, req: FastifyReque
         return res.status(401).send({ error: 'Unauthorized.' })
     }
 
-    if (!(await hasHanasandInternalRouteAccess(req)).valid) return res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+    if (!(await hasHanasandInternalRouteAccess(req)).valid)
+        return res.status(403).send({ error: 'Hanasand Content access or higher required.' })
 
     try {
         const cached = JSON.parse(this.docker.toString())

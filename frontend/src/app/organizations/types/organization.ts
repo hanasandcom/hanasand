@@ -1,5 +1,5 @@
 
-export type OrganizationRole = 'owner' | 'admin' | 'editor' | 'reader' | 'member' | 'viewer' | 'support'
+export type OrganizationRole = 'owner' | 'admin' | 'content' | 'reader' | 'member' | 'viewer' | 'support'
 
 export type OrganizationStatus = 'active' | 'archived' | 'deleted' | string
 

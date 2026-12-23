@@ -183,7 +183,7 @@ async function requireBackupAccess(req: FastifyRequest, res: FastifyReply) {
 
     const role = await hasHanasandInternalRouteAccess(req)
     if (!role.valid) {
-        res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+        res.status(403).send({ error: 'Hanasand Content access or higher required.' })
         return null
     }
 

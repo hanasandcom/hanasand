@@ -14,7 +14,7 @@ async function access(req: Request, res: FastifyReply) {
     const scope = await organizationAccess(req, res)
     if (!scope) return
     if (!roleCanEditOrganization(scope.role) || !(await hasHanasandInternalRouteAccess(req)).valid) {
-        res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+        res.status(403).send({ error: 'Hanasand Content access or higher required.' })
         return
     }
     return scope

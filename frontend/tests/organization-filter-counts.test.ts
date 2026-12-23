@@ -39,7 +39,7 @@ test('invite filter counts preserve option order, labels, and case-insensitive v
     ])
     expect(inviteRoleStatusCounts(invites)).toEqual([
         { role: 'admin', label: 'Admin', count: 2 },
-        { role: 'editor', label: 'Editor', count: 0 },
+        { role: 'content', label: 'Content', count: 0 },
         { role: 'reader', label: 'Reader', count: 1 },
     ])
 })
@@ -54,7 +54,7 @@ test('member filter counts preserve the owner option and status ordering', () =>
     expect(memberRoleStatusCounts(members)).toEqual([
         { role: 'owner', label: 'Owner', count: 1 },
         { role: 'admin', label: 'Admin', count: 1 },
-        { role: 'editor', label: 'Editor', count: 0 },
+        { role: 'content', label: 'Content', count: 0 },
         { role: 'reader', label: 'Reader', count: 1 },
     ])
 })

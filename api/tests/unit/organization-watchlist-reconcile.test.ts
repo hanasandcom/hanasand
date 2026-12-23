@@ -85,7 +85,7 @@ test('normal active membership SQL excludes inactive and deletion-scheduled user
 })
 
 test('owner/admin/editor can retry; reader/member/viewer/support cannot', async () => {
-    for (const nextRole of ['owner', 'admin', 'editor']) { role = nextRole; expect((await send()).statusCode).toBe(200) }
+    for (const nextRole of ['owner', 'admin', 'content']) { role = nextRole; expect((await send()).statusCode).toBe(200) }
     calls.length = 0
     for (const nextRole of ['reader', 'member', 'viewer', 'support']) { role = nextRole; expect((await send()).statusCode).toBe(403) }
     expect(calls).toHaveLength(0)

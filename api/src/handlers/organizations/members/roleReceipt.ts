@@ -50,7 +50,7 @@ export function buildOrganizationMemberRoleChangeReceipt({
 }: MemberRoleReceiptInput) {
     const before = memberConsumerAccess(previousRole)
     const after = memberConsumerAccess(newRole)
-    const watchlistWriteRoles = (['owner', 'admin', 'editor', 'reader', 'member', 'viewer'] satisfies OrganizationRole[])
+    const watchlistWriteRoles = (['owner', 'admin', 'content', 'reader', 'member', 'viewer'] satisfies OrganizationRole[])
         .filter(roleCanWriteWatchlist)
 
     return {
@@ -93,7 +93,7 @@ export function buildOrganizationMemberRoleChangeReceipt({
                 schemaVersion: 'organization.member_role_delivery_readiness.v1',
                 contract: 'organization.webhook_alert_delivery_readiness.v1',
                 allowedRoles: ['owner', 'admin'],
-                summaryVisibleRoles: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+                summaryVisibleRoles: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
                 deniedRoles: ['member', 'viewer'],
                 destinationOrgField: 'destination.org_id',
                 selectedDestinationIdField: 'webhookDestinationIds[]',
@@ -137,9 +137,9 @@ export function buildOrganizationMemberRoleChangeReceipt({
                 roleGates: {
                     mutateWatchlists: watchlistWriteRoles,
                     exportAlertTerms: ['owner', 'admin'] as const,
-                    assignCases: ['owner', 'admin', 'editor'] as const,
+                    assignCases: ['owner', 'admin', 'content'] as const,
                     webhookDelivery: ['owner', 'admin'] as const,
-                    readSharedWatchlists: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'] as const,
+                    readSharedWatchlists: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'] as const,
                 },
                 lifecycleBlockers: {
                     removedMember: 'member_revoked' as const,

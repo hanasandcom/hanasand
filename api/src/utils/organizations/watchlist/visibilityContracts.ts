@@ -63,8 +63,8 @@ export function organizationWatchlistAlertTermsExportDenial(input: {
             canExportAlertTerms: false,
             canMutateWatchlists: roleCanWriteWatchlist(input.member.role),
             allowedExportRoles: input.visibility.allowedRoles,
-            readSharedWatchlistRoles: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
-            mutateWatchlistRoles: ['owner', 'admin', 'editor'],
+            readSharedWatchlistRoles: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
+            mutateWatchlistRoles: ['owner', 'admin', 'content'],
             denialReason: input.visibility.reason ?? 'alert_export_unavailable',
             safeFields: [
                 'organizationId',

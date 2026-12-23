@@ -68,7 +68,7 @@ export async function requireDatabaseAccess(req: FastifyRequest, res: FastifyRep
 
     const role = await hasHanasandInternalRouteAccess(req)
     if (!role.valid) {
-        if (!res.sent && res.statusCode < 400) res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+        if (!res.sent && res.statusCode < 400) res.status(403).send({ error: 'Hanasand Content access or higher required.' })
         return false
     }
 

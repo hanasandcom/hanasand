@@ -25,7 +25,7 @@ export type OrganizationSharedWatchlistDownstreamProofDelivery = {
             roleGates: {
                 automaticDeliveryAllowed: boolean
                 manualTriggerAllowed: boolean
-                manualTriggerAllowedRoles: Array<'owner' | 'admin' | 'editor'>
+                manualTriggerAllowedRoles: Array<'owner' | 'admin' | 'content'>
                 memberManualTriggerAllowed: false
                 denialReason: OrganizationWatchlistAlertBridgeBlockerCode | OrganizationVisibilityDenyReason | 'manual_webhook_selection_required' | null
             }

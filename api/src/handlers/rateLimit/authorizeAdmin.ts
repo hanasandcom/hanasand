@@ -30,7 +30,7 @@ export async function authorizeRateLimitAdmin(
 
     const role = await hasHanasandInternalRouteAccess(req)
     if (!role.valid) {
-        res.status(403).send({ error: role.error || 'Active Hanasand organization owner or editor access is required.' })
+        res.status(403).send({ error: role.error || 'Hanasand Content access or higher required.' })
         return null
     }
 

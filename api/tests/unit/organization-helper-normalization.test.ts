@@ -22,7 +22,7 @@ test('organization input normalization and validation', () => {
 
     assert.throws(() => normalizeInviteInput({ email: 'not-an-email' }), /Invalid invite email/)
     assert.throws(() => normalizeInviteInput({ emails: Array.from({ length: 26 }, (_, index) => `user${index}@example.com`) }), /25 users/)
-    assert.throws(() => normalizeInviteInput({ email: 'owner@example.com', role: 'owner' }), /admin, editor, or reader/)
+    assert.throws(() => normalizeInviteInput({ email: 'owner@example.com', role: 'owner' }), /admin, content, or reader/)
     assert.throws(() => normalizeInviteInput({ email: 'user@example.com', expiresAt: 'yesterdayish' }), /valid date/)
     assert.throws(() => normalizeInviteInput({ email: 'user@example.com', expiresAt: '2020-01-01T00:00:00.000Z' }), /future/)
 

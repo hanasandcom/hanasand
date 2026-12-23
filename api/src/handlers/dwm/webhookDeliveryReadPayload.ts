@@ -107,7 +107,7 @@ export function buildDwmWebhookDeliveryReadPayload({
             allowed: true,
             reason: null,
             alertVisibilityPolicy: 'members',
-            allowedRoles: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+            allowedRoles: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
         },
     }
     if (includeAudit) payload.auditEvents = auditEvents

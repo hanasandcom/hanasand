@@ -17,7 +17,7 @@ export async function runInviteAccessListing(ctx: OrganizationApiSmokeContext, j
     assert.equal(emptyPendingInvitesBody.inviteLifecycleContract.actor.role, 'owner')
     assert.equal(emptyPendingInvitesBody.inviteLifecycleContract.actor.canCreateInvites, true)
     assert.equal(emptyPendingInvitesBody.inviteLifecycleContract.counts.pendingInviteCount, 0)
-    assert.deepEqual(emptyPendingInvitesBody.inviteLifecycleContract.supportedRoles, ['admin', 'editor', 'reader'])
+    assert.deepEqual(emptyPendingInvitesBody.inviteLifecycleContract.supportedRoles, ['admin', 'content', 'reader'])
     assert.deepEqual(emptyPendingInvitesBody.inviteLifecycleContract.supportedActions, ['revoke', 'resend'])
     assert.equal(emptyPendingInvitesBody.inviteLifecycleContract.lifecycleDenials.expiredInvite, 'invite_expired')
     assert.equal(emptyPendingInvitesBody.inviteLifecycleContract.lifecycleDenials.nonmemberEnumeration, false)

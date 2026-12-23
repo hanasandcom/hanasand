@@ -70,15 +70,15 @@ test('analyst portal role gates reuse independent role lists', () => {
         member: { role: 'owner' },
     }
     const first = organizationAnalystPortalVisibilityAdapter(proof as any, authorization as any)
-    assert.deepEqual(first.actionMatrix.acknowledge_alert.allowedRoles, ['owner', 'admin', 'editor'])
-    assert.deepEqual(first.actionMatrix.assign_case.allowedRoles, ['owner', 'admin', 'editor', 'analyst'])
-    assert.deepEqual(first.actionMatrix.link_case.allowedRoles, ['owner', 'admin', 'editor', 'analyst'])
-    assert.deepEqual(first.actionMatrix.replay_alert.allowedRoles, ['owner', 'admin', 'editor'])
-    assert.deepEqual(first.actionMatrix.deliver_webhook.allowedRoles, ['owner', 'admin', 'editor'])
+    assert.deepEqual(first.actionMatrix.acknowledge_alert.allowedRoles, ['owner', 'admin', 'content'])
+    assert.deepEqual(first.actionMatrix.assign_case.allowedRoles, ['owner', 'admin', 'content', 'analyst'])
+    assert.deepEqual(first.actionMatrix.link_case.allowedRoles, ['owner', 'admin', 'content', 'analyst'])
+    assert.deepEqual(first.actionMatrix.replay_alert.allowedRoles, ['owner', 'admin', 'content'])
+    assert.deepEqual(first.actionMatrix.deliver_webhook.allowedRoles, ['owner', 'admin', 'content'])
     assert.equal(Object.hasOwn(first.actionMatrix, 'open_audit_timeline'), false)
 
     first.actionMatrix.acknowledge_alert.allowedRoles.pop()
-    assert.deepEqual(first.actionMatrix.assign_case.allowedRoles, ['owner', 'admin', 'editor', 'analyst'])
+    assert.deepEqual(first.actionMatrix.assign_case.allowedRoles, ['owner', 'admin', 'content', 'analyst'])
     assert.deepEqual(organizationAnalystPortalVisibilityAdapter(proof as any, authorization as any).actionMatrix.acknowledge_alert.allowedRoles,
-        ['owner', 'admin', 'editor'])
+        ['owner', 'admin', 'content'])
 })

@@ -59,9 +59,9 @@ export function alertCaseProofSections(context: ReadinessProofContext) {
                 allowedActions: actorCaseActions,
             },
             roleGates: {
-                assignCase: ['owner', 'admin', 'editor', 'analyst'],
-                linkCase: ['owner', 'admin', 'editor', 'analyst'],
-                acknowledgeAlert: ['owner', 'admin', 'editor', 'analyst'],
+                assignCase: ['owner', 'admin', 'content', 'analyst'],
+                linkCase: ['owner', 'admin', 'content', 'analyst'],
+                acknowledgeAlert: ['owner', 'admin', 'content', 'analyst'],
                 memberReadOnly: true,
                 viewerReadOnly: true,
             },

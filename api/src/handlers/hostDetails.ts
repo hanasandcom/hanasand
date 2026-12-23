@@ -64,7 +64,8 @@ export async function postHostPowerAction(req: FastifyRequest, res: FastifyReply
     res.header('Cache-Control', 'no-store')
     const auth = await tokenWrapper(req, res)
     if (!auth.valid || !auth.id || auth.impersonating) return res.status(401).send({ error: 'Unauthorized.' })
-    if (!(await hasHanasandInternalPageAccess(auth.id))) return res.status(403).send({ error: 'Active Hanasand owner, admin, or editor access is required.' })
+    if (!(await hasHanasandInternalPageAccess(auth.id)))
+        return res.status(403).send({ error: 'Hanasand Content access or higher required.' })
     if (recoveryReadOnly()) return res.status(503).send({ error: 'Host power controls are paused during recovery.' })
     const { name } = req.params as { name?: unknown }
     if (!hostName(name)) return res.status(404).send({ error: 'Host not found.' })

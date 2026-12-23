@@ -19,7 +19,7 @@ export async function runOrganizationSettingsContract(ctx: OrganizationApiSmokeC
     assert.deepEqual(memberSettingsDenied.attemptedFields, ['alertVisibilityPolicy'])
     assert.equal(memberSettingsDenied.denialReason, 'role_not_allowed')
     assert.deepEqual(memberSettingsDenied.allowedRoles, ['owner', 'admin'])
-    assert.deepEqual(memberSettingsDenied.readableRoles, ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'])
+    assert.deepEqual(memberSettingsDenied.readableRoles, ['owner', 'admin', 'content', 'reader', 'member', 'viewer'])
     assert.ok(memberSettingsDenied.editableFields.includes('defaultWebhookPolicy'))
     assert.ok(memberSettingsDenied.editableFields.includes('alertVisibilityPolicy'))
     assert.equal(memberSettingsDenied.memberCanReadSettings, true)

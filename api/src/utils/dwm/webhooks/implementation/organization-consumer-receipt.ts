@@ -83,7 +83,7 @@ export function buildDwmWebhookOrganizationConsumerReceipt({
         roleGates: {
             automaticDelivery: ['owner', 'admin'],
             manualTrigger: ['owner', 'admin'],
-            readDeliverySummary: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+            readDeliverySummary: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
         },
         destinationScope: {
             selectedDestinationOrgField: 'destination.org_id',

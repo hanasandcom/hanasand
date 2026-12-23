@@ -52,7 +52,7 @@ export function webhookProofSections(context: ReadinessProofContext) {
             nonmemberDestinationEnumeration: false,
             ownerAdminConfigureAllowed: roleCanEditOrganization(input.downstreamAuthorization.member.role),
             memberConfigureAllowed: false,
-            manualTriggerAllowedRoles: ['owner', 'admin', 'editor'],
+            manualTriggerAllowedRoles: ['owner', 'admin', 'content'],
             automaticDeliveryAllowed: input.downstreamAuthorization.downstream.webhook.canUseDefaultDestinations,
             lifecycleBlockers: [
                 ...proofOrganizationLifecycleBlockerPrefix(),

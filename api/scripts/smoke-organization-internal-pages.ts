@@ -3,7 +3,7 @@ import Fastify from 'fastify'
 import { canAccessHanasandInternalPageRoute, canEditHanasandInternalPages, canViewHanasandInternalPages, canViewHanasandInternalRoute, HANASAND_ORGANIZATION_ID } from '../src/utils/auth/organizationPagePolicy.ts'
 import apiRoutes from '../src/routes.ts'
 
-for (const role of ['owner', 'admin', 'editor', 'reader']) {
+for (const role of ['owner', 'admin', 'content', 'reader']) {
     assert.equal(canViewHanasandInternalPages({
         organizationId: HANASAND_ORGANIZATION_ID,
         organizationStatus: 'active',
@@ -11,7 +11,7 @@ for (const role of ['owner', 'admin', 'editor', 'reader']) {
         role,
     }), true)
 }
-for (const role of ['owner', 'admin', 'editor']) {
+for (const role of ['owner', 'admin', 'content']) {
     const member = { organizationId: HANASAND_ORGANIZATION_ID, organizationStatus: 'active', membershipStatus: 'active', role }
     assert.equal(canEditHanasandInternalPages(member), true)
     assert.equal(canAccessHanasandInternalPageRoute('PATCH', member), true)
@@ -23,7 +23,7 @@ for (const role of ['reader', 'member', 'viewer']) {
     assert.equal(canAccessHanasandInternalPageRoute('POST', member), false)
 }
 for (const membership of [
-    { organizationId: HANASAND_ORGANIZATION_ID, organizationStatus: 'archived', membershipStatus: 'active', role: 'editor' },
+    { organizationId: HANASAND_ORGANIZATION_ID, organizationStatus: 'archived', membershipStatus: 'active', role: 'content' },
     { organizationId: HANASAND_ORGANIZATION_ID, organizationStatus: 'active', membershipStatus: 'removed', role: 'owner' },
     { organizationId: 'other', organizationStatus: 'active', membershipStatus: 'active', role: 'owner' },
 ]) assert.equal(canViewHanasandInternalPages(membership), false)

@@ -133,7 +133,7 @@ export function buildCaseActionConsumers({
             roleGates: {
                 replay: ['owner', 'admin'],
                 retry: ['owner', 'admin'],
-                readSummary: ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'],
+                readSummary: ['owner', 'admin', 'content', 'reader', 'member', 'viewer'],
             },
             readiness: {
                 dryRunReady: canDryRunRetry,

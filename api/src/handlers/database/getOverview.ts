@@ -8,7 +8,7 @@ export default async function getDatabaseOverview(req: FastifyRequest<{ Querystr
     if (!valid) return res.status(401).send({ error: 'Unauthorized.' })
 
     const role = await hasHanasandInternalRouteAccess(req)
-    if (!role.valid) return res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+    if (!role.valid) return res.status(403).send({ error: 'Hanasand Content access or higher required.' })
 
     const overview = await getCachedDatabaseOverview()
     if (req.query.summary === '1') {

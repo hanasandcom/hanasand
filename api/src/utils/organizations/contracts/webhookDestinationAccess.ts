@@ -29,9 +29,9 @@ type OrganizationWebhookDestinationAccessBase = {
         readDeliverySummary: true
     }
     roleGates: {
-        automaticDelivery: Array<'owner' | 'admin' | 'editor'>
-        manualTrigger: Array<'owner' | 'admin' | 'editor'>
-        configureDestination: Array<'owner' | 'admin' | 'editor'>
+        automaticDelivery: Array<'owner' | 'admin' | 'content'>
+        manualTrigger: Array<'owner' | 'admin' | 'content'>
+        configureDestination: Array<'owner' | 'admin' | 'content'>
         readDeliverySummary: OrganizationRole[]
     }
     denialReason: OrganizationWatchlistAlertBridgeBlockerCode | OrganizationVisibilityDenyReason | 'manual_webhook_selection_required' | 'role_not_allowed' | null

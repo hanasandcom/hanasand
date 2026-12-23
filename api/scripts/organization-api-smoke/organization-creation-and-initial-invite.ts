@@ -42,7 +42,8 @@ export async function runOrganizationCreationAndInitialInvite(ctx: OrganizationA
     assert.equal(createdLifecycleReadiness.workspaceBoundaryProof.routes.updateSettings, 'PUT /api/organizations/:id/settings')
     assert.equal(createdLifecycleReadiness.workspaceBoundaryProof.routes.listMembers, 'GET /api/organizations/:id/members')
     assert.deepEqual(createdLifecycleReadiness.workspaceBoundaryProof.roleGates.updateSettings, ['owner', 'admin'])
-    assert.deepEqual(createdLifecycleReadiness.workspaceBoundaryProof.roleGates.readSharedWatchlists, ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'])
+    assert.deepEqual(createdLifecycleReadiness.workspaceBoundaryProof.roleGates.readSharedWatchlists,
+        ['owner', 'admin', 'content', 'reader', 'member', 'viewer'])
     assert.equal(createdLifecycleReadiness.workspaceBoundaryProof.actorPermissions.canUpdateSettings, true)
     assert.equal(createdLifecycleReadiness.workspaceBoundaryProof.actorPermissions.canArchiveOrganization, true)
     assert.equal(createdLifecycleReadiness.workspaceBoundaryProof.actorPermissions.canManageInvites, true)

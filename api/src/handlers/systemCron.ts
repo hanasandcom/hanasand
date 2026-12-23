@@ -12,7 +12,7 @@ async function requireHanasandInternalAccess(req: FastifyRequest, res: FastifyRe
     }
     const internalAccess = await hasHanasandInternalRouteAccess(req)
     if (!internalAccess.valid) {
-        res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' })
+        res.status(403).send({ error: 'Hanasand Content access or higher required.' })
         return false
     }
     return true

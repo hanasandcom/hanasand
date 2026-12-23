@@ -59,7 +59,7 @@ export function canViewHanasandInternalPages(membership: {
     return membership.organizationId === HANASAND_ORGANIZATION_ID
         && membership.organizationStatus === 'active'
         && membership.membershipStatus === 'active'
-        && ['owner', 'admin', 'editor', 'reader', 'member', 'viewer'].includes(membership.role.toLowerCase())
+        && ['owner', 'admin', 'content', 'reader', 'member', 'viewer'].includes(membership.role.toLowerCase())
 }
 
 export function canEditHanasandInternalPages(membership: {
@@ -69,7 +69,7 @@ export function canEditHanasandInternalPages(membership: {
     role: string
 }) {
     return canViewHanasandInternalPages(membership)
-        && ['owner', 'admin', 'editor'].includes(membership.role.toLowerCase())
+        && ['owner', 'admin', 'content'].includes(membership.role.toLowerCase())
 }
 
 export function canAccessHanasandInternalPageRoute(method: string, membership: {

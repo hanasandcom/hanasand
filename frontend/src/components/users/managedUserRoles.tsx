@@ -8,8 +8,8 @@ type Membership = NonNullable<User['organization_memberships']>[number]
 export function roleChoices(org: Membership) {
     if (org.status !== 'active' || !org.role) return []
     if (org.viewerRole === 'owner') return roleOptions
-    if (org.viewerRole === 'admin' && ['editor', 'reader', 'member', 'viewer'].includes(org.role)) {
-        return roleOptions.filter(role => role === 'editor' || role === 'reader')
+    if (org.viewerRole === 'admin' && ['content', 'reader', 'member', 'viewer'].includes(org.role)) {
+        return roleOptions.filter(role => role === 'content' || role === 'reader')
     }
     return []
 }

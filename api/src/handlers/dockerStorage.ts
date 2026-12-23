@@ -8,7 +8,7 @@ async function authorize(req: FastifyRequest, res: FastifyReply) {
     const access = await tokenWrapper(req, res)
     if (!access.valid) { res.status(401).send({ error: 'Sign in to view storage.' }); return false }
     if (!(await hasHanasandInternalRouteAccess(req)).valid) {
-        res.status(403).send({ error: 'Active Hanasand organization owner or editor access is required.' }); return false
+        res.status(403).send({ error: 'Hanasand Content access or higher required.' }); return false
     }
     return true
 }

@@ -8,7 +8,7 @@ test('member role receipt uses the watchlist handler policy for readers and edit
     const response = await app.inject({
         method: 'PATCH',
         url: '/org/org/members/teammate/role',
-        payload: { role: 'editor', reason: 'Grant watchlist access.' },
+        payload: { role: 'content', reason: 'Grant watchlist access.' },
     })
 
     expect(response.statusCode).toBe(200)
@@ -23,7 +23,7 @@ test('member role receipt uses the watchlist handler policy for readers and edit
         canReadWebhookDeliverySummary: true,
     })
     expect(receipt.after).toEqual({
-        role: 'editor',
+        role: 'content',
         canReadSharedWatchlists: true,
         canExportAlertTerms: false,
         canMutateSharedWatchlists: true,
@@ -47,18 +47,18 @@ test('member role receipt uses the watchlist handler policy for readers and edit
         webhookDeliveryReady: false,
         deliverySummaryReady: true,
     })
-    expect(receipt.downstreamReadinessReceipt.roleGates.mutateWatchlists).toEqual(['owner', 'admin', 'editor'])
+    expect(receipt.downstreamReadinessReceipt.roleGates.mutateWatchlists).toEqual(['owner', 'admin', 'content'])
 })
 test('member mutations lock user rows in stable order before the organization row', async () => {
     state.role = 'owner'
     const responses = [
-        await app.inject({ method: 'PATCH', url: '/org/org/members/a-target/role', payload: { role: 'editor', reason: 'Grant access.' } }),
+        await app.inject({ method: 'PATCH', url: '/org/org/members/a-target/role', payload: { role: 'content', reason: 'Grant access.' } }),
         await app.inject({ method: 'DELETE', url: '/org/org/members/a-target' }),
         await app.inject({ method: 'POST', url: '/org/org/ownership-transfer', payload: { targetUserId: 'a-target', reason: 'Transfer ownership.' } }),
     ]
 
     expect(responses.map(response => response.statusCode)).toEqual([200, 200, 200])
-    expect(responses[0].json().roleChange).toMatchObject({ previousRole: 'reader', newRole: 'editor' })
+    expect(responses[0].json().roleChange).toMatchObject({ previousRole: 'reader', newRole: 'content' })
     expect(responses[1].json().memberRemovalCleanup).toMatchObject({
         targetUserId: 'a-target',
         noOrphanedInviteTokens: true,
@@ -88,7 +88,7 @@ test('member role changes revalidate the actor membership after locking', async 
     const response = await app.inject({
         method: 'PATCH',
         url: '/org/org/members/a-target/role',
-        payload: { role: 'editor', reason: 'Grant access.' },
+        payload: { role: 'content', reason: 'Grant access.' },
     })
 
     expect(response.statusCode).toBe(404)
@@ -103,19 +103,19 @@ test('member mutation permission denials preserve preflight audit context', asyn
     const roleResponse = await app.inject({
         method: 'PATCH',
         url: '/org/org/members/teammate/role',
-        payload: { role: 'editor', requestId: 'role-request', reason: 'Denied promotion.' },
+        payload: { role: 'content', requestId: 'role-request', reason: 'Denied promotion.' },
     })
     expect(roleResponse.statusCode).toBe(403)
     expect(roleResponse.json()).toMatchObject({
         error: 'Only organization owners and admins can update member roles.',
         memberMutationDenial: {
-            actorRole: 'member', targetRole: 'reader', requestedRole: 'editor',
+            actorRole: 'member', targetRole: 'reader', requestedRole: 'content',
             action: 'change_member_role', requestId: 'role-request', reason: 'Denied promotion.',
         },
     })
     expect(state.serviceLogs.at(-1)?.metadata).toMatchObject({
         requestId: 'role-request', targetUserId: 'teammate', actorRole: 'member',
-        targetRole: 'reader', action: 'change_member_role', requestedRole: 'editor', reason: 'Denied promotion.',
+        targetRole: 'reader', action: 'change_member_role', requestedRole: 'content', reason: 'Denied promotion.',
     })
 
     state.serviceLogs.length = 0
@@ -143,11 +143,11 @@ test('member mutation permission denials after locking use locked roles and do n
     const roleResponse = await app.inject({
         method: 'PATCH',
         url: '/org/org/members/teammate/role',
-        payload: { role: 'editor', requestId: 'locked-role-request', reason: 'Denied promotion.' },
+        payload: { role: 'content', requestId: 'locked-role-request', reason: 'Denied promotion.' },
     })
     expect(roleResponse.statusCode).toBe(403)
     expect(roleResponse.json().memberMutationDenial).toMatchObject({
-        actorRole: 'member', targetRole: 'reader', requestedRole: 'editor',
+        actorRole: 'member', targetRole: 'reader', requestedRole: 'content',
         action: 'change_member_role', requestId: 'locked-role-request',
     })
     expect(state.serviceLogs).toHaveLength(0)

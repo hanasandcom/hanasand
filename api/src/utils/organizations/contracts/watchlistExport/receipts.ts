@@ -33,7 +33,7 @@ export type OrganizationWatchlistTermExportDeltaReceipt = {
     }
     roleGates: {
         exportTerms: OrganizationRole[]
-        mutateWatchlists: Array<'owner' | 'admin' | 'editor'>
+        mutateWatchlists: Array<'owner' | 'admin' | 'content'>
         readSharedWatchlists: OrganizationRole[]
     }
     blockerCodes: string[]
@@ -131,8 +131,8 @@ export type OrganizationWatchlistReadinessExport = {
     }
     roleGates: {
         exportTerms: OrganizationRole[]
-        mutateWatchlists: Array<'owner' | 'admin' | 'editor'>
-        manualWebhookTrigger: Array<'owner' | 'admin' | 'editor'>
+        mutateWatchlists: Array<'owner' | 'admin' | 'content'>
+        manualWebhookTrigger: Array<'owner' | 'admin' | 'content'>
         assignCase: OrganizationAlertCaseRole[]
     }
     lifecycleAccess: {
