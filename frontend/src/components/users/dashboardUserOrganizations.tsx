@@ -48,11 +48,17 @@ export default function DashboardUserOrganizations({
                 className='fixed m-0 max-h-[min(70vh,24rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-2 text-sm text-ui-text shadow-xl'
             >
                 <ul className='grid gap-1'>
-                    {organizations.map(organization => <li key={organization.id}>
+                    {organizations.map(organization => <li key={organization.id}
+                        className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2'>
                         {organization.status === 'active' && accessibleOrganizationIds.includes(organization.id)
-                            ? <Link href={`/organizations?organizationId=${encodeURIComponent(organization.id)}`} className='block rounded-md px-2 py-1.5 hover:bg-ui-raised focus-visible:outline-2 focus-visible:outline-ui-primary'>{organization.name}</Link>
-                            : <span className='block rounded-md px-2 py-1.5 text-ui-muted'>{organization.name}</span>}
-                        {organization.role && <span className='block px-2 text-xs capitalize text-ui-muted'>{organization.role}</span>}
+                            ? <Link href={`/organizations?organizationId=${encodeURIComponent(organization.id)}`}
+                                title={organization.name}
+                                className='truncate rounded-md px-2 py-1.5 hover:bg-ui-raised
+                                    focus-visible:outline-2 focus-visible:outline-ui-primary'>
+                                {organization.name}
+                            </Link>
+                            : <span title={organization.name} className='truncate px-2 py-1.5 text-ui-muted'>{organization.name}</span>}
+                        {organization.role && <span className='pr-2 text-right text-xs capitalize text-ui-muted'>{organization.role}</span>}
                     </li>)}
                 </ul>
             </div>
