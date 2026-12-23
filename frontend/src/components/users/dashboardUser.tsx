@@ -1,12 +1,13 @@
 'use client'
 
 import useClearStateAfter from '@/hooks/useClearStateAfter'
+import EditUserDialog from './editUserDialog'
 import DeleteAccountButton from './deleteAccountButton'
 import AccountDate from './accountDate'
 import deleteUser from '@/utils/users/deleteUser'
 import { startImpersonating } from '@/utils/impersonation/client'
 import setUserActive from '@/utils/users/setUserActive'
-import { Ban, CheckCircle2, MoreHorizontal, UserRound } from 'lucide-react'
+import { Ban, CheckCircle2, MoreHorizontal, Pencil, UserRound } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState } from 'react'
 import ErrorNotice from '../error/errorNotice'
@@ -56,11 +57,18 @@ export default function DashboardUser({ user, accessibleOrganizationIds }: { use
         router.refresh()
     }
 
+    const [editing, setEditing] = useState(false)
     const organizations = user.organization_memberships || []
+    const roles = [...new Set([
+        ...(user.account_roles || []),
+        ...organizations.flatMap(org => org.role ? [org.role[0].toUpperCase() + org.role.slice(1)] : []),
+    ])].join(', ')
 
     return (
-        <div className='dashboard-user-row group relative h-10 min-h-10 max-h-10'>
-            <div onClick={() => router.push(`/profile/${encodeURIComponent(user.id)}`)} className='dashboard-user-row-main grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_72px_100px_100px_40px] items-center gap-3 rounded-lg py-2 hover:bg-ui-raised'>
+        <div className='dashboard-user-row group relative min-h-10'>
+            <div onClick={() => router.push(`/profile/${encodeURIComponent(user.id)}`)}
+                className='dashboard-user-row-main grid user-columns items-center gap-3 rounded-lg py-0.5
+                    cursor-pointer hover:bg-ui-raised'>
                 <h1 className={`dashboard-user-name min-w-0 truncate ${user.active === false ? 'text-ui-muted line-through' : ''}`} key={user.id}>{user.name}</h1>
                 <span className={`dashboard-user-username min-w-0 truncate text-sm text-ui-muted ${user.active === false ? 'line-through' : ''}`}>{user.username || user.id}</span>
                 <span className='dashboard-user-email min-w-0 truncate text-sm text-ui-muted' title={user.email || undefined}><span className='dashboard-user-mobile-label'>Email</span>{user.email || '—'}</span>
@@ -69,8 +77,14 @@ export default function DashboardUser({ user, accessibleOrganizationIds }: { use
                     accessibleOrganizationIds={accessibleOrganizationIds}
                     userName={user.name || user.id}
                 />
+                <span className='dashboard-user-roles text-xs text-ui-muted' title={roles || undefined}>
+                    <span className='dashboard-user-mobile-label'>Roles</span>{roles || '—'}
+                </span>
                 <span className='dashboard-user-created text-xs text-ui-muted'><span className='dashboard-user-mobile-label'>Created</span><AccountDate value={user.created_at} /></span>
-                <span className='dashboard-user-last-login text-xs text-ui-muted'><span className='dashboard-user-mobile-label'>Last login</span><AccountDate value={user.last_login_at} empty='Never recorded' /></span>
+                <span className='dashboard-user-last-login text-xs text-ui-muted'>
+                    <span className='dashboard-user-mobile-label'>Last login</span>
+                    <AccountDate value={user.last_login_at} empty='Never' />
+                </span>
                 <button
                     type='button'
                     aria-label={`Actions for ${user.id}`}
@@ -91,6 +105,12 @@ export default function DashboardUser({ user, accessibleOrganizationIds }: { use
                     onClick={event => event.stopPropagation()}
                     onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}
                     className='fixed m-0 w-52 rounded-lg border border-ui-border bg-ui-panel p-1 text-sm text-ui-text shadow-xl'>
+                    {user.can_edit_details && <button type='button' onClick={() => {
+                        actions.current?.hidePopover()
+                        setEditing(true)
+                    }} className='flex w-full items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-ui-raised'>
+                        <Pencil className='h-4 w-4' />Edit
+                    </button>}
                     <button type='button' autoFocus onClick={handleImpersonate} disabled={impersonationPending}
                         aria-label={`Impersonate ${user.id}`} className='flex w-full items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-ui-raised'>
                         <UserRound className='h-4 w-4' />{impersonationPending ? 'Checking' : 'Impersonate'}
@@ -102,6 +122,7 @@ export default function DashboardUser({ user, accessibleOrganizationIds }: { use
                     <DeleteAccountButton name={user.id} onDelete={handleDelete} label='Delete user' />
                 </div>
             </div>
+            {editing && <EditUserDialog user={user} close={() => setEditing(false)} />}
             {deleted ? <ErrorNotice compact variant='success' className='absolute right-2 top-12 z-[100] w-60' message={`Deleted user ${user.id}.`} /> : null}
             {error ? <ErrorNotice compact className='absolute right-2 top-12 z-[100] w-60' message={String(error)} /> : null}
         </div>

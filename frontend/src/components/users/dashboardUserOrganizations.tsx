@@ -35,7 +35,8 @@ export default function DashboardUserOrganizations({
                 aria-expanded={open}
                 popoverTarget={popoverId}
                 onClick={positionPopover}
-                className='rounded px-1.5 py-1 font-semibold text-ui-primary hover:bg-ui-raised focus-visible:outline-2 focus-visible:outline-ui-primary'
+                className='-mx-1.5 rounded px-1.5 py-1 font-semibold text-ui-primary hover:bg-ui-raised
+                    focus-visible:outline-2 focus-visible:outline-ui-primary'
             >{organizations.length}</button> : <span>0</span>}
             <div
                 ref={popover}
@@ -51,6 +52,7 @@ export default function DashboardUserOrganizations({
                         {organization.status === 'active' && accessibleOrganizationIds.includes(organization.id)
                             ? <Link href={`/organizations?organizationId=${encodeURIComponent(organization.id)}`} className='block rounded-md px-2 py-1.5 hover:bg-ui-raised focus-visible:outline-2 focus-visible:outline-ui-primary'>{organization.name}</Link>
                             : <span className='block rounded-md px-2 py-1.5 text-ui-muted'>{organization.name}</span>}
+                        {organization.role && <span className='block px-2 text-xs capitalize text-ui-muted'>{organization.role}</span>}
                     </li>)}
                 </ul>
             </div>

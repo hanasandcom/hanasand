@@ -93,11 +93,13 @@ export default function UsersList({ users, accessibleOrganizationIds }: { users:
                 </div>
             </div>
             <div className='users-list-scroll overflow-x-auto'><div className='users-list-table min-w-[1000px]'>
-                <div className='users-list-heading grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_72px_100px_100px_40px] gap-3 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ui-muted'>
+                <div className='users-list-heading grid user-columns gap-3
+                    text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ui-muted'>
                     <span>Name</span>
                     <span>Username</span>
                     <span>Email</span>
                     <span>Orgs</span>
+                    <span>Roles</span>
                     <span>Created</span>
                     <span>Last login</span>
                     <span aria-hidden='true' />

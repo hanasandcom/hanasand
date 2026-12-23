@@ -98,3 +98,20 @@ test('management users still redirects when the name cookie is missing', async (
     await expect(Page()).rejects.toThrow('Unexpected redirect: /logout?path=/login%3Fpath%3D/dashboard%26expired=true')
     expect(fetchCalls).toEqual([])
 })
+
+test('management shows distinct roles, never and edit access per row', () => {
+    const user = {
+        id: 'sample', name: 'Sample', avatar: '', created_at: '2026-09-01T00:00:00Z', account_roles: ['Support'],
+        organization_memberships: ['A', 'B'].map(id => ({ id, name: id, slug: id, status: 'active', role: 'owner' })),
+    }
+    const render = (can_edit_details: boolean) => renderToStaticMarkup(
+        <UsersList users={[{ ...user, can_edit_details }]} accessibleOrganizationIds={[]} />
+    )
+    const html = render(true)
+    expect(html).toContain('Support, Owner')
+    expect(html).not.toContain('Owner, Owner')
+    expect(html).toContain('01/09/2026')
+    expect(html).toContain('>Never<')
+    expect(html).toContain('Edit</button>')
+    expect(render(false)).not.toContain('Edit</button>')
+})

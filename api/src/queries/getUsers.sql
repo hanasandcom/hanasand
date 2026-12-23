@@ -9,6 +9,10 @@ SELECT
     u.last_login_at,
     u.deactivated_at,
     u.deactivated_by,
+    ARRAY(
+        SELECT DISTINCT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = u.id ORDER BY r.name
+    ) AS account_roles,
     org.organization_names AS organization,
     org.organization_ids,
     org.organization_memberships
@@ -22,7 +26,8 @@ LEFT JOIN LATERAL (
               'id', organization_members.organization_id,
               'name', COALESCE(NULLIF(organizations.name, ''), organization_members.organization_id),
               'slug', organizations.slug,
-              'status', organizations.status
+              'status', organizations.status,
+              'role', organization_members.role
           ) ORDER BY lower(COALESCE(NULLIF(organizations.name, ''), organization_members.organization_id)), organization_members.organization_id),
           '[]'::json
       ) AS organization_memberships

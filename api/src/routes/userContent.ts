@@ -23,6 +23,7 @@ import postTest, { getTestQuota } from '../handlers/test/post.ts'
 import rerunTest from '../handlers/test/rerun.ts'
 import { getMyRecentTests, getRecentTests } from '../handlers/test/list.ts'
 import restartHandler from '../handlers/restart/getRestart.ts'
+import editUser from '../handlers/user/editUser.ts'
 import putUser from '../handlers/user/putUser.ts'
 import deleteUser from '../handlers/user/deleteUser.ts'
 import deleteSelf from '../handlers/user/deleteSelf.ts'
@@ -92,6 +93,7 @@ export async function registerUserContentRoutes(fastify: FastifyInstance) {
     fastify.get('/user/:id', getUser)
     fastify.get('/user/full/:id', authorizedUserHandler)
     fastify.put('/user/:id', putUser)
+    fastify.put('/user/:id/details', editUser)
     fastify.put('/user/:id/active', deactivateUser)
     fastify.put('/user/self', putSelf)
     fastify.get('/user/self/ssh-keys', getProfileSshKeys)
