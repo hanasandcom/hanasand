@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { withIdentityTransaction } from '#db'
+import { withIdentityTransaction, withTransaction } from '#db'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import hasHanasandInternalRouteAccess from '#utils/auth/organizationPageAccess.ts'
 import { normalizeEmail } from '#utils/auth/accountIdentity.ts'
@@ -21,7 +21,8 @@ export default async function editUser(req: FastifyRequest, res: FastifyReply) {
     if (email !== undefined && !normalized) return res.status(400).send({ error: 'Enter a valid email address.' })
 
     try {
-        const result = await withIdentityTransaction(async query => {
+        const transaction = process.env.HANASAND_IDENTITY_DB_ENABLED === '0' ? withTransaction : withIdentityTransaction
+        const result = await transaction(async query => {
             const current = await query(`
                 SELECT email FROM users WHERE id = $1 AND account_type = 'user'
                 AND deletion_scheduled_at IS NULL FOR UPDATE

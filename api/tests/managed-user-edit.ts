@@ -6,13 +6,12 @@ let impersonating = false
 const writes: string[] = []
 mock.module('#utils/auth/tokenWrapper.ts', () => ({ default: async () => ({ valid: true, id: 'manager', impersonating }) }))
 mock.module('#utils/auth/organizationPageAccess.ts', () => ({ default: async () => ({ valid: allowed }) }))
-mock.module('#db', () => ({
-    withIdentityTransaction: (work: (query: (sql: string) => Promise<unknown>) => Promise<unknown>) =>
-        work(async sql => {
-            if (sql.includes('SELECT email')) return { rowCount: 1, rows: [{ email: 'old@example.org' }] }
-            writes.push(sql)
-        }),
-}))
+const transaction = (work: (query: (sql: string) => Promise<unknown>) => Promise<unknown>) =>
+    work(async sql => {
+        if (sql.includes('SELECT email')) return { rowCount: 1, rows: [{ email: 'old@example.org' }] }
+        writes.push(sql)
+    })
+mock.module('#db', () => ({ withTransaction: transaction, withIdentityTransaction: transaction }))
 const { default: editUser } = await import('../src/handlers/user/editUser.ts')
 const app = Fastify()
 app.put('/user/:id/details', editUser)
