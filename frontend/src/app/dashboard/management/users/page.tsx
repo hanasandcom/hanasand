@@ -18,9 +18,14 @@ export default async function Page() {
     const users = await fetchUsers({ id, token, cache: 'no-store' })
     const reservedCount = countReservedPlaceholders(users)
     const currentUser = users.find(user => user.id === id)
-    const accessibleOrganizationIds = currentUser?.active === false ? [] : (currentUser?.organization_memberships || [])
+    const memberships = currentUser?.active === false ? [] : (currentUser?.organization_memberships || [])
         .filter(organization => organization.status === 'active')
-        .map(organization => organization.id)
+    const viewerRoles = new Map(memberships.map(org => [org.id, org.role]))
+    const accessibleOrganizationIds = memberships.map(org => org.id)
+    const managedUsers = users.map(user => ({
+        ...user,
+        organization_memberships: user.organization_memberships?.map(org => ({ ...org, viewerRole: viewerRoles.get(org.id) })),
+    }))
 
     return (
         <DashboardPage>
@@ -28,7 +33,7 @@ export default async function Page() {
                 <DashboardMetricCard density='compact' tone='neutral' icon={<UsersRound className='h-4 w-4' />} label='Users' value={String(users.length)} detail='Registered accounts' />
                 <DashboardMetricCard density='compact' tone='neutral' icon={<UserRound className='h-4 w-4' />} label='Reserved' value={String(reservedCount)} detail='Reserved accounts' />
             </section>
-            <Users users={users} accessibleOrganizationIds={accessibleOrganizationIds} />
+            <Users users={managedUsers} accessibleOrganizationIds={accessibleOrganizationIds} />
         </DashboardPage>
     )
 }

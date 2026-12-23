@@ -173,7 +173,7 @@ type User = {
     deactivated_by?: string | null
     account_roles?: string[]
     can_edit_details?: boolean
-    organization_memberships?: { role?: string, id: string, name: string, slug: string | null, status: string }[]
+    organization_memberships?: { viewerRole?: string, role?: string, id: string, name: string, slug: string | null, status: string }[]
 }
 
 type Thought = {

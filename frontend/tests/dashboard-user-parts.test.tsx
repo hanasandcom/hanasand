@@ -18,3 +18,22 @@ test('user organization popover only links memberships the viewer may access', (
     expect(html).not.toContain('href="/organizations?organizationId=org-inactive"')
     expect(html).not.toContain('href="/organizations?organizationId=org-suspended"')
 })
+
+test('role controls follow the viewer’s permissions in each active organization', async () => {
+    const { roleChoices, ManagedUserRoles } = await import('../src/components/users/managedUserRoles')
+    const org = { id: 'a', slug: null, name: 'Example', status: 'active', role: 'reader', viewerRole: 'owner' }
+    expect(roleChoices(org)).toEqual(['admin', 'editor', 'reader'])
+    expect(roleChoices({ ...org, viewerRole: 'admin' })).toEqual(['editor', 'reader'])
+    expect(roleChoices({ ...org, viewerRole: 'admin', role: 'owner' })).toEqual([])
+    expect(roleChoices({ ...org, viewerRole: 'admin', role: 'admin' })).toEqual([])
+    expect(roleChoices({ ...org, viewerRole: 'editor' })).toEqual([])
+    expect(roleChoices({ ...org, status: 'inactive' })).toEqual([])
+    expect(roleChoices({ ...org, viewerRole: undefined })).toEqual([])
+    const user = { id: 'user', name: 'Test', avatar: '', organization_memberships: [
+        org, { ...org, id: 'b', viewerRole: 'reader', name: 'Other' },
+    ] }
+    const html = renderToStaticMarkup(<ManagedUserRoles user={user} pending={false} />)
+    expect(html).toContain('Role in Example')
+    expect(html).toContain('Other')
+    expect(html).not.toContain('Role in Other')
+})
