@@ -38,7 +38,7 @@ export function ManagedUserRoles({ user, pending }: { user: User, pending: boole
             const current = org.role || ''
             const label = current ? organizationRoleLabel(current) : '—'
             return <div key={org.id} className='flex items-center justify-between gap-3'>
-                <span className='min-w-0 break-words'>{org.name}</span>
+                <span className='min-w-0 wrap-break-word'>{org.name}</span>
                 {options.length ? <select name={`role-${org.id}`} aria-label={`Role in ${org.name}`} defaultValue={current}
                     className='rounded-lg border border-ui-border bg-ui-raised px-3 py-2'>
                     {!options.some(role => role === current) && <option value={current}>{label}</option>}
