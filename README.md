@@ -71,7 +71,7 @@ See [AGENTS.md](AGENTS.md#completion-responses) for the repository-wide agent in
 
 ## Development
 
-Use Bun 1.3.11, Node.js 22 and Docker Compose. Install dependencies in the component you are changing with `bun install`.
+Use Bun 1.5.0, Node.js 22 and Docker Compose. Install dependencies in the component you are changing with `bun install`.
 
 The root `.env` is private and is not committed. Obtain a development configuration from the operator; never copy production credentials into tests. The API requires `DB_HOST`, `DB_PASSWORD` and `VM_API_TOKEN`. Also configure `DB`, `DB_USER` and `DB_PORT` for the development database. Match the frontend API URLs to that environment; several defaults point at production.
 

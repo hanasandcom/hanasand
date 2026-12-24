@@ -1,6 +1,6 @@
 FROM grafana/k6:latest AS k6builder
 
-FROM oven/bun:1.3.13-alpine AS deps
+FROM oven/bun:1.5.0-alpine AS deps
 
 ARG HANASAND_STAGE_BUILD=0
 COPY .git/HEAD /tmp/hanasand-source-head
@@ -11,7 +11,7 @@ WORKDIR /app
 COPY api/package.json api/bun.lock* api/bunfig.toml ./
 RUN bun install
 
-FROM oven/bun:1.3.13-alpine AS app-runtime-base
+FROM oven/bun:1.5.0-alpine AS app-runtime-base
 
 ARG HANASAND_RELEASE_COMMIT=unknown
 LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT

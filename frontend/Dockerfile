@@ -1,4 +1,4 @@
-FROM oven/bun:1.3.11 AS deps
+FROM oven/bun:1.5.0 AS deps
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git && rm -rf /var/lib/apt/lists/*
 ARG HANASAND_STAGE_BUILD=0
 COPY .git/HEAD /tmp/hanasand-source-head
@@ -47,7 +47,7 @@ RUN bun run test
 RUN bun run lint
 RUN bun run build
 
-FROM oven/bun:1.3.11-alpine AS runner
+FROM oven/bun:1.5.0-alpine AS runner
 
 ARG HANASAND_STAGE_BUILD=0
 ARG HANASAND_RELEASE_COMMIT=unknown
