@@ -54,3 +54,17 @@ test('only registered Identity proxies use bounded IP actor without consuming pr
     ).toBe(true)
     expect(checks).toBe(2)
 })
+
+test('prompt session checks include membership and worker credentials stay on the IP quota', async () => {
+    const slugs: Array<string | undefined> = []
+    const validate = async (input: { organizationSlug?: string }) => {
+        slugs.push(input.organizationSlug)
+        return null
+    }
+    for (const url of ['/api/prompt', '/api/prompt/file']) {
+        await resolveRateLimitActor(request({}, url), async () => null, validate)
+    }
+    const actor = await resolveRateLimitActor(request({}, '/api/prompt/worker'), async () => null, validate)
+    expect(slugs).toEqual(['hanasand', 'hanasand'])
+    expect(actor).toEqual({ scope: 'anonymous', identifier: 'ip:127.0.0.1' })
+})

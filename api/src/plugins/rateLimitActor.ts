@@ -26,6 +26,9 @@ export async function resolveRateLimitActor(
     // validates its original proof and applies its authenticated quota once.
     if (delegatesAuthenticationToIdentity(req)) return { scope: 'anonymous', identifier: `ip:${ip}` }
 
+    // Worker credentials are checked by the queue handler, never as an Identity session.
+    if (req.routeOptions?.url === '/api/prompt/worker') return { scope: 'anonymous', identifier: `ip:${ip}` }
+
     const apiKeySecret = extractPresentedApiKey(req)
     if (apiKeySecret) {
         const apiKey = await validate(apiKeySecret)
@@ -45,6 +48,7 @@ export async function resolveRateLimitActor(
         const headerId = Array.isArray(req.headers.id) ? req.headers.id[0] : req.headers.id
         const routePath = normalizeRequestPath(req)
         const organizationSlug = routePath === '/api/logs/tuning'
+            || routePath === '/api/prompt' || routePath === '/api/prompt/file'
             || routePath.startsWith('/api/thesis')
             || routePath === '/api/studio' || routePath === '/api/studio/pages'
             || routePath.startsWith('/api/markdown/images')
