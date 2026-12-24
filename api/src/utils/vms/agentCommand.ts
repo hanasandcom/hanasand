@@ -15,12 +15,19 @@ function supported(value: unknown): value is HostConsoleName {
 }
 
 export async function runAgentCommand(req: FastifyRequest, res: FastifyReply, actorId: string,
-    body: { sessionId?: unknown, startSession?: unknown, command?: unknown, host?: unknown, vmName?: unknown }) {
+    body: { commandId?: unknown, poll?: unknown, sessionId?: unknown, startSession?: unknown, command?: unknown,
+        host?: unknown, vmName?: unknown }) {
     const { command, host, vmName } = body
     if (recoveryReadOnly()) return res.status(503).send({ error: 'Commands paused during recovery.' })
     if ((host === undefined) === (vmName === undefined) || typeof command !== 'string' || !command.trim()
         || command.includes('\0') || Buffer.byteLength(command) > 8192) {
         return res.status(400).send({ error: 'Supply one command and exactly one host or VM.' })
+    }
+    if ((body.poll !== undefined && typeof body.poll !== 'boolean')
+        || (body.startSession !== undefined && typeof body.startSession !== 'boolean')
+        || (body.sessionId === undefined && (body.poll || body.startSession || body.commandId !== undefined))
+        || (body.poll && (body.startSession || !body.commandId))) {
+        return res.status(400).send({ error: 'Invalid command session.' })
     }
     const policy = await evaluateAgentActionPolicy({ action: 'generated_tool_call', content: command, prompt: command, actorId })
     if (policy.status !== 'allowed') return res.status(403).send({ error: policy.reason })
@@ -28,12 +35,14 @@ export async function runAgentCommand(req: FastifyRequest, res: FastifyReply, ac
     const denied = () => res.status(403).send({ error: 'Console access required for this target.' })
     const execute = async (machine: HostConsoleName, vm?: string) => {
         const target = { actorId, targetType: vm ? 'vm' : 'host', targetId: vm || machine }
-        await recordSystemEvent(req, { ...target, actionType: 'ai.command.started' })
+        if (!body.poll) await recordSystemEvent(req, { ...target, actionType: 'ai.command.started' })
         try {
             const result = body.sessionId === undefined
                 ? JSON.parse(await runSshCommand(targetFor(machine), 'timeout -k 5 85 python3 -', machineScript(command, vm),
                     { timeoutMs: 100000, maxOutputBytes: 65536 }))
-                : await sessionCommand(body.sessionId, body.startSession === true, actorId, machine, vm, command)
+                : await sessionCommand(body.sessionId, body.startSession === true, actorId, machine, vm, command,
+                    body.commandId, body.poll === true)
+            if (result.pending) return res.send({ pending: true })
             if (result.closed) return res.status(409).send({ error: 'Shell unavailable or expired. Start a new debugging turn.' })
             if (result.unavailable) return res.status(409).send({ error: 'A unique running VM is required.' })
             if (!Number.isInteger(result.exitCode) || typeof result.output !== 'string') throw new Error('Invalid receipt')

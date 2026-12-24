@@ -1,4 +1,5 @@
 import { test, expect } from 'bun:test'
+import { sessionLauncher } from '../../src/utils/vms/machineScript.ts'
 import { spawn } from 'node:child_process'
 import { persistentShell, sessionCommand } from '../../src/utils/vms/agentShell.ts'
 
@@ -16,4 +17,20 @@ test('shell retains cwd, quoted variables and background output after failures a
 })
 test('missing shell never silently restarts on another machine', async () => {
     expect(await sessionCommand(crypto.randomUUID(), false, 'fixture', 'ovh', undefined, 'echo fixture')).toEqual({ closed: true })
+})
+
+test('supervisor forwards commands, strips lease markers and ends background processes on disconnect', async () => {
+    const child = spawn('sh', ['-c', sessionLauncher()])
+    const shell = persistentShell(child, () => {})
+    try {
+        const result = shell.run('sleep 0.1; sleep 30 & echo "$!"')
+        shell.touch()
+        const pid = Number((await result).output.trim())
+        expect(pid).toBeGreaterThan(1)
+        expect((await shell.run('echo good')).output.trim()).toBe('good')
+        const done = new Promise(resolve => child.once('close', resolve))
+        child.stdin.end()
+        await done
+        expect(() => process.kill(pid, 0)).toThrow()
+    } finally { shell.close() }
 })

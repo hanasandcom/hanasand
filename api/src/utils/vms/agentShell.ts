@@ -4,7 +4,10 @@ import { openMachineStream, targetFor, type HostConsoleName } from '#utils/hostS
 import { sessionLauncher } from './machineScript.ts'
 
 type Receipt = { output: string, exitCode: number, truncated: boolean, timedOut: boolean }
-type Session = { owner: string, run: (command: string) => Promise<Receipt> }
+type Job = { id: string, command: string, result: Promise<Receipt | { closed: true }>, delivered: boolean }
+type Session = { owner: string, shell: ReturnType<typeof persistentShell>, seen: Set<string>, job?: Job }
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
+const closed = { closed: true } as const
 const active = new Map<string, Session>()
 const starting = new Set<string>()
 
@@ -19,14 +22,31 @@ export function persistentShell(child: ChildProcessWithoutNullStreams, ended: ()
         if (closed) return
         closed = true
         clearTimeout(timer)
+        clearInterval(keepIdle)
         child.stdin.end()
         child.kill('SIGTERM')
         waiting?.reject(new Error('Shell disconnected'))
         waiting = undefined
         ended()
     }
-    const timer = setTimeout(close, 120000)
-    timer.unref()
+    let timer: ReturnType<typeof setTimeout>
+    function renew(ms: number) {
+        clearTimeout(timer)
+        timer = setTimeout(close, ms)
+        timer.unref()
+    }
+    // NUL is reserved for the remote supervisor. Only authenticated polls renew a busy command.
+    const keepIdle = setInterval(() => {
+        if (!waiting && !closed) child.stdin.write('\0')
+    }, 30000)
+    keepIdle.unref()
+    renew(120000)
+    const touch = () => {
+        if (waiting && !closed) {
+            timer.refresh()
+            child.stdin.write('\0')
+        }
+    }
     child.on('close', close)
     child.on('error', close)
     child.stdin.on('error', close)
@@ -46,7 +66,7 @@ export function persistentShell(child: ChildProcessWithoutNullStreams, ended: ()
                 waiting = undefined
                 output = output.slice(end + 1)
                 truncated = false
-                timer.refresh()
+                renew(12 * 60000)
             }
         }
         if (output.length > 8400) {
@@ -57,28 +77,54 @@ export function persistentShell(child: ChildProcessWithoutNullStreams, ended: ()
     child.stdin.write('exec 2>&1\n')
     const run = (command: string) => new Promise<Receipt>((resolve, reject) => {
         if (closed || waiting) return reject(new Error('Shell unavailable'))
-        timer.refresh()
+        renew(120000)
         const marker = randomUUID() + ':'
         waiting = { marker, resolve, reject }
         const quoted = command.replaceAll('\'', '\'\\\'\'')
         child.stdin.write(`eval '${quoted}' </dev/null; printf '${marker}%s\\n' "$?"\n`)
     })
-    return { run, close }
+    return { run, close, touch }
 }
 
 export async function sessionCommand(id: unknown, start: boolean, actor: string, machine: HostConsoleName,
-    vm: string | undefined, command: string) {
-    const closed = { closed: true }
-    if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) return closed
+    vm: string | undefined, command: string, commandId?: unknown, poll = false) {
+    const legacy = commandId === undefined
+    if (legacy) commandId = randomUUID()
+    if (typeof id !== 'string' || !uuid.test(id) || typeof commandId !== 'string' || !uuid.test(commandId)) return closed
     const owner = JSON.stringify([actor, machine, vm])
-    const session = active.get(id)
-    if (!start) return session?.owner === owner ? session.run(command) : closed
-    if (session || starting.has(id) || active.size + starting.size >= 32) return closed
-    starting.add(id)
+    let session = active.get(id)
+    if (start) {
+        if (poll || session || starting.has(id) || active.size + starting.size >= 32) return closed
+        starting.add(id)
+        try {
+            const child = await openMachineStream(targetFor(machine), sessionLauncher(vm))
+            const shell = persistentShell(child, () => active.delete(id))
+            session = { shell, owner, seen: new Set() }
+            active.set(id, session)
+        } finally { starting.delete(id) }
+    }
+    if (!session || session.owner !== owner) return closed
+    if (poll) {
+        if (session.job?.id !== commandId || session.job.command !== command) return closed
+        session.shell.touch()
+    } else {
+        if (session.seen.has(commandId) || (session.job && !session.job.delivered)) return closed
+        session.seen.add(commandId)
+        const result = session.shell.run(command).catch(() => closed)
+        session.job = { id: commandId, command, result, delivered: false }
+    }
+    const job = session.job
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
-        const child = await openMachineStream(targetFor(machine), sessionLauncher(vm))
-        const { run } = persistentShell(child, () => active.delete(id))
-        active.set(id, { run, owner })
-        return run(command)
-    } finally { starting.delete(id) }
+        const pending = new Promise<{ pending: true }>(resolve => {
+            timer = setTimeout(() => resolve({ pending: true }), legacy ? 115000 : 12000)
+        })
+        const result = await Promise.race([job.result, pending])
+        if ('pending' in result && legacy) {
+            session.shell.close()
+            return closed
+        }
+        if (!('pending' in result)) job.delivered = true
+        return result
+    } finally { clearTimeout(timer) }
 }

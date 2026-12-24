@@ -1,6 +1,6 @@
 // Only the trusted host-side launcher sees LXD. The guest shell starts as its console user.
 // Keep command bytes on stdin, never in the SSH command line or the host shell for a VM.
-function launcher(command: string, vm?: string, lifetime = 60) {
+function launcher(command: string, vm?: string, interactive = false) {
     if (vm !== undefined && (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(vm) || /^(root|nobody|warmv-[a-z0-9]{6})$/i.test(vm))) {
         throw new Error('Invalid guest account')
     }
@@ -8,7 +8,9 @@ function launcher(command: string, vm?: string, lifetime = 60) {
     return `import base64,json,os,re,signal,subprocess
 data=json.loads(base64.b64decode("${input}"))
 vm=data.get("vm")
-args=["timeout","-k","3","${lifetime}","sh","-s"]
+limit=${interactive ? '[]' : '["timeout","-k","3","60"]'}
+shell=${interactive ? '["python3","-c",' + JSON.stringify(supervisor) + ']' : '["sh","-s"]'}
+args=limit+shell
 if vm is not None:
     rows=json.loads(subprocess.check_output(["lxc","list","--format","json"],timeout=10))
     def matches(row):
@@ -24,13 +26,44 @@ if vm is not None:
     name=found[0]["name"]
     login=vm.lower() if name.lower()!=vm.lower() else name
     # Fail closed if the expected guest login is missing or privileged.
-    check='set -eu; uid=$(id -u "$1"); test "$uid" -ge 1000; test "$uid" -lt 65534; exec su -l "$1" -c "sh -s"'
-    args=["lxc","exec","--mode","non-interactive",name,"--","timeout","-k","3","${lifetime}","sh","-c",check,"console",login]
+    import shlex
+    check='set -eu; uid=$(id -u "$1"); test "$uid" -ge 1000; test "$uid" -lt 65534; exec su -l "$1" -c ' + shlex.quote(shlex.join(shell))
+    args=["lxc","exec","--mode","non-interactive",name,"--"]+limit+["sh","-c",check,"console",login]
 `
 }
 
+// Runs beside the shell (inside the guest for a VM). EOF, SSH loss or a missing lease
+// terminates the shell process group, including background children.
+const supervisor = String.raw`import os,select,signal,subprocess,sys,time
+def stop(*_):
+    sys.exit(1)
+for sig in (signal.SIGTERM,signal.SIGHUP):
+    signal.signal(sig,stop)
+proc=subprocess.Popen(["sh","-s"],stdin=subprocess.PIPE,start_new_session=True)
+try:
+    deadline=time.monotonic()+120
+    while proc.poll() is None and time.monotonic()<deadline:
+        if not select.select([0],[],[],1)[0]: continue
+        block=os.read(0,65536)
+        if not block: break
+        deadline=time.monotonic()+120
+        command=block.replace(b"\x00",b"")
+        if command:
+            proc.stdin.write(command)
+            proc.stdin.flush()
+finally:
+    for sig in (signal.SIGTERM,signal.SIGHUP):
+        signal.signal(sig,signal.SIG_IGN)
+    try:
+        os.killpg(proc.pid,signal.SIGTERM)
+        time.sleep(0.2)
+        os.killpg(proc.pid,signal.SIGKILL)
+    except ProcessLookupError: pass
+    proc.wait()
+`
+
 export function sessionLauncher(vm?: string) {
-    const script = launcher('', vm, 720) + 'os.execvp(args[0],args)'
+    const script = launcher('', vm, true) + 'os.execvp(args[0],args)'
     return `python3 -c "import base64;exec(base64.b64decode('${Buffer.from(script).toString('base64')}'))"`
 }
 

@@ -210,3 +210,22 @@ test('shell continuation requires the same actor, target and fresh permissions o
     await request({ ...payload, command: 'exit' })
     expect((await request(payload)).statusCode).toBe(409)
 })
+
+test('authenticated polls collect the same command once and reject substitutions and replays', async () => {
+    const sessionId = crypto.randomUUID()
+    const commandId = crypto.randomUUID()
+    const payload = { action: 'run_command', actorId: 'viewer', vmName: 'sample', sessionId, commandId,
+        command: 'n=$((n+1)); sleep 13; echo "$n"', startSession: false, poll: true }
+    expect((await request({ ...payload, sessionId: undefined })).statusCode).toBe(400)
+    expect((await request({ ...payload, startSession: true, poll: false })).json()).toEqual({ pending: true })
+    expect((await request({ ...payload, actorId: 'editor' })).statusCode).toBe(409)
+    expect((await request({ ...payload, actorId: 'disabled' })).statusCode).toBe(404)
+    expect((await request({ ...payload, vmName: 'other' })).statusCode).toBe(403)
+    expect((await request({ ...payload, command: 'date' })).statusCode).toBe(409)
+    expect((await request({ ...payload, commandId: crypto.randomUUID() })).statusCode).toBe(409)
+    expect((await request({ ...payload, poll: false })).statusCode).toBe(409)
+    expect((await request(payload)).json().output.trim()).toBe('1')
+    expect((await request(payload)).json().output.trim()).toBe('1')
+    expect((await request({ ...payload, poll: false })).statusCode).toBe(409)
+    await request({ ...payload, commandId: crypto.randomUUID(), poll: false, command: 'exit' })
+}, 20000)
