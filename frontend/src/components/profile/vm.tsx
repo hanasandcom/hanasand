@@ -93,7 +93,9 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: V
             <article className='grid gap-3 rounded-lg border border-ui-border bg-ui-raised p-4 transition-colors hover:bg-ui-panel sm:gap-4'>
                 <div className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-between'>
                     <div className='flex min-w-0 flex-wrap items-center gap-2 sm:flex-[1_1_15rem]'>
-                        <h3 title={name} className='min-w-0 max-w-full truncate text-base font-semibold text-ui-text'>{name}</h3>
+                        <h3 title={name} className='min-w-0 max-w-full truncate text-base font-semibold text-ui-text'>
+                            {vm.display_name || name}
+                        </h3>
                         {vm.managed === true && <span title='Provisioned through a share' className='rounded-md border border-ui-border bg-ui-canvas px-2 py-0.5 text-[0.68rem] font-semibold text-ui-muted'>Managed</span>}
                         <span className={`rounded-md px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.08em] ${status === 'Running'
                             ? 'border border-ui-success/30 bg-ui-success/10 text-ui-success'

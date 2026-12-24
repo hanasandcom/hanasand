@@ -17,7 +17,7 @@ export function filterVms(vms: VM[], filters: VmFilters, diskTotalsMb: Map<strin
     const disk = Number(filters.disk) || 0
 
     return vms.filter(vm => {
-        if (name && !vm.name?.toLocaleLowerCase().includes(name)) return false
+        if (name && ![vm.name, vm.display_name].some(value => value?.toLocaleLowerCase().includes(name))) return false
         if (cpu && (Number.parseFloat(vm.limits_cpu || '') || 0) < cpu) return false
         if (memory && memoryInGiB(vm.limits_memory) < memory) return false
         const diskTotalMb = diskTotalsMb.get(vm.name.toLocaleLowerCase())

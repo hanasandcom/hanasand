@@ -79,7 +79,9 @@ export default function VMClient({ vm: serverVM, details: serverDetails, metrics
                 <div className='flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                     <div>
                         <p className='text-[10px] font-semibold uppercase tracking-[0.18em] text-ui-muted'>Virtual machine</p>
-                        <h1 className='mt-1.5 text-xl font-medium text-ui-text sm:text-2xl'>{vm.name}</h1>
+                        <h1 className='mt-1.5 text-xl font-medium text-ui-text sm:text-2xl'>
+                            {vm.display_name || vm.name}
+                        </h1>
                     </div>
                     <div className='flex flex-wrap items-center gap-2'>
                         <RestartButtons vm={vm} onUpdated={() => void handleRefresh()} onFeedback={notify} onPowerChanged={status => {

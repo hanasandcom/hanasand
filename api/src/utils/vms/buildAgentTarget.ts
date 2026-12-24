@@ -19,7 +19,7 @@ export function buildAgentTarget({ vm, currentUserId, canManage }: AgentTargetOp
 
     return {
         id: vm.name,
-        name: vm.name,
+        name: vm.display_name || vm.name,
         owner: vm.owner,
         createdBy: vm.created_by,
         accessUsers,
@@ -51,7 +51,7 @@ export function buildAgentTarget({ vm, currentUserId, canManage }: AgentTargetOp
             missingCapabilities: [
                 {
                     key: 'remote_command_execution',
-                    reason: 'No API endpoint exists yet for shell command execution on a VM target.',
+                    reason: 'Use the authenticated AI tool for authorized VM commands.',
                 },
                 {
                     key: 'remote_file_write',

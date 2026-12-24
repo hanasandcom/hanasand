@@ -2,6 +2,7 @@ import run from '#db'
 
 export type AgentTargetVmRow = {
     name: string
+    display_name?: string | null
     owner: string
     created_by: string
     organization_id: string | null
@@ -21,6 +22,7 @@ export type AgentTargetVmRow = {
 export const agentTargetSelect = `
     SELECT
         v.name,
+        v.display_name,
         v.owner,
         v.created_by,
         v.organization_id,

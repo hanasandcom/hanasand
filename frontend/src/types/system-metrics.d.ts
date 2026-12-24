@@ -70,6 +70,7 @@ type DockerTelemetryResponse = {
 }
 
 type VM = {
+    display_name?: string | null
     managed?: boolean
     deleted_at?: string | null
     delete_after?: string | null

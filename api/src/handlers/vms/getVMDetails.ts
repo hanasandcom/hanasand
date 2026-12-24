@@ -21,7 +21,7 @@ export default async function getVMDetails(req: FastifyRequest, res: FastifyRepl
             await refreshLocalLxdDetails(viewer.name, true)
         }
         const result = await run(`
-            SELECT details.*, vm.primary_host
+            SELECT details.*, vm.primary_host, vm.display_name
             FROM vm_details details
             JOIN vms vm ON LOWER(vm.name) = LOWER(details.name)
             WHERE LOWER(details.name) = LOWER($1)

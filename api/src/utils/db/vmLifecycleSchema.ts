@@ -1,9 +1,14 @@
 import run from '#db'
+import { loadSQL } from '../loadSQL.ts'
 import { ensureColumn, ensureConstraint } from './existingSchema.ts'
 import { backfillVmHostAssignments } from './vmHostBackfill.ts'
 import { resolveVmHostId } from '../vms/hostConfig.ts'
 
 export default async function ensureVmLifecycleSchema() {
+    const guard = await run(`
+        SELECT 1 FROM pg_trigger WHERE tgrelid = 'vms'::regclass AND tgname = 'vm_display_name_guard'
+    `)
+    if (!guard.rows.length) await run(await loadSQL('ensureVmDisplayNames.sql'))
     await ensureColumn(run, 'vms', 'always_running_premium', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS always_running_premium BOOLEAN NOT NULL DEFAULT FALSE')
     await ensureColumn(run, 'vms', 'always_running_enabled', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS always_running_enabled BOOLEAN NOT NULL DEFAULT FALSE')
     await ensureColumn(run, 'vms', 'failover_premium', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS failover_premium BOOLEAN NOT NULL DEFAULT FALSE')

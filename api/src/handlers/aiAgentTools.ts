@@ -1,3 +1,6 @@
+import { runAgentProject } from '#utils/vms/agentProject.ts'
+import { runAgentCommand } from '#utils/vms/agentCommand.ts'
+import { renameAgentVm, resolveAgentVmName } from '#utils/vms/agentRename.ts'
 import { workloadScript } from '#utils/vms/agentWorkload.ts'
 import { executeHostPower } from './hostDetails.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
@@ -16,17 +19,19 @@ import { internalHostFetch } from '#utils/vms/hostTransport.ts'
 import { inspectAgentVmRuntime, readShutdownQueue } from '#utils/vms/agentRuntime.ts'
 import { invalidateLiveVmStatus } from '#utils/vms/status.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
-import sanitize from '#utils/sanitize.ts'
 import { MailAccessDenied } from '#utils/mail/shared.ts'
 import { getMailAccess } from '#utils/mail/accounts.ts'
 import { getMailboxList, getMessageWithSession, searchMessagePageWithSession } from '#utils/mail/jmap.ts'
 
 type AgentToolAction =
+    | 'project_target' | 'project_test' | 'project_deploy'
+    | 'run_command' | 'rename_vm'
     | 'run_workload' | 'preview_nginx'
     | 'list_vms' | 'list_hosts' | 'inspect_host' | 'run_host_task'
     | 'power_vm' | 'list_vm_services' | 'power_host'
     | 'search_mail' | 'read_mail' | 'tool_catalog'
 type AgentToolBody = {
+    newName?: unknown
     command?: unknown
     actorId?: unknown
     action?: unknown
@@ -91,6 +96,15 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
     )
     if (!account.rows.length) return res.status(404).send({ error: 'Account not found.' })
 
+    if (action === 'project_target' || action === 'project_test' || action === 'project_deploy') {
+        return runAgentProject(req, res, actorId, body)
+    }
+    if (action === 'run_command') return runAgentCommand(req, res, actorId, body)
+    if (action === 'rename_vm') {
+        if (recoveryReadOnly()) return res.status(503).send({ error: 'Renames paused during recovery.' })
+        if (body.host !== undefined || body.command !== undefined) return res.status(400).send({ error: 'Choose one VM.' })
+        return renameAgentVm(req, res, actorId, body.vmName, body.newName)
+    }
     if (action === 'tool_catalog') return handleToolCatalog(req, res, actorId, body)
     if (action === 'search_mail' || action === 'read_mail') {
         try {
@@ -131,7 +145,7 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
 
     if (action === 'list_vm_services') {
         const rawName = typeof body.vmName === 'string' ? body.vmName : ''
-        const name = sanitize(rawName)
+        const name = await resolveAgentVmName(rawName)
         if (!name || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(name)) return res.status(400).send({ error: 'Choose a valid VM.' })
         const access = await run(`
             SELECT name, primary_host, vm_user_can_manage(name, $2) AS manage
@@ -179,7 +193,7 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
             if (!await hasHanasandInternalPageAccess(actorId)) return res.status(403).send({ error: 'Host access required.' })
             return execute(body.host)
         }
-        const name = body.vmName
+        const name = typeof body.vmName === 'string' ? await resolveAgentVmName(body.vmName) : null
         if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/i.test(name)) return res.status(400).send({ error: 'Invalid VM name.' })
         return vmLifecycleLock(name, async () => {
             const result = await run('SELECT name, primary_host FROM vms WHERE LOWER(name) = LOWER($1) AND deleted_at IS NULL', [name])
@@ -372,7 +386,7 @@ function cleanMailField(value: string, maxLength: number, keepNewlines = false) 
 
 async function runAgentVmPowerAction(req: FastifyRequest, res: FastifyReply, actorId: string, body: AgentToolBody) {
     const rawName = typeof body.vmName === 'string' ? body.vmName : ''
-    const name = sanitize(rawName)
+    const name = await resolveAgentVmName(rawName)
     const action = body.vmAction
     if (!name || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(name) || !['start', 'stop', 'restart'].includes(String(action))) {
         return res.status(400).send({ error: 'Choose a valid VM and start, stop, or restart action.' })
@@ -426,6 +440,8 @@ function redactHostOutput(value: string) {
 
 function isAgentToolAction(value: unknown): value is AgentToolAction {
     return value === 'list_vms' || value === 'list_hosts' || value === 'inspect_host'
+        || value === 'project_target' || value === 'project_test' || value === 'project_deploy'
+        || value === 'run_command' || value === 'rename_vm'
         || value === 'run_workload' || value === 'preview_nginx'
         || value === 'run_host_task' || value === 'power_vm' || value === 'list_vm_services'
         || value === 'power_host'

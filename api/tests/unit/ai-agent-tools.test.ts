@@ -32,9 +32,14 @@ mock.module('#utils/auth/tokenWrapper.ts', () => ({ default: async () => ({ vali
 mock.module('#utils/systemEvent.ts', () => ({ recordSystemEvent: async () => {} }))
 mock.module('#utils/hostSsh.ts', () => ({ hostConsoleNames: ['inspur', 'ovh'], inspectHost: async () => ({ status: 'online' }) }))
 mock.module('#db', () => ({
-    withDatabaseAdvisoryLock: async () => { throw new Error('Unexpected DB lock') },
+    withTransaction: async () => { throw new Error('Unexpected transaction') },
+    withDatabaseAdvisoryLock: async (_name: string, callback: () => Promise<unknown>) => callback(),
     identityQueryOnce: async () => ({ rows: [] }),
     default: async (sql: string, params?: unknown[]) => {
+        if (sql.includes('AND vm_user_can_manage(name,$2)') && params?.[1] !== 'viewer') return { rows: [] }
+        if (sql.includes('display_name') && params?.[0] === 'sample') {
+            return { rows: [{ name: 'sample', primary_host: 'inspur', manage: params[1] === 'viewer' }] }
+        }
         if (sql.includes('SELECT id FROM users')) {
             return { rows: activeActors.has(String(params?.[0])) ? [{ id: params?.[0] }] : [] }
         }
@@ -63,6 +68,7 @@ mock.module('#utils/hostSshTransport.ts', () => ({
     targetFor: (name: string) => ({ name }),
     runSshCommand: async (target: unknown, command: string) => {
         sshCalls.push({ target, command })
+        if (command.includes('python3')) return JSON.stringify({ exitCode: 0, output: 'token=example abc' })
         if (command.includes('list-units')) return workloadResult
         return 'release deployed'
     },
@@ -165,4 +171,28 @@ test('mail searches use only the actor or the selected authorized shared mailbox
         const response = await request({ ...body, action, mailboxUser: 'editor', messageId: 'message', mailboxId: 'inbox' })
         expect(response.statusCode).toBe(403)
     }
+})
+
+test('real commands require an active account and current permission on exactly one target', async () => {
+    const payload = { action: 'run_command', actorId: 'viewer', host: 'inspur', command: 'uname -m' }
+    expect((await request(payload, 'Bearer wrong')).statusCode).toBe(403)
+    expect((await request({ ...payload, actorId: 'disabled' })).statusCode).toBe(404)
+    expect((await request(payload)).statusCode).toBe(403)
+    expect((await request({ ...payload, vmName: 'sample' })).statusCode).toBe(400)
+    expect((await request({ ...payload, host: undefined, vmName: 'other' })).statusCode).toBe(403)
+    expect((await request({ ...payload, actorId: 'editor', host: 'unknown' })).statusCode).toBe(403)
+    expect(sshCalls).toHaveLength(0)
+    expect((await request({ ...payload, actorId: 'editor' })).json().output).toBe('token=[redacted] abc')
+    expect((await request({ ...payload, host: undefined, vmName: 'sample' })).statusCode).toBe(200)
+    expect(sshCalls).toHaveLength(2)
+    expect(sshCalls[0].command).not.toContain('uname')
+})
+
+test('project stages require management even with host inventory rights', async () => {
+    const before = sshCalls.length
+    for (const action of ['project_target', 'project_test', 'project_deploy']) {
+        expect((await request({ actorId: 'editor', action, vmName: 'sample' })).statusCode).toBe(403)
+    }
+    expect((await request({ actorId: 'viewer', action: 'project_target', vmName: 'sample' })).json().ok).toBe(true)
+    expect(sshCalls.length).toBe(before)
 })

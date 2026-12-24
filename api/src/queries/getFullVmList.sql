@@ -1,5 +1,6 @@
 SELECT
     COALESCE(d.name, v.name) AS name,
+    v.display_name,
     v.owner,
     v.created_by,
     v.access_users,
