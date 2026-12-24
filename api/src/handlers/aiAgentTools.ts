@@ -31,6 +31,8 @@ type AgentToolAction =
     | 'power_vm' | 'list_vm_services' | 'power_host'
     | 'search_mail' | 'read_mail' | 'tool_catalog'
 type AgentToolBody = {
+    sessionId?: unknown
+    startSession?: unknown
     newName?: unknown
     command?: unknown
     actorId?: unknown

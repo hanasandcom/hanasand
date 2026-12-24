@@ -121,10 +121,26 @@ def deploy(root):
     expected=docker("image","inspect","--format","{{.Id}}",image,quiet=True)
     compose=root/"compose.json"
     args=["compose","-p",project,"-f",str(compose)]
+    # Reuse the existing network on redeploy. On busy Docker engines the
+    # standard pools can be exhausted even though small private subnets remain.
+    def free_subnet():
+        import ipaddress
+        routes=json.loads(subprocess.check_output(["ip","-j","-4","route","show","table","all"],timeout=4))
+        used=[ipaddress.ip_network(r["dst"],strict=False) for r in routes if r.get("dst") not in (None,"default")]
+        for network in ipaddress.ip_network("10.254.0.0/16").subnets(new_prefix=28):
+            if not any(network.overlaps(existing) for existing in used): return str(network)
+        raise ValueError("No available private Docker subnet.")
+    subnet=None
+    network=project+"_default"
+    if docker("network","ls","--filter","name=^"+network+"$","--format","{{.Name}}",quiet=True)==network:
+        current=docker("network","inspect",network,"--format","{{(index .IPAM.Config 0).Subnet}}",quiet=True)
+        if current.startswith("10.254.") and current.endswith("/28"): subnet=current
     def configure(ref):
-        compose.write_text(json.dumps({"services":{"web":{"image":ref,"pull_policy":"never","restart":"unless-stopped",
+        config={"services":{"web":{"image":ref,"pull_policy":"never","restart":"unless-stopped",
             "ports":["127.0.0.1:"+str(port)+":3000"],"cap_drop":["ALL"],"security_opt":["no-new-privileges"],"pids_limit":256,
-            "mem_limit":"1536m","cpus":2}}}))
+            "mem_limit":"1536m","cpus":2}}}
+        if subnet: config["networks"]={"default":{"ipam":{"config":[{"subnet":subnet}]}}}
+        compose.write_text(json.dumps(config))
     configure(image)
     old=docker(*args,"ps","-q","web",quiet=True)
     previous=docker("inspect","--format","{{.Image}}",old,quiet=True) if old else None
@@ -135,7 +151,14 @@ def deploy(root):
             try: sock.bind(("127.0.0.1",port))
             except OSError: raise ValueError("Port is already in use.")
     try:
-        docker(*args,"up","-d","--no-build","--pull","never","web")
+        def up(): docker(*args,"up","-d","--no-build","--pull","never","web")
+        try: up()
+        except subprocess.CalledProcessError:
+            if old or b"all predefined address pools have been fully subnetted" not in log: raise
+            subnet=free_subnet()
+            configure(image)
+            log.clear()
+            up()
         instance=docker(*args,"ps","-q","web",quiet=True)
         if not instance or docker("inspect","--format","{{.Image}}",instance,quiet=True)!=expected:
             raise ValueError("Deployment image verification failed.")

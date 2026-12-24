@@ -7,6 +7,7 @@ import { recoveryReadOnly } from '#utils/recovery.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 import { vmLifecycleLock } from './lifecycleLock.ts'
 import { resolveAgentVmName } from './agentRename.ts'
+import { sessionCommand } from './agentShell.ts'
 import { machineScript } from './machineScript.ts'
 
 function supported(value: unknown): value is HostConsoleName {
@@ -14,7 +15,7 @@ function supported(value: unknown): value is HostConsoleName {
 }
 
 export async function runAgentCommand(req: FastifyRequest, res: FastifyReply, actorId: string,
-    body: { command?: unknown, host?: unknown, vmName?: unknown }) {
+    body: { sessionId?: unknown, startSession?: unknown, command?: unknown, host?: unknown, vmName?: unknown }) {
     const { command, host, vmName } = body
     if (recoveryReadOnly()) return res.status(503).send({ error: 'Commands paused during recovery.' })
     if ((host === undefined) === (vmName === undefined) || typeof command !== 'string' || !command.trim()
@@ -29,9 +30,11 @@ export async function runAgentCommand(req: FastifyRequest, res: FastifyReply, ac
         const target = { actorId, targetType: vm ? 'vm' : 'host', targetId: vm || machine }
         await recordSystemEvent(req, { ...target, actionType: 'ai.command.started' })
         try {
-            const raw = await runSshCommand(targetFor(machine), 'timeout -k 5 85 python3 -', machineScript(command, vm),
-                { timeoutMs: 100000, maxOutputBytes: 65536 })
-            const result = JSON.parse(raw)
+            const result = body.sessionId === undefined
+                ? JSON.parse(await runSshCommand(targetFor(machine), 'timeout -k 5 85 python3 -', machineScript(command, vm),
+                    { timeoutMs: 100000, maxOutputBytes: 65536 }))
+                : await sessionCommand(body.sessionId, body.startSession === true, actorId, machine, vm, command)
+            if (result.closed) return res.status(409).send({ error: 'Shell unavailable or expired. Start a new debugging turn.' })
             if (result.unavailable) return res.status(409).send({ error: 'A unique running VM is required.' })
             if (!Number.isInteger(result.exitCode) || typeof result.output !== 'string') throw new Error('Invalid receipt')
             const { exitCode } = result

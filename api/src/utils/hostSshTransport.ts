@@ -155,3 +155,10 @@ export async function startHostConsole(name: HostConsoleName, send: (message: ob
         },
     }
 }
+
+export async function openMachineStream(target: HostTarget, launcher: string) {
+    await verifySshFiles()
+    return spawn(process.env.HOST_CONSOLE_SSH_BINARY || 'ssh', [...sshArguments(target, false), launcher], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+    })
+}

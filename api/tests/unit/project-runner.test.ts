@@ -113,6 +113,7 @@ test('Compose deployment ignores source and test command, verifies image and HTT
     expect(log).toContain('--no-build')
     expect(log).toContain(image)
     expect(log).not.toContain('volumes')
+    expect(log).toContain('127.0.0.1:3100:3000')
     expect(result.output).toContain('HTTP 200')
 })
 

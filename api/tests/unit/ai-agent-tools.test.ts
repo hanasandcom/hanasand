@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, mock, test } from 'bun:test'
 import Fastify from 'fastify'
+import { spawn } from 'node:child_process'
 import type { AgentTargetVmRow } from '../../src/utils/vms/agentTargetQuery.ts'
 
 const vm: AgentTargetVmRow = {
@@ -60,6 +61,7 @@ mock.module('#utils/auth/organizationPageAccess.ts', () => ({
 mock.module('#utils/recovery.ts', () => ({ recoveryReadOnly: () => false }))
 mock.module('#utils/vms/status.ts', () => ({ invalidateLiveVmStatus: () => {}, withLiveVmStatuses: async (rows: AgentTargetVmRow[]) => rows }))
 mock.module('#utils/hostSshTransport.ts', () => ({
+    openMachineStream: async () => spawn('sh', ['-s']),
     hostConsoleNames: ['inspur', 'ovh'],
     inspectHost: async (id: string) => ({
         id, name: id === 'inspur' ? 'Inspur' : 'OVH', status: 'online',
@@ -195,4 +197,16 @@ test('project stages require management even with host inventory rights', async 
     }
     expect((await request({ actorId: 'viewer', action: 'project_target', vmName: 'sample' })).json().ok).toBe(true)
     expect(sshCalls.length).toBe(before)
+})
+
+test('shell continuation requires the same actor, target and fresh permissions on every step', async () => {
+    const sessionId = crypto.randomUUID()
+    const payload = { action: 'run_command', actorId: 'viewer', vmName: 'sample', command: 'echo "$value"', sessionId }
+    expect((await request({ ...payload, startSession: true, command: 'value=ok' })).json().ok).toBe(true)
+    expect((await request({ ...payload, actorId: 'editor' })).statusCode).toBe(409)
+    expect((await request({ ...payload, vmName: 'other' })).statusCode).toBe(403)
+    expect((await request({ ...payload, actorId: 'deleted' })).statusCode).toBe(404)
+    expect((await request(payload)).json().output.trim()).toBe('ok')
+    await request({ ...payload, command: 'exit' })
+    expect((await request(payload)).statusCode).toBe(409)
 })
