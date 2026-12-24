@@ -67,7 +67,6 @@ services:
       # Keep the stable host-side frontend port used by the production proxy.
       - "127.0.0.1:3100:3000"
     volumes:
-      - prompt_portal_state:/var/lib/hanasand-prompt
       - type: bind
         source: ${HANASAND_GAME_ASSETS_ROOT:-../game/art}
         target: /mnt/game-art

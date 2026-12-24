@@ -6,7 +6,7 @@ test('both providers use the same composer, attachment state, validation, and me
     const pane = await readFile(new URL('../src/components/ai/chatPane.tsx', import.meta.url), 'utf8')
     const transcript = await readFile(new URL('../src/components/ai/chat/chatTranscript.tsx', import.meta.url), 'utf8')
     const prompt = await readFile(new URL('../src/components/ai/workbench/usePromptPortal.ts', import.meta.url), 'utf8')
-    const server = await readFile(new URL('../src/app/api/prompt/route.ts', import.meta.url), 'utf8')
+    const server = await readFile(new URL('../../api/src/handlers/prompt/queue.ts', import.meta.url), 'utf8')
     const images = await readFile(new URL('../src/components/ai/workbench/imageAttachments.ts', import.meta.url), 'utf8')
     const toolRunner = await readFile(new URL('../src/components/ai/workbench/useAssistantToolRunner.ts', import.meta.url), 'utf8')
     const infrastructure = await readFile(new URL('../src/components/ai/workbench/infrastructureTools.ts', import.meta.url), 'utf8')

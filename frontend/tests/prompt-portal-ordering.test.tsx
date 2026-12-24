@@ -1,9 +1,9 @@
-import { afterAll, expect, mock, test } from 'bun:test'
+import { afterAll, expect, test } from 'bun:test'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { NextRequest } from 'next/server'
-import type { PromptPortalItem, PromptPortalState } from '../src/utils/promptPortal/store'
+import * as queue from '../../api/src/handlers/prompt/queue'
+import type { PromptPortalItem, PromptPortalState } from '../../api/src/handlers/prompt/store'
 import { comparePromptItems } from '../src/utils/promptPortal/ordering'
 
 const previousStateDir = process.env.PROMPT_PORTAL_STATE_DIR
@@ -11,15 +11,9 @@ const previousWorkerToken = process.env.PROMPT_PORTAL_WORKER_TOKEN
 const stateDir = await mkdtemp(join(tmpdir(), 'prompt-portal-ordering-'))
 process.env.PROMPT_PORTAL_STATE_DIR = stateDir
 process.env.PROMPT_PORTAL_WORKER_TOKEN = 'worker-test-token'
-mock.module('../src/utils/proxy/requireApiSession', () => ({
-    default: async () => ({ identity: { id: 'user-1', token: 'session-token' } }),
-}))
-mock.module('../src/utils/organizations/hanasandMembership', () => ({
-    isHanasandOrganizationMember: async () => true,
-}))
-
-const { POST, GET: queueGet } = await import('../src/app/api/prompt/route')
-const { GET: workerGet, POST: workerPost } = await import('../src/app/api/prompt/worker/route')
+const POST = (req: Request) => queue.POST(req, 'user-1')
+const queueGet = (req: Request) => queue.GET(req, 'user-1')
+const { GET: workerGet, POST: workerPost } = await import('../../api/src/handlers/prompt/worker')
 
 afterAll(async () => {
     await rm(stateDir, { recursive: true, force: true })
@@ -30,7 +24,7 @@ afterAll(async () => {
 })
 
 function item(id: string, prompt: string, priority: PromptPortalItem['priority'], createdAt: string): PromptPortalItem {
-    return { id, prompt, priority, status: 'queued', createdAt, files: [] }
+    return { ownerId: 'user-1', id, prompt, priority, status: 'queued', createdAt, files: [] }
 }
 
 test('prompt queue ordering is priority-first and FIFO within priority', () => {
@@ -72,7 +66,7 @@ test('reorder API and worker consume the same priority and FIFO order', async ()
     }
     await writeFile(join(stateDir, 'state.json'), JSON.stringify(state))
 
-    const reorder = await POST(new NextRequest('https://app.test/api/prompt', {
+    const reorder = await POST(new Request('https://app.test/api/prompt', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'reorder', id: 'first', conversationId: 'conversation-1', threadId: 'chatgpt-conversation-1', direction: 'down' }),
@@ -81,7 +75,7 @@ test('reorder API and worker consume the same priority and FIFO order', async ()
 
     const nextPromptOrder: string[] = []
     for (let index = 0; index < 3; index += 1) {
-        const worker = await workerGet(new NextRequest('https://app.test/api/prompt/worker', { headers: { authorization: 'Bearer worker-test-token' } }))
+        const worker = await workerGet(new Request('https://app.test/api/prompt/worker', { headers: { authorization: 'Bearer worker-test-token' } }))
         const payload = await worker.json()
         expect(worker.status).toBe(200)
         expect(payload.item.threadId).toBe('chatgpt-conversation-1')
@@ -99,25 +93,25 @@ test('worker keeps queues separate per chat and rejects a response for the wrong
         { ...item('thread-two-item', 'second chat request', 'now', '2026-01-02T00:00:00Z'), conversationId: 'conversation-two', threadId: 'chatgpt-conversation-two' },
     ] } satisfies PromptPortalState))
 
-    const firstResponse = await workerGet(new NextRequest('https://app.test/api/prompt/worker', { headers: { authorization: 'Bearer worker-test-token' } }))
+    const firstResponse = await workerGet(new Request('https://app.test/api/prompt/worker', { headers: { authorization: 'Bearer worker-test-token' } }))
     const first = await firstResponse.json()
     expect(first.item.threadId).toBe('chatgpt-conversation-one')
     expect(first.item.prompt).toContain('first chat request')
     expect(first.item.prompt).not.toContain('second chat request')
     expect(first.item.context).toEqual([{ role: 'assistant', content: 'Earlier Hanasand context' }])
 
-    const wrongThread = await workerPost(new NextRequest('https://app.test/api/prompt/worker', {
+    const wrongThread = await workerPost(new Request('https://app.test/api/prompt/worker', {
         method: 'POST', headers: { authorization: 'Bearer worker-test-token', 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'complete', id: 'thread-one-item', threadId: 'chatgpt-conversation-two', status: 'done', result: 'wrong' }),
     }))
     expect(wrongThread.status).toBe(409)
 
-    const correctThread = await workerPost(new NextRequest('https://app.test/api/prompt/worker', {
+    const correctThread = await workerPost(new Request('https://app.test/api/prompt/worker', {
         method: 'POST', headers: { authorization: 'Bearer worker-test-token', 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'complete', id: 'thread-one-item', threadId: 'chatgpt-conversation-one', status: 'done', result: 'right chat answer' }),
     }))
     expect(correctThread.status).toBe(200)
-    const secondResponse = await workerGet(new NextRequest('https://app.test/api/prompt/worker', { headers: { authorization: 'Bearer worker-test-token' } }))
+    const secondResponse = await workerGet(new Request('https://app.test/api/prompt/worker', { headers: { authorization: 'Bearer worker-test-token' } }))
     expect((await secondResponse.json()).item.threadId).toBe('chatgpt-conversation-two')
 })
 
@@ -131,7 +125,7 @@ test('enqueue stores the ChatGPT thread id and the complete prior transcript con
         { role: 'user', content: 'Earlier request' },
         { role: 'assistant', content: 'Earlier reply', modelName: 'Hanasand GPT' },
     ]))
-    const queued = await POST(new NextRequest('https://app.test/api/prompt', { method: 'POST', body: form }))
+    const queued = await POST(new Request('https://app.test/api/prompt', { method: 'POST', body: form }))
     const payload = await queued.json()
     const toolExecution = await readFile(
         new URL('../src/components/ai/workbench/useChatGPTToolExecution.ts', import.meta.url),
@@ -151,7 +145,7 @@ test('enqueue stores the ChatGPT thread id and the complete prior transcript con
     expect(toolExecution).toContain('parseToolCalls(item.result)')
     expect(toolExecution).toContain('execute(conversation, message)')
 
-    const otherThread = await queueGet(new NextRequest('https://app.test/api/prompt?threadId=chatgpt-another&conversationId=another'))
+    const otherThread = await queueGet(new Request('https://app.test/api/prompt?threadId=chatgpt-another&conversationId=another'))
     expect((await otherThread.json()).items).toEqual([])
 })
 
@@ -165,7 +159,7 @@ test('ChatGPT upload rejects more than 25 images instead of silently dropping at
     for (let index = 0; index < 26; index += 1) {
         form.append('files', new File([new Uint8Array([index % 255])], `${index}.png`, { type: 'image/png' }))
     }
-    const response = await POST(new NextRequest('https://app.test/api/prompt', { method: 'POST', body: form }))
+    const response = await POST(new Request('https://app.test/api/prompt', { method: 'POST', body: form }))
     expect(response.status).toBe(400)
     expect((await response.json()).error).toBe('Attach up to 25 images per message.')
 })

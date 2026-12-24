@@ -26,7 +26,6 @@ services:
       NEXT_PUBLIC_API_WS: ws://localhost:3282/api/ws
       NEXT_PUBLIC_BROWSER_API_URL: http://localhost:8285/api
       NEXT_PUBLIC_BROWSER_WS: ws://localhost:8285/api/ws/browser
-      PROMPT_PORTAL_WORKER_TOKEN: ${PROMPT_PORTAL_WORKER_TOKEN:?set a staging-only prompt worker token}
       HANASAND_RELEASE_COMMIT: ${HANASAND_RELEASE_COMMIT:?set HANASAND_RELEASE_COMMIT}
     build:
       args:
@@ -57,6 +56,7 @@ services:
       NODE_ENV: production
       PUBLIC_STATUS_INGEST_URL: ${PUBLIC_STATUS_INGEST_URL:-https://status.hanasand.com/api/monitoring/ingest}
       PUBLIC_STATUS_INGEST_TOKEN: ${VM_STATUS_INGEST_TOKEN:-}
+      PROMPT_PORTAL_WORKER_TOKEN: ${PROMPT_PORTAL_WORKER_TOKEN:?set a staging-only prompt worker token}
       API_HTTP_ONLY: "1"
       DEPLOYMENT_CANDIDATE_ONLY: "1"
       FRONTEND_LOGS_API_URL: http://logs_staging_api:8090/api
@@ -101,6 +101,7 @@ services:
     ports: !override
       - "127.0.0.1:3282:8080"
     volumes: !override
+      - prompt_portal_state:/var/lib/hanasand-prompt
       - api_state:/var/lib/hanasand
       - type: bind
         source: ${HANASAND_GAME_ASSETS_ROOT:-../game/art}/api

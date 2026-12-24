@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { verifyWorkerToken } from '../src/utils/promptPortal/store'
+import { verifyWorkerToken } from '../../api/src/handlers/prompt/store'
 
 test('prompt worker accepts the current token and the rotation overlap token only', () => {
     const env = { PROMPT_PORTAL_WORKER_TOKEN: 'current-token', PROMPT_PORTAL_WORKER_TOKEN_PREVIOUS: 'previous-token' }

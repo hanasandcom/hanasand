@@ -1,5 +1,6 @@
 'use client'
 
+import config from '@/config'
 import { getCookie, setCookie, setCookieWithExpiresAt } from 'hanasand/cookies'
 
 type RequestInitWithBody = RequestInit & {
@@ -9,7 +10,8 @@ type RequestInitWithBody = RequestInit & {
 export async function aiClientRequest(path: string, init: RequestInitWithBody = {}) {
     const token = getCookie('access_token')
     const id = getCookie('id')
-    const response = await fetch(`/api/backend${path}`, {
+    const direct = path === '/prompt' || path.startsWith('/prompt?')
+    const response = await fetch(`${direct ? config.url.api : '/api/backend'}${path}`, {
         ...init,
         headers: {
             ...(init.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),

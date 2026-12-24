@@ -28,6 +28,7 @@ services:
       - /var/lib/hanasand:/host/var/lib/hanasand:ro
       - /var/lib/hanasand/docker-storage:/var/lib/hanasand/docker-storage
       - /var/lib/hanasand/support:/var/lib/hanasand-support:ro
+      - prompt_portal_state:/var/lib/hanasand-prompt
       - api_state:/var/lib/hanasand
       - type: bind
         source: ${HANASAND_GAME_ASSETS_ROOT:-../game/art}/api

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { aiClientRequest } from '@/utils/ai/client'
 import type { PromptPortalItem, PromptPortalPublicState } from '@/utils/promptPortal/store'
 import { comparePromptItems } from '@/utils/promptPortal/ordering'
 import { promptThreadId } from '@/utils/promptPortal/threadId'
@@ -100,7 +101,8 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
 
     const refresh = useCallback(async () => {
         if (!enabled || !conversationId) return
-        const response = await fetch(`/api/prompt?threadId=${encodeURIComponent(threadId)}&conversationId=${encodeURIComponent(conversationId)}`, { cache: 'no-store' }).catch(() => null)
+        const query = new URLSearchParams({ threadId, conversationId })
+        const response = await aiClientRequest(`/prompt?${query}`, { cache: 'no-store' }).catch(() => null)
         const payload = await response?.json().catch(() => null)
         if (!response?.ok) return
         if (payload?.items) { setState(payload); setError('') }
@@ -133,7 +135,7 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
         form.set('priority', priority)
         form.set('context', JSON.stringify(serializePromptContext(conversation?.messages || [], chatGPTConversation?.messages || [])))
         Array.from(files || []).forEach(file => form.append('files', file))
-        const response = await fetch('/api/prompt', { method: 'POST', body: form }).catch(() => null)
+        const response = await aiClientRequest('/prompt', { method: 'POST', body: form }).catch(() => null)
         const payload = await response?.json().catch(() => null)
         setBusy(false)
         if (!response?.ok) {
@@ -152,7 +154,7 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
     ) => {
         setBusy(true)
         setError('')
-        const response = await fetch('/api/prompt', {
+        const response = await aiClientRequest('/prompt', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ action, id: item.id, conversationId, threadId, ...extra }),
