@@ -26,7 +26,8 @@ type ExecOperation = { metadata: { fds: Record<string, string> }; id: string }
 export async function openLxdConsole(name: string, onOutput: (data: string) => void, onExit: () => void) {
     const state = await lxdRequest<{ status: string }>(`/1.0/instances/${encodeURIComponent(name)}/state`, { timeout: 10000 })
     if (state.metadata.status !== 'Running') throw new Error('Start this VM before opening its console.')
-    const username = consoleUsername(name)
+    const info = await lxdRequest<{ config?: Record<string, string> }>(`/1.0/instances/${encodeURIComponent(name)}`)
+    const username = consoleUsername(info.metadata.config?.['user.hanasand.disk_login'] || name)
     const result = await lxdRequest<ExecOperation>(`/1.0/instances/${encodeURIComponent(name)}/exec`, {
         method: 'POST', timeout: 10000,
         body: {

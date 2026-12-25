@@ -9,6 +9,7 @@ import { recordSystemEvent } from '#utils/systemEvent.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
 import { getLocalLxdInstance, lxdRequest, provisionLocalLxdInstance, updateLocalLxdConfig } from '#utils/vms/lxd.ts'
 import { scheduleVmDeletion } from '#utils/vms/deletion.ts'
+import { cloneDisk, diskClonePlan } from '#utils/vms/diskClone.ts'
 import { transferHome } from '#utils/vms/homeTransfer.ts'
 import { invalidateLiveVmStatus, localVmStatus } from '#utils/vms/status.ts'
 import { reserveName } from '#utils/vms/nginxInstances.ts'
@@ -34,13 +35,15 @@ export default async function transferVM(req: FastifyRequest, res: FastifyReply)
     const source = actor.name
     const org = requestedContentOrganization(req)
     const { name, os, resources, mode, confirmation } = (req.body || {}) as Record<string, unknown>
-    if (!validName(name) || source.toLowerCase() === name || typeof os !== 'string'
+    const clone = mode === 'duplicate'
+    if (!validName(name) || source.toLowerCase() === name || (!clone && typeof os !== 'string')
         || !/^[a-zA-Z][a-zA-Z0-9_-]{0,62}$/.test(source) || warmReserve.test(source) || reserveName.test(source)
-        || (mode !== 'switch' && mode !== 'duplicate') || mode === 'switch' && confirmation !== source) {
+        || (mode !== 'switch' && mode !== 'migrate' && !clone) || mode === 'switch' && confirmation !== source) {
         return res.status(400).send({ error: 'Check the source, destination and confirmation.' })
     }
     if (mode === 'switch' && !actor.admin) return res.status(403).send({ error: 'Administrator access required.' })
-    const options = normalizeProvisionOptions(os, resources, [], false, undefined, undefined, undefined, undefined)
+    const options = normalizeProvisionOptions(clone ? undefined : os, clone ? undefined : resources,
+        [], false, undefined, undefined, undefined, undefined)
     if (!options) return res.status(400).send({ error: 'Choose a supported OS and allocation.' })
     const event = { actorId: actor.id, targetType: 'vm', targetId: source, organizationId: org }
     const readSource = async () => {
@@ -56,11 +59,18 @@ export default async function transferVM(req: FastifyRequest, res: FastifyReply)
     if (!original) return res.status(403).send({ error: 'Check VM ownership, workspace and primary host.' })
     const identity = async (vm: string) => {
         const instance = await getLocalLxdInstance(vm)
-        if (instance.type !== 'virtual-machine' || instance.status !== 'Running' || instance.ephemeral) return
+        if (instance.type !== 'virtual-machine' || instance.ephemeral) return
+        if (instance.status !== 'Running' && !(clone && instance.status === 'Stopped')) return
         return instance.config?.['volatile.uuid'] || instance.created_at
     }
     const originalId = await identity(source)
     if (!originalId) return res.status(409).send({ error: 'Start the source VM before copying its files.' })
+    if (clone) {
+        const instance = await getLocalLxdInstance(source)
+        try { diskClonePlan(instance, source, name) } catch (error) {
+            return res.status(409).send({ error: error instanceof Error ? error.message : 'Cannot copy this disk.' })
+        }
+    }
     const reserved = await vmLifecycleLock(name, async () => {
         const names = await lxdRequest<string[]>('/1.0/instances')
         if (names.metadata.some(path => path.split('?')[0].split('/').pop()?.toLowerCase() === name)) return false
@@ -71,11 +81,27 @@ export default async function transferVM(req: FastifyRequest, res: FastifyReply)
             ON CONFLICT DO NOTHING RETURNING name`, [name, source, original.owner, org])).rows.length === 1
     })
     if (!reserved) return res.status(409).send({ error: 'Choose an unused VM name.' })
-    await recordSystemEvent(req, { ...event, actionType: 'vm.transfer.started', context: { name, mode, os } })
+    await recordSystemEvent(req, { ...event, actionType: 'vm.transfer.started', context: { name, mode, os: clone ? undefined : os } })
     void vmLifecycleLock(name, async () => {
         let created = false
         let phase = 'provisioning'
         try {
+            const verify = async (targetId?: string) => {
+                const current = await readSource()
+                if (!current || current.owner !== original.owner || await identity(source) !== originalId
+                    || (targetId && await identity(name) !== targetId)) throw new Error('VM or access changed')
+                const target = await run(`SELECT 1 FROM vms t JOIN vms s ON s.name = $2
+                    WHERE t.name = $1 AND t.deleted_at IS NULL AND t.owner = s.owner AND t.primary_host = s.primary_host
+                    AND t.organization_id IS NOT DISTINCT FROM s.organization_id
+                    AND t.access_users::jsonb IS NOT DISTINCT FROM s.access_users::jsonb`, [name, source])
+                if (!target.rows.length) throw new Error('Destination access changed')
+            }
+            if (clone) {
+                phase = 'disk clone'
+                await vmLifecycleLock(source, () => cloneDisk(source, name, verify))
+                await recordSystemEvent(req, { ...event, actionType: 'vm.transfer.verified', context: { name, mode, receipt: 'disk' } })
+                return
+            }
             await provisionLocalLxdInstance(name, options, true)
             created = true
             const deadline = Date.now() + 3600000
@@ -86,20 +112,11 @@ export default async function transferVM(req: FastifyRequest, res: FastifyReply)
                 await delay(3000)
             }
             const targetId = await identity(name)
-            const verify = async () => {
-                const current = await readSource()
-                if (!current || current.owner !== original.owner || !targetId || await identity(source) !== originalId
-                    || await identity(name) !== targetId) throw new Error('VM or access changed')
-                const target = await run(`SELECT 1 FROM vms t JOIN vms s ON s.name = $2
-                    WHERE t.name = $1 AND t.deleted_at IS NULL AND t.owner = s.owner AND t.primary_host = s.primary_host
-                    AND t.organization_id IS NOT DISTINCT FROM s.organization_id
-                    AND t.access_users::jsonb IS NOT DISTINCT FROM s.access_users::jsonb`, [name, source])
-                if (!target.rows.length) throw new Error('Destination access changed')
-            }
+            if (!targetId) throw new Error('Missing destination identity')
             const copy = async () => {
                 phase = 'copy'
-                await verify()
-                const receipt = await verifiedTransfer(() => transferHome(source, name), verify)
+                await verify(targetId)
+                const receipt = await verifiedTransfer(() => transferHome(source, name), () => verify(targetId))
                 phase = 'finalizing'
                 await recordSystemEvent(req, { ...event, actionType: 'vm.transfer.verified', context: { name, mode, receipt } })
             }

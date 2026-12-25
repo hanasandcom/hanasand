@@ -1,4 +1,5 @@
 import { runSshCommand, targetFor } from '../hostSshTransport.ts'
+import { getLocalLxdInstance } from './lxd.ts'
 import { physicalName } from './nginxInstances.ts'
 import { validateVmLoginName } from './vmLoginUserData.ts'
 import config from '#constants'
@@ -60,7 +61,8 @@ if [[ "$srcfs" == "$dstfs" ]]; then echo compatible; else echo converted; fi
 export async function transferHome(source: string, target: string) {
     const host = config.vm_host_id === 'ovhcloud' ? 'ovh' : config.vm_host_id
     if (host !== 'inspur' && host !== 'ovh') throw new Error('Unknown transfer host')
-    const args = [await physicalName(source), await physicalName(target), source, target, config.lxd_project || 'default']
+    const login = (await getLocalLxdInstance(source)).config?.['user.hanasand.disk_login'] || source
+    const args = [await physicalName(source), await physicalName(target), login, target, config.lxd_project || 'default']
     for (const arg of args) validateVmLoginName(arg)
     const receipt = await runSshCommand(targetFor(host), 'timeout 7200 bash -s -- ' + args.join(' '), homeTransferScript,
         { timeoutMs: 7210000 })

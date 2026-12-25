@@ -22,6 +22,8 @@ export default function VmTransferDialog({ vm, mode, close, queued }: {
 }) {
     const dialog = useRef<HTMLDialogElement>(null)
     const switching = mode === 'switch'
+    const [keepOriginal, setKeepOriginal] = useState(!vm.can_delete)
+    const retire = switching && !keepOriginal
     const label = switching ? 'Switch OS' : 'Duplicate'
     const prefix = vm.name.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 58)
     const [name, setName] = useState(prefix + (switching ? '-new' : '-copy'))
@@ -33,6 +35,8 @@ export default function VmTransferDialog({ vm, mode, close, queued }: {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     const running = vm.status?.toLowerCase() === 'running'
+    const ready = switching ? running && Boolean(os) && (!retire || confirmation === vm.name)
+        : running || vm.status?.toLowerCase() === 'stopped'
     const desktop = os === 'ubuntu-24.04-desktop'
     const field = 'rounded-lg border border-ui-border bg-ui-canvas px-3 py-2 text-ui-text'
     useEffect(() => {
@@ -42,14 +46,15 @@ export default function VmTransferDialog({ vm, mode, close, queued }: {
     }, [])
 
     async function submit() {
-        if (busy || !running || !os || (switching && confirmation !== vm.name)) return
+        if (busy || !ready) return
         setBusy(true)
         setError('')
         try {
             const response = await fetchWithRetry('/api/backend/vm/' + encodeURIComponent(vm.name) + '/transfer', {
                 method: 'POST', retries: 0,
                 headers: { 'Content-Type': 'application/json', ...(vm.organization_id ? { 'x-organization-id': vm.organization_id } : {}) },
-                body: JSON.stringify({ name, os, mode, confirmation: switching ? confirmation : undefined,
+                body: JSON.stringify(!switching ? { name, mode } : {
+                    name, os, mode: retire ? 'switch' : 'migrate', confirmation: retire ? confirmation : undefined,
                     resources: { cpu, memory: memory + 'GiB', disk: disk + 'GiB' } }),
             })
             const result = await response.json()
@@ -66,27 +71,37 @@ export default function VmTransferDialog({ vm, mode, close, queued }: {
         <form className='grid gap-4 text-sm' onSubmit={event => { event.preventDefault(); void submit() }}>
             <h2 className='text-lg font-semibold'>{label} · {vm.display_name || vm.name}</h2>
             <p className='text-ui-muted'>Current OS · {vm.config_image_os} {vm.config_image_version}</p>
-            <p>Copies and verifies /home on a fresh VM, including across filesystems. System packages and files outside /home
-                stay on the original. Pause writes before continuing.</p>
-            {!running && <p role='alert' className='text-ui-warning'>Start the source VM before copying files.</p>}
+            {switching ? <p>Copies and verifies /home on a fresh VM, including across filesystems. System packages and files outside /home
+                stay on the original. Pause writes before continuing.</p> : <p>
+                    Copies the entire system disk, including packages, services, settings and files.
+                    The copy stays stopped. Review copied credentials and network settings before starting it.
+            </p>}
+            {!switching && running && <p className='text-ui-muted'>For a consistent database backup, stop writes before copying.</p>}
+            {switching && !running && <p role='alert' className='text-ui-warning'>Start the source VM before copying files.</p>}
             <label className='grid gap-1 text-ui-muted'>New VM name
                 <input className={field} required pattern='[a-z][a-z0-9\-]{0,61}[a-z0-9]' value={name} disabled={busy}
                     onChange={event => setName(event.target.value)} /></label>
-            <VmOperatingSystemPicker value={os} onChange={setOs} disabled={busy} />
-            <VmCustomResourceFields cpu={cpu} memory={memory} disk={disk} minimumMemory={desktop ? 8 : 1}
-                minimumDisk={desktop ? 40 : os === 'kali' ? 30 : 20} disabled={busy}
-                onCpuChange={setCpu} onMemoryChange={setMemory} onDiskChange={setDisk} />
-            {switching ? <label className='grid gap-2'>
+            {switching && <>
+                <VmOperatingSystemPicker value={os} onChange={setOs} disabled={busy} />
+                <VmCustomResourceFields cpu={cpu} memory={memory} disk={disk} minimumMemory={desktop ? 8 : 1}
+                    minimumDisk={desktop ? 40 : os === 'kali' ? 30 : 20} disabled={busy}
+                    onCpuChange={setCpu} onMemoryChange={setMemory} onDiskChange={setDisk} />
+                <label className='flex items-center gap-2'>
+                    <input type='checkbox' checked={keepOriginal} disabled={busy || !vm.can_delete}
+                        onChange={event => setKeepOriginal(event.target.checked)} /> Keep original VM
+                </label>
+            </>}
+            {retire ? <label className='grid gap-2'>
                 After verification, the original will stop and be scheduled for deletion. You can restore it for 14 days.
                 <span>Type <strong>{vm.name}</strong> to confirm</span>
                 <input className={field} required autoComplete='off' value={confirmation} disabled={busy}
                     onChange={event => setConfirmation(event.target.value)} />
-            </label> : <p className='text-ui-muted'>The original VM stays active.</p>}
+            </label> : <p className='text-ui-muted'>The original VM stays unchanged.</p>}
             {error && <p role='alert' className='text-ui-danger'>{error}</p>}
             <div className='flex justify-end gap-2'>
                 <button type='button' className={`${vmActionStyle} px-3`} disabled={busy} onClick={close}>Cancel</button>
                 <button className={`${vmActionStyle} bg-ui-raised px-4`}
-                    disabled={busy || !running || !os || (switching && confirmation !== vm.name)}>{busy ? 'Starting…' : label}</button>
+                    disabled={busy || !ready}>{busy ? 'Starting…' : label}</button>
             </div>
         </form>
     </dialog>

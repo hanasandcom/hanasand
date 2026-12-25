@@ -175,18 +175,31 @@ for (const action of ['Switch OS', 'Duplicate']) {
         await page.getByRole('button', { name: action }).click()
         const modal = page.getByRole('dialog', { name: action })
         const submit = modal.getByRole('button', { name: action })
-        await expect(submit).toBeDisabled()
-        await modal.getByRole('combobox', { name: 'Operating system' }).click()
-        await modal.getByRole('option', { name: /Debian 13/ }).click()
         const switching = action === 'Switch OS'
         if (switching) {
             await expect(submit).toBeDisabled()
+            await modal.getByRole('combobox', { name: 'Operating system' }).click()
+            await modal.getByRole('option', { name: /Debian 13/ }).click()
+            await expect(submit).toBeDisabled()
             await modal.getByLabel(/Type alpha/).fill('alpha')
+        } else {
+            await expect(modal.getByText(/entire system disk/)).toBeVisible()
+            await expect(modal.getByRole('combobox')).toHaveCount(0)
         }
         expect(writes).toEqual([])
         await submit.click()
         await expect.poll(() => writes.length).toBe(1)
         expect(writes[0]).toMatchObject({ method: 'POST', path: '/api/backend/vm/alpha/transfer',
-            body: { name: switching ? 'alpha-new' : 'alpha-copy', mode: switching ? 'switch' : 'duplicate', os: 'debian-13' } })
+            body: switching ? { name: 'alpha-new', mode: 'switch', os: 'debian-13' } : { name: 'alpha-copy', mode: 'duplicate' } })
+        if (!switching) expect(writes[0].body).toEqual({ name: 'alpha-copy', mode: 'duplicate' })
     })
 }
+
+test('a stopped VM can be duplicated without starting it', async ({ page }) => {
+    const writes = await mount(page, 'STOPPED')
+    await page.getByRole('button', { name: 'More actions for alpha' }).click()
+    await page.getByRole('button', { name: 'Duplicate' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Duplicate' }).click()
+    await expect.poll(() => writes.length).toBe(1)
+    expect(writes[0].body).toEqual({ name: 'alpha-copy', mode: 'duplicate' })
+})
