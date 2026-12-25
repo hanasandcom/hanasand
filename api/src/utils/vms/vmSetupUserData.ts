@@ -1,3 +1,4 @@
+import { agentRecoveryFiles, enableAgentRecovery } from './guestAgentRecovery.ts'
 import type { VmProvisionOptions } from './provisionOnHost.ts'
 import { validateVmLoginName } from './vmLoginUserData.ts'
 import { normalizeUbuntuAptPackages } from './ubuntuAptPackages.ts'
@@ -66,8 +67,9 @@ export function vmSetupUserData(name: string, options: VmProvisionOptions) {
             permissions: '0644',
             owner: 'root:root',
             content: nextjsService(name),
-        }, ...projectFiles] : [])],
+        }, ...projectFiles] : []), ...agentRecoveryFiles],
         runcmd: [
+            ['sh', '-c', enableAgentRecovery],
             ['sh', '-lc', `grep -Eq "^127\\.0\\.1\\.1[[:space:]]+.*[[:space:]]${name}([[:space:]]|$)|^127\\.0\\.1\\.1[[:space:]]+${name}([[:space:]]|$)" /etc/hosts || printf "127.0.1.1 ${name}\\n" >> /etc/hosts`],
             ['/usr/local/sbin/hanasand-vm-setup'],
         ],

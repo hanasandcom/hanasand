@@ -117,6 +117,7 @@ if [ "$1" = ps ]; then echo abcdef; else
     echo 'HTTP/1.1" 502 private-password'
     echo '{"statusCode":503,"token":"SECRET"}'
     echo 'successful request took 502 milliseconds'
+    echo '${now}Z HTTP/1.1" 200 SECRET'
     echo '${now}Z connection refused'
     echo '${now}Z no space left on device'
 fi`)
@@ -129,6 +130,7 @@ fi`)
         expect(summarize('alpha', output[0]).lines).toEqual([
             now.slice(11, 16) + 'Z · Docker · Memory or disk exhausted',
             now.slice(11, 16) + 'Z · Docker · Connection failure',
+            now.slice(11, 16) + 'Z · Docker · HTTP 2xx',
         ])
         expect(output[1]).toBe('stopped')
         expect(output[2]).toBeNull()
@@ -136,4 +138,12 @@ fi`)
     } finally {
         rmSync(dir, { recursive: true, force: true })
     }
+})
+
+test('routine system log events are timestamped without raising an incident', () => {
+    const stamp = new Date().toISOString().slice(0, 19)
+    expect(summarize('demo', ['event System ' + stamp + ' 7']).severity).toBe('unknown')
+    expect(summarize('demo', ['sample 0 1 0 0 0 0', 'event System ' + stamp + ' 7']).lines).toEqual(['1 × Service failure'])
+    const report = summarize('demo', ['sample 0 0 0 0 0 0', 'event System ' + stamp + ' 7'])
+    expect(report).toMatchObject({ severity: 'ok', score: 0, lines: [stamp.slice(11, 16) + 'Z · System · Service started'] })
 })

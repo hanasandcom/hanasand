@@ -7,6 +7,7 @@ type Reading = { name: string, severity: Severity, lines: string[], score: numbe
 const categories = [
     'Memory or disk exhausted', 'Service failure', 'HTTP 502', 'Other HTTP 5xx', 'Connection failure', 'Error',
 ]
+const activity = ['Service started', 'Service stopped', 'HTTP 2xx']
 const weights = [20, 12, 4, 3, 2, 1]
 
 export function summarize(name: string, samples: unknown): Reading {
@@ -15,29 +16,34 @@ export function summarize(name: string, samples: unknown): Reading {
     if (!Array.isArray(samples) || !samples.length || samples.length > 17) return unavailable
     const totals = categories.map(() => 0)
     const recent: string[] = []
+    let hasSample = false
+    let hasTimedError = false
     let partial = false
     for (const row of samples) {
         if (row === 'partial') { partial = true; continue }
         if (typeof row !== 'string') return unavailable
-        const event = /^event (Docker|System) (\d{4}-\d\d-\d\dT([01]\d|2[0-3]):([0-5]\d):[0-5]\d) ([1-6])$/.exec(row)
+        const event = /^event (Docker|System) (\d{4}-\d\d-\d\dT([01]\d|2[0-3]):([0-5]\d):[0-5]\d) ([1-9])$/.exec(row)
         if (event) {
             const [, source, time, hour, minute, kind] = event
             const age = Date.now() - Date.parse(time + 'Z')
-            if (totals[Number(kind) - 1] && age >= -60000 && age < 16 * 60000) {
-                recent.push(`${hour}:${minute}Z · ${source} · ${categories[Number(kind) - 1]}`)
+            const index = Number(kind) - 1
+            if (hasSample && (totals[index] || activity[index - categories.length]) && age >= -60000 && age < 16 * 60000) {
+                if (index < categories.length) hasTimedError = true
+                recent.push(`${hour}:${minute}Z · ${source} · ${categories[index] ?? activity[index - categories.length]}`)
             }
             continue
         }
         if (!/^sample(?: \d{1,3}){6}$/.test(row)) return unavailable
+        hasSample = true
         const counts = row.split(' ').slice(1).map(Number)
         if (counts.reduce((sum, n) => sum + n, 0) > 200) return unavailable
         counts.forEach((count, index) => { totals[index] += count })
     }
     const events = totals.map((count, index) => ({ count, category: categories[index], weight: count * weights[index] }))
         .filter(event => event.count).sort((a, b) => b.weight - a.weight)
-    if (!events.length && partial) return unavailable
+    if (!hasSample || (!events.length && partial)) return unavailable
     const score = events.reduce((sum, event) => sum + event.weight, 0)
-    const lines = recent.length ? recent.slice(0, 3) : events.slice(0, 3).map(event => `${event.count} × ${event.category}`)
+    const lines = recent.length && (!score || hasTimedError) ? recent.slice(0, 3) : events.slice(0, 3).map(event => `${event.count} × ${event.category}`)
     if (!lines.length) lines.push('No recent errors detected')
     return { name, severity: score >= 12 ? 'critical' : score ? 'warning' : 'ok', lines, score, partial }
 }

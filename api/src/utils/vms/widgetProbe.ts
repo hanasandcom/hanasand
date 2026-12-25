@@ -15,20 +15,25 @@ scan() {
         else if (line ~ /(http\/[0-9.]+[" ]+|status(code)?[" :=]+|http +)5[0-9][0-9]([^0-9]|$)/) kind=4
         else if (line ~ /connection refused|connection timed out|upstream timed out/) kind=5
         else if (line ~ /(^|[^a-z])error([^a-z]|$)/) kind=6
+        else if (line ~ /systemd\[1\]: started /) kind=7
+        else if (line ~ /systemd\[1\]: stopped /) kind=8
+        else if (line ~ /(http\/[0-9.]+[" ]+|status(code)?[" :=]+|http +)2[0-9][0-9]([^0-9]|$)/) kind=9
         else next
         counts[kind]++
         time=substr($1,1,19)
         if (time ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]$/)
-            events[(seen++)%3]="event " source " " time " " kind
+            if (kind<=6) events[(seen++)%3]="event " source " " time " " kind
+            else info[(normal++)%3]="event " source " " time " " kind
     }
     END {
         if ($0!="__END_OF_SAMPLE__") { print "partial"; exit }
         print "sample",counts[1]+0,counts[2]+0,counts[3]+0,counts[4]+0,counts[5]+0,counts[6]+0
         for (n=1;n<=3 && n<=seen;n++) print events[(seen-n)%3]
+        for (n=1;n<=3 && n<=normal;n++) print info[(normal-n)%3]
     }'
 }
 if command -v journalctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-    scan System journalctl --since '15 min ago' --no-pager --utc -p warning -o short-iso -n 200
+    scan System journalctl --since '15 min ago' --no-pager --utc -p info -o short-iso -n 200
 fi
 if command -v docker >/dev/null 2>&1; then
     if ! ids=$(docker ps -aq --limit 13 2>/dev/null); then echo partial; exit 0; fi
@@ -79,9 +84,9 @@ def inspect(name):
             if job.wait(timeout=2) or len(output)>4096: return None
             lines = output.decode('ascii').splitlines()
             samples = [line for line in lines if re.fullmatch(r'partial|sample( [0-9]{1,3}){6}',line)]
-            events = [line for line in lines if re.fullmatch(r'event (Docker|System) \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d [1-6]',line)]
+            events = [line for line in lines if re.fullmatch(r'event (Docker|System) \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d [1-9]',line)]
             if len(samples)>14 or len(lines)!=len(events)+len(samples): return None
-            return samples + sorted(events, key=lambda line: line.split()[2], reverse=True)[:3]
+            return samples + sorted(events, key=lambda line: (int(line[-1])<=6, line.split()[2]), reverse=True)[:3]
     except Exception:
         return None
 with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:

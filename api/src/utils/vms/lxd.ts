@@ -1,3 +1,4 @@
+import { installAgentRecovery } from './guestAgentRecovery.ts'
 import { demandPage } from './demandPaging.ts'
 import { checkpointPatch, canCheckpoint } from './diskCheckpoint.ts'
 import { publicInstances, resolveInstancePath } from './nginxInstances.ts'
@@ -173,6 +174,28 @@ export async function updateLocalLxdConfig(name: string, configValues: Record<st
     if (response.operation) await waitForLxdOperation(response.operation, 30)
 }
 
+// Keep agent readiness off the start response path. Stop retries if the VM was replaced or stopped.
+function scheduleAgentRecovery(name: string, instance: LxdInstance) {
+    const uuid = instance.config?.['volatile.uuid']
+    if (!uuid || config.lxd_project || config.vm_host_id === 'staging-disabled' || instance.type !== 'virtual-machine') return
+    const retry = (attempt: number) => {
+        setTimeout(async () => {
+            try {
+                const vm = await getLocalLxdInstance(name)
+                if (vm.config?.['volatile.uuid'] !== uuid || vm.status !== 'Running' || vm.config['user.hanasand.delete_after']) return
+                const started = await lxdRequest('/1.0/instances/' + encodeURIComponent(name) + '/exec', {
+                    method: 'POST', timeout: 8000, body: { command: ['sh', '-c', installAgentRecovery], interactive: false },
+                })
+                const result = await waitForLxdOperation<{ metadata?: { return?: number } }>(started.operation, 20)
+                if (result?.metadata.metadata?.return === 0) return
+            } catch { /* Guest agent may still be starting. */ }
+            if (attempt < 5) retry(attempt + 1)
+            else console.warn('Guest agent recovery could not be installed on', name)
+        }, attempt === 0 ? 5000 : 20000).unref()
+    }
+    retry(0)
+}
+
 // A power action needs host confirmation only. Guest network and disk telemetry
 // are collected independently once the agent has booted.
 export async function startExistingVm(name: string, instance: LxdInstance) {
@@ -191,11 +214,12 @@ export async function startExistingVm(name: string, instance: LxdInstance) {
         }
         if (!instance.stateful) await demandPage('cold', instance)
     }
-    if (instance.stateful && await demandPage('start', instance)) return
+    if (instance.stateful && await demandPage('start', instance)) return scheduleAgentRecovery(name, instance)
     const response = await requestStateTransition(name, 'start', instance.stateful === true)
     await waitForLxdOperation(response.operation, 90)
     const current = await getLocalLxdInstance(name)
     if (current.status?.toLowerCase() !== 'running') throw new Error('VM did not reach running state.')
+    scheduleAgentRecovery(name, current)
 }
 
 export async function setLocalLxdInstanceState(name: string, action: 'start' | 'stop' | 'restart', options: { tolerateAlready?: boolean, save?: boolean } = {}) {
@@ -223,6 +247,7 @@ export async function setLocalLxdInstanceState(name: string, action: 'start' | '
         const response = await requestStateTransition(name, action, stateful)
         await waitForLxdOperation(response.operation, 90)
     }
+    if (action === 'start') scheduleAgentRecovery(name, instance)
     const details = await refreshLocalLxdDetails(name)
     if (action === 'stop' && (details.status.toLowerCase() !== 'stopped' || (stateful && !details.stateful))) {
         throw new Error('The host did not confirm the requested shutdown.')
