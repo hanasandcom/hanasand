@@ -1,7 +1,7 @@
 'use client'
 
 import { Plus, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import VMRow from './vm'
 import VmGroupActions from './vmGroupActions'
 import { useRouter } from 'next/navigation'
@@ -12,29 +12,25 @@ import { defaultVmFilters, filterVms, type VmFilters } from '@/utils/vms/filterV
 import { useVmActionFeedback, VmActionFeedback } from '@/components/vms/vmActionFeedback'
 import VmCreateForm from './vmCreateForm'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
-import getLatestVMMetrics from '@/utils/vms/fetch/metrics/getLatestVMMetrics'
+import useVmDiskFilter from './useVmDiskFilter'
 import useVmInventory from './useVmInventory'
 
 export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, initialNow: number }) {
-    const { organizationId, organizations, loading: organizationsLoading, unavailable: organizationsUnavailable } = useWorkspace()
+    const { organizationId, organizationName, organizations,
+        loading: organizationsLoading, unavailable: organizationsUnavailable } = useWorkspace()
     const { vms, setVms, unavailable: inventoryUnavailable, checkingEmpty: checkingEmptyInventory, update } = useVmInventory(serverVMs, organizationId)
     const [selection, setSelection] = useState<string[]>([])
     const [now, setNow] = useState(initialNow)
     const router = useRouter()
     const [showCreate, setShowCreate] = useState(false)
-    const [replacement, setReplacement] = useState<VM | undefined>()
     const createFormId = useId()
     const [creating, setCreating] = useState(false)
     const [filters, setFilters] = useState<VmFilters>(defaultVmFilters)
     const [showScheduledDeletions, setShowScheduledDeletions] = useState(false)
-    const [diskState, setDiskState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
-    const [diskTotalsMb, setDiskTotalsMb] = useState<Map<string, number | null>>(new Map())
-    const diskMetricsLoaded = useRef(false)
-    const diskMetricsLoading = useRef(false)
-    const diskMetricsGeneration = useRef(0)
+    const { diskState, diskTotalsMb, loadDiskMetrics } = useVmDiskFilter(organizationId)
     const { items, notify, dismiss } = useVmActionFeedback()
     const activeOrganization = organizations.find(organization => organization.id === organizationId)
-    const hasOrganizationContext = Boolean(organizationId)
+    const hasOrganizationContext = Boolean(organizationId || organizationName)
     const canCreateInWorkspace = !hasOrganizationContext || (!organizationsLoading && !organizationsUnavailable && ['owner', 'admin'].includes(activeOrganization?.role || ''))
     const createPermissionMessage = !hasOrganizationContext ? '' : organizationsUnavailable
         ? 'Organization access could not be checked. Reload to try again.'
@@ -51,43 +47,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const selected = activeVms.filter(vm => selection.includes(vm.name) && (vm.can_manage !== false || vm.can_delete))
     const editorOptions = Array.from(new Set(vms.flatMap(vm => vm.access_users || []))).sort((a, b) => a.localeCompare(b))
 
-    const loadDiskMetrics = useCallback(async () => {
-        if (diskMetricsLoaded.current || diskMetricsLoading.current) return
-        const generation = diskMetricsGeneration.current
-        diskMetricsLoading.current = true
-        setDiskState('loading')
-        try {
-            const metrics = await getLatestVMMetrics()
-            if (generation !== diskMetricsGeneration.current) return
-            const totals = new Map<string, number | null>()
-            const timestamps = new Map<string, number>()
-            for (const metric of metrics) {
-                const name = metric.name.toLocaleLowerCase()
-                const timestamp = Date.parse(metric.created_at)
-                if (!Number.isFinite(timestamp) || timestamp < (timestamps.get(name) ?? -Infinity)) continue
-                timestamps.set(name, timestamp)
-                const diskTotalMb = metric.disk_total_mb == null ? null : Number(metric.disk_total_mb)
-                totals.set(name, diskTotalMb !== null && Number.isFinite(diskTotalMb) ? diskTotalMb : null)
-            }
-            setDiskTotalsMb(totals)
-            diskMetricsLoaded.current = true
-            setDiskState('ready')
-        } catch {
-            if (generation === diskMetricsGeneration.current) setDiskState('error')
-        } finally {
-            if (generation === diskMetricsGeneration.current) diskMetricsLoading.current = false
-        }
-    }, [organizationId])
-    useEffect(() => {
-        setSelection([])
-        setReplacement(undefined)
-        setShowCreate(false)
-        diskMetricsGeneration.current++
-        diskMetricsLoaded.current = false
-        diskMetricsLoading.current = false
-        setDiskTotalsMb(new Map())
-        setDiskState('idle')
-    }, [organizationId])
+    useEffect(() => { setSelection([]) }, [organizationId])
     useEffect(() => {
         setNow(Date.now())
         const timer = setInterval(() => setNow(Date.now()), 60000)
@@ -132,7 +92,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                         aria-expanded={showCreate}
                         aria-controls={createFormId}
                         disabled={creating}
-                        onClick={() => { setReplacement(undefined); setShowCreate(open => !open) }}
+                        onClick={() => setShowCreate(open => !open)}
                         className={[
                             'flex h-9 w-9 items-center justify-center rounded-lg border border-ui-border',
                             'bg-ui-panel text-ui-muted transition hover:bg-ui-raised hover:text-ui-text',
@@ -145,10 +105,9 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                 </div>
             </div>
             {hasOrganizationContext && !canCreateInWorkspace && createPermissionMessage && <p role='status' className='-mt-2 text-xs leading-5 text-ui-muted'>{createPermissionMessage}</p>}
-            <VmCreateForm key={replacement?.name || ''} replacement={replacement} id={createFormId} visible={showCreate}
+            <VmCreateForm id={createFormId} visible={showCreate}
                 organizationId={organizationId || null} canCreate={canCreateInWorkspace} permissionMessage={createPermissionMessage}
                 notify={notify} onCreating={setCreating} onCreated={(vm, name) => {
-                    setReplacement(undefined)
                     if (vm) setVms(current => [vm, ...current.filter(item => item.name !== name)])
                     setShowCreate(false)
                     router.push(`/vms/${encodeURIComponent(name)}/console?provisioning=1`)
@@ -171,11 +130,8 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                 }} />
             {vms.length > 0 ? (
                 visibleVms.length > 0 ? <div className='grid gap-2'>
-                    {visibleVms.map(vm => <VMRow update={update} key={vm.name} vm={vm} now={now} onFeedback={notify}
-                        switchOs={canCreateInWorkspace && !creating && !showCreate ? () => {
-                            setReplacement(vm)
-                            setShowCreate(true)
-                        } : undefined}
+                    {visibleVms.map(vm => <VMRow canTransfer={canCreateInWorkspace}
+                        update={update} key={vm.name} vm={vm} now={now} onFeedback={notify}
                         selected={selected.includes(vm)} toggle={() => setSelection(previous => previous.includes(vm.name)
                             ? previous.filter(item => item !== vm.name) : [...previous, vm.name])}
                         renamed={value => {

@@ -15,10 +15,7 @@ import { getVmResourceAllocation, getVmResourceError } from '@/utils/vms/resourc
 import { fitVmGameResources } from '@/utils/vms/gameResourceSelection'
 import { starterWebsitePlan } from '@/utils/vms/websiteStarter'
 import { submitVmCreation } from './vmCreateSubmission'
-export default function VmCreateForm({
-    id, visible, organizationId, canCreate, permissionMessage, notify, onCreating, onCreated, replacement,
-}: {
-    replacement?: VM
+export default function VmCreateForm({ id, visible, organizationId, canCreate, permissionMessage, notify, onCreating, onCreated }: {
     id: string
     visible: boolean
     organizationId: string | null
@@ -29,14 +26,9 @@ export default function VmCreateForm({
     onCreated: (vm: VM | undefined, name: string) => void
 }) {
     const nameInput = useRef<HTMLInputElement>(null)
-    const [name, setName] = useState(replacement
-        ? replacement.name.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 59) + '-new' : '')
-    const [pickedOs, setPickedOs] = useState(false)
-    const currentOs = [replacement?.config_image_os, replacement?.config_image_version].filter(Boolean).join(' ')
+    const [name, setName] = useState('')
     const [operatingSystem, setOperatingSystem] = useState<string>(vmOperatingSystems[0].id)
-    const [resourcePlan, setResourcePlan] = useState<string>(() => vmResourceOptions.find(option =>
-        option.cpu === String(replacement?.limits_cpu)
-        && parseInt(option.memory, 10) === parseInt(String(replacement?.limits_memory), 10))?.id || vmResourceOptions[0].id)
+    const [resourcePlan, setResourcePlan] = useState<string>(vmResourceOptions[0].id)
     const [customCpu, setCustomCpu] = useState('2')
     const [customMemory, setCustomMemory] = useState('4')
     const [customDisk, setCustomDisk] = useState('40')
@@ -82,7 +74,6 @@ export default function VmCreateForm({
     }
 
     function create(event: React.FormEvent) {
-        if (replacement && !pickedOs) return event.preventDefault()
         return submitVmCreation(event, {
             canCreate, permissionMessage, resourceError, notify, onCreating, onCreated,
             name, operatingSystem, resources: currentResources, selectedServices, customAptPackages,
@@ -121,13 +112,6 @@ export default function VmCreateForm({
         } finally { setSuggestingSetup(false) }
     }
     return <form id={id} onSubmit={create} className={visible ? 'grid gap-4 rounded-xl border border-ui-border bg-ui-canvas/50 p-4' : 'hidden'}>
-        {replacement && <div>
-            <h3 className='font-semibold'>Switch OS for {replacement.display_name || replacement.name}</h3>
-            <p className='mt-1 text-sm text-ui-muted'>
-                {currentOs && `Current OS: ${currentOs}. `}Choose an image for a new VM with a separate disk.
-                The original stays intact. Files and services are not copied. Both VMs count toward your quota.
-            </p>
-        </div>}
         <div className='grid min-w-0 gap-3 md:grid-cols-[1fr_1fr_1.35fr]'>
             <label className='grid min-w-0 gap-1 text-sm text-ui-muted'>VM name
                 <input ref={nameInput} value={name} onChange={event => setName(event.target.value)}
@@ -135,8 +119,7 @@ export default function VmCreateForm({
                     title='2–63 lowercase letters, numbers or hyphens, starting with a letter' disabled={creating}
                     className='h-11 w-full min-w-0 rounded-xl border border-ui-border bg-ui-raised px-3 text-ui-text' />
             </label>
-            <VmOperatingSystemPicker value={replacement && !pickedOs ? '' : operatingSystem} onChange={value => {
-                setPickedOs(true)
+            <VmOperatingSystemPicker value={operatingSystem} onChange={value => {
                 setOperatingSystem(value)
                 if (value === 'fedora-44') setSelectedServices(current => current.filter(service => service !== 'nginx' && service !== 'website'))
                 if (value !== 'ubuntu-24.04' && selectedServices.some(service => service.startsWith('game-'))) {
@@ -205,12 +188,11 @@ export default function VmCreateForm({
         {!canCreate && permissionMessage && <p role='status' className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5 text-sm leading-5 text-ui-muted'>{permissionMessage}</p>}
         {unresolvedSetupPrompt && <p role='status' className='text-xs leading-5 text-ui-muted'>
             Press Enter to generate a setup or clear the description to create a blank VM.</p>}
-        <button disabled={creating || suggestingSetup || Boolean(permissionMessage) || unresolvedSetupPrompt
-            || Boolean(replacement && !pickedOs)}
-        aria-disabled={!canCreate || undefined}
-        className={'h-10 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-50 '
+        <button disabled={creating || suggestingSetup || Boolean(permissionMessage) || unresolvedSetupPrompt}
+            aria-disabled={!canCreate || undefined}
+            className={'h-10 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-50 '
                 + (!canCreate ? 'cursor-not-allowed opacity-50' : '')}>
-            {creating ? 'Creating VM…' : replacement ? 'Create replacement VM' : 'Create VM'}</button>
+            {creating ? 'Creating VM…' : 'Create VM'}</button>
         {creationError && <p role='alert' className='rounded-lg border border-ui-danger/25 bg-ui-danger/5 px-3 py-2.5 text-sm leading-5 text-ui-danger'>{creationError}</p>}
     </form>
 }

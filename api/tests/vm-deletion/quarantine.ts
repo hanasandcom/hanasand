@@ -136,3 +136,13 @@ test('failed stop keeps recovery information and the original deadline for retry
     expect(state.vm.delete_after).toBe(deadline)
     expect(state.vm.deletion_error).toBeNull()
 })
+
+test('a failed copy or second permission check leaves the original running without a deletion deadline', async () => {
+    await expect(operations.scheduleVmDeletion('cashflow', 'cashflow', async () => {
+        throw new Error('Verification failed')
+    })).rejects.toThrow('Verification failed')
+    expect(state.vm.deleted_at).toBeNull()
+    expect(state.vm.delete_after).toBeNull()
+    expect(state.instance.status).toBe('Running')
+    expect(state.removed).toBe(0)
+})

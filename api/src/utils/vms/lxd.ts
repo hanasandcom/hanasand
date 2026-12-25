@@ -62,8 +62,9 @@ export async function canUseLocalLxd() {
     }
 }
 
-export async function provisionLocalLxdInstance(name: string, options: VmProvisionOptions = {}) {
+export async function provisionLocalLxdInstance(name: string, options: VmProvisionOptions = {}, transfer = false) {
     const existing = await getLocalLxdInstance(name).catch(() => null)
+    if (transfer && existing) throw new Error('Transfer requires an unused VM name.')
     const selectedOs = options.os || 'ubuntu-24.04'
     const selectedImage = imageSource(selectedOs)
     const selectedResources = options.resources || { cpu: '1', memory: '2GiB', disk: '10GiB' }
@@ -83,7 +84,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
         throw new Error(`The existing LXD instance is a ${existing.type || 'container'}, not a virtual machine. It was left untouched.`)
     }
     if (!existing) {
-        if (!config.lxd_project && process.env.VM_NGINX_POOL_SIZE && selectedOs === 'ubuntu-24.04') {
+        if (!transfer && !config.lxd_project && process.env.VM_NGINX_POOL_SIZE && selectedOs === 'ubuntu-24.04') {
             const { claimNginx } = await import('./nginxPool.ts')
             const plan = { ...options, resources: selectedResources, services: selectedServices }
             if (await claimNginx(name, plan, setupHash)) return refreshLocalLxdDetails(name, true)
@@ -115,6 +116,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                     'limits.memory': selectedResources.memory,
                     ...(selectedOs === 'kali' ? { 'security.secureboot': 'false' } : {}),
                     'user.hanasand.setup_plan': setupHash,
+                    ...(transfer ? { 'user.hanasand.transfer': String(Date.now()) } : {}),
                     'user.hanasand.provisioning_state': JSON.stringify({ status: 'Provisioning', message: 'Preparing selected services' }),
                     'cloud-init.user-data': vmSetupUserData(name, { ...options, os: selectedOs, resources: selectedResources, services: selectedServices, aptPackages: selectedAptPackages }),
                 },

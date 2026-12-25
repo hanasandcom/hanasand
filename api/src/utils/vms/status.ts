@@ -233,6 +233,7 @@ export async function withLiveVmStatuses<T extends Vm>(vms: T[]) {
         if (vm.deleted_at || targetHost !== localHost) return withLiveVmStatus(vm)
         return withLiveVmStatus(vm, async name => {
             const state = states?.get(name.toLowerCase())
+            if (state?.status_reason?.startsWith('Copying home directories')) return state
             if (state && state.status_reason && state.status.toLowerCase() === 'provisioning') {
                 // The persisted LXD marker can outlive the host worker. Ask the worker
                 // whether setup is active; it converts an abandoned marker to Error.
@@ -284,6 +285,13 @@ function localVmStatusInventory() {
 }
 
 function provisioningState(instance: LocalInstance): State | undefined {
+    const transfer = instance.config?.['user.hanasand.transfer']
+    if (transfer) {
+        if (transfer === 'failed' || Date.now() - Number(transfer) > 3 * 3600000) {
+            return { status: 'Error', status_reason: 'Transfer incomplete. Check the original VM before using this copy.' }
+        }
+        return { status: 'Provisioning', status_reason: 'Copying home directories and verifying files…' }
+    }
     const raw = instance.config?.[provisioningConfigKey]
     if (!raw) return undefined
     try {

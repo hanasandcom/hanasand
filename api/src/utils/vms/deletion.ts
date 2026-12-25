@@ -58,10 +58,14 @@ async function recordFailure(name: string, error: unknown) {
     await run('UPDATE vms SET deletion_error = $2 WHERE name = $1 AND deleted_at IS NOT NULL', [name, error instanceof Error ? error.message : 'VM operation failed.'])
 }
 
-export async function scheduleVmDeletion(name: string, confirmation: unknown) {
+export async function scheduleVmDeletion(name: string, confirmation: unknown, beforeSchedule?: () => Promise<void>) {
     if (confirmation !== name) return fail('Type the exact VM name to confirm deletion.', 400)
     return vmLifecycleLock(name, async () => {
         let vm = await load(name)
+        if (beforeSchedule) {
+            if (vm.deleted_at) return fail('VM already scheduled for deletion.')
+            await beforeSchedule()
+        }
         let newlyScheduled = false
         if (!vm.deleted_at) {
             const instance = await getLocalInstanceIfPresent(name)

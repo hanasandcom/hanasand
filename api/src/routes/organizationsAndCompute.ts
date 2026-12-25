@@ -12,6 +12,7 @@ import getUserCertificates from '../handlers/certificates/getUserCertificates.ts
 import getWidgetDiagnostics from '../handlers/vms/widgetDiagnostics.ts'
 import putDisplayName from '../handlers/vms/putDisplayName.ts'
 import getVM from '../handlers/vms/get.ts'
+import transferVM from '../handlers/vms/transfer.ts'
 import postVM from '../handlers/vms/post.ts'
 import postVmSetupPlan from '../handlers/vms/postSetupPlan.ts'
 import provisionVmInternal from '../handlers/vms/provisionInternal.ts'
@@ -165,6 +166,7 @@ export function registerOrganizationsAndComputeRoutes(fastify: FastifyInstance) 
     fastify.post('/vms/internal/:name/provision', provisionVmInternal)
     fastify.get('/vms/internal/:name/status', getInternalVmStatus)
     fastify.post('/vms/internal/:name/:action', actionInternalVm)
+    fastify.post('/vm/:id/transfer', transferVM)
     fastify.post('/vm/:id/:action', vmAction)
     fastify.post('/vm/details', postVMDetails)
     fastify.post('/vms/shutdown', shutdownVMs)

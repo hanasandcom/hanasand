@@ -1,14 +1,14 @@
 'use client'
 
 import AddToOrganization from '../vms/addToOrganization'
-
 import Link from 'next/link'
 import { useState } from 'react'
 import DeleteVmDialog from '../vms/deleteVmDialog'
 import restoreVM from '@/utils/vms/fetch/restoreVM'
 import deleteVM from '@/utils/vms/fetch/deleteVM'
+import VmTransferDialog, { TransferActions, type TransferMode } from './vmTransferDialog'
 import VmRenameDialog from './vmRenameDialog'
-import { Cpu, MemoryStick, UserRound, Disc3, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
+import { Cpu, MemoryStick, UserRound, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
 import formatUtcDateTime from '@/utils/date/formatUtcDateTime'
 import formatDescription from '@/utils/vms/formatDescription'
 import formatStatus from '@/utils/vms/formatStatus'
@@ -23,7 +23,7 @@ import FloatingActionMenu from '../vms/floatingActionMenu'
 type VmRowProps = {
     vm: VM
     selected?: boolean
-    switchOs?: () => void
+    canTransfer?: boolean
     toggle?: () => void
     renamed?: (value: string) => void
     update: () => void
@@ -32,10 +32,11 @@ type VmRowProps = {
     onPowerChanged?: (status: 'STOPPED' | 'RUNNING') => void
 }
 
-export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, selected, toggle, renamed, switchOs }: VmRowProps) {
+export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, selected, toggle, renamed, canTransfer }: VmRowProps) {
     const router = useRouter()
     const [confirmingDelete, setConfirmingDelete] = useState(false)
     const [busy, setBusy] = useState(false)
+    const [transfer, setTransfer] = useState<TransferMode>()
     const [renaming, setRenaming] = useState(false)
     const deleted = Boolean(vm.deleted_at || vm.delete_after)
     const expired = Boolean(vm.delete_after && new Date(vm.delete_after).getTime() <= now)
@@ -162,10 +163,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                                 className={`${vmActionStyle} justify-start px-3 text-ui-text`}>
                                 <Pencil className='size-4' /> Rename
                             </button>}
-                            {switchOs && vm.can_manage && <button type='button' onClick={switchOs}
-                                className={`${vmActionStyle} justify-start px-3 text-ui-text`}>
-                                <Disc3 className='size-4' /> Switch OS
-                            </button>}
+                            {canTransfer && vm.can_manage && <TransferActions vm={vm} choose={setTransfer} />}
                             {vm.name && <VMConnectLocally vmName={vm.name} className={`${vmActionStyle} w-full justify-start px-3 text-ui-text`} />}
                             {vm.name && <VMSudoPassword vmName={vm.name} compact triggerClassName={`${vmActionStyle} w-full justify-start px-3 text-ui-primary`} />}
                             <div data-vm-menu-keep-open>
@@ -192,6 +190,8 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                     {vm.can_delete && !instanceMissing && <button type='button' disabled={busy || expired} onClick={() => void handleRestore()} className={`${vmActionStyle} mt-3 bg-ui-raised px-3 text-ui-text hover:bg-ui-canvas`}>{busy ? 'Restoring…' : 'Restore VM'}</button>}
                 </div>}
             </article>
+            {transfer && <VmTransferDialog vm={vm} mode={transfer} close={() => setTransfer(undefined)}
+                queued={message => { update(); onFeedback?.(message) }} />}
             {renaming && renamed && <VmRenameDialog vm={vm} close={() => setRenaming(false)} saved={renamed} />}
             {confirmingDelete && <DeleteVmDialog name={name} busy={busy} onCancel={() => setConfirmingDelete(false)} onConfirm={confirmation => void handleDelete(confirmation)} />}
         </>

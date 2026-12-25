@@ -168,17 +168,25 @@ for (const status of ['RUNNING', 'STOPPED', 'OFFLINE']) {
     })
 }
 
-test('Switch OS submits a separate VM only after an explicit OS choice', async ({ page }) => {
-    const writes = await mount(page)
-    await page.getByRole('button', { name: 'More actions for alpha' }).click()
-    await page.getByRole('button', { name: 'Switch OS' }).click()
-    await expect(page.getByText('Switch OS for alpha')).toBeVisible()
-    const submit = page.getByRole('button', { name: 'Create replacement VM' })
-    await expect(submit).toBeDisabled()
-    await page.getByRole('combobox', { name: 'Operating system' }).click()
-    await page.getByRole('option', { name: /Debian 13/ }).click()
-    expect(writes).toEqual([])
-    await submit.click()
-    await expect.poll(() => writes.length).toBe(1)
-    expect(writes[0]).toMatchObject({ method: 'POST', path: '/api/backend/vm', body: { name: 'alpha-new', os: 'debian-13' } })
-})
+for (const action of ['Switch OS', 'Duplicate']) {
+    test(action + ' verifies user intent and sends only a scoped transfer request', async ({ page }) => {
+        const writes = await mount(page)
+        await page.getByRole('button', { name: 'More actions for alpha' }).click()
+        await page.getByRole('button', { name: action }).click()
+        const modal = page.getByRole('dialog', { name: action })
+        const submit = modal.getByRole('button', { name: action })
+        await expect(submit).toBeDisabled()
+        await modal.getByRole('combobox', { name: 'Operating system' }).click()
+        await modal.getByRole('option', { name: /Debian 13/ }).click()
+        const switching = action === 'Switch OS'
+        if (switching) {
+            await expect(submit).toBeDisabled()
+            await modal.getByLabel(/Type alpha/).fill('alpha')
+        }
+        expect(writes).toEqual([])
+        await submit.click()
+        await expect.poll(() => writes.length).toBe(1)
+        expect(writes[0]).toMatchObject({ method: 'POST', path: '/api/backend/vm/alpha/transfer',
+            body: { name: switching ? 'alpha-new' : 'alpha-copy', mode: switching ? 'switch' : 'duplicate', os: 'debian-13' } })
+    })
+}
