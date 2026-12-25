@@ -140,7 +140,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                         <span className='truncate'>{vm.status_reason || status}</span>
                         <span className='truncate' title='Last used'>{lastUsed}</span>
                     </div>
-                    {!deleted && <div className='ml-auto flex items-center justify-end gap-1 @2xl:w-[160px]
+                    {!deleted && <div className='ml-auto flex items-center justify-end gap-1 @2xl:w-40
                         @max-[290px]:w-[72px] @max-[290px]:flex-wrap
                         @max-md:[&_button]:size-8 @max-md:[&_a]:size-8'>
                         <Link prefetch={false} href={`/vms/${encodeURIComponent(name)}/console`}
