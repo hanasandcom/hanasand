@@ -80,6 +80,7 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
         }
     }
 
+    if (!canManage || vm.can_manage === false || vm.instance_missing || vm.deleted_at || vm.delete_after) return null
     const buttonClass = `${vmActionStyle} ${showLabels ? 'w-9 px-0 sm:w-auto sm:px-2.5' : 'w-9 border-transparent bg-ui-panel'}`
     const starting = loading === 'start' || pendingAction === 'start' || isStarting
     const stopping = loading === 'stop' || pendingAction === 'stop'
@@ -105,11 +106,11 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
     return (
         <div onClick={handleClick} className='flex min-w-0 flex-col items-end gap-2 rounded-md'>
             <div className='flex h-9 items-center justify-end gap-1'>
-                {!isRunning && status !== 'stopping' && button(
+                {['stopped', 'offline', 'shut off', 'starting'].includes(status) && button(
                     'start', 'Start', starting ? 'Start requested' : 'Start VM', Play, 'text-ui-success', starting
                 )}
                 {isRunning && button('restart', 'Restart', 'Restart VM', RefreshCcw, 'text-ui-warning')}
-                {(isRunning || status === 'stopping') &&
+                {isRunning &&
                     button('stop', 'Stop', 'Stop VM', Pause, 'text-ui-danger', stopping)}
             </div>
             <span className='sr-only' role='status' aria-live='polite'>{busy ? `${progress[busy]} ${vm.name}` : ''}</span>

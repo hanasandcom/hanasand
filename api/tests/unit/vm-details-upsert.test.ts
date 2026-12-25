@@ -138,3 +138,14 @@ test('LXD refresh uses the same persistence writer and retains mapped inventory 
         restoreRequest()
     }
 })
+
+test('only exact warm reserve names register under administrator without replacing existing owners', async () => {
+    for (const name of ['unclaimed-1aB3c4', 'unclaimed-project', 'normal-vm']) {
+        queries.length = 0
+        const response = await app.inject({ method: 'POST', url: '/vm-details', payload: { ...postBody(), name } })
+        expect(response.statusCode).toBe(201)
+        const insert = queries.find(query => query.sql.includes('INSERT INTO vms'))
+        expect(insert?.params).toEqual([name, name === 'unclaimed-1aB3c4' ? 'administrator' : 'anonymous'])
+        expect(insert?.sql).toContain('ON CONFLICT (name) DO NOTHING')
+    }
+})

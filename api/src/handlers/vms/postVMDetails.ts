@@ -1,3 +1,4 @@
+import { warmReserve } from '#utils/vms/warmReserve.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import run from '#db'
 import hasInternalToken from '#utils/auth/internalToken.ts'
@@ -49,11 +50,12 @@ export default async function postVMDetails(req: FastifyRequest, res: FastifyRep
               AND NOT EXISTS (SELECT 1 FROM vms WHERE name = $1)
         `, [details.name])
 
+        const owner = warmReserve.test(details.name) ? 'administrator' : 'anonymous'
         await run(`
             INSERT INTO vms (name, owner, created_by, access_users, created_at)
-            VALUES ($1, 'anonymous', 'anonymous', '[]'::jsonb, NOW())
+            VALUES ($1, $2, $2, '[]'::jsonb, NOW())
             ON CONFLICT (name) DO NOTHING
-        `, [details.name])
+        `, [details.name, owner])
 
         const result = await writeVmDetails({
             ...details,

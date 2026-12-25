@@ -497,3 +497,10 @@ test('admin metadata updates preserve the VM primary host and route provisioning
     expect(response.json().primary_host).toBe('inspur')
     expect(calls.filter(call => call.path.endsWith('/provision'))).toEqual([{ host: 'inspur', path: '/vms/internal/prior-vm/provision', method: 'POST', body: JSON.stringify({ os: 'ubuntu-24.04', resources: { cpu: '1', memory: '2GiB', disk: '10GiB' }, services: [], minecraftEulaAccepted: false }) }])
 })
+
+test('a user cannot create a VM with a provisioning reserve identifier', async () => {
+    const response = await app.inject({ method: 'POST', url: '/vm', headers: { id: 'member' }, payload: { name: 'unclaimed-123abc' } })
+    expect(response.statusCode).toBe(400)
+    expect(calls).toHaveLength(0)
+    expect(databaseCalls.every(call => !/INSERT INTO vms/.test(call.sql))).toBe(true)
+})

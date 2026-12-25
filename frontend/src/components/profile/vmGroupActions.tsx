@@ -13,7 +13,7 @@ const actions = {
 }
 
 export function eligible(vm: VM, action: GroupAction) {
-    if (!vm.name || vm.deleted_at || vm.delete_after) return false
+    if (!vm.name || vm.instance_missing || vm.deleted_at || vm.delete_after) return false
     if (action === 'delete') return vm.can_delete === true
     if (vm.can_manage === false) return false
     const status = vm.status?.toLowerCase()
@@ -49,8 +49,8 @@ export default function VmGroupActions({ visible, selected, select, finished }: 
                 {(Object.keys(actions) as GroupAction[]).map(action => {
                     const { label, Icon, color } = actions[action]
                     const targets = selected.filter(vm => eligible(vm, action))
-                    if (action === 'delete' && !targets.length) return null
-                    return <button key={action} aria-label={label} type='button' disabled={!targets.length}
+                    if (!targets.length) return null
+                    return <button key={action} aria-label={label} type='button'
                         title={`${label} ${targets.length} eligible VMs`} className={`${vmActionStyle} px-2 ${color}`}
                         onClick={() => setPlan({ action, targets, skipped: selected.filter(vm => !eligible(vm, action)) })}>
                         <Icon className='size-4' /><span className='hidden sm:inline'>{label}</span>

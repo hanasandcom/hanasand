@@ -1,3 +1,4 @@
+import { warmReserve } from '../vms/warmReserve.ts'
 import run from '#db'
 import { loadSQL } from '../loadSQL.ts'
 import { ensureColumn, ensureConstraint } from './existingSchema.ts'
@@ -22,6 +23,8 @@ export default async function ensureVmLifecycleSchema() {
     await ensureColumn(run, 'vms', 'deletion_error', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS deletion_error TEXT')
     await ensureColumn(run, 'vms', 'created_at', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ')
     await ensureColumn(run, 'vms', 'powered_off_at', 'ALTER TABLE vms ADD COLUMN IF NOT EXISTS powered_off_at TIMESTAMPTZ')
+    await run(`UPDATE vms SET owner = 'administrator', created_by = 'administrator'
+        WHERE name ~ $1 AND organization_id IS NULL AND (owner IS NULL OR owner = 'ownerless')`, [warmReserve.source])
     await run(`UPDATE vms SET owner = 'eirikhanasand', created_by = 'eirikhanasand',
         created_at = TIMESTAMPTZ '2026-08-01 00:00:00+00'
         WHERE owner IS NULL OR owner = 'ownerless'`)

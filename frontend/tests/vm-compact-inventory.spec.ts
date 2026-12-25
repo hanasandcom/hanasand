@@ -153,3 +153,17 @@ test('absent records remain reviewable and stay out of the power controls and gr
     await expect(select(page, 'beta')).toHaveCount(0)
     expect(writes).toEqual([])
 })
+
+for (const status of ['RUNNING', 'STOPPED', 'OFFLINE']) {
+    test('selection only offers applicable power actions for ' + status, async ({ page }) => {
+        const writes = await mount(page, status)
+        await select(page, 'alpha').check()
+        await select(page, 'beta').check()
+        for (const name of ['Start', 'Stop', 'Restart']) {
+            const shown = (name === 'Start') === (status !== 'RUNNING')
+            await expect(page.getByRole('button', { name, exact: true })).toHaveCount(shown ? 1 : 0)
+            await expect(page.getByRole('button', { name: name + ' alpha', exact: true })).toHaveCount(shown ? 1 : 0)
+        }
+        expect(writes).toEqual([])
+    })
+}
