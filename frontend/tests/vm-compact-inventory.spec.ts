@@ -167,3 +167,18 @@ for (const status of ['RUNNING', 'STOPPED', 'OFFLINE']) {
         expect(writes).toEqual([])
     })
 }
+
+test('Switch OS submits a separate VM only after an explicit OS choice', async ({ page }) => {
+    const writes = await mount(page)
+    await page.getByRole('button', { name: 'More actions for alpha' }).click()
+    await page.getByRole('button', { name: 'Switch OS' }).click()
+    await expect(page.getByText('Switch OS for alpha')).toBeVisible()
+    const submit = page.getByRole('button', { name: 'Create replacement VM' })
+    await expect(submit).toBeDisabled()
+    await page.getByRole('combobox', { name: 'Operating system' }).click()
+    await page.getByRole('option', { name: /Debian 13/ }).click()
+    expect(writes).toEqual([])
+    await submit.click()
+    await expect.poll(() => writes.length).toBe(1)
+    expect(writes[0]).toMatchObject({ method: 'POST', path: '/api/backend/vm', body: { name: 'alpha-new', os: 'debian-13' } })
+})

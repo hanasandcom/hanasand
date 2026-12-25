@@ -20,7 +20,7 @@ export default function VmOptionPicker({ value, onChange, disabled, label, menuL
     const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
     const listboxId = useId()
     const [open, setOpen] = useState(false)
-    const selected = options.find(option => option.id === value) || options[0]
+    const selected = value ? options.find(option => option.id === value) || options[0] : undefined
 
     useEffect(() => {
         if (!open) return
@@ -32,7 +32,7 @@ export default function VmOptionPicker({ value, onChange, disabled, label, menuL
     }, [open])
 
     useEffect(() => {
-        if (open) optionRefs.current[options.findIndex(option => option.id === value)]?.focus()
+        if (open) optionRefs.current[Math.max(0, options.findIndex(option => option.id === value))]?.focus()
     }, [open, options, value])
 
     function moveFocus(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -50,7 +50,7 @@ export default function VmOptionPicker({ value, onChange, disabled, label, menuL
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true) }
             else if (event.key === 'Escape') setOpen(false)
         }} className='flex h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-ui-border bg-ui-raised pl-3 pr-4 text-left text-sm text-ui-text outline-none transition hover:border-ui-primary/40 focus-visible:border-ui-primary focus-visible:ring-2 focus-visible:ring-ui-primary/15 disabled:opacity-50'>
-            <span className='truncate'>{selected?.label}</span>
+            <span className='truncate'>{selected?.label || promptLabel}</span>
             <ChevronDown aria-hidden='true' className={`h-4 w-4 shrink-0 text-ui-muted transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {open && <div id={listboxId} role='listbox' aria-label={menuLabel} className='absolute left-0 right-0 top-full z-30 mt-2 grid max-h-72 overflow-auto rounded-2xl border border-ui-border bg-ui-panel p-2 shadow-2xl shadow-black/35 ring-1 ring-white/10'>

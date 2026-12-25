@@ -22,6 +22,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const [now, setNow] = useState(initialNow)
     const router = useRouter()
     const [showCreate, setShowCreate] = useState(false)
+    const [replacement, setReplacement] = useState<VM | undefined>()
     const createFormId = useId()
     const [creating, setCreating] = useState(false)
     const [filters, setFilters] = useState<VmFilters>(defaultVmFilters)
@@ -79,6 +80,8 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     }, [organizationId])
     useEffect(() => {
         setSelection([])
+        setReplacement(undefined)
+        setShowCreate(false)
         diskMetricsGeneration.current++
         diskMetricsLoaded.current = false
         diskMetricsLoading.current = false
@@ -95,7 +98,10 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
             <div className='mb-1 flex flex-wrap items-center justify-between gap-3'>
                 <div>
                     <h2 className='text-base font-semibold text-ui-text'>Virtual machines</h2>
-                    <p className='mt-1 text-sm text-ui-muted'>{checkingEmptyInventory ? 'Checking VM inventory…' : inventoryUnavailable && vms.length === 0 ? 'Virtual machines unavailable' : visibleVms.length === vms.length ? `${vms.length} virtual machine${vms.length === 1 ? '' : 's'}` : `${visibleVms.length} of ${vms.length} virtual machines`}</p>
+                    <p className='mt-1 text-sm text-ui-text/60'>{checkingEmptyInventory ? 'Checking VM inventory…'
+                        : inventoryUnavailable && vms.length === 0 ? 'Virtual machines unavailable'
+                            : visibleVms.length === vms.length ? `${vms.length} virtual machine${vms.length === 1 ? '' : 's'}`
+                                : `${visibleVms.length} of ${vms.length} virtual machines`}</p>
                 </div>
                 <div className='flex shrink-0 items-center gap-2'>
                     {scheduledDeletionCount > 0 && <button
@@ -126,7 +132,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                         aria-expanded={showCreate}
                         aria-controls={createFormId}
                         disabled={creating}
-                        onClick={() => setShowCreate(open => !open)}
+                        onClick={() => { setReplacement(undefined); setShowCreate(open => !open) }}
                         className={[
                             'flex h-9 w-9 items-center justify-center rounded-lg border border-ui-border',
                             'bg-ui-panel text-ui-muted transition hover:bg-ui-raised hover:text-ui-text',
@@ -139,11 +145,14 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                 </div>
             </div>
             {hasOrganizationContext && !canCreateInWorkspace && createPermissionMessage && <p role='status' className='-mt-2 text-xs leading-5 text-ui-muted'>{createPermissionMessage}</p>}
-            <VmCreateForm id={createFormId} visible={showCreate} organizationId={organizationId || null} canCreate={canCreateInWorkspace} permissionMessage={createPermissionMessage} notify={notify} onCreating={setCreating} onCreated={(vm, name) => {
-                if (vm) setVms(current => [vm, ...current.filter(item => item.name !== name)])
-                setShowCreate(false)
-                router.push(`/vms/${encodeURIComponent(name)}/console?provisioning=1`)
-            }} />
+            <VmCreateForm key={replacement?.name || ''} replacement={replacement} id={createFormId} visible={showCreate}
+                organizationId={organizationId || null} canCreate={canCreateInWorkspace} permissionMessage={createPermissionMessage}
+                notify={notify} onCreating={setCreating} onCreated={(vm, name) => {
+                    setReplacement(undefined)
+                    if (vm) setVms(current => [vm, ...current.filter(item => item.name !== name)])
+                    setShowCreate(false)
+                    router.push(`/vms/${encodeURIComponent(name)}/console?provisioning=1`)
+                }} />
             {inventoryUnavailable && <div role='status' className='flex flex-wrap items-center gap-x-2 text-sm text-ui-muted'>
                 <span>{vms.length > 0 ? 'Couldn’t refresh. Showing the last loaded list.' : 'Couldn’t load virtual machines.'}</span>
                 <button type='button' onClick={() => void update()} className='font-medium text-ui-primary hover:underline'>Try again</button>
@@ -163,6 +172,10 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
             {vms.length > 0 ? (
                 visibleVms.length > 0 ? <div className='grid gap-2'>
                     {visibleVms.map(vm => <VMRow update={update} key={vm.name} vm={vm} now={now} onFeedback={notify}
+                        switchOs={canCreateInWorkspace && !creating && !showCreate ? () => {
+                            setReplacement(vm)
+                            setShowCreate(true)
+                        } : undefined}
                         selected={selected.includes(vm)} toggle={() => setSelection(previous => previous.includes(vm.name)
                             ? previous.filter(item => item !== vm.name) : [...previous, vm.name])}
                         renamed={value => {

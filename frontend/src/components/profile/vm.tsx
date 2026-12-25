@@ -8,7 +8,7 @@ import DeleteVmDialog from '../vms/deleteVmDialog'
 import restoreVM from '@/utils/vms/fetch/restoreVM'
 import deleteVM from '@/utils/vms/fetch/deleteVM'
 import VmRenameDialog from './vmRenameDialog'
-import { Cpu, MemoryStick, UserRound, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
+import { Cpu, MemoryStick, UserRound, Disc3, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
 import formatUtcDateTime from '@/utils/date/formatUtcDateTime'
 import formatDescription from '@/utils/vms/formatDescription'
 import formatStatus from '@/utils/vms/formatStatus'
@@ -23,6 +23,7 @@ import FloatingActionMenu from '../vms/floatingActionMenu'
 type VmRowProps = {
     vm: VM
     selected?: boolean
+    switchOs?: () => void
     toggle?: () => void
     renamed?: (value: string) => void
     update: () => void
@@ -31,7 +32,7 @@ type VmRowProps = {
     onPowerChanged?: (status: 'STOPPED' | 'RUNNING') => void
 }
 
-export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, selected, toggle, renamed }: VmRowProps) {
+export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, selected, toggle, renamed, switchOs }: VmRowProps) {
     const router = useRouter()
     const [confirmingDelete, setConfirmingDelete] = useState(false)
     const [busy, setBusy] = useState(false)
@@ -114,7 +115,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                                         {display}
                                     </button>}
                                 </h3>
-                                {vm.managed && <span className='text-xs font-medium text-ui-muted'>Managed</span>}
+                                {vm.managed && <span className='text-xs font-medium text-ui-text/60'>Managed</span>}
                             </div>
                             <span className='inline-flex max-w-full flex-wrap gap-1'>
                                 <span className={`${chip} border-ui-success/25 bg-ui-success/10 text-ui-success`}>
@@ -125,19 +126,19 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                                 </span>
                             </span>
                         </div>
-                        <div className='flex min-w-0 items-center gap-1.5 text-xs text-ui-muted'>
+                        <div className='flex min-w-0 items-center gap-1.5 text-xs text-ui-text/60'>
                             <span className='truncate'>{vm.organization_name || vm.primary_host || 'Personal'}</span>
                             <span className='h-3 border-l border-ui-border' />
                             <UserRound className={icon} /><span className='truncate'>{owner || 'Unknown owner'}</span>
                             <span className='hidden truncate @md:inline @2xl:hidden'>· {ip}</span>
                         </div>
                     </div>
-                    <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-muted @2xl:grid'>
-                        <span className='truncate font-mono text-ui-text'>{ip}</span>
+                    <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-text/60 @2xl:grid'>
+                        <span className='truncate font-mono text-ui-text/80'>{ip}</span>
                         <span className='truncate'>{image}</span>
                     </div>
-                    <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-muted @4xl:grid'>
-                        <span className='truncate'>{vm.status_reason || status}</span>
+                    <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-text/60 @4xl:grid'>
+                        <span className='truncate text-ui-text/75'>{vm.status_reason || status}</span>
                         <span className='truncate' title='Last used'>{lastUsed}</span>
                     </div>
                     {vm.instance_missing && vm.can_delete && <button type='button' onClick={() => setConfirmingDelete(true)}
@@ -160,6 +161,10 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                             {vm.can_rename && <button type='button' onClick={() => setRenaming(true)}
                                 className={`${vmActionStyle} justify-start px-3 text-ui-text`}>
                                 <Pencil className='size-4' /> Rename
+                            </button>}
+                            {switchOs && vm.can_manage && <button type='button' onClick={switchOs}
+                                className={`${vmActionStyle} justify-start px-3 text-ui-text`}>
+                                <Disc3 className='size-4' /> Switch OS
                             </button>}
                             {vm.name && <VMConnectLocally vmName={vm.name} className={`${vmActionStyle} w-full justify-start px-3 text-ui-text`} />}
                             {vm.name && <VMSudoPassword vmName={vm.name} compact triggerClassName={`${vmActionStyle} w-full justify-start px-3 text-ui-primary`} />}
