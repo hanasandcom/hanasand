@@ -6,6 +6,7 @@ const queries: Array<{ sql: string, params: unknown[] }> = []
 let organizationId: string | null = null
 let organizationMember = true
 let viewerAdmin = false
+let inventory: Record<string, unknown>[] = []
 
 mock.module('#utils/vms/access.ts', () => ({
     vmViewer: async () => ({ id: 'cashflow-member', admin: viewerAdmin }),
@@ -20,7 +21,7 @@ mock.module('#utils/vms/shareManagement.ts', () => ({ withShareManagement: async
 mock.module('#utils/loadSQL.ts', () => ({ loadSQL: async (filename: string) => filename }))
 mock.module('#db', () => ({ default: async (sql: string, params: unknown[] = []) => {
     queries.push({ sql, params })
-    return { rows: sql === 'getVmByIdInOrganization.sql' ? [{ name: 'cashflow-vm', organization_id: 'cashflow' }] : [] }
+    return { rows: sql === 'getVmByIdInOrganization.sql' ? [{ name: 'cashflow-vm', organization_id: 'cashflow' }] : inventory }
 } }))
 
 const { default: getVM } = await import('../../src/handlers/vms/get.ts')
@@ -67,7 +68,7 @@ test('personal VM inventory limits results to VMs accessible to the user', async
     expect(response.headers['cache-control']).toBe('private, no-store')
     expect(queries).toHaveLength(1)
     expect(queries[0]?.sql).toBe('getVmsByUser.sql')
-    expect(queries[0]?.params).toEqual(['cashflow-member'])
+    expect(queries[0]?.params).toEqual(['cashflow-member', 'cashflow-member'])
 })
 
 test('personal VM inventory query excludes organization-owned VMs', async () => {
@@ -86,7 +87,7 @@ test('personal accessible-VM endpoint excludes organization-owned VMs', async ()
     expect(response.headers['cache-control']).toBe('private, no-store')
     expect(queries).toHaveLength(1)
     expect(queries[0]?.sql.replace(/\s+/g, ' ')).toContain('WHERE organization_id IS NULL AND vm_user_has_access(name, $1)')
-    expect(queries[0]?.params).toEqual(['cashflow-member'])
+    expect(queries[0]?.params).toEqual(['cashflow-member', 'cashflow-member'])
 })
 
 test('VM detail lookup in an organization workspace includes the selected organization', async () => {
@@ -99,7 +100,7 @@ test('VM detail lookup in an organization workspace includes the selected organi
     expect(response.statusCode).toBe(200)
     expect(queries).toHaveLength(1)
     expect(queries[0]?.sql).toBe('getVmByIdInOrganization.sql')
-    expect(queries[0]?.params).toEqual(['cashflow-vm', 'cashflow'])
+    expect(queries[0]?.params).toEqual(['cashflow-vm', 'cashflow', 'cashflow-member'])
 })
 
 test('VM detail exposes delete permission only for administrators', async () => {
@@ -116,6 +117,33 @@ test('VM detail exposes delete permission only for administrators', async () => 
         expect(administrator.statusCode).toBe(200)
         expect(administrator.json()[0]?.can_delete).toBe(true)
     } finally {
+        viewerAdmin = false
+    }
+})
+
+test('inventory separates VM rename permission from admin power access and blocks scheduled VMs', async () => {
+    inventory = [
+        { name: 'owned', can_rename: true }, { name: 'readonly', can_rename: false },
+        { name: 'scheduled', can_rename: true, delete_after: 'tomorrow' },
+    ]
+    try {
+        for (const org of [null, 'cashflow']) {
+            organizationId = org
+            for (const path of ['/vms/cashflow-member', '/vms/access/cashflow-member']) {
+                for (const admin of [false, true]) {
+                    viewerAdmin = admin
+                    const rows = (await app.inject(path)).json()
+                    expect(rows[0]).toMatchObject({ can_manage: true, can_rename: true })
+                    expect(rows[1]).toMatchObject({ can_manage: admin, can_rename: false })
+                    expect(rows[2]).toMatchObject({ can_manage: false, can_rename: false })
+                }
+            }
+        }
+        organizationId = null
+        await app.inject('/vms/another-user')
+        expect(queries.at(-1)?.params).toEqual(['another-user', 'cashflow-member'])
+    } finally {
+        inventory = []
         viewerAdmin = false
     }
 })

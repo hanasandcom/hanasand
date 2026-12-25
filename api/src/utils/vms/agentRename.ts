@@ -19,28 +19,43 @@ export async function resolveAgentVmName(name: string): Promise<string | null> {
 }
 
 export async function renameAgentVm(req: FastifyRequest, res: FastifyReply, actorId: string, vmName: unknown, newName: unknown) {
+    return renameVm(req, res, actorId, vmName, newName, { execution: 'ai_agent_tool' })
+}
+
+type RenameScope = { execution: 'ai_agent_tool' } | { execution: 'vm_api'; organizationId: string | null }
+
+export async function renameVm(
+    req: FastifyRequest, res: FastifyReply, actorId: string, vmName: unknown, newName: unknown, scope: RenameScope
+) {
     if (recoveryReadOnly()) return res.status(503).send({ error: 'Renaming is paused during recovery.' })
     if (!validName(vmName) || !validName(newName)) {
         return res.status(400).send({ error: 'Choose a valid VM and a name of 1–63 letters, digits, periods, underscores or hyphens.' })
     }
     try {
         const renamed = await withTransaction(async query => {
+            // Web access was granted for one canonical VM in the selected workspace.
+            // A concurrent transfer or a reused alias must never redirect that permission.
+            const web = scope.execution === 'vm_api'
+            const target = web ? 'name = $1 AND organization_id IS NOT DISTINCT FROM $3'
+                : '(LOWER(name) = LOWER($1) OR LOWER(display_name) = LOWER($1))'
             const { rows } = await query(`
                 SELECT name, COALESCE(display_name, name) AS previous, organization_id,
                     vm_user_can_manage(name, $2) AS manageable
-                FROM vms WHERE (LOWER(name) = LOWER($1) OR LOWER(display_name) = LOWER($1))
-                AND deleted_at IS NULL LIMIT 2 FOR UPDATE
-            `, [vmName, actorId])
+                FROM vms WHERE ${target}
+                AND deleted_at IS NULL AND delete_after IS NULL LIMIT 2 FOR UPDATE
+            `, web ? [vmName, actorId, scope.organizationId] : [vmName, actorId])
             if (rows.length !== 1 || rows[0].manageable !== true) return null
             const { name, previous, organization_id } = rows[0]
             const updated = await query(`
                 UPDATE vms SET display_name = NULLIF($2, name)
-                WHERE name = $1 AND deleted_at IS NULL AND vm_user_can_manage(name, $3) RETURNING name
-            `, [name, newName, actorId])
+                WHERE name = $1 AND deleted_at IS NULL AND delete_after IS NULL
+                  AND vm_user_can_manage(name, $3) AND organization_id IS NOT DISTINCT FROM $4
+                RETURNING name
+            `, [name, newName, actorId, organization_id])
             if (updated.rows.length !== 1) return null
             await recordSystemEvent(req, {
                 actionType: 'vm.rename', actorId, targetType: 'vm', targetId: name, organizationId: organization_id,
-                context: { previous, newName, execution: 'ai_agent_tool' },
+                context: { previous, newName, execution: scope.execution },
             }, query)
             return { ok: true, previousName: previous, vm: { id: name, name: newName, type: 'vm' }, sshUser: name }
         })

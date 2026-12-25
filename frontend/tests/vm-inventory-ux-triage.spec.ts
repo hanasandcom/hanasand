@@ -10,13 +10,10 @@ test('vm inventory exposes explicit safe and destructive actions', async () => {
     expect(vmRow).toContain('data-vm-primary-action')
     expect(vmRow).toContain('Open details')
     expect(vmRow).toContain('router.push(`/vm/${vm.name}`)')
-    const powerButtons = '<RestartButtons vm={vm} onFeedback={onFeedback} onPowerChanged={onPowerChanged} showLabels />'
-    expect(vmRow).toContain('grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-between')
-    expect(vmRow).toContain('title={name} className=\'min-w-0 max-w-full truncate text-base font-semibold text-ui-text\'')
+    const powerButtons = '<RestartButtons vm={vm} onFeedback={onFeedback} onPowerChanged={onPowerChanged} />'
+    expect(vmRow).toContain('aria-label={`Open ${name} console`}')
     expect(vmRow).not.toContain('>VM</span>')
     expect(vmRow).toContain(powerButtons)
-    expect(vmRow).toContain('className={`${vmActionStyle} w-auto px-2.5 text-ui-primary`}')
-    expect(vmRow).toContain('className={`${vmActionStyle} px-2.5 text-ui-primary`}')
 
     expect(vmRow).toContain('More actions')
     expect(vmRow).toContain('className={`${vmActionStyle} w-full justify-start px-3 text-ui-text`}')
@@ -29,9 +26,8 @@ test('vm inventory exposes explicit safe and destructive actions', async () => {
     expect(menu).toContain('<VMSudoPassword')
     expect(menu).not.toContain('<RestartButtons')
     expect(menu).not.toContain('Open details')
-    expect(vmRow.indexOf(powerButtons)).toBeGreaterThan(menuEnd)
-    expect(vmRow.indexOf('Open details')).toBeGreaterThan(menuEnd)
-    expect(vmRow).toContain('col-span-2 row-start-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 sm:col-auto sm:row-auto sm:order-1')
+    expect(vmRow.indexOf(powerButtons)).toBeLessThan(menuStart)
+    expect(vmRow.indexOf('Open details')).toBeLessThan(menuStart)
     expect(vmRow).toContain('<AddToOrganization vm={vm} onAdded={update} onFeedback={onFeedback} />')
     expect(vmRow).toContain('Delete VM')
     expect(vmRow).toContain('deleteVM(vm.name, confirmation)')

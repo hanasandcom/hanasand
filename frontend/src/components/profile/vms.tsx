@@ -1,8 +1,9 @@
 'use client'
 
-import { Plus, X } from 'lucide-react'
+import { Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import VMRow from './vm'
+import VmGroupActions from './vmGroupActions'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { DashboardPanel } from '../dashboard/ui'
@@ -17,6 +18,7 @@ import useVmInventory from './useVmInventory'
 export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, initialNow: number }) {
     const { organizationId, organizations, loading: organizationsLoading, unavailable: organizationsUnavailable } = useWorkspace()
     const { vms, setVms, unavailable: inventoryUnavailable, checkingEmpty: checkingEmptyInventory, update } = useVmInventory(serverVMs, organizationId)
+    const [selection, setSelection] = useState<string[]>([])
     const [now, setNow] = useState(initialNow)
     const router = useRouter()
     const [showCreate, setShowCreate] = useState(false)
@@ -43,6 +45,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const scheduledVms = filteredVms.filter(vm => Boolean(vm.deleted_at || vm.delete_after))
     const activeVms = filteredVms.filter(vm => !vm.deleted_at && !vm.delete_after)
     const visibleVms = showScheduledDeletions ? [...scheduledVms, ...activeVms] : activeVms
+    const selected = activeVms.filter(vm => selection.includes(vm.name) && (vm.can_manage !== false || vm.can_delete))
     const editorOptions = Array.from(new Set(vms.flatMap(vm => vm.access_users || []))).sort((a, b) => a.localeCompare(b))
 
     const loadDiskMetrics = useCallback(async () => {
@@ -74,6 +77,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     }, [organizationId])
 
     useEffect(() => {
+        setSelection([])
         diskMetricsGeneration.current++
         diskMetricsLoaded.current = false
         diskMetricsLoading.current = false
@@ -95,14 +99,13 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                     <p className='mt-1 text-sm text-ui-muted'>{checkingEmptyInventory ? 'Checking VM inventory…' : inventoryUnavailable && vms.length === 0 ? 'Virtual machines unavailable' : visibleVms.length === vms.length ? `${vms.length} virtual machine${vms.length === 1 ? '' : 's'}` : `${visibleVms.length} of ${vms.length} virtual machines`}</p>
                 </div>
                 <div className='flex shrink-0 items-center gap-2'>
-                    <button
+                    {scheduledDeletionCount > 0 && <button
                         type='button'
                         aria-pressed={showScheduledDeletions}
                         aria-label={`${scheduledDeletionCount} virtual machines scheduled for deletion${
                             showScheduledDeletions ? ', visible' : ', hidden'
                         }`}
                         title={showScheduledDeletions ? 'Hide scheduled deletions' : 'Show scheduled deletions'}
-                        disabled={scheduledDeletionCount === 0}
                         onClick={() => setShowScheduledDeletions(show => !show)}
                         className={[
                             'inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg border px-3',
@@ -113,9 +116,11 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                                 : 'border-ui-border bg-ui-panel text-ui-muted hover:bg-ui-raised hover:text-ui-text',
                         ].join(' ')}
                     >
-                        {scheduledDeletionCount} scheduled for deletion
-                    </button>
-                    <VmFiltersButton filters={filters} onChange={setFilters} editors={editorOptions} diskState={diskState} onOpen={loadDiskMetrics} />
+                        {scheduledDeletionCount} <span className='ml-1 hidden sm:inline'>scheduled for deletion</span>
+                        <Trash2 className='ml-1 size-4 sm:hidden' />
+                    </button>}
+                    <VmFiltersButton filters={filters} onChange={next => { setSelection([]); setFilters(next) }}
+                        editors={editorOptions} diskState={diskState} onOpen={loadDiskMetrics} />
                     <button
                         type='button'
                         aria-label={showCreate ? 'Close VM creation controls' : 'Create VM'}
@@ -147,9 +152,27 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                 <button type='button' onClick={() => void update()} className='font-medium text-ui-primary hover:underline'>Try again</button>
             </div>}
             {checkingEmptyInventory && <p role='status' className='text-sm text-ui-muted'>Refreshing the VM inventory…</p>}
+            <VmGroupActions key={organizationId || 'personal'} visible={activeVms} selected={selected} select={setSelection}
+                finished={(action, names) => {
+                    setSelection(previous => previous.filter(name => !names.includes(name)))
+                    if (names.length) {
+                        const verb = { delete: 'scheduled for deletion', start: 'started', restart: 'restarted', stop: 'stopped' }[action]
+                        notify(`${names.length} ${names.length === 1 ? 'VM' : 'VMs'} ${verb}.`)
+                        if (action !== 'delete') setVms(current => current.map(vm => names.includes(vm.name)
+                            ? { ...vm, status: action === 'stop' ? 'STOPPED' : 'RUNNING', status_reason: '' } : vm))
+                    }
+                    void update()
+                }} />
             {vms.length > 0 ? (
                 visibleVms.length > 0 ? <div className='grid gap-2'>
                     {visibleVms.map(vm => <VMRow update={update} key={vm.name} vm={vm} now={now} onFeedback={notify}
+                        selected={selected.includes(vm)} toggle={() => setSelection(previous => previous.includes(vm.name)
+                            ? previous.filter(item => item !== vm.name) : [...previous, vm.name])}
+                        renamed={value => {
+                            setVms(current => current.map(item => item.name === vm.name ? { ...item, display_name: value } : item))
+                            notify(`Renamed ${vm.display_name || vm.name} to ${value}.`)
+                            void update()
+                        }}
                         onPowerChanged={status => setVms(current => current.map(item =>
                             item.name === vm.name ? { ...item, status, status_reason: '' } : item))}
                     />)}

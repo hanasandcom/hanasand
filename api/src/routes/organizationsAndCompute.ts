@@ -10,6 +10,7 @@ import putCertificate from '../handlers/certificates/put.ts'
 import deleteCertificate from '../handlers/certificates/delete.ts'
 import getUserCertificates from '../handlers/certificates/getUserCertificates.ts'
 import getWidgetDiagnostics from '../handlers/vms/widgetDiagnostics.ts'
+import putDisplayName from '../handlers/vms/putDisplayName.ts'
 import getVM from '../handlers/vms/get.ts'
 import postVM from '../handlers/vms/post.ts'
 import postVmSetupPlan from '../handlers/vms/postSetupPlan.ts'
@@ -143,6 +144,7 @@ export function registerOrganizationsAndComputeRoutes(fastify: FastifyInstance) 
     fastify.post('/vm/:id/agent-target/sync-access', postAgentTargetSyncAccess)
     fastify.post('/vm/:id/request', postAgentTargetRequest)
     fastify.get('/vm/:id', getVM)
+    fastify.put('/vm/:id/display-name', putDisplayName)
     fastify.get('/vm/:id/connection', getVmConnection)
     fastify.get('/vm/:id/public-services', getVmPublicPorts)
     fastify.post('/vm/:id/public-services', postVmPublicPort)

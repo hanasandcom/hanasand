@@ -53,7 +53,7 @@ test('members see only their VM scope, and host metrics remain admin-only', asyn
     expect((await app.inject('/vms')).statusCode).toBe(401)
     expect((await app.inject({ url: '/vms/other', headers: { id: 'member' } })).statusCode).toBe(403)
     await app.inject({ url: '/vms', headers: { id: 'member' } })
-    expect(queries.at(-1)?.params).toEqual(['member'])
+    expect(queries.at(-1)?.params).toEqual(['member', 'member'])
     expect(queries.at(-1)?.sql).toContain('vm_user_has_access(v.name, $1)')
     await app.inject({ url: '/vm/metrics', headers: { id: 'member' } })
     expect(queries.at(-1)?.sql).toContain('FROM vms v JOIN LATERAL')

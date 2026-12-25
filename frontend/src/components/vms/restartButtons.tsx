@@ -1,7 +1,7 @@
 'use client'
 
 import manageVM, { type VMAction } from '@/utils/vms/fetch/manage/manage'
-import { LoaderCircle, Play, RefreshCcw, StopCircle } from 'lucide-react'
+import { LoaderCircle, Play, RefreshCcw, Pause } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { vmActionStyle } from './actionStyle'
@@ -26,7 +26,7 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
     const isRunning = status === 'running'
     const isStarting = status === 'starting'
     const canManage = Boolean(vm.name)
-    const disabled = Boolean(loading || pendingAction || isStarting) || !hydrated
+    const disabled = vm.can_manage === false || Boolean(loading || pendingAction || isStarting) || !hydrated
         || Boolean(vm.deleted_at || vm.delete_after) || status === 'stopping'
 
     useEffect(() => {
@@ -80,7 +80,7 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
         }
     }
 
-    const buttonClass = `${vmActionStyle} ${showLabels ? 'w-9 px-0 sm:w-auto sm:px-2.5' : 'w-9'}`
+    const buttonClass = `${vmActionStyle} ${showLabels ? 'w-9 px-0 sm:w-auto sm:px-2.5' : 'w-9 border-transparent bg-ui-panel'}`
     const starting = loading === 'start' || pendingAction === 'start' || isStarting
     const stopping = loading === 'stop' || pendingAction === 'stop'
     const busy = loading ?? (isStarting ? 'start' : pendingAction)
@@ -104,13 +104,13 @@ export default function RestartButtons({ vm, onUpdated, onFeedback, onPowerChang
 
     return (
         <div onClick={handleClick} className='flex min-w-0 flex-col items-end gap-2 rounded-md'>
-            <div className='flex h-9 items-center justify-end gap-2'>
+            <div className='flex h-9 items-center justify-end gap-1'>
                 {!isRunning && status !== 'stopping' && button(
                     'start', 'Start', starting ? 'Start requested' : 'Start VM', Play, 'text-ui-success', starting
                 )}
-                {isRunning && button('restart', 'Restart', 'Restart VM', RefreshCcw, 'text-ui-primary')}
+                {isRunning && button('restart', 'Restart', 'Restart VM', RefreshCcw, 'text-ui-warning')}
                 {(isRunning || status === 'stopping') &&
-                    button('stop', 'Stop', 'Stop VM', StopCircle, 'text-ui-text', stopping)}
+                    button('stop', 'Stop', 'Stop VM', Pause, 'text-ui-danger', stopping)}
             </div>
             <span className='sr-only' role='status' aria-live='polite'>{busy ? `${progress[busy]} ${vm.name}` : ''}</span>
         </div>

@@ -1,6 +1,7 @@
 import { withLiveVmStatuses } from '#utils/vms/status.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import run from '#db'
+import { vmActionPermissions } from '#utils/vms/actionPermissions.ts'
 import { vmViewer } from '#utils/vms/access.ts'
 import { contentOrganizationAccess, requestedContentOrganization } from '#utils/contentOrganization.ts'
 
@@ -23,24 +24,25 @@ export default async function getAccessibleVMs(req: FastifyRequest, res: Fastify
     try {
         const result = organizationId
             ? await run(
-                `SELECT *
+                `SELECT *, vm_user_can_manage(name, $2) AS can_rename
                  FROM vms
                  WHERE organization_id = $1 AND vm_user_has_access(name, $2)`,
                 [organizationId, viewer.id]
             )
             : await run(
-                `SELECT *
+                `SELECT *, vm_user_can_manage(name, $2) AS can_rename
                  FROM vms
                  WHERE organization_id IS NULL
                    AND vm_user_has_access(name, $1)`,
-                [user]
+                [user, viewer.id]
             )
 
         if (result.rows.length === 0) {
             return res.status(200).send([])
         }
 
-        return res.send(await withLiveVmStatuses(result.rows))
+        const rows = result.rows.map(row => ({ ...row, ...vmActionPermissions(row, viewer.admin) }))
+        return res.send(await withLiveVmStatuses(rows))
     } catch (error) {
         console.log(error)
         return res.status(500).send({ error: 'Internal server error' })

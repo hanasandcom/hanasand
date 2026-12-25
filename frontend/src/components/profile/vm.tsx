@@ -7,7 +7,8 @@ import { useState } from 'react'
 import DeleteVmDialog from '../vms/deleteVmDialog'
 import restoreVM from '@/utils/vms/fetch/restoreVM'
 import deleteVM from '@/utils/vms/fetch/deleteVM'
-import { ArrowRight, Cpu, HardDrive, Network, TerminalSquare, Trash2 } from 'lucide-react'
+import VmRenameDialog from './vmRenameDialog'
+import { Cpu, MemoryStick, UserRound, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
 import formatUtcDateTime from '@/utils/date/formatUtcDateTime'
 import formatDescription from '@/utils/vms/formatDescription'
 import formatStatus from '@/utils/vms/formatStatus'
@@ -21,17 +22,21 @@ import FloatingActionMenu from '../vms/floatingActionMenu'
 
 type VmRowProps = {
     vm: VM
+    selected?: boolean
+    toggle?: () => void
+    renamed?: (value: string) => void
     update: () => void
     now: number
     onFeedback?: NotifyVmAction
     onPowerChanged?: (status: 'STOPPED' | 'RUNNING') => void
 }
 
-export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: VmRowProps) {
+export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, selected, toggle, renamed }: VmRowProps) {
     const router = useRouter()
     const [confirmingDelete, setConfirmingDelete] = useState(false)
     const [busy, setBusy] = useState(false)
-    const deleted = Boolean(vm.deleted_at)
+    const [renaming, setRenaming] = useState(false)
+    const deleted = Boolean(vm.deleted_at || vm.delete_after)
     const expired = Boolean(vm.delete_after && new Date(vm.delete_after).getTime() <= now)
     const instanceMissing = vm.deletion_restore?.instanceMissing === true
     const name = vm.name || 'Unnamed virtual machine'
@@ -40,11 +45,13 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: V
     const os = [vm.config_image_os, vm.config_image_version].filter(Boolean).join(' ')
     const image = os || formatDescription(vm.config_image_description)
     const lastUsed = vm.last_used ? formatUtcDateTime(vm.last_used) : vm.last_checked ? `Checked ${formatUtcDateTime(vm.last_checked)}` : 'Telemetry pending'
-    const rawStatusNote = (vm as VM & { status_reason?: string }).status_reason || ''
-    const hideStatusNote = status === 'Provisioning'
-        || (status === 'Stopped' && /^VM is stopped\.?$/i.test(rawStatusNote.trim()))
-    const statusNote = hideStatusNote ? '' : rawStatusNote
-    const editors = vm.access_users?.length || 0
+    const dot = status === 'Running' ? 'bg-ui-success'
+        : ['Stopped', 'Offline', 'Shut off'].includes(status) ? 'bg-ui-danger' : 'bg-ui-warning'
+    const owner = vm.owner || vm.created_by
+    const chip = 'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium tabular-nums'
+    const icon = 'size-3 shrink-0'
+    const action = `${vmActionStyle} w-9 border-transparent bg-ui-panel text-ui-muted hover:text-ui-text`
+    const display = vm.display_name || name
 
     function openDetails() {
         if (!vm.name) {
@@ -90,31 +97,66 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: V
 
     return (
         <>
-            <article className='grid gap-3 rounded-lg border border-ui-border bg-ui-raised p-4 transition-colors hover:bg-ui-panel sm:gap-4'>
-                <div className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-between'>
-                    <div className='flex min-w-0 flex-wrap items-center gap-2 sm:flex-[1_1_15rem]'>
-                        <h3 title={name} className='min-w-0 max-w-full truncate text-base font-semibold text-ui-text'>
-                            {vm.display_name || name}
-                        </h3>
-                        {vm.managed === true && <span title='Provisioned through a share' className='rounded-md border border-ui-border bg-ui-canvas px-2 py-0.5 text-[0.68rem] font-semibold text-ui-muted'>Managed</span>}
-                        <span className={`rounded-md px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.08em] ${status === 'Running'
-                            ? 'border border-ui-success/30 bg-ui-success/10 text-ui-success'
-                            : status === 'Stopped'
-                                ? 'border border-ui-border bg-ui-canvas text-ui-muted'
-                                : 'border border-ui-warning/30 bg-ui-warning/10 text-ui-warning'
-                        }`}>{status}</span>
-                        <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-ui-muted'>
-                            <span className='inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><HardDrive className='h-3.5 w-3.5 shrink-0' /><span className='wrap-break-word'>{image}</span></span>
-                            <span className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><Cpu className='h-3.5 w-3.5' /><span>{vm.limits_cpu ? `${vm.limits_cpu} CPU` : 'CPU pending'}</span></span>
-                            <span className='inline-flex items-center gap-1.5 rounded-md border border-ui-border bg-ui-canvas px-2.5 py-1.5'><Network className='h-3.5 w-3.5' /><span>{vm.limits_memory || 'Memory pending'}</span></span>
+            <article className={`@container grid min-w-0 gap-2 rounded-2xl border px-3 py-2.5 transition-colors ${selected
+                ? 'border-ui-primary/50 bg-ui-primary/5' : 'border-ui-border bg-ui-raised hover:border-ui-muted/60'}`}>
+                <div className='flex min-w-0 items-center gap-2'>
+                    {!deleted && toggle && <input type='checkbox' aria-label={`Select ${display}`} checked={selected}
+                        disabled={!vm.name || (vm.can_manage === false && !vm.can_delete)}
+                        onChange={toggle} className='size-4 shrink-0 cursor-pointer accent-current disabled:opacity-40' />}
+                    <div className='grid min-w-0 flex-1 gap-1'>
+                        <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+                            <div className='flex min-w-0 max-w-full items-center gap-1.5'>
+                                <span role='img' aria-label={status} title={[status, vm.status_reason].filter(Boolean).join(' · ')}
+                                    className={`size-2 shrink-0 rounded-full ${dot}`} />
+                                <h3 title={name} className='min-w-0 truncate text-sm font-semibold text-ui-text'>
+                                    {deleted ? display : <button type='button' onClick={openDetails} data-vm-primary-action
+                                        className='block max-w-full truncate hover:underline' title={`Open details for ${display}`}>
+                                        {display}
+                                    </button>}
+                                </h3>
+                                {vm.managed && <span className='text-xs font-medium text-ui-muted'>Managed</span>}
+                            </div>
+                            <span className='inline-flex max-w-full flex-wrap gap-1'>
+                                <span className={`${chip} border-ui-success/25 bg-ui-success/10 text-ui-success`}>
+                                    <Cpu className={icon} />{vm.limits_cpu ? `${vm.limits_cpu} CPU` : 'CPU —'}
+                                </span>
+                                <span className={`${chip} border-ui-success/35 bg-ui-success/15 text-ui-success`} title='Memory'>
+                                    <MemoryStick className={icon} />{vm.limits_memory || 'RAM —'}
+                                </span>
+                            </span>
+                        </div>
+                        <div className='flex min-w-0 items-center gap-1.5 text-xs text-ui-muted'>
+                            <span className='truncate'>{vm.organization_name || vm.primary_host || 'Personal'}</span>
+                            <span className='h-3 border-l border-ui-border' />
+                            <UserRound className={icon} /><span className='truncate'>{owner || 'Unknown owner'}</span>
+                            <span className='hidden truncate @md:inline @2xl:hidden'>· {ip}</span>
                         </div>
                     </div>
-                    {!deleted && <div className='col-start-2 row-start-1 sm:order-2 sm:flex sm:items-center'>
+                    <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-muted @2xl:grid'>
+                        <span className='truncate font-mono text-ui-text'>{ip}</span>
+                        <span className='truncate'>{image}</span>
+                    </div>
+                    <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-muted @4xl:grid'>
+                        <span className='truncate'>{vm.status_reason || status}</span>
+                        <span className='truncate' title='Last used'>{lastUsed}</span>
+                    </div>
+                    {!deleted && <div className='ml-auto flex items-center justify-end gap-1 @2xl:w-[160px]
+                        @max-[290px]:w-[72px] @max-[290px]:flex-wrap
+                        @max-md:[&_button]:size-8 @max-md:[&_a]:size-8'>
+                        <Link prefetch={false} href={`/vms/${encodeURIComponent(name)}/console`}
+                            aria-label={`Open ${name} console`} title='Open console' className={action}>
+                            <TerminalSquare className='size-4' />
+                        </Link>
+                        <RestartButtons vm={vm} onFeedback={onFeedback} onPowerChanged={onPowerChanged} />
                         <FloatingActionMenu
                             label={`More actions for ${name}`}
-                            buttonClassName={`${vmActionStyle} w-9 text-ui-muted`}
+                            buttonClassName={action}
                             panelClassName='fixed z-[100] grid w-80 max-w-[calc(100vw_-_1rem)] gap-2 overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-2 shadow-xl'
                         >
+                            {vm.can_rename && <button type='button' onClick={() => setRenaming(true)}
+                                className={`${vmActionStyle} justify-start px-3 text-ui-text`}>
+                                <Pencil className='size-4' /> Rename
+                            </button>}
                             {vm.name && <VMConnectLocally vmName={vm.name} className={`${vmActionStyle} w-full justify-start px-3 text-ui-text`} />}
                             {vm.name && <VMSudoPassword vmName={vm.name} compact triggerClassName={`${vmActionStyle} w-full justify-start px-3 text-ui-primary`} />}
                             <div data-vm-menu-keep-open>
@@ -125,28 +167,6 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: V
                             </button>}
                         </FloatingActionMenu>
                     </div>}
-                    {!deleted && <div className='col-span-2 row-start-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 sm:col-auto sm:row-auto sm:order-1'>
-                        <RestartButtons vm={vm} onFeedback={onFeedback} onPowerChanged={onPowerChanged} showLabels />
-                        <Link
-                            prefetch={false}
-                            href={`/vms/${encodeURIComponent(name)}/console`}
-                            aria-label={`Open ${name} console`}
-                            title='Open console'
-                            className={`${vmActionStyle} w-auto px-2.5 text-ui-primary`}
-                        >
-                            <TerminalSquare className='h-4 w-4' /> <span className='hidden sm:inline'>Console</span>
-                        </Link>
-                        <button type='button' onClick={openDetails} aria-label={`Open ${name} details`} className={`${vmActionStyle} px-2.5 text-ui-primary`} data-vm-primary-action>
-                            <span className='hidden sm:inline'>Open details</span> <ArrowRight className='h-4 w-4' />
-                        </button>
-                    </div>}
-                </div>
-                {statusNote && <p className='-mt-1 text-xs leading-5 text-ui-muted'>{statusNote}</p>}
-                <div className='grid gap-x-4 gap-y-3 border-t border-ui-border pt-3 text-sm sm:grid-cols-2 xl:grid-cols-4'>
-                    <div className='min-w-0'><p className='text-xs font-medium text-ui-muted'>IP address</p><p className='mt-1 wrap-break-word text-ui-text'>{ip}</p></div>
-                    <div className='min-w-0'><p className='text-xs font-medium text-ui-muted'>{vm.organization_id ? 'Organization' : 'Owner'}</p><p className='mt-1 wrap-break-word text-ui-text'>{vm.organization_id ? vm.organization_name || 'Unknown' : vm.owner || vm.created_by || 'Unknown'}</p></div>
-                    <div className='min-w-0'><p className='text-xs font-medium text-ui-muted'>Last used</p><p className='mt-1 wrap-break-word text-ui-text'>{lastUsed}</p></div>
-                    <div className='min-w-0'><p className='text-xs font-medium text-ui-muted'>{vm.organization_id ? 'Access' : 'Editors'}</p><p className='mt-1 wrap-break-word text-ui-text'>{vm.organization_id ? 'Organization members' : `${editors} editor${editors === 1 ? '' : 's'}`}</p></div>
                 </div>
                 {deleted && <div className='rounded-lg border border-ui-warning/30 bg-ui-warning/10 p-3 text-sm'>
                     <p>{expired
@@ -163,6 +183,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged }: V
                     {vm.can_delete && !instanceMissing && <button type='button' disabled={busy || expired} onClick={() => void handleRestore()} className={`${vmActionStyle} mt-3 bg-ui-raised px-3 text-ui-text hover:bg-ui-canvas`}>{busy ? 'Restoring…' : 'Restore VM'}</button>}
                 </div>}
             </article>
+            {renaming && renamed && <VmRenameDialog vm={vm} close={() => setRenaming(false)} saved={renamed} />}
             {confirmingDelete && <DeleteVmDialog name={name} busy={busy} onCancel={() => setConfirmingDelete(false)} onConfirm={confirmation => void handleDelete(confirmation)} />}
         </>
     )

@@ -1,6 +1,7 @@
 SELECT
     COALESCE(d.name, v.name) AS name,
     v.display_name,
+    vm_user_can_manage(v.name, $3) AS can_rename,
     v.owner,
     v.created_by,
     v.access_users,

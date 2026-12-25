@@ -1,6 +1,7 @@
 SELECT
     COALESCE(d.name, v.name) AS name,
     v.display_name,
+    vm_user_can_manage(v.name, $2) AS can_rename,
     v.owner,
     v.created_by,
     v.access_users,
@@ -29,4 +30,5 @@ SELECT
     d.last_checked
 FROM vms v
 LEFT JOIN vm_details d ON LOWER(d.name) = LOWER(v.name)
-WHERE LOWER(v.name) = LOWER($1) OR LOWER(d.name) = LOWER($1)
+WHERE (LOWER(v.name) = LOWER($1) OR LOWER(d.name) = LOWER($1))
+  AND v.organization_id IS NULL

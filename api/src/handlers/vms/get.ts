@@ -2,6 +2,7 @@ import { withShareManagement } from '#utils/vms/shareManagement.ts'
 import { withLiveVmStatus, withLiveVmStatuses } from '#utils/vms/status.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import run from '#db'
+import { vmActionPermissions } from '#utils/vms/actionPermissions.ts'
 import { loadSQL } from '#utils/loadSQL.ts'
 import { vmViewer, requireVmAccess } from '#utils/vms/access.ts'
 import { contentOrganizationAccess, requestedContentOrganization } from '#utils/contentOrganization.ts'
@@ -22,7 +23,7 @@ export default async function getVM(req: FastifyRequest, res: FastifyReply) {
         let result
         if (id) {
             const query = await loadSQL(organizationId ? 'getVmByIdInOrganization.sql' : 'getVmById.sql')
-            result = await run(query, organizationId ? [id, organizationId] : [id])
+            result = await run(query, organizationId ? [id, organizationId, viewer.id] : [id, viewer.id])
         } else if (organizationId) {
             const query = await loadSQL('getVmsByOrganization.sql')
             result = await run(query, [organizationId, viewer.id])
@@ -31,7 +32,7 @@ export default async function getVM(req: FastifyRequest, res: FastifyReply) {
             // personal workspace. Never fall back to the global inventory for
             // administrators: that list includes organization-owned VMs.
             const query = await loadSQL('getVmsByUser.sql')
-            result = await run(query, [user || viewer.id])
+            result = await run(query, [user || viewer.id, viewer.id])
         }
 
         if (result.rows.length === 0) {
@@ -44,6 +45,7 @@ export default async function getVM(req: FastifyRequest, res: FastifyReply) {
 
         const rows = (await withShareManagement(result.rows)).map(row => ({
             ...row,
+            ...vmActionPermissions(row, viewer.admin),
             can_assign_organization: !row.organization_id && !row.deleted_at && (viewer.admin || row.owner === viewer.id),
             can_delete: viewer.admin,
         }))
