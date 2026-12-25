@@ -168,9 +168,9 @@ for (const status of ['RUNNING', 'STOPPED', 'OFFLINE']) {
     })
 }
 
-for (const action of ['Switch OS', 'Duplicate']) {
-    test(action + ' verifies user intent and sends only a scoped transfer request', async ({ page }) => {
-        const writes = await mount(page)
+for (const [action, status] of [['Switch OS', 'RUNNING'], ['Duplicate', 'RUNNING'], ['Duplicate', 'STOPPED']]) {
+    test(action + ' on ' + status + ' sends only a scoped transfer request', async ({ page }) => {
+        const writes = await mount(page, status)
         await page.getByRole('button', { name: 'More actions for alpha' }).click()
         await page.getByRole('button', { name: action }).click()
         const modal = page.getByRole('dialog', { name: action })
@@ -194,12 +194,3 @@ for (const action of ['Switch OS', 'Duplicate']) {
         if (!switching) expect(writes[0].body).toEqual({ name: 'alpha-copy', mode: 'duplicate' })
     })
 }
-
-test('a stopped VM can be duplicated without starting it', async ({ page }) => {
-    const writes = await mount(page, 'STOPPED')
-    await page.getByRole('button', { name: 'More actions for alpha' }).click()
-    await page.getByRole('button', { name: 'Duplicate' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Duplicate' }).click()
-    await expect.poll(() => writes.length).toBe(1)
-    expect(writes[0].body).toEqual({ name: 'alpha-copy', mode: 'duplicate' })
-})
