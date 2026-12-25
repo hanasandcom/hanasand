@@ -883,3 +883,29 @@ print('RESOLVER_COMPATIBLE_VERSION=' + output.getvalue().strip())
     expect(foliaScript).toContain('viabackwards')
     execFileSync('bash', ['-n'], { input: foliaScript })
 })
+
+test('Nginx provisions its pinned repository key offline and rejects corruption before installation', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'vm-nginx-key-'))
+    const path = join(directory, 'key.asc')
+    try {
+        for (const options of [
+            { services: ['nginx'] }, { services: ['website'] }, { aptPackages: ['nginx'] },
+            { os: 'rocky-9' as const, services: ['nginx'] },
+        ]) {
+            const config = parse(vmSetupUserData('offline-web', options))
+            const script = config.write_files[0].content as string
+            expect(script).not.toContain('nginx.org/keys/')
+            const installer = script.slice(script.indexOf('install_nginx_key()'), script.indexOf('prepare_nginx_repo()'))
+            const input = `set -eu -o pipefail\n${installer}\ninstall_nginx_key "$1"`
+            execFileSync('bash', ['-s', '--', path], { input })
+            expect(readFileSync(path)).toEqual(readFileSync(new URL('../../src/utils/vms/nginx-signing.asc', import.meta.url)))
+            writeFileSync(path, 'existing')
+            const corrupt = spawnSync('bash', ['-s', '--', path], { input: input.replace('BEGIN PGP', 'BROKEN PGP') })
+            expect(corrupt.status).toBe(1)
+            expect(readFileSync(path, 'utf8')).toBe('existing')
+        }
+        expect(vmSetupUserData('no-web', { services: ['python'] })).not.toContain('BEGIN PGP')
+    } finally {
+        rmSync(directory, { recursive: true, force: true })
+    }
+})

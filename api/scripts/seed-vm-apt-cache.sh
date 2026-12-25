@@ -23,7 +23,7 @@ trap 'rm -rf -- "$work"' EXIT
 chmod 0755 "$work"
 mkdir -p "$work"/{lists/partial,archives/partial,empty}
 touch "$work/status"
-curl -fsS --max-time 30 --retry 3 https://nginx.org/keys/nginx_signing.key -o "$work/nginx.asc"
+install -m 0644 "$(dirname "${BASH_SOURCE[0]}")/../src/utils/vms/nginx-signing.asc" "$work/nginx.asc"
 printf '%s  %s\n' 55385da31d198fa6a5012d40ae98ecb272a6c4e8fffffba94719ffd3e87de37a "$work/nginx.asc" | sha256sum --check
 cat >"$work/sources.list" <<SOURCES
 deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu $release main universe

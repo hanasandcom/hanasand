@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { agentRecoveryFiles, enableAgentRecovery } from './guestAgentRecovery.ts'
 import type { VmProvisionOptions } from './provisionOnHost.ts'
 import { validateVmLoginName } from './vmLoginUserData.ts'
@@ -82,6 +84,26 @@ function yamlObject(value: Record<string, unknown>) {
     return JSON.stringify(value, null, 2)
 }
 
+// Rotate this public key bundle and its pin together from https://nginx.org/keys/nginx_signing.key.
+function nginxKeyInstaller() {
+    const digest = '55385da31d198fa6a5012d40ae98ecb272a6c4e8fffffba94719ffd3e87de37a'
+    const key = readFileSync(new URL('./nginx-signing.asc', import.meta.url), 'utf8')
+    if (createHash('sha256').update(key).digest('hex') !== digest) throw new Error('Invalid bundled Nginx signing key')
+    return `install_nginx_key() {
+  local path=$1 temp
+  temp=$(mktemp)
+  cat > "$temp" <<'NGINX_PUBLIC_KEY'
+${key}NGINX_PUBLIC_KEY
+  if ! printf '%s  %s\\n' '${digest}' "$temp" | sha256sum -c - >/dev/null; then
+    rm -f "$temp"
+    echo 'Nginx signing key checksum mismatch' >&2
+    return 1
+  fi
+  install -m 0644 "$temp" "$path"
+  rm -f "$temp"
+}`
+}
+
 function createSetupScript(name: string, services: string[], minecraftType: string, minecraftAddons: string[], websiteBase64: string, minecraftMemoryGb: number, customAptPackages: string[], nextjs: string, nextjsAptPackages: string, usesDnf: boolean, usesMariaDb: boolean, needsNginx: boolean, gameService?: string) {
     const selected = JSON.stringify(services)
     const selectedBase64 = Buffer.from(selected).toString('base64')
@@ -136,10 +158,6 @@ curl() {
 ${aptCacheSetup}
 fetch_apt_key() {
   local url=$1 path=$2
-  if [[ "$url" == https://nginx.org/keys/nginx_signing.key && -f "$apt_cache_root/nginx.asc" ]] &&
-     printf '%s  %s\\n' '55385da31d198fa6a5012d40ae98ecb272a6c4e8fffffba94719ffd3e87de37a' "$apt_cache_root/nginx.asc" |
-       sha256sum --check --status &&
-     install -m 0644 "$apt_cache_root/nginx.asc" "$path"; then return 0; fi
   for attempt in 1 2 3; do
     if timeout --signal=TERM --kill-after=5s 45s python3 -c 'from urllib.request import urlopen; import os,sys; response=urlopen(sys.argv[1], timeout=30); data=response.read(1048577); response.close(); len(data) > 1048576 and sys.exit("key response is too large"); temp=sys.argv[2]+".tmp"; open(temp,"wb").write(data); os.replace(temp,sys.argv[2])' "$url" "$path"; then return 0; fi
     sleep "$((attempt * 2))"
@@ -157,6 +175,7 @@ refresh_apt_metadata() {
   done
   return 1
 }
+${needsNginx ? nginxKeyInstaller() : ''}
 prepare_nginx_repo() {
   set_stage 'Preparing patched Nginx repository'
   source /etc/os-release
@@ -166,8 +185,7 @@ prepare_nginx_repo() {
       *) printf 'No fixed Nginx repository is configured for %s.\\n' "$ID" >&2; return 1 ;;
     esac
     install -d -m 0755 /etc/yum.repos.d /etc/pki/rpm-gpg
-    fetch_apt_key https://nginx.org/keys/nginx_signing.key /etc/pki/rpm-gpg/nginx_signing.key
-    printf '%s  %s\\n' '55385da31d198fa6a5012d40ae98ecb272a6c4e8fffffba94719ffd3e87de37a' /etc/pki/rpm-gpg/nginx_signing.key | sha256sum --check --status
+    install_nginx_key /etc/pki/rpm-gpg/nginx_signing.key
     cat > /etc/yum.repos.d/nginx.repo <<'EOF'
 [nginx-stable]
 name=nginx stable repo
@@ -187,9 +205,7 @@ EOF
       *) printf 'No fixed Nginx repository is configured for %s.\\n' "$ID" >&2; return 1 ;;
     esac
     install -d -m 0755 /etc/apt/keyrings /etc/apt/preferences.d
-    fetch_apt_key https://nginx.org/keys/nginx_signing.key /etc/apt/keyrings/nginx_signing.asc
-    printf '%s  %s\\n' '55385da31d198fa6a5012d40ae98ecb272a6c4e8fffffba94719ffd3e87de37a' /etc/apt/keyrings/nginx_signing.asc | sha256sum --check --status
-    chmod a+r /etc/apt/keyrings/nginx_signing.asc
+    install_nginx_key /etc/apt/keyrings/nginx_signing.asc
     printf 'deb [arch=%s signed-by=/etc/apt/keyrings/nginx_signing.asc] https://nginx.org/packages/%s %s nginx\\n' "$(dpkg --print-architecture)" "$nginx_distro" "$nginx_release" > /etc/apt/sources.list.d/nginx.list
     printf 'Package: nginx\\nPin: origin nginx.org\\nPin-Priority: 900\\n' > /etc/apt/preferences.d/99nginx
   fi
