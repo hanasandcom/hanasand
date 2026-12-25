@@ -62,14 +62,14 @@ export function ChatTranscript({
                         </> : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                             {message.content && !titleOnly ? <MarkdownBlock content={message.content} /> : null}
                             {browser && <BrowserPages browser={browser} conversationId={conversation.id} messageId={message.id} />}
-                            {message.pending && typeof message.metadata?.toolProgressLabel === 'string'
-                            && message.metadata.toolProgressLabel
-                                ? <div className={message.content ? 'mt-3 text-sm text-ui-muted' : 'text-sm text-ui-muted'}>
-                                    <ThinkingIndicator label={message.metadata.toolProgressLabel} />
-                                </div>
-                                : message.pending ? <div className='mt-3 text-sm text-ui-muted'>
-                                    <ThinkingIndicator />
-                                </div> : null}
+                            {message.pending ? <div className={message.content ? 'mt-3' : undefined}>
+                                <ThinkingIndicator
+                                    createdAt={message.createdAt}
+                                    working={Boolean(message.content)}
+                                    label={typeof message.metadata?.toolProgressLabel === 'string'
+                                        ? message.metadata.toolProgressLabel : undefined}
+                                />
+                            </div> : null}
                             {!message.pending ? <ChatActivityResults
                                 activities={message.metadata?.toolActivities}
                                 onSelectSuggestion={onSelectSuggestion}

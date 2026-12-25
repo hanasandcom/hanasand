@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { elapsedText } from '../src/components/ai/chat/ThinkingIndicator'
 import { ChatTranscript } from '../src/components/ai/chat/chatTranscript'
 
 test('chat transcript stays within the composer content width', () => {
@@ -17,4 +18,12 @@ test('chat transcript stays within the composer content width', () => {
     }))
 
     expect(html).toContain('mx-auto w-full max-w-4xl space-y-6')
+})
+
+test('elapsed time matches desktop rounding and minute and hour boundaries', () => {
+    expect(elapsedText(-500)).toBe('1s')
+    expect(elapsedText(59499)).toBe('59s')
+    expect(elapsedText(59500)).toBe('1m 0s')
+    expect(elapsedText(3599500)).toBe('1h 0m 0s')
+    expect(elapsedText(7263000)).toBe('2h 1m 3s')
 })

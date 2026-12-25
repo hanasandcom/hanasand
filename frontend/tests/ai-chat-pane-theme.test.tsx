@@ -99,7 +99,7 @@ test('browser tasks render as compact live cards without a separate details pane
     expect(complete).not.toContain('Page text')
 })
 test('chat header keeps shared hover and primary state tokens', () => {
-    const html = renderToStaticMarkup(<ChatHeader conversation={null} isThinking showWorkspaceDetails={false} workspaceDetailsOpen={false} onToggleWorkspaceDetails={() => {}} onToggleMobileChats={() => {}} showArtifacts={false} latestArtifacts={[]} onToggleArtifacts={() => {}} />)
+    const html = renderToStaticMarkup(<ChatHeader conversation={null} showWorkspaceDetails={false} workspaceDetailsOpen={false} onToggleWorkspaceDetails={() => {}} onToggleMobileChats={() => {}} showArtifacts={false} latestArtifacts={[]} onToggleArtifacts={() => {}} />)
 
     expect(html).not.toContain('Hanasand GPT')
     expect(html).not.toContain('Assistant for this conversation')

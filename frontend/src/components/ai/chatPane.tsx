@@ -77,7 +77,16 @@ export default function ChatPane({
 
     return <Fragment>
         <section className='relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden'>
-            <ChatHeader conversation={activeConversation} isThinking={isThinking} showWorkspaceDetails={showWorkspaceDetails} workspaceDetailsOpen={workspaceDetailsOpen} onToggleWorkspaceDetails={onToggleWorkspaceDetails} onToggleMobileChats={onToggleMobileChats} showArtifacts={showArtifacts} latestArtifacts={latestArtifacts} onToggleArtifacts={() => setShowArtifacts(previous => !previous)} />
+            <ChatHeader
+                conversation={activeConversation}
+                showWorkspaceDetails={showWorkspaceDetails}
+                workspaceDetailsOpen={workspaceDetailsOpen}
+                onToggleWorkspaceDetails={onToggleWorkspaceDetails}
+                onToggleMobileChats={onToggleMobileChats}
+                showArtifacts={showArtifacts}
+                latestArtifacts={latestArtifacts}
+                onToggleArtifacts={() => setShowArtifacts(previous => !previous)}
+            />
             <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
                 <ChatTranscript browser={browser}
                     conversation={activeConversation}
