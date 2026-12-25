@@ -22,7 +22,9 @@ export default async function getInternalVmStatus(req: FastifyRequest, res: Fast
         // This endpoint is the source queried by localVmStatus during worker setup.
         // Disable that probe in the fallback to avoid a request loop when no queued
         // state remains in memory.
-        return res.send(await localVmStatus(name, { allowHostWorkerProbe: false }))
+        const state = await localVmStatus(name, { allowHostWorkerProbe: false })
+        if (state.instance_missing) return res.status(404).send({ error: 'VM instance not found on this host.' })
+        return res.send(state)
     } catch (error) {
         req.log.warn({ err: error, vmName: name }, 'Unable to read VM state from its assigned host.')
         return res.status(503).send({ error: 'VM host is not responding.' })

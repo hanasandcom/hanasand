@@ -385,3 +385,31 @@ test('batched VM inventory keeps persisted provisioning and failure feedback', a
         '/vms/internal/local-provisioning-status-reason-inventory/status',
     ])
 })
+
+test('a missing LXD instance is distinct from a failed host request', async () => {
+    globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch
+    expect(await localVmStatus('gone')).toMatchObject({ status: 'Error', instance_missing: true })
+    hostWorkerHttpStatus = 404
+    expect(await withLiveVmStatus({ name: 'gone' })).toMatchObject({ status: 'ERROR', instance_missing: true })
+    globalThis.fetch = (async () => new Response(null, { status: 503 })) as typeof fetch
+    hostWorkerHttpStatus = 503
+    const unavailable = await withLiveVmStatus({ name: 'host-down' })
+    expect(unavailable.status).toBe('OFFLINE')
+    expect(unavailable).not.toHaveProperty('instance_missing')
+})
+
+test('an old absent VM needs no repeat probes and a new allocation still checks its worker', async () => {
+    let reads = 0
+    globalThis.fetch = (async () => {
+        reads++
+        return reads === 1 ? Response.json({ metadata: [{ name: 'real', status: 'Stopped' }] }) : new Response(null, { status: 404 })
+    }) as typeof fetch
+    hostWorkerStatus = { status: 'Provisioning' }
+    const result = await withLiveVmStatuses([
+        { name: 'real' }, { name: 'old', last_checked: '2025-01-01' }, { name: 'new-allocation' },
+    ])
+    expect(result.map(vm => vm.status)).toEqual(['STOPPED', 'ERROR', 'PROVISIONING'])
+    expect(result[1]).toHaveProperty('instance_missing', true)
+    expect(reads).toBe(2)
+    expect(remoteRequests).toHaveLength(1)
+})

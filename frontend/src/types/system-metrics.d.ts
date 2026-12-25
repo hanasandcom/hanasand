@@ -69,7 +69,7 @@ type DockerTelemetryResponse = {
     generated_at?: string
 }
 
-type VM = Partial<Record<'can_assign_organization' | 'can_manage' | 'can_rename' | 'can_delete', boolean>> & {
+type VM = Partial<Record<'instance_missing' | 'can_assign_organization' | 'can_manage' | 'can_rename' | 'can_delete', boolean>> & {
     display_name?: string | null
     managed?: boolean
     deleted_at?: string | null

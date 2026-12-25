@@ -40,7 +40,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
     const expired = Boolean(vm.delete_after && new Date(vm.delete_after).getTime() <= now)
     const instanceMissing = vm.deletion_restore?.instanceMissing === true
     const name = vm.name || 'Unnamed virtual machine'
-    const ip = vm.device_eth0_ipv4_address || 'IP pending'
+    const ip = vm.instance_missing ? 'Missing on host' : vm.device_eth0_ipv4_address || 'IP pending'
     const status = deleted ? 'Scheduled for deletion' : formatStatus(vm.status) || 'Syncing'
     const os = [vm.config_image_os, vm.config_image_version].filter(Boolean).join(' ')
     const image = os || formatDescription(vm.config_image_description)
@@ -140,7 +140,11 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                         <span className='truncate'>{vm.status_reason || status}</span>
                         <span className='truncate' title='Last used'>{lastUsed}</span>
                     </div>
-                    {!deleted && <div className='ml-auto flex items-center justify-end gap-1 @2xl:w-40
+                    {vm.instance_missing && vm.can_delete && <button type='button' onClick={() => setConfirmingDelete(true)}
+                        className={`${vmActionStyle} px-3 text-ui-danger`} aria-label={`Delete ${display}`}>
+                        <Trash2 className='size-4' />
+                    </button>}
+                    {!deleted && !vm.instance_missing && <div className='ml-auto flex items-center justify-end gap-1 @2xl:w-40
                         @max-[290px]:w-[72px] @max-[290px]:flex-wrap
                         @max-md:[&_button]:size-8 @max-md:[&_a]:size-8'>
                         <Link prefetch={false} href={`/vms/${encodeURIComponent(name)}/console`}

@@ -4,7 +4,7 @@ import Fastify from 'fastify'
 let authorized = false
 let host = 'ovhcloud'
 let vm: { primary_host: string | null } | undefined = { primary_host: 'ovhcloud' }
-let status: { status: string } = { status: 'Running' }
+let status: { status: string; instance_missing?: boolean } = { status: 'Running' }
 let reads = 0
 let provisionState: { status: string; status_reason: string } | undefined
 let allowHostWorkerProbe: boolean | undefined
@@ -59,4 +59,12 @@ test('uses nonrecursive local status fallback when the host worker has no queued
     expect(response.json()).toEqual({ status: 'Error' })
     expect(reads).toBe(1)
     expect(allowHostWorkerProbe).toBe(false)
+})
+
+test('the assigned worker preserves LXD instance absence instead of reporting a host outage', async () => {
+    authorized = true
+    status = { status: 'Error', instance_missing: true }
+    const result = await app.inject({ method: 'GET', url: '/vms/internal/gone/status' })
+    expect(result.statusCode).toBe(404)
+    expect(reads).toBe(1)
 })

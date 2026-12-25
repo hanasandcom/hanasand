@@ -16,9 +16,10 @@ test.beforeAll(async () => {
     css = (await postcss([tailwind()]).process(readFileSync(from, 'utf8'), { from })).css
 })
 
-async function mount(page: Page, status = 'RUNNING', failOnce?: string) {
+async function mount(page: Page, status = 'RUNNING', failOnce?: string, missing = false) {
     const writes: { method: string, path: string, body: unknown }[] = []
     const rows = ['alpha', 'beta', 'unselected-development-instance-with-a-very-long-name'].map((name, index) => ({
+        instance_missing: missing && index === 1,
         name, status, display_name: name, owner: 'fixture', access_users: [], organization_id: null,
         can_manage: true, can_rename: true, can_delete: true, limits_cpu: '2', limits_memory: '4GB',
         primary_host: 'inspur', config_image_os: 'Ubuntu', config_image_version: '24.04',
@@ -140,4 +141,15 @@ test('partial failure retains only the failed VM for an explicit retry', async (
     expect(writes[2].path).toBe('/api/backend/vm/beta/restart')
     await expect(select(page, 'beta')).not.toBeChecked()
     await expect(page.getByText(/Host unavailable/)).toHaveCount(0)
+})
+
+test('absent records remain reviewable and stay out of the power controls and group selection', async ({ page }) => {
+    const writes = await mount(page, 'RUNNING', undefined, true)
+    await page.getByRole('checkbox', { name: 'Select all visible VMs' }).check()
+    await expect(page.getByText('2 selected')).toBeVisible()
+    await page.getByText('Missing on host (1)').click()
+    await expect(page.getByRole('heading', { name: 'beta' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Stop beta' })).toHaveCount(0)
+    await expect(select(page, 'beta')).toHaveCount(0)
+    expect(writes).toEqual([])
 })

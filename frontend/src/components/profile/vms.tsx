@@ -43,7 +43,9 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const scheduledDeletionCount = vms.filter(vm => Boolean(vm.deleted_at || vm.delete_after)).length
     const filteredVms = filterVms(vms, filters, diskTotalsMb)
     const scheduledVms = filteredVms.filter(vm => Boolean(vm.deleted_at || vm.delete_after))
-    const activeVms = filteredVms.filter(vm => !vm.deleted_at && !vm.delete_after)
+    const currentVms = filteredVms.filter(vm => !vm.deleted_at && !vm.delete_after)
+    const missing = currentVms.filter(vm => vm.instance_missing)
+    const activeVms = currentVms.filter(vm => !vm.instance_missing)
     const visibleVms = showScheduledDeletions ? [...scheduledVms, ...activeVms] : activeVms
     const selected = activeVms.filter(vm => selection.includes(vm.name) && (vm.can_manage !== false || vm.can_delete))
     const editorOptions = Array.from(new Set(vms.flatMap(vm => vm.access_users || []))).sort((a, b) => a.localeCompare(b))
@@ -75,7 +77,6 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
             if (generation === diskMetricsGeneration.current) diskMetricsLoading.current = false
         }
     }, [organizationId])
-
     useEffect(() => {
         setSelection([])
         diskMetricsGeneration.current++
@@ -84,13 +85,11 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
         setDiskTotalsMb(new Map())
         setDiskState('idle')
     }, [organizationId])
-
     useEffect(() => {
         setNow(Date.now())
         const timer = setInterval(() => setNow(Date.now()), 60000)
         return () => clearInterval(timer)
     }, [])
-
     return (
         <DashboardPanel className='grid min-h-42 content-start gap-3 p-2'>
             <div className='mb-1 flex flex-wrap items-center justify-between gap-3'>
@@ -139,9 +138,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                     </button>
                 </div>
             </div>
-
             {hasOrganizationContext && !canCreateInWorkspace && createPermissionMessage && <p role='status' className='-mt-2 text-xs leading-5 text-ui-muted'>{createPermissionMessage}</p>}
-
             <VmCreateForm id={createFormId} visible={showCreate} organizationId={organizationId || null} canCreate={canCreateInWorkspace} permissionMessage={createPermissionMessage} notify={notify} onCreating={setCreating} onCreated={(vm, name) => {
                 if (vm) setVms(current => [vm, ...current.filter(item => item.name !== name)])
                 setShowCreate(false)
@@ -176,7 +173,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                         onPowerChanged={status => setVms(current => current.map(item =>
                             item.name === vm.name ? { ...item, status, status_reason: '' } : item))}
                     />)}
-                </div> : filteredVms.length > 0 && scheduledVms.length > 0 && !showScheduledDeletions ? (
+                </div> : missing.length ? null : scheduledVms.length && !showScheduledDeletions ? (
                     <div className='rounded-xl border border-dashed border-ui-border bg-ui-canvas/50 px-4 py-8 text-center'>
                         <p className='text-sm font-medium text-ui-text'>Scheduled virtual machines are hidden.</p>
                         <p className='mt-1 text-sm text-ui-muted'>Use the scheduled-deletion button above to show them.</p>
@@ -192,6 +189,11 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                     <span>to provision one.</span>
                 </div>
             )}
+            {missing.length > 0 && <details className='rounded-xl border border-ui-border p-3 text-sm text-ui-muted'>
+                <summary className='cursor-pointer'>Missing on host ({missing.length})</summary>
+                <p className='my-3'>These records are saved. They’ll return to the list if their instances reappear.</p>
+                {missing.map(vm => <VMRow key={vm.name} vm={vm} now={now} update={update} onFeedback={notify} />)}
+            </details>}
             <VmActionFeedback items={items} dismiss={dismiss} />
         </DashboardPanel>
     )

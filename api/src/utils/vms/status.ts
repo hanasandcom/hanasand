@@ -5,7 +5,7 @@ import { getLocalLxdInstance, lxdProjectPath, updateLocalLxdConfig } from './lxd
 import { getLocalProvisionState } from './localProvisionState.ts'
 
 type Vm = { name: string; primary_host?: string | null; deleted_at?: string | Date | null; status?: string; last_checked?: string | Date | null }
-type State = { status: string; status_reason?: string }
+type State = { status: string; status_reason?: string; instance_missing?: true }
 type LocalInstance = { name?: string; status?: string; config?: Record<string, string> }
 const checks = new Map<string, { expires: number; result: Promise<State> }>()
 let localInventory: { expires: number; result: Promise<Map<string, State>> } | undefined
@@ -14,6 +14,7 @@ const missingSetupStatusReason = 'VM startup finished without reporting whether 
 const cloudInitSetupFailureReason = 'VM setup failed during cloud-init. Contact Support if the problem persists.'
 const waitingForHostSetupStatusReason = 'Waiting for the VM host to confirm service setup.'
 const missingHostVmStatusReason = 'VM could not be found on its host. Contact Support if the problem persists.'
+const missingInstance: State = { status: 'Error', status_reason: missingHostVmStatusReason, instance_missing: true }
 const vmStartupGraceMs = 2 * 60_000
 
 export function invalidateLiveVmStatus(name: string) {
@@ -25,7 +26,8 @@ export async function localVmStatus(name: string, statusOptions: { allowHostWork
     const options: RequestInit & { unix: string } = { unix: config.lxd_socket_path, signal: AbortSignal.timeout(1500) }
     const statePath = lxdProjectPath(`/1.0/instances/${encodeURIComponent(await physicalName(name))}/state`, config.lxd_project)
     const response = await fetch(`http://localhost${statePath}`, options)
-    if (!response.ok) throw new Error(response.status === 404 ? 'VM is unavailable on its host.' : 'VM host is not responding.')
+    if (response.status === 404) return missingInstance
+    if (!response.ok) throw new Error('VM host is not responding.')
     const body = await response.json() as { metadata?: State }
     if (!body.metadata?.status) throw new Error('VM host did not report a state.')
     if (body.metadata.status.toLowerCase() === 'frozen') return body.metadata
@@ -167,6 +169,7 @@ async function probe(name: string, host = config.vm_host_id): Promise<State> {
             }
             try {
                 const state = await localVmStatus(name)
+                if (state.instance_missing) return workerStatus(targetHost, name)
                 // A VM becomes "Running" as soon as the guest has booted, but the host
                 // may still be installing the services selected during creation. Read the
                 // host worker's queued state so the console can keep showing that progress.
@@ -185,20 +188,20 @@ async function probe(name: string, host = config.vm_host_id): Promise<State> {
                 // LXD cannot report an instance that is still being allocated. Ask the host
                 // worker for its queued state so the inventory can show provisioning instead
                 // of incorrectly labelling a newly created VM offline.
-                const response = await internalHostFetch(targetHost, `/vms/internal/${encodeURIComponent(name)}/status`, { signal: AbortSignal.timeout(5000) })
-                return await readHostStatus(response)
+                return workerStatus(targetHost, name)
             }
         }
-        const response = await internalHostFetch(targetHost, `/vms/internal/${encodeURIComponent(name)}/status`, { signal: AbortSignal.timeout(5000) })
-        return await readHostStatus(response)
+        return workerStatus(targetHost, name)
     })()
     if (checks.size >= 512) checks.delete(checks.keys().next().value!)
     checks.set(key, { expires: Date.now() + 5000, result })
     return result
 }
 
-async function readHostStatus(response: Response): Promise<State> {
-    if (response.status === 404) return { status: 'Error', status_reason: missingHostVmStatusReason }
+async function workerStatus(host: string, name: string): Promise<State> {
+    const path = `/vms/internal/${encodeURIComponent(name)}/status`
+    const response = await internalHostFetch(host, path, { signal: AbortSignal.timeout(5000) })
+    if (response.status === 404) return missingInstance
     if (!response.ok) throw new Error('VM host is not responding.')
     const body = await response.json() as { status?: string; status_reason?: string }
     if (!body.status) throw new Error('VM host did not report a state.')
@@ -210,6 +213,7 @@ export async function withLiveVmStatus<T extends Vm>(vm: T, check: (name: string
     const status_checked_at = new Date().toISOString()
     try {
         const state = await check(vm.name, vm.primary_host || config.vm_host_id)
+        if (state.instance_missing) return { ...vm, ...state, status: 'ERROR', status_checked_at }
         return { ...vm, status: state.status.toUpperCase(), status_reason: state.status_reason || (state.status === 'Running' ? '' : `VM is ${state.status.toLowerCase()}.`), status_checked_at }
     } catch {
         return { ...vm, status: 'OFFLINE', status_reason: 'Cannot reach this VM on its host.', status_checked_at }
@@ -234,7 +238,15 @@ export async function withLiveVmStatuses<T extends Vm>(vms: T[]) {
                 // whether setup is active; it converts an abandoned marker to Error.
                 return probe(name, targetHost).catch(() => state)
             }
-            if (!state) return probe(name, targetHost)
+            if (!state) {
+                const queued = getLocalProvisionState(name)
+                if (queued) return queued
+                // A successful full inventory already covers previously observed instances.
+                // New allocations may still be queued in a different worker.
+                const checked = vm.last_checked && new Date(vm.last_checked).getTime()
+                if (states && checked && checked < Date.now() - vmStartupGraceMs) return missingInstance
+                return probe(name, targetHost)
+            }
             return state
         })
     }))
