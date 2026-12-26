@@ -5,6 +5,7 @@ import { canViewHanasandInternalRoute } from '../../../../api/src/utils/auth/org
 export type ApiSessionIdentity = {
     id: string
     token: string
+    canViewInternalPages: boolean
     canEditInternalPages: boolean
 }
 
@@ -63,6 +64,7 @@ export default async function requireApiSession(
         identity: {
             id,
             token: validation.token || token,
+            canViewInternalPages: validation.canViewInternalPages === true,
             canEditInternalPages: validation.canEditInternalPages === true,
         },
     }

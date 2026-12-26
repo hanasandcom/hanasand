@@ -28,3 +28,21 @@ test('code access requires active membership in the Hanasand organization', asyn
         await assert.rejects(isMember(), /response was invalid/)
     } finally { globalThis.fetch = originalFetch }
 })
+
+test('code access reuses the organization result from an already verified route session', async() => {
+    const originalFetch = globalThis.fetch
+    let requests = 0
+    try {
+        globalThis.fetch = asFetch((async() => {
+            requests += 1
+            return Response.json({ member: false })
+        }))
+        assert.equal(await isHanasandOrganizationMember('member-token', 'member-id', {
+            id: 'member-id', token: 'member-token', canViewInternalPages: true,
+        }), true)
+        assert.equal(await isHanasandOrganizationMember('member-token', 'member-id', {
+            id: 'member-id', token: 'member-token', canViewInternalPages: false,
+        }), false)
+        assert.equal(requests, 0)
+    } finally { globalThis.fetch = originalFetch }
+})
