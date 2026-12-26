@@ -51,6 +51,7 @@ export async function resolveRateLimitActor(
             || routePath === '/api/prompt' || routePath === '/api/prompt/file'
             || routePath.startsWith('/api/thesis')
             || routePath === '/api/studio' || routePath === '/api/studio/pages'
+            || routePath.startsWith('/api/studio/music/')
             || routePath.startsWith('/api/markdown/images')
             || routePath.startsWith('/api/code-reviews')
             ? 'hanasand' : undefined
