@@ -56,7 +56,7 @@ test('merges scoped socket failures, retains evidence and aliases, serializes no
     expect((await load('a'))[0].resolvedAt).toBeNull()
     await event('good-b',b,null,'HTTP 200')
     expect((await load('a'))[0].resolvedAt).not.toBeNull()
-    await event('recurrence',b)
+    await event('recurrence',b,'failure',(await q('SELECT summary FROM monitoring_issues WHERE id=$1',[ids[0]])).rows[0].summary)
     expect((await load('a'))[0].resolvedAt).toBeNull()
     expect((await load('a'))[0].occurrences).toBe(5)
     for(const [id,owner,org] of [['other-owner','else',null],['other-org','owner','org']]) {
@@ -117,7 +117,7 @@ test('service cases retain a daily allowance through changing details, severity,
     expect(remaining.daily).toBe(true)
 })
 
-test('TI health and transport failures merge into the original case, preserve evidence and recover together', async () => {
+test('TI threshold and transport failures preserve their own cases and only matching recurrences reopen', async () => {
     const {claimMonitoringNotification:claim}=await import('../../src/utils/monitoringIssues.ts')
     const {correlationKey}=await import('../../src/utils/monitoringCorrelation.ts')
     const a={id:'ti-enrichment',owner_id:'ti-owner',organization_id:null,target_url:'system:ti-enrichment',monitoring_type:'json',action_type:'agent_prompt',notify_on:'failure',notification_destinations:['test'],json_rule:{path:'enrichment.critical',aggregate:'first',operator:'eq',value:true}} as any
@@ -136,28 +136,27 @@ test('TI health and transport failures merge into the original case, preserve ev
     }
     await q('INSERT INTO monitoring_issue_notifications(issue_id,destination,next_attempt_at,delivered_at) VALUES($1,\'test\',NOW()+interval \'23 hours\',NOW()-interval \'1 hour\')',[ids[2]])
     expect(await claim(a,ids[0]!,'test')).toBe(false)
-    expect(await merge([a.id])).toEqual(ids.slice(1).map(id=>({from:'HA-'+id,to:'HA-'+ids[0]})))
     expect(await merge([a.id])).toEqual([])
-    expect((await load(a.id))).toHaveLength(1)
-    expect((await load(a.id))[0]).toMatchObject({id:ids[0],occurrences:3,resolvedAt:null})
-    expect((await load(a.id))[0].notifications).toHaveLength(3)
-    expect((await q('SELECT comments FROM monitoring_issues WHERE id=$1',[ids[0]])).rows[0].comments).toHaveLength(3)
-    expect((await q('SELECT merged_into FROM monitoring_issues WHERE id=ANY($1::bigint[])',[ids.slice(1)])).rows.every(row=>row.merged_into===ids[0])).toBe(true)
-    expect((await q('SELECT count(*)::int n FROM agent_automation_runs WHERE issue_id=$1',[ids[0]])).rows[0].n).toBe(3)
+    expect((await load(a.id))).toHaveLength(3)
+    expect((await load(a.id)).every(issue => issue.notifications.length === 1)).toBe(true)
+    expect((await q('SELECT comments FROM monitoring_issues WHERE id=$1',[ids[0]])).rows[0].comments).toHaveLength(1)
     const before=sent
     async function event(id: string,message: string,kind: 'failure'|null='failure') {
         await q('INSERT INTO agent_automation_runs(id,automation_id,status) VALUES($1,$2,$3)',[id,a.id,kind?'failed':'completed'])
         await record(a,id,kind,message)
     }
-    await Promise.all(messages.concat('connect ECONNREFUSED ti:8097').map((message,index)=>event('ti-new-'+index,message)))
-    expect((await load(a.id))).toHaveLength(1)
-    expect((await load(a.id))[0].occurrences).toBe(7)
+    await event('ti-threshold',messages[0]!)
+    await event('ti-http','HTTP 503')
+    expect(await load(a.id)).toHaveLength(4)
     expect(sent).toBe(before)
     expect(await claim(a,ids[0]!,'test')).toBe(false)
     await event('ti-recovered','Enrichment is healthy.',null)
-    expect((await load(a.id))[0].resolvedAt).not.toBeNull()
-    await event('ti-recurred',messages[1]!)
-    expect((await load(a.id))[0]).toMatchObject({id:ids[0],occurrences:8,resolvedAt:null})
+    expect((await load(a.id)).every(issue => issue.resolvedAt)).toBe(true)
+    await q("UPDATE monitoring_issues SET status_override='closed' WHERE id=$1",[ids[0]])
+    await event('ti-recurred',messages[0]!)
+    expect((await load(a.id))[0]).toMatchObject({id:ids[0],occurrences:3,resolvedAt:null})
+    expect((await q('SELECT status_override FROM monitoring_issues WHERE id=$1',[ids[0]])).rows[0].status_override).toBeNull()
+    expect((await load(a.id)).slice(1).every(issue => issue.resolvedAt)).toBe(true)
     expect(sent).toBe(before)
     await q('UPDATE monitoring_issue_notifications SET next_attempt_at=NOW()-interval \'1 second\' WHERE issue_id=ANY($1::bigint[])',[ids])
     expect((await Promise.all([claim(a,ids[0]!,'test'),claim(a,ids[0]!,'test')])).filter(Boolean)).toHaveLength(1)
