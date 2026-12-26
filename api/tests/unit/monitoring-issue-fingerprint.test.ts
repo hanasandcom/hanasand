@@ -44,3 +44,11 @@ test('throughput distinguishes changing limits from fluctuating samples and stal
     expect(matchesIncident({ ...row, stale: true }, monitoringCause(title + second))).toBe(false)
     expect(matchesIncident(row, 'HTTP 503')).toBe(false)
 })
+
+test('the same gateway status alone cannot reopen a resolved outage', () => {
+    const summary = 'Log throughput thresholds received HTTP 503 from the target. Check the endpoint and required dependencies.'
+    const row = { summary, inactive: false, stale: false, fingerprint: 'old', correlation_key: 'family' }
+    expect(matchesIncident(row, summary)).toBe(true)
+    expect(matchesIncident({ ...row, inactive: true }, summary)).toBe(false)
+    expect(matchesIncident({ ...row, stale: true }, summary)).toBe(false)
+})

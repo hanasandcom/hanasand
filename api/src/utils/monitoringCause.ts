@@ -26,6 +26,7 @@ export function matchesIncident(row: Existing, cause: string) {
     const previous = monitoringCause(row.summary)
     if (!row.inactive && !row.stale && previous.startsWith('transport:') && cause.startsWith('transport:')) return true
     if (previous !== cause) return false
+    if ((row.inactive || row.stale) && /(?:^HTTP [45]\d\d\b|\breceived HTTP [45]\d\d from the target\.)/i.test(cause)) return false
     // A generic symptom after a gap is not evidence for the old diagnosis.
     return !row.stale || !/^(?:transport:|HTTP [45]\d\d\b|unavailable|monitoring check failed|logs throughput|JSON threshold exceeded: current\.alert)/i.test(cause)
 }
