@@ -8,7 +8,8 @@ import restoreVM from '@/utils/vms/fetch/restoreVM'
 import deleteVM from '@/utils/vms/fetch/deleteVM'
 import VmTransferDialog, { TransferActions, type TransferMode } from './vmTransferDialog'
 import VmRenameDialog from './vmRenameDialog'
-import { ChevronDown, TriangleAlert, Cpu, MemoryStick, UserRound, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
+import DeletionActions from './vmDeletionActions'
+import { Cpu, MemoryStick, UserRound, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
 import formatUtcDateTime from '@/utils/date/formatUtcDateTime'
 import formatDescription from '@/utils/vms/formatDescription'
 import formatStatus from '@/utils/vms/formatStatus'
@@ -42,7 +43,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
     const deleted = Boolean(vm.deleted_at || vm.delete_after)
     const expired = Boolean(vm.delete_after && new Date(vm.delete_after).getTime() <= now)
     const instanceMissing = vm.deletion_restore?.instanceMissing === true
-    const deadline = expired ? 'Deletion pending' : formatUtcDateTime(vm.delete_after)
+    const deadline = !deleted ? '' : expired ? 'Deletion pending' : formatUtcDateTime(vm.delete_after)
     const deletionLabel = expired ? 'Recovery period ended' : instanceMissing ? 'Cannot restore · Deletes after' : 'Restore before'
     const name = vm.name || 'Unnamed virtual machine'
     const ip = vm.instance_missing ? 'Missing on host' : vm.device_eth0_ipv4_address || 'IP pending'
@@ -65,7 +66,6 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
         }
         router.push(`/vm/${vm.name}`)
     }
-
     async function handleDelete(confirmation: string) {
         if (!vm.name || busy) return
         setBusy(true)
@@ -84,7 +84,6 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
             onFeedback?.(message, 'error', `vm-${vm.name}-delete`)
         } finally { setBusy(false) }
     }
-
     async function handleRestore() {
         if (busy) return
         setBusy(true)
@@ -151,15 +150,9 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                         className={`${vmActionStyle} px-3 text-ui-danger`} aria-label={`Delete ${display}`}>
                         <Trash2 className='size-4' />
                     </button>}
-                    {deleted && <div className='ml-auto flex shrink-0 items-center justify-end gap-1 @2xl:w-40 @max-sm:flex-col'>
-                        {vm.can_delete && !instanceMissing && <button type='button' disabled={busy || expired} onClick={() => void handleRestore()} className={`${vmActionStyle} bg-ui-panel px-2 text-xs text-ui-muted hover:text-ui-text`}>{busy ? 'Restoring…' : 'Restore VM'}</button>}
-                        <button type='button' className={action} aria-expanded={showDeletion}
-                            aria-label={`Deletion details for ${display}`} onClick={() => setShowDeletion(!showDeletion)}
-                            title={instanceMissing ? 'Disk cannot be restored' : vm.deletion_error ? 'Host operation failed' : 'Deletion details'}>
-                            {vm.deletion_error || instanceMissing ? <TriangleAlert className='size-4 text-ui-warning' />
-                                : <ChevronDown className={`size-4 ${showDeletion ? 'rotate-180' : ''}`} />}
-                        </button>
-                    </div>}
+                    {deleted && <DeletionActions canRestore={Boolean(vm.can_delete && !instanceMissing)} instanceMissing={instanceMissing}
+                        busy={busy} expired={expired} error={Boolean(vm.deletion_error)} display={display} action={action}
+                        showDeletion={showDeletion} toggle={() => setShowDeletion(!showDeletion)} restore={handleRestore} />}
                     {!deleted && !vm.instance_missing && <div className='ml-auto flex items-center justify-end gap-1 @2xl:w-40
                         @max-[290px]:w-[72px] @max-[290px]:flex-wrap
                         @max-md:[&_button]:size-8 @max-md:[&_a]:size-8'>
@@ -190,12 +183,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                     </div>}
                 </div>
                 {deleted && showDeletion && <div className='min-w-0 break-words border-t border-ui-border pt-2 text-xs text-ui-muted'>
-                    <p>{expired
-                        ? 'Recovery period ended. Permanent deletion is pending.'
-                        : instanceMissing
-                            ? `The VM record will be permanently deleted after ${formatUtcDateTime(vm.delete_after)}.`
-                            : `Restore before ${formatUtcDateTime(vm.delete_after)}.`}</p>
-                    <p className='mt-1 text-ui-muted'>{instanceMissing
+                    <p>{instanceMissing
                         ? 'The VM instance was already absent from its host. Its disk cannot be restored.'
                         : vm.deletion_error
                             ? 'Dashboard access is blocked. The host is retrying the shutdown.'
