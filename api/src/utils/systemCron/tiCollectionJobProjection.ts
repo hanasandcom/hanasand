@@ -27,8 +27,8 @@ export function tiAutomaticReviewJob(result: TiFetchResult, resourceUsage: Sched
         nextRunAt: null,
         currentRunDurationMs: null,
         averageRuntimeMs: null,
-        failureCount: deadLetters,
-        lastError: deadLetters ? `${deadLetters} automatic review task${deadLetters === 1 ? '' : 's'} in dead letter.` : result.error || (!known ? 'Automatic review worker state is unavailable.' : null),
+        failureCount: enabled ? deadLetters : 0,
+        lastError: !known ? result.error || 'Automatic review worker state is unavailable.' : enabled && deadLetters ? `${deadLetters} automatic review task${deadLetters === 1 ? '' : 's'} exhausted retries.` : null,
         logExcerpt: result.ok ? `${pressure.total ?? 0} tasks; ${backlog} queued/running/retrying; ${counts.terminal ?? 0} terminal; ${deadLetters} dead letter.` : result.error || (!known ? 'Automatic review worker state is unavailable.' : null),
         controls: [],
         controlMode: 'observable_only',
@@ -46,7 +46,11 @@ export function tiAutomaticEvaluationJob(result: TiFetchResult, resourceUsage: S
     const deadLetters = numberValue(counts.dead_letter) ?? 0
     const running = pressure.running === true
     const enabled = result.ok && pressure.enabled === true
-    const failures = (numberValue(pressure.errorCount) ?? 0) + deadLetters
+    const latestError = stringValue(pressure.lastError)
+    const errorAt = Date.parse(stringValue(pressure.lastErrorAt) || '')
+    const successAt = Date.parse(stringValue(pressure.lastSuccessAt) || '')
+    const recovered = Number.isFinite(errorAt) && Number.isFinite(successAt) && successAt >= errorAt
+    const failures = enabled ? (recovered ? 0 : numberValue(pressure.errorCount) ?? 0) + deadLetters : 0
     return tiScheduledJob({
         id: 'ti-automatic-evaluation',
         name: 'Independent automatic accuracy evaluation',
@@ -64,8 +68,8 @@ export function tiAutomaticEvaluationJob(result: TiFetchResult, resourceUsage: S
         currentRunDurationMs: null,
         averageRuntimeMs: null,
         failureCount: failures,
-        lastError: stringValue(pressure.lastError) ?? (failures ? `${pressure.errorCount ?? 0} loop errors; ${deadLetters} evaluation tasks in dead letter.` : result.error),
-        logExcerpt: result.ok ? `${pressure.activeBenchmarkCount ?? 0}/${pressure.benchmarkCount ?? 0} active benchmarks; ${pressure.taskCount ?? 0} tasks; ${backlog} pending/retrying; ${deadLetters} dead letter.` : result.error,
+        lastError: !result.ok ? result.error : enabled ? (!recovered ? latestError : null) ?? (failures ? `${deadLetters} evaluation tasks exhausted retries.` : null) : null,
+        logExcerpt: result.ok ? `${pressure.activeBenchmarkCount ?? 0}/${pressure.benchmarkCount ?? 0} active benchmarks; ${pressure.taskCount ?? 0} tasks; ${backlog} pending/retrying; ${deadLetters} historical failed tasks.${latestError ? ` Last recorded error: ${latestError}` : ''}` : result.error,
         controls: [],
         controlMode: 'observable_only',
         resourceUsage: { ...resourceUsage, queueDepth: backlog },
@@ -116,6 +120,8 @@ export function tiCollectionJob(result: TiFetchResult, resourceUsage: ScheduledJ
     const enabled = result.ok && scheduler.enabled !== false
     const latestRun = record(scheduler.lastRun)
     const failures = arrayValue(payload.failures)
+    const currentFailures = numberValue(latestRun.failedTaskCount) ?? 0
+    const currentError = stringValue(latestRun.error)
     return tiScheduledJob({
         id: 'ti-public-canary-collection',
         name: 'Public TI collection loop',
@@ -132,9 +138,9 @@ export function tiCollectionJob(result: TiFetchResult, resourceUsage: ScheduledJ
         nextRunAt: stringValue(scheduler.nextRunAt),
         currentRunDurationMs: running ? ageMs(stringValue(latestRun.createdAt ?? latestRun.updatedAt)) : null,
         averageRuntimeMs: null,
-        failureCount: failures.length,
-        lastError: failures.length ? stringValue(record(failures[0]).reason) : result.error,
-        logExcerpt: latestRun.id ? `${latestRun.status || 'run'}: ${latestRun.captureCount ?? 0} captures, ${latestRun.failedTaskCount ?? 0} failed tasks.` : result.error,
+        failureCount: result.ok && enabled ? currentFailures : 0,
+        lastError: !result.ok ? result.error : enabled && (currentFailures > 0 || latestRun.status === 'failed') ? currentError || 'The latest collection run failed.' : null,
+        logExcerpt: latestRun.id ? `${latestRun.status || 'run'}: ${latestRun.captureCount ?? 0} captures, ${latestRun.failedTaskCount ?? 0} failed tasks. ${failures.length} retained task failures.` : result.error,
         controls: [enabled ? 'pause' : 'resume', 'run_now'],
         controlMode: 'safe_control',
         resourceUsage,
