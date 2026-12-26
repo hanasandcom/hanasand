@@ -6,20 +6,33 @@ import systemVms from './queries/systemVms.ts'
 import { runTrackedBackgroundJob } from '../backgroundJobRuntime.ts'
 
 export default fp(async (fastify) => {
+    // VM hosts can be offline. Do not stall host and Docker telemetry while
+    // waiting for inventory, or report an unavailable inventory as zero VMs.
+    let inventory: Awaited<ReturnType<typeof systemVms>> | undefined
+    let sampledAt = 0
+    let pending = false
+    function refreshInventory() {
+        if (pending) return
+        pending = true
+        void systemVms().then(value => {
+            inventory = value
+            sampledAt = Date.now()
+        }).catch(error => {
+            fastify.log.warn({ error }, 'VM snapshot refresh failed')
+        }).finally(() => { pending = false })
+    }
+
     let refreshing = false
     async function refreshQueries() {
         if (refreshing) return
         refreshing = true
         try {
-            const [stats, docker, inventory] = await Promise.all([
-                getStats(),
-                getDocker(),
-                systemVms().catch(error => { fastify.log.warn({ error }, 'VM snapshot refresh failed'); return null })
-            ])
-
+            refreshInventory()
+            const [stats, docker] = await Promise.all([getStats(), getDocker()])
+            const recentInventory = Date.now() - sampledAt <= 30_000 ? inventory : undefined
             fastify.stats = Buffer.from(JSON.stringify(stats))
             fastify.docker = Buffer.from(JSON.stringify(docker))
-            if (inventory) fastify.systemSnapshot = Buffer.from(JSON.stringify({ systemTelemetry: stats.data, dockerTelemetry: docker.data, ...inventory, generated_at: new Date().toISOString() }))
+            fastify.systemSnapshot = Buffer.from(JSON.stringify({ systemTelemetry: stats.data, dockerTelemetry: docker.data, ...recentInventory, generated_at: new Date().toISOString() }))
             fastify.log.debug('Cached queries refreshed')
         } catch (error) {
             fastify.log.warn({ error }, 'Cached query refresh failed')

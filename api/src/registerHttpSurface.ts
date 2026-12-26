@@ -23,7 +23,7 @@ export function registerHttpSurface(fastify: FastifyInstance, options: { httpWor
         exposedHeaders: ['x-access-token', 'x-access-token-expires-at'],
     })
 
-    if (!httpWorkerOnly && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') fastify.register(fp)
+    if ((!httpWorkerOnly || process.env.DEPLOYMENT_CANDIDATE_ONLY === '1') && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') fastify.register(fp)
     fastify.register(ws)
     {
         fastify.register(rateLimit)
