@@ -69,3 +69,39 @@ export async function checkVmCreateLayout(page: Page, mount: (page: Page) => Pro
     await expect(dialog).not.toBeVisible()
     expect(writes).toEqual([])
 }
+
+export async function checkPromptCreation(page: Page, mount: (page: Page) => Promise<unknown[]>) {
+    await mount(page)
+    const requests: unknown[] = []
+    await page.route('**/api/backend/vm/setup-plan', route => route.fulfill({ json: {
+        suggestedName: 'workbench', os: 'ubuntu-24.04-desktop', services: ['codex-cli', 'codex-desktop'],
+        summary: 'Set up Codex.', packages: [], skippedHanasand: true,
+    } }))
+    await page.route('**/api/backend/vm', route => {
+        requests.push(route.request().postDataJSON())
+        return route.fulfill({ status: 201, json: { name: route.request().postDataJSON().name } })
+    })
+    for (const name of ['', 'existing']) {
+        await page.getByRole('button', { name: 'Create VM' }).click()
+        if (name) await page.getByLabel('VM name', { exact: true }).fill(name)
+        const prompt = page.getByLabel('Describe what you want to build')
+        await prompt.fill('Ubuntu Desktop with Codex and Hanasand Desktop')
+        await prompt.press('Enter')
+        if (!name) {
+            const field = page.getByLabel('What should we call this VM?')
+            await expect(field).toHaveValue('workbench')
+            expect(requests).toEqual([])
+            await field.fill('editor')
+            await field.press('Enter')
+        }
+        const notice = page.getByRole('dialog', { name: 'Installation notice' })
+        await expect(notice).toContainText('The Linux release isn’t ready yet.')
+        await notice.getByRole('button', { name: 'OK' }).click()
+        await expect(page.getByRole('dialog')).not.toBeVisible()
+        expect(requests.at(-1)).toMatchObject({
+            name: name || 'editor', os: 'ubuntu-24.04-desktop', resources: { memory: '8GiB', disk: '40GiB' },
+            services: ['codex-cli', 'codex-desktop'],
+        })
+    }
+    expect(requests).toHaveLength(2)
+}

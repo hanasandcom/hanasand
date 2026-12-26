@@ -2,7 +2,8 @@
 
 import VmServiceTabs from './vmServiceTabs'
 import VmSetupPrompt from './vmSetupPrompt'
-import suggestVmSetup, { type VmWebsitePlan } from '@/utils/vms/fetch/suggestVmSetup'
+import { usePromptFlow, VmProgress } from './vmPromptFlow'
+import { type VmWebsitePlan } from '@/utils/vms/fetch/suggestVmSetup'
 import { useEffect, useRef, useState } from 'react'
 import { isVmGameServer, vmGameServers, vmMinecraftServerTypes, vmOperatingSystems, vmResourceOptions, vmServices } from '@/utils/vms/createOptions'
 import type { NotifyVmAction } from '@/components/vms/vmActionFeedback'
@@ -24,7 +25,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     permissionMessage: string
     notify: NotifyVmAction
     onCreating: (creating: boolean) => void
-    onCreated: (vm: VM | undefined, name: string) => void
+    onCreated: (vm: VM | undefined, name: string, skipped?: boolean) => void
 }) {
     const nameInput = useRef<HTMLInputElement>(null)
     const [name, setName] = useState('')
@@ -42,7 +43,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     const [suggestedSetupKey, setSuggestedSetupKey] = useState('')
     const [websitePlan, setWebsitePlan] = useState<VmWebsitePlan>(starterWebsitePlan)
     const [projectFiles, setProjectFiles] = useState<Array<{ path: string, content: string }>>([])
-    const [suggestingSetup, setSuggestingSetup] = useState(false)
+    const flow = usePromptFlow(visible, id, name, setName)
     const [creating, setCreating] = useState(false)
     const [creationError, setCreationError] = useState('')
     const requiresLargePlan = operatingSystem === 'ubuntu-24.04-desktop'
@@ -76,12 +77,13 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
 
     function create(event: React.FormEvent) {
         return submitVmCreation(event, {
-            canCreate, permissionMessage, resourceError, notify, onCreating, onCreated,
+            canCreate, permissionMessage, resourceError, notify, onCreating,
+            onCreated: (vm, value) => onCreated(vm, value, flow.skipped),
             name, operatingSystem, resources: currentResources, selectedServices, customAptPackages,
             minecraftServerType, minecraftAddons, websitePlan, projectFiles, organizationId,
             setCreationError, setCreating,
             reset: () => {
-                setName(''); setSelectedServices([]); setCustomAptPackages([])
+                flow.clear(); setName(''); setSelectedServices([]); setCustomAptPackages([])
                 setMinecraftServerType('PAPER'); setMinecraftAddons([]); setSetupPrompt('')
                 setSetupSuggestion(''); setWebsitePlan(starterWebsitePlan); setProjectFiles([])
                 setSuggestedSetupKey('')
@@ -90,10 +92,14 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     }
 
     async function suggestSetup() {
-        setSuggestingSetup(true)
+        if (!canCreate || creating) return
         setSetupSuggestion('')
-        try {
-            const plan = await suggestVmSetup(setupPrompt, operatingSystem)
+        setCreationError('')
+        return flow.generate(setupPrompt, operatingSystem, plan => {
+            if (plan.os === 'ubuntu-24.04-desktop') {
+                setOperatingSystem(plan.os)
+                if (resourcePlan !== 'custom') setResourcePlan('large')
+            }
             const plannedGame = plan.services.find(isVmGameServer)
             const safeServices = operatingSystem === 'fedora-44' ? plan.services.filter(service => service !== 'nginx' && service !== 'website') : plan.services
             setSelectedServices(plannedGame ? safeServices.filter(service => !isVmGameServer(service) || service === plannedGame) : safeServices)
@@ -104,14 +110,13 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
             setSetupSuggestion(operatingSystem === 'fedora-44' && safeServices.length !== plan.services.length ? `${plan.summary} Nginx and Website were omitted because Fedora 44 does not yet have a fixed Nginx package.` : plan.summary)
             setWebsitePlan(plan.website || starterWebsitePlan)
             setProjectFiles(plan.projectFiles || [])
-            if (plan.projectFiles?.length && resourcePlan === 'small') setResourcePlan('standard')
+            if (plan.os !== 'ubuntu-24.04-desktop' && plan.projectFiles?.length && resourcePlan === 'small') setResourcePlan('standard')
             if (plan.minecraftServerType) setMinecraftServerType(plan.minecraftServerType)
-            setSuggestedSetupKey(`${operatingSystem}\n${setupPrompt.trim()}`)
-        } catch (error) {
-            setSetupSuggestion(error instanceof Error ? error.message : 'Unable to suggest a VM setup.')
-            setSuggestedSetupKey('')
-        } finally { setSuggestingSetup(false) }
+            setSuggestedSetupKey(`${plan.os}\n${setupPrompt.trim()}`)
+        }, setSetupSuggestion)
     }
+    if (flow.panel) return flow.panel
+    if (creating) return <VmProgress text={`Requesting resources for ${name}…`} />
     return <form id={id} onSubmit={create} className={visible ? 'grid min-w-0 gap-4' : 'hidden'}>
         <div className='grid min-w-0 gap-3 md:grid-cols-[1fr_1fr_1.35fr]'>
             <label className='grid min-w-0 gap-1 text-sm text-ui-muted'>VM name
@@ -121,7 +126,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                     className='h-11 w-full min-w-0 rounded-xl border border-ui-border bg-ui-raised px-3 text-ui-text' />
             </label>
             <VmOperatingSystemPicker value={operatingSystem} onChange={value => {
-                setOperatingSystem(value)
+                flow.clear(); setOperatingSystem(value)
                 if (value === 'fedora-44') setSelectedServices(current => current.filter(service => service !== 'nginx' && service !== 'website'))
                 if (value !== 'ubuntu-24.04' && selectedServices.some(service => service.startsWith('game-'))) {
                     setSelectedServices(current => current.filter(service => !service.startsWith('game-')))
@@ -137,19 +142,19 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 setSuggestedSetupKey('')
                 if (setupPrompt.trim()) setSetupSuggestion('The operating system changed. Generate the setup again to check package compatibility.')
                 if ((value === 'ubuntu-24.04-desktop' || value === 'kali') && resourcePlan !== 'custom') setResourcePlan('large')
-            }} disabled={creating || suggestingSetup} />
+            }} disabled={creating} />
             <VmResourcePicker value={resourcePlan} onChange={setResourcePlan} disabled={creating} availableOptions={availableResources} />
         </div>
         {resourcePlan === 'custom' && <VmCustomResourceFields cpu={customCpu} memory={customMemory} disk={customDisk} minimumMemory={minimumMemory} minimumDisk={minimumDisk} disabled={creating} onCpuChange={setCustomCpu} onMemoryChange={setCustomMemory} onDiskChange={setCustomDisk} />}
-        <VmSetupPrompt visible={visible} value={setupPrompt} creating={creating} busy={suggestingSetup} generate={suggestSetup}
+        <VmSetupPrompt visible={visible} value={setupPrompt} creating={creating} generate={suggestSetup}
             onChange={value => {
-                setSetupPrompt(value); setSelectedServices([]); setWebsitePlan(starterWebsitePlan)
+                flow.clear(); setSetupPrompt(value); setSelectedServices([]); setWebsitePlan(starterWebsitePlan)
                 setProjectFiles([]); setCustomAptPackages([]); setSetupSuggestion(''); setSuggestedSetupKey('')
             }} />
         {(setupSuggestion || customAptPackages.length > 0) &&
             <VmSetupFeedback os={operatingSystem} suggestion={setupSuggestion} packages={customAptPackages} />}
         <div className='min-w-0'>
-            <fieldset disabled={creating || suggestingSetup} className='min-w-0'>
+            <fieldset disabled={creating} className='min-w-0'>
                 <legend className='sr-only'>Install services</legend>
                 <VmServiceTabs selected={selectedServices} key={String(visible)}>{group =>
                     <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-4'>
@@ -175,7 +180,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
             </details>}
             <VmGameSettings minecraft={selectedServices.includes('minecraft-java')} game={selectedGame}
                 serverType={minecraftServerType} addons={minecraftAddons} setAddons={setMinecraftAddons}
-                disabled={creating || suggestingSetup}
+                disabled={creating}
                 onChange={type => {
                     setMinecraftServerType(type); setMinecraftAddons([])
                     if (resourcePlan === 'small' && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(type))
@@ -183,14 +188,13 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 }} />
         </div>
         {!canCreate && permissionMessage && <p role='status' className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5 text-sm leading-5 text-ui-muted'>{permissionMessage}</p>}
-        {unresolvedSetupPrompt && <p role='status' className='text-xs leading-5 text-ui-muted'>
-            Press Enter to generate a setup or clear the description to create a blank VM.</p>}
-        <button disabled={creating || suggestingSetup || Boolean(permissionMessage) || unresolvedSetupPrompt}
+        {unresolvedSetupPrompt && <p className='text-xs text-ui-muted'>Press Enter to create the VM from your description.</p>}
+        <button disabled={creating || Boolean(permissionMessage) || unresolvedSetupPrompt}
             aria-disabled={!canCreate || undefined}
             className={'h-10 w-fit justify-self-end rounded-lg bg-ui-primary px-5 text-sm font-semibold text-ui-on-primary '
                 + 'disabled:opacity-50 '
                 + (!canCreate ? 'cursor-not-allowed opacity-50' : '')}>
-            {creating ? 'Creating VM…' : 'Create VM'}</button>
+            Create VM</button>
         {creationError && <p role='alert' className='rounded-lg border border-ui-danger/25 bg-ui-danger/5 px-3 py-2.5 text-sm leading-5 text-ui-danger'>{creationError}</p>}
     </form>
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import VmSkippedNotice from './vmSkippedNotice'
 import Link from 'next/link'
 import { AlertCircle, ArrowLeft, Check, CheckCircle2, ChevronDown, LoaderCircle, Maximize2, Minimize2, RefreshCw } from 'lucide-react'
 import { useConsoleViewport } from './useConsoleViewport'
@@ -140,6 +141,7 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                     </button>
                 </div>
             </header>
+            {session.provisioning?.state === 'ready' && <VmSkippedNotice />}
             {session.provisioning && (
                 <div
                     role={session.provisioning.state === 'error' ? 'alert' : 'status'}
@@ -154,7 +156,7 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                         : session.provisioning.state === 'ready'
                             ? <CheckCircle2 className='h-4 w-4 shrink-0' aria-hidden />
                             : <LoaderCircle className='h-4 w-4 shrink-0 animate-spin text-ui-loader' aria-hidden />}
-                    <span title={session.provisioning.message} className='min-w-0 truncate'>{session.provisioning.message}</span>
+                    <span title={session.provisioning.message} className='min-w-0 wrap-anywhere'>{session.provisioning.message}</span>
                 </div>
             )}
             {(session.boot.output || session.boot.error || session.boot.expanded) && (

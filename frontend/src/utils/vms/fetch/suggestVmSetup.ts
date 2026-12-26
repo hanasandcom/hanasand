@@ -2,15 +2,25 @@ import { vmMinecraftServerTypes, type VmMinecraftServerType } from '../createOpt
 
 export type VmWebsiteImage = { url: string, alt: string, caption: string }
 export type VmWebsitePlan = { title: string, tagline: string, sections: Array<{ heading: string, body: string }>, gallery?: VmWebsiteImage[], contactEmail?: string }
-export type VmSetupPlan = { summary: string, services: string[], aptPackages: string[], website: VmWebsitePlan | null, minecraftServerType: VmMinecraftServerType | null, projectFiles: Array<{ path: string, content: string }> | null }
+export type VmSetupPlan = {
+    suggestedName?: string
+    skippedHanasand?: boolean
+    os?: string
+    summary: string
+    services: string[]
+    aptPackages: string[]
+    website: VmWebsitePlan | null
+    minecraftServerType: VmMinecraftServerType | null
+    projectFiles: Array<{ path: string, content: string }> | null
+}
 
-export default async function suggestVmSetup(prompt: string, os: string): Promise<VmSetupPlan> {
+export default async function suggestVmSetup(prompt: string, os: string, suggestName = false): Promise<VmSetupPlan> {
     const response = await fetch('/api/backend/vm/setup-plan', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, os }),
+        body: JSON.stringify({ prompt, os, ...(suggestName ? { suggestName } : {}) }),
         signal: AbortSignal.timeout(90_000),
     })
     const result = await response.json().catch(() => ({})) as Partial<VmSetupPlan> & { packages?: unknown; error?: string }
@@ -18,6 +28,9 @@ export default async function suggestVmSetup(prompt: string, os: string): Promis
         throw new Error(typeof result.error === 'string' ? result.error : 'Unable to suggest a VM setup.')
     }
     return {
+        suggestedName: typeof result.suggestedName === 'string' ? result.suggestedName : '',
+        skippedHanasand: result.skippedHanasand === true,
+        os: result.os === 'ubuntu-24.04-desktop' ? result.os : os,
         summary: result.summary,
         services: result.services.filter((service): service is string => typeof service === 'string'),
         aptPackages: Array.isArray(result.packages) ? result.packages.filter((packageName): packageName is string => typeof packageName === 'string') : [],

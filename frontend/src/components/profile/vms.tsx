@@ -110,10 +110,11 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
             <VmCreateDialog open={showCreate} busy={creating} close={() => setShowCreate(false)}>
                 <VmCreateForm id={createFormId} visible={showCreate}
                     organizationId={organizationId || null} canCreate={canCreateInWorkspace} permissionMessage={createPermissionMessage}
-                    notify={notify} onCreating={setCreating} onCreated={(vm, name) => {
+                    notify={notify} onCreating={setCreating} onCreated={(vm, name, skipped) => {
                         if (vm) setVms(current => [vm, ...current.filter(item => item.name !== name)])
                         setShowCreate(false)
-                        router.push(`/vms/${encodeURIComponent(name)}/console?provisioning=1`)
+                        const notice = skipped ? '&skipped=hanasand-desktop' : ''
+                        router.push(`/vms/${encodeURIComponent(name)}/console?provisioning=1${notice}`)
                     }} />
                 {items.filter(item => item.id === 'vm-create').map(item => <p key={item.id}
                     role={item.tone === 'error' ? 'alert' : 'status'} className='mt-3 text-sm text-ui-muted'>{item.message}</p>)}

@@ -43,7 +43,7 @@ test('VM setup suggestions retry a malformed model response once', async () => {
     expect(completionMessages.at(-1)?.content).toContain('one compact, complete JSON object')
 })
 
-test('VM setup suggestions return only allowlisted services', async () => {
+test('VM setup suggestions separate preset installers from additional packages', async () => {
     const result = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'A small website with a database' } })
     expect(result.statusCode).toBe(200)
     expect(result.json()).toEqual({ summary: 'A Node site with a database', services: ['nodejs', 'postgresql'], packages: ['ripgrep'], website: null, minecraftServerType: null })
@@ -135,7 +135,7 @@ test('short game prompts select their exact supported server without model guess
     expect(twoGames.statusCode).toBe(422)
 })
 
-test('Rocky Linux setup plans use supported services and reject archive packages', async () => {
+test('Rocky Linux setup plans use DNF services and additional repository packages', async () => {
     completion = JSON.stringify({ summary: 'Node and PostgreSQL on Rocky', services: ['nodejs', 'postgresql'], packages: [], website: null, minecraftServerType: null })
     const supported = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install Node and PostgreSQL', os: 'rocky-9' } })
     expect(supported.statusCode).toBe(200)
@@ -143,11 +143,11 @@ test('Rocky Linux setup plans use supported services and reject archive packages
     expect(completionMessages[0].content).toContain('Enterprise Linux distribution uses DNF')
 
     completion = JSON.stringify({ summary: 'Custom package', services: [], packages: ['ripgrep'], website: null, minecraftServerType: null })
-    const unsupportedPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'rocky-9' } })
-    expect(unsupportedPackage.statusCode).toBe(422)
+    const customPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'rocky-9' } })
+    expect(customPackage.json().packages).toEqual(['ripgrep'])
 })
 
-test('CentOS Stream setup plans use supported services and reject Ubuntu package names', async () => {
+test('CentOS Stream setup plans use DNF services and additional repository packages', async () => {
     completion = JSON.stringify({ summary: 'Node and PostgreSQL on CentOS Stream', services: ['nodejs', 'postgresql'], packages: [], website: null, minecraftServerType: null })
     const supported = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install Node and PostgreSQL', os: 'centos-stream-10' } })
     expect(supported.statusCode).toBe(200)
@@ -155,11 +155,11 @@ test('CentOS Stream setup plans use supported services and reject Ubuntu package
     expect(completionMessages[0].content).toContain('Enterprise Linux distribution uses DNF')
 
     completion = JSON.stringify({ summary: 'Custom package', services: [], packages: ['ripgrep'], website: null, minecraftServerType: null })
-    const unsupportedPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'centos-stream-10' } })
-    expect(unsupportedPackage.statusCode).toBe(422)
+    const customPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'centos-stream-10' } })
+    expect(customPackage.json().packages).toEqual(['ripgrep'])
 })
 
-test('AlmaLinux setup plans use DNF services and reject Debian package names', async () => {
+test('AlmaLinux setup plans use DNF services and additional repository packages', async () => {
     completion = JSON.stringify({ summary: 'Node and PostgreSQL on AlmaLinux', services: ['nodejs', 'postgresql'], packages: [], website: null, minecraftServerType: null })
     const supported = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install Node and PostgreSQL', os: 'almalinux-9' } })
     expect(supported.statusCode).toBe(200)
@@ -167,8 +167,8 @@ test('AlmaLinux setup plans use DNF services and reject Debian package names', a
     expect(completionMessages[0].content).toContain('Enterprise Linux distribution uses DNF')
 
     completion = JSON.stringify({ summary: 'Custom package', services: [], packages: ['ripgrep'], website: null, minecraftServerType: null })
-    const unsupportedPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'almalinux-9' } })
-    expect(unsupportedPackage.statusCode).toBe(422)
+    const customPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'almalinux-9' } })
+    expect(customPackage.json().packages).toEqual(['ripgrep'])
 })
 
 test('Kali setup plans use packages from the Kali rolling archive', async () => {
@@ -177,7 +177,7 @@ test('Kali setup plans use packages from the Kali rolling archive', async () => 
     expect(completionMessages[0].content).toContain('Kali rolling archive')
 })
 
-test('Fedora Server setup plans use DNF services and reject Debian package names', async () => {
+test('Fedora Server setup plans use DNF services and additional repository packages', async () => {
     completion = JSON.stringify({ summary: 'Node and PostgreSQL on Fedora', services: ['nodejs', 'postgresql'], packages: [], website: null, minecraftServerType: null })
     const supported = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install Node and PostgreSQL', os: 'fedora-44' } })
     expect(supported.statusCode).toBe(200)
@@ -185,8 +185,8 @@ test('Fedora Server setup plans use DNF services and reject Debian package names
     expect(completionMessages[0].content).toContain('Enterprise Linux distribution uses DNF')
 
     completion = JSON.stringify({ summary: 'Custom package', services: [], packages: ['ripgrep'], website: null, minecraftServerType: null })
-    const unsupportedPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'fedora-44' } })
-    expect(unsupportedPackage.statusCode).toBe(422)
+    const customPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'fedora-44' } })
+    expect(customPackage.json().packages).toEqual(['ripgrep'])
 })
 
 test('custom web app requests return validated source and a server-owned runtime manifest', async () => {
@@ -228,4 +228,23 @@ test('an empty AI plan cannot be used to create a blank VM silently', async () =
     const emptyPlan = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install a custom app' } })
     expect(emptyPlan.statusCode).toBe(422)
     expect(emptyPlan.json()).toEqual({ error: 'This custom request is not supported yet.' })
+})
+
+test('Ubuntu desktop requests install both Codex clients, skip unavailable Hanasand and generate a name', async () => {
+    const before = completion
+    try {
+        completion = 'workbench'
+        const prompt = 'ubuntu desktop with codex and hanasand desktop installed.'
+        const result = await app.inject({
+            method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt, os: 'ubuntu-24.04', suggestName: true },
+        })
+        expect(result.json()).toMatchObject({
+            os: 'ubuntu-24.04-desktop', services: ['codex-cli', 'codex-desktop'], skippedHanasand: true, suggestedName: 'workbench',
+        })
+        expect(completionMessages.at(-1)?.content).toBe(prompt)
+        const plain = await app.inject({
+            method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Ubuntu Desktop' },
+        })
+        expect(plain.json().services).toEqual([])
+    } finally { completion = before }
 })

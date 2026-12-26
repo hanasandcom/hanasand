@@ -45,7 +45,9 @@ export async function submitVmCreation(event: FormEvent, input: {
         const vmName = input.name.trim()
         const result = await postVM({
             name: vmName, os: input.operatingSystem, resources: input.resources,
-            services: input.selectedServices, custom_apt_packages: input.customAptPackages,
+            services: input.selectedServices,
+            ...(['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(input.operatingSystem)
+                ? { custom_dnf_packages: input.customAptPackages } : { custom_apt_packages: input.customAptPackages }),
             minecraft_eula_accepted: input.selectedServices.includes('minecraft-java'),
             minecraft_server_type: input.selectedServices.includes('minecraft-java') ? input.minecraftServerType : undefined,
             minecraft_addons: input.minecraftAddons,

@@ -16,8 +16,9 @@ import { clearLocalProvisionState, localProvisionFailureReason, setLocalProvisio
 import recordLog from '#utils/logs/recordLog.ts'
 import { redactLogText } from '#utils/logs/redact.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
+import { compatibleApps } from '#utils/vms/desktopSetup.ts'
 import { isSupportedSetupService, supportedSetupServices } from '#utils/vms/supportedSetupServices.ts'
-import { normalizeUbuntuAptPackages } from '#utils/vms/ubuntuAptPackages.ts'
+import { normalizeDnfPackages, normalizeUbuntuAptPackages } from '#utils/vms/ubuntuAptPackages.ts'
 import { isVmWebsitePlan, renderVmWebsite } from '#utils/vms/website.ts'
 import { normalizeNextjsProjectFiles } from '#utils/vms/nextjsProject.ts'
 import { minecraftAddonLoader, normalizeMinecraftAddons } from '#utils/vms/minecraftAddons.ts'
@@ -38,6 +39,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
         minecraft_server_type?: VmProvisionOptions['minecraftServerType']
         minecraft_addons?: unknown
         custom_apt_packages?: unknown
+        custom_dnf_packages?: unknown
         website?: unknown
         project_files?: unknown
     } ?? {}
@@ -88,7 +90,9 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
         if (!organization.rows[0]) return res.status(403).send({ error: 'An organization owner or admin must create VMs.' })
     }
 
-    const provisionOptions = normalizeProvisionOptions(body.os, body.resources, body.services, body.minecraft_eula_accepted, body.minecraft_server_type, body.minecraft_addons, body.custom_apt_packages, body.website, body.project_files)
+    const provisionOptions = normalizeProvisionOptions(body.os, body.resources, body.services,
+        body.minecraft_eula_accepted, body.minecraft_server_type, body.minecraft_addons, body.custom_apt_packages,
+        body.website, body.project_files, body.custom_dnf_packages)
     if (!provisionOptions) return res.status(400).send({ error: 'Choose a supported operating system and services.' })
     if (!canAssignOwner && !/^[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(name)) return res.status(400).send({ error: 'Use 2–63 lowercase letters, numbers or hyphens, starting with a letter.' })
 
@@ -229,6 +233,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
                         operatingSystem: provisionOptions.os,
                         resources: provisionOptions.resources,
                         services: provisionOptions.services,
+                        ...(provisionOptions.dnfPackages?.length ? { additionalDnfPackages: provisionOptions.dnfPackages } : {}),
                         ...(provisionOptions.aptPackages?.length ? { additionalUbuntuPackages: provisionOptions.aptPackages } : {}),
                         ...(provisionOptions.minecraftServerType ? { minecraftServerType: provisionOptions.minecraftServerType } : {}),
                         ...(provisionOptions.minecraftAddons?.length ? { minecraftAddons: provisionOptions.minecraftAddons } : {}),
@@ -284,7 +289,7 @@ class VmProvisionQueueError extends Error {}
 
 export function normalizeProvisionOptions(
     os: unknown, resources: unknown, services: unknown, minecraftEulaAccepted: unknown, minecraftServerType: unknown,
-    minecraftAddonsInput: unknown, customAptPackages: unknown, website: unknown, projectFilesInput?: unknown,
+    minecraftAddonsInput: unknown, customAptPackages: unknown, website: unknown, projectFilesInput?: unknown, customDnfPackages?: unknown,
 ): VmProvisionOptions | null {
     const supportedOs = new Set(['ubuntu-24.04', 'ubuntu-26.04', 'ubuntu-22.04', 'ubuntu-24.04-desktop', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'])
     if (os !== undefined && (typeof os !== 'string' || !supportedOs.has(os))) return null
@@ -292,8 +297,11 @@ export function normalizeProvisionOptions(
     if (services !== undefined && (!Array.isArray(services) || services.length > supportedSetupServices.length || services.some(service => !isSupportedSetupService(service)))) return null
     const selectedAptPackages = normalizeUbuntuAptPackages(customAptPackages)
     if (!selectedAptPackages) return null
-    if (['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(String(os)) && selectedAptPackages.length) return null
+    const dnf = ['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(String(os))
+    const dnfPackages = normalizeDnfPackages(customDnfPackages)
+    if (!dnfPackages || (dnf ? selectedAptPackages.length : dnfPackages.length)) return null
     const selectedServices = [...new Set((services || []) as NonNullable<VmProvisionOptions['services']>)]
+    if (!compatibleApps(os, selectedServices)) return null
     if (selectedServices.includes('minecraft-java') !== (minecraftEulaAccepted === true)) return null
     const selectedGameServers = selectedServices.filter(isGameServerService)
     if (selectedGameServers.length > 1 || (selectedGameServers.length && selectedServices.includes('minecraft-java'))) return null
@@ -326,6 +334,7 @@ export function normalizeProvisionOptions(
         os: selectedOs,
         resources: selectedResources,
         services: selectedServices,
+        ...(dnfPackages.length ? { dnfPackages } : {}),
         ...(selectedAptPackages.length ? { aptPackages: selectedAptPackages } : {}),
         minecraftEulaAccepted: minecraftEulaAccepted === true,
         ...(selectedServices.includes('minecraft-java') ? { minecraftServerType: selectedMinecraftType } : {}),

@@ -1,9 +1,10 @@
+import { appInstallScript, compatibleApps } from './desktopSetup.ts'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { agentRecoveryFiles, enableAgentRecovery } from './guestAgentRecovery.ts'
 import type { VmProvisionOptions } from './provisionOnHost.ts'
 import { validateVmLoginName } from './vmLoginUserData.ts'
-import { normalizeUbuntuAptPackages } from './ubuntuAptPackages.ts'
+import { normalizeDnfPackages, normalizeUbuntuAptPackages } from './ubuntuAptPackages.ts'
 import { aptCacheSetup } from './ubuntuAptCache.ts'
 import { normalizeNextjsProjectFiles } from './nextjsProject.ts'
 import { gameServerSetupScript, isGameServerService } from './gameServers.ts'
@@ -13,12 +14,16 @@ const setupStatePath = '/var/lib/hanasand-vm-setup/status'
 export function vmSetupUserData(name: string, options: VmProvisionOptions) {
     validateVmLoginName(name)
     const services = [...new Set(options.services || [])]
+    if (!compatibleApps(options.os, services)) throw new Error('Choose Ubuntu Desktop for desktop apps or Ubuntu for Codex CLI.')
+    if (services.includes('codex-cli') && !services.includes('nodejs')) services.push('nodejs')
     const gameServers = services.filter(isGameServerService)
     if (gameServers.length > 1 || (gameServers.length && ((options.os || 'ubuntu-24.04') !== 'ubuntu-24.04' || services.includes('minecraft-java')))) {
         throw new Error('Choose one game server on Ubuntu 24.04.')
     }
     const usesDnf = options.os === 'fedora-44' || options.os === 'almalinux-9' || options.os === 'rocky-9' || options.os === 'centos-stream-10'
     const usesMariaDb = usesDnf || options.os === 'debian-13' || options.os === 'kali'
+    const rpm = normalizeDnfPackages(options.dnfPackages)
+    if (!rpm || (!usesDnf && rpm.length)) throw new Error('Invalid DNF package selection.')
     const aptPackages = normalizeUbuntuAptPackages(options.aptPackages)
     if (!aptPackages) {
         throw new Error('Custom Ubuntu package names must be valid Debian package identifiers, with no more than 12 packages.')
@@ -27,6 +32,7 @@ export function vmSetupUserData(name: string, options: VmProvisionOptions) {
         throw new Error('Install Nginx with the Nginx service or the nginx package; distribution Nginx variants are unavailable until patched.')
     }
     if (usesDnf && aptPackages.length) throw new Error('Custom Debian package names are not available on DNF-based images.')
+    if (rpm.some(name => /^nginx(?:-|$)/i.test(name))) throw new Error('Choose the Nginx service for managed installation.')
     const needsNginx = services.includes('nginx') || services.includes('website') || aptPackages.includes('nginx')
     if (needsNginx && options.os === 'fedora-44') {
         throw new Error('Nginx is temporarily unavailable on Fedora 44 until a fixed package is available. Choose Ubuntu, Debian, AlmaLinux, Rocky Linux, or CentOS Stream.')
@@ -54,7 +60,8 @@ export function vmSetupUserData(name: string, options: VmProvisionOptions) {
     const minecraftAddons = options.minecraftAddons || []
     if (minecraftAddons.length && !services.includes('minecraft-java')) throw new Error('Minecraft add-ons require the Minecraft Java service.')
     const minecraftServerType = options.minecraftServerType || 'PAPER'
-    const script = createSetupScript(name, services, minecraftServerType, minecraftAddons, website, minecraftMemoryGb, aptPackages, nextjs, nextjsAptPackages, usesDnf, usesMariaDb, needsNginx, gameServers[0])
+    const script = createSetupScript(name, services, minecraftServerType, minecraftAddons, website, minecraftMemoryGb,
+        usesDnf ? rpm : aptPackages, nextjs, nextjsAptPackages, usesDnf, usesMariaDb, needsNginx, gameServers[0])
     const config = {
         hostname: name,
         manage_etc_hosts: true,
@@ -121,7 +128,8 @@ function createSetupScript(name: string, services: string[], minecraftType: stri
     const website = websiteBase64
         ? `install -d -m 0755 '${webRoot}'\nprintf '%s' '${websiteBase64}' | base64 -d > '${webRoot}/index.html'\nchown ${webOwner} '${webRoot}/index.html'\n`
         : ''
-    const installCustomPackages = customAptPackages.length ? `apt_packages+=( ${customAptPackages.map(packageName => `'${packageName}'`).join(' ')} )` : ''
+    const customNames = customAptPackages.map(packageName => `'${packageName}'`).join(' ')
+    const installCustomPackages = customNames ? `apt_packages+=( ${customNames} )` : ''
     return `#!/usr/bin/env bash
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
@@ -223,6 +231,7 @@ verify_patched_nginx() {
 set_stage 'Preparing selected services'
 services="$(printf '%s' '${selectedBase64}' | base64 -d)"
 apt_packages=()
+${services.some(id => id.endsWith('-desktop')) ? 'apt_packages+=(curl ca-certificates openssl xauth)' : ''}
 if printf '%s' "$services" | grep -Eq '"(bun|docker|minecraft-java)"' || [[ '${requiresDocker}' == 'true' || '${gameService || ''}' == 'game-terraria' ]]; then
   set_stage 'Preparing secure downloads'
   apt_packages+=(ca-certificates curl unzip)
@@ -288,6 +297,7 @@ if [[ '${usesDnf}' == 'true' ]]; then
     # the full curl package conflicts with it, while curl-minimal provides the
     # same curl CLI used by the service installers below.
     packages=(ca-certificates unzip)
+    ${usesDnf && customNames ? `packages+=( ${customNames} )` : ''}
     if printf '%s' "$services" | grep -Eq '"(nodejs|java|minecraft-java)"'; then packages+=(python3); fi
     if printf '%s' "$services" | grep -Eq '"(java|minecraft-java)"'; then packages+=(tar); fi
     if printf '%s' "$services" | grep -q '"postgresql"'; then packages+=(postgresql-server postgresql-contrib); fi
@@ -657,6 +667,7 @@ if [[ '${requiresDocker}' == 'true' ]]; then
   docker compose version >/dev/null
   usermod -aG docker '${name}'
 fi
+${appInstallScript(services)}
 set_stage 'Checking selected services'
 if printf '%s' "$services" | grep -q '"nodejs"'; then node --version; npm --version; fi
 if printf '%s' "$services" | grep -q '"bun"'; then bun --version; fi

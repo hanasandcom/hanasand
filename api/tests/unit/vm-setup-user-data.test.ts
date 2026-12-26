@@ -12,7 +12,7 @@ import { vmServices } from '../../../frontend/src/utils/vms/createOptions.ts'
 
 test('the server setup generator covers every service advertised in the VM builder', () => {
     const advertised = vmServices.map(service => service.id).sort()
-    expect([...supportedSetupServices].sort()).toEqual(advertised)
+    expect([...supportedSetupServices].sort()).toEqual([...advertised, 'codex-cli', 'codex-desktop'].sort())
 
     for (const service of advertised) {
         const cloudInit = vmSetupUserData('catalog-vm', { services: [service] })
@@ -101,7 +101,9 @@ test('Debian Docker setup uses Debian repositories and Enterprise Linux accepts 
     expect(() => vmSetupUserData('fedora-web', { os: 'fedora-44', services: ['nginx'] })).toThrow('Nginx is temporarily unavailable on Fedora 44')
     expect(() => vmSetupUserData('old-nginx', { os: 'ubuntu-24.04', aptPackages: ['nginx-full'] })).toThrow('distribution Nginx variants are unavailable until patched')
     for (const os of ['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'] as const) {
-        const cloudInit = vmSetupUserData('enterprise-linux', { os, services: supportedSetupServices.filter(service => !isGameServerService(service) && (os !== 'fedora-44' || !['nginx', 'website'].includes(service))) })
+        const cloudInit = vmSetupUserData('enterprise-linux', { os, services: supportedSetupServices.filter(service =>
+            !isGameServerService(service) && !service.startsWith('codex-')
+            && (os !== 'fedora-44' || !['nginx', 'website'].includes(service))) })
         const config = parse(cloudInit.slice('#cloud-config\n'.length)) as { write_files: Array<{ content: string }> }
         const script = config.write_files[0]?.content || ''
         expect(script).toContain('dnf install -y --setopt=retries=2 --setopt=timeout=30 "${packages[@]}"')
@@ -907,5 +909,29 @@ test('Nginx provisions its pinned repository key offline and rejects corruption 
         expect(vmSetupUserData('no-web', { services: ['python'] })).not.toContain('BEGIN PGP')
     } finally {
         rmSync(directory, { recursive: true, force: true })
+    }
+})
+
+test('desktop setup verifies the Linux package and installs Codex only when requested', () => {
+    const os = 'ubuntu-24.04-desktop'
+    const script = JSON.parse(vmSetupUserData('workbench', {
+        os, services: ['codex-cli', 'codex-desktop'],
+    }).split('\n').slice(1).join('\n')).write_files[0].content
+    execFileSync('bash', ['-n'], { input: script })
+    expect(script).toContain('@openai/codex@')
+    expect(script).toContain('chatgpt.deb" | sha256sum -c -')
+    expect(script).not.toContain('hanasand.deb')
+    expect(vmSetupUserData('plain', { os })).not.toContain('chatgpt.deb')
+})
+
+test('custom DNF packages reach the native installer without allowing options or URLs', () => {
+    const os = 'rocky-9'
+    const script = JSON.parse(vmSetupUserData('monitor', {
+        os, dnfPackages: ['collectd'],
+    }).split('\n').slice(1).join('\n')).write_files[0].content
+    execFileSync('bash', ['-n'], { input: script })
+    expect(script).toContain('packages+=( \'collectd\' )')
+    for (const value of ['--nogpgcheck', 'bad.rpm', 'https://example.org/file', 'bad;id']) {
+        expect(() => vmSetupUserData('monitor', { os, dnfPackages: [value] })).toThrow('Invalid DNF')
     }
 })

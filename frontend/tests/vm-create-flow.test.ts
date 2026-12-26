@@ -66,10 +66,10 @@ test('the VM create form offers locally bundled operating systems and installabl
     expect(websiteEditor).toContain('Add section')
     expect(websiteEditor).toContain('plan.sections.length >= 5')
     expect(websiteEditor).toContain('This publishes a responsive static page.')
-    expect(prompt).toContain('Generate setup')
+    expect(prompt).toContain('Create VM from description')
     expect(source).toContain('unresolvedSetupPrompt')
     expect(source).toContain('suggestedSetupKey !== currentSetupKey')
-    expect(source).toContain('Press Enter to generate a setup or clear the description to create a blank VM.')
+    expect(source).toContain('Press Enter to create the VM from your description.')
     expect(submission).toContain('custom_apt_packages: input.customAptPackages')
     expect(await readFile(new URL('./vmSetupFeedback.tsx', createForm), 'utf8')).toContain('Additional packages: {packages.join(\', \')}')
     expect(source).toContain('Number.parseInt(option.memory, 10) >= minimumMemory')
@@ -80,7 +80,7 @@ test('the VM create form offers locally bundled operating systems and installabl
     expect(source).toContain('setProjectFiles(plan.projectFiles || [])')
     expect(submission).toContain('project_files: input.projectFiles.length ? input.projectFiles : undefined')
     expect(source).toContain('projectFiles.length > 0 || (selectedServices.includes(\'minecraft-java\') && [\'FABRIC\', \'QUILT\', \'FORGE\', \'NEOFORGE\', \'FOLIA\'].includes(minecraftServerType))')
-    expect(source).toContain('if (plan.projectFiles?.length && resourcePlan === \'small\') setResourcePlan(\'standard\')')
+    expect(source).toContain('if (plan.os !== \'ubuntu-24.04-desktop\' && plan.projectFiles?.length && resourcePlan === \'small\') setResourcePlan(\'standard\')')
     for (const hint of ['Next.js frontend for a bakery…', 'Bakery website…', 'Gaming website…', 'Nginx landing page…']) {
         expect(prompt).toContain(hint)
     }
@@ -162,7 +162,7 @@ test('organization VM creation enforces access without the owner/admin disclaime
     expect(submission).toContain('if (!input.canCreate)')
     expect(submission).toContain('input.notify(message, \'error\', \'vm-create\')')
     expect(form).toContain('aria-disabled={!canCreate || undefined}')
-    expect(form).toContain('disabled={creating || suggestingSetup || Boolean(permissionMessage) || unresolvedSetupPrompt}')
+    expect(form).toContain('disabled={creating || Boolean(permissionMessage) || unresolvedSetupPrompt}')
 })
 
 test('VM creation preserves workspace conflict details from the API', async () => {
