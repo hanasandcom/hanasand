@@ -1,3 +1,4 @@
+import { initializeTrafficSnapshots } from './handlers/traffic/legacyQuery.ts'
 import { processLiveLogs, processStoredLogs } from '#utils/events/processLogs.ts'
 import { processRuleReprocessJob } from '#utils/events/ruleReprocess.ts'
 import { LIVE_LOG_PROCESSOR_JOB_ID, RULE_REPROCESSOR_JOB_ID, startLogProcessor, STORED_LOG_PROCESSOR_JOB_ID } from '#utils/events/processor.ts'
@@ -159,6 +160,7 @@ async function start() {
             fastify.addHook('onClose', async () => { stopLogTuningRefresh() })
         }
         if (!httpWorkerOnly && !recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
+            await initializeTrafficSnapshots()
             const stopErrorSummaries = await initializeErrorSummaries()
             fastify.addHook('onClose', async () => stopErrorSummaries())
         }
