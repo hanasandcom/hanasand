@@ -29,7 +29,7 @@ export function ReviewHistory({
                     : 'This item has not been reviewed.'}
             </p>
             {reviewStatus(item) === 'changed' && (
-                <p>The source or one of its dependencies changed since the last review.</p>
+                <p>This file changed in Git after its last review.</p>
             )}
             {canReview && (
                 <button
@@ -50,7 +50,7 @@ export function ReviewHistory({
                         {event.approved ? 'Approved' : 'Marked for review'} · {new Date(event.reviewed_at).toLocaleString()} · {event.reviewer}
                         <details>
                             <summary>Version hashes</summary>
-                            <code>Source: {event.content_hash}<br />With dependencies: {event.review_hash}</code>
+                            <code>Source: {event.content_hash}<br />Review version: {event.review_hash}</code>
                         </details>
                     </li>
                 ))}

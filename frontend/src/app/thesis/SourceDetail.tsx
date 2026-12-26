@@ -1,25 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { reviewStatus, type CodeItem, type ReviewEvent } from '@/utils/codeReviewTypes'
-import { ItemIcon, StatusIcon, related, statusNames } from './codeReviewShared'
+import { ItemIcon, StatusIcon, statusNames } from './codeReviewShared'
 import { ReviewHistory } from './ReviewHistory'
-import { CodeItemLink } from './CodeItemLink'
 
 type Props = {
     canReview: boolean
     item: CodeItem
     onReview: (event: ReviewEvent) => void
-    onSelect: (id: string) => void
-    byId: Map<string, CodeItem>
 }
 
-export function SourceDetail({ item, onReview, onSelect, byId, canReview }: Props) {
+export function SourceDetail({ item, onReview, canReview }: Props) {
     const [detail, setDetail] = useState<{ item: CodeItem, history: ReviewEvent[] } | null>(null)
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
     const [reviewOpen, setReviewOpen] = useState(false)
     const [more, setMore] = useState(false)
-    const allDependencies = useMemo(() => related(item, byId), [item, byId])
-    const sourceDependencies = allDependencies.filter(node => node.kind === 'source')
 
     const load = useCallback(async (signal?: AbortSignal) => {
         setError('')
@@ -110,6 +105,8 @@ export function SourceDetail({ item, onReview, onSelect, byId, canReview }: Prop
             <p className='code-caption'>
                 {item.file}{item.line ? `:${item.line}` : ''} · {statusNames[reviewStatus(item)]}
             </p>
+            <p className='code-caption'>Git snapshot: {item.changedAtCommit?.slice(0, 12)}</p>
+            {item.deleted && <p role='status'>Deleted from Git. Review the removal using its previous content below.</p>}
             {error && (
                 <div role='alert'>
                     {error} <button onClick={() => load()}>Retry</button>
@@ -129,44 +126,12 @@ export function SourceDetail({ item, onReview, onSelect, byId, canReview }: Prop
             )}
             <details>
                 <summary>SHA-256 and version details</summary>
-                <code>Source: {item.sha256}<br />With dependencies: {item.reviewHash}</code>
+                <code>Source: {item.sha256}<br />Review version: {item.reviewHash}</code>
             </details>
             <details open>
-                <summary>Full content</summary>
+                <summary>{item.deleted ? 'Content before deletion' : 'Full content'}</summary>
                 {detail && <pre tabIndex={0}><code>{detail.item.content}</code></pre>}
             </details>
-            {item.unresolved.length > 0 && (
-                <details>
-                    <summary>References to inspect ({item.unresolved.length})</summary>
-                    <ul>{item.unresolved.map(reference => <li key={reference}>{reference}</li>)}</ul>
-                </details>
-            )}
-            <details open>
-                <summary>Direct dependencies ({item.dependencies.length})</summary>
-                <DependencyLinks ids={item.dependencies} byId={byId} onSelect={onSelect} />
-            </details>
-            <details>
-                <summary>All source files used by this item ({sourceDependencies.length})</summary>
-                <DependencyLinks ids={sourceDependencies.map(node => node.id)} byId={byId} onSelect={onSelect} />
-            </details>
         </article>
-    )
-}
-
-function DependencyLinks({ ids, byId, onSelect }: {
-    ids: string[]
-    byId: Map<string, CodeItem>
-    onSelect: (id: string) => void
-}) {
-    return (
-        <ul className='code-links'>
-            {ids.map(id => {
-                const node = byId.get(id)
-                if (!node) return null
-                return (
-                    <li key={id}><CodeItemLink item={node} onSelect={onSelect} /></li>
-                )
-            })}
-        </ul>
     )
 }

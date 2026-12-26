@@ -1,6 +1,5 @@
-import { dynamic } from '../page'
 import { createFindingsPanelPage } from '../findings-panel-route'
 
-export { dynamic }
+export const dynamic = 'force-dynamic'
 
 export default createFindingsPanelPage('actors')

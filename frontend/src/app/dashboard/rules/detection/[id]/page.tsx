@@ -1,1 +1,3 @@
-export { default, metadata, dynamic } from '../../[id]/page'
+export { default, metadata } from '../../[id]/page'
+
+export const dynamic = 'force-dynamic'

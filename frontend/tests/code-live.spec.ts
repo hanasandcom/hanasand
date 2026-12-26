@@ -11,7 +11,8 @@ test.skip(process.env.THESIS_CODE_LIVE_TEST !== '1', 'Requires the isolated live
 test('Git pushes update the open page and preserve age-based review priority', async({ page, context, request }) => {
     test.setTimeout(180000)
     const published = '/tmp/thesis-code-live-published', directory = await fs.mkdtemp(path.join(os.tmpdir(), 'code-review-git-'))
-    const backup = await fs.readFile(path.join(published, 'current.json')), backupStatus = await fs.readFile(path.join(published, 'status.json'))
+    await fs.mkdir(published, { recursive: true })
+    expect(await fs.readdir(published)).toEqual([])
     const work = path.join(directory, 'work'), remote = path.join(directory, 'remote.git'), mirror = path.join(directory, 'mirror.git')
     const git = (...args: string[]) => run('git', args)
     const source = (name: string) => 'frontend/src/app/' + name
@@ -28,11 +29,11 @@ test('Git pushes update the open page and preserve age-based review priority', a
         await git('-C', work, 'add', '.')
         await git('-C', work, 'commit', '-m', 'Initial review fixture')
         await git('clone', '--bare', work, remote)
-        await git('clone', '--bare', remote, mirror)
-        await git('--git-dir=' + mirror, 'remote', 'add', 'github', remote)
+        await git('clone', '--bare', 'file://' + remote, mirror)
+        await git('--git-dir=' + mirror, 'remote', 'add', 'github', 'file://' + remote)
         const revision = (await git('-C', work, 'rev-parse', 'HEAD')).stdout.trim()
-        worker = spawn('node', [path.resolve('scripts/code-inventory-watch.mjs'), mirror, published], { stdio: 'ignore' })
-        await expect.poll(async() => JSON.parse(await fs.readFile(path.join(published, 'current.json'), 'utf8')).revision, { timeout: 20000 }).toBe(revision)
+        worker = spawn('bun', [path.resolve('scripts/case-commits-watch.mjs'), mirror, published], { stdio: 'ignore' })
+        await expect.poll(async() => JSON.parse(await fs.readFile(path.join(published, 'status.json'), 'utf8').catch(() => '{}')).revision, { timeout: 20000 }).toBe(revision)
         await context.addCookies([{ name: 'id', value: 'eirikhanasand', url: 'http://127.0.0.1:3265' }, { name: 'access_token', value: 'synthetic-owner', url: 'http://127.0.0.1:3265' }])
         await page.routeWebSocket('**/api/ws/thesis', socket => socket.close())
         const document = await (await request.get('http://127.0.0.1:3262/api/thesis')).json()
@@ -40,6 +41,7 @@ test('Git pushes update the open page and preserve age-based review priority', a
         expect((await request.put('http://127.0.0.1:3262/api/thesis', { headers: { id: 'eirikhanasand', Authorization: 'Bearer synthetic-owner' }, data: { ...document, body: '<!-- thesis-workspace:2 ' + encodeURIComponent(JSON.stringify(metadata)) + ' -->\n' } })).ok()).toBe(true)
         await page.goto('/thesis?sheet=Code')
         await expect(page.getByRole('combobox', { name: 'Sort code inventory' })).toBeVisible({ timeout: 60000 })
+        await page.getByLabel('Review filter').selectOption('all')
         const before = await (await page.request.get('/api/thesis/code')).json()
         const target = (name: string) => before.nodes.find((item: { id: string }) => item.id === 'source:' + source(name))
         for (const name of ['priority-a-recent.ts', 'priority-b-old.ts']) {
@@ -69,16 +71,17 @@ test('Git pushes update the open page and preserve age-based review priority', a
         await page.getByRole('button', { name: 'Review status: Needs new review', exact: true }).click()
         await expect(page.getByRole('region', { name: 'Review history' })).toContainText('Approved')
         const after = await (await page.request.get('/api/thesis/code')).json()
-        const beforePage = before.nodes.find((item: { kind: string }) => item.kind === 'frontend'), afterPage = after.nodes.find((item: { kind: string }) => item.kind === 'frontend')
+        const beforePage = before.nodes.find((item: { id: string }) => item.id === 'source:' + source('page.tsx')), afterPage = after.nodes.find((item: { id: string }) => item.id === 'source:' + source('page.tsx'))
         expect(afterPage.sha256).toBe(beforePage.sha256)
-        expect(afterPage.reviewHash).not.toBe(beforePage.reviewHash)
+        expect(afterPage.reviewHash).toBe(beforePage.reviewHash)
         await page.screenshot({ path: '/tmp/thesis-code-live-priority.png', fullPage: true })
         await page.setViewportSize({ width: 390, height: 844 })
         await expect.poll(() => page.locator('.code-detail pre').evaluate(element => element.getBoundingClientRect().right <= window.innerWidth)).toBe(true)
     } finally {
         if (worker && worker.exitCode === null && worker.signalCode === null) { worker.kill('SIGTERM'); await new Promise(resolve => worker!.once('exit', resolve)) }
-        await fs.writeFile(path.join(published, 'current.json'), backup)
-        await fs.writeFile(path.join(published, 'status.json'), backupStatus)
+        for (const file of ['files.db', 'status.json', 'commits.json']) {
+            await fs.rm(path.join(published, file), { force: true })
+        }
         await fs.rm(directory, { recursive: true, force: true })
     }
 })

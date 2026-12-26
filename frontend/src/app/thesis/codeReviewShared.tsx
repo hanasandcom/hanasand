@@ -46,23 +46,3 @@ export function StatusIcon({ item }: { item: CodeItem }) {
         </span>
     )
 }
-
-export function related(item: CodeItem, byId: Map<string, CodeItem>) {
-    const visited = new Set<string>()
-    const stack = [...item.dependencies]
-
-    while (stack.length) {
-        const id = stack.pop()!
-        if (visited.has(id) || id === item.id) {
-            continue
-        }
-
-        visited.add(id)
-        stack.push(...(byId.get(id)?.dependencies || []))
-    }
-
-    return [...visited]
-        .map(id => byId.get(id))
-        .filter((node): node is CodeItem => Boolean(node))
-        .sort((left, right) => left.title.localeCompare(right.title, 'en'))
-}

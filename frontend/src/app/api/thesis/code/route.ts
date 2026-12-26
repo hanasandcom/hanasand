@@ -1,4 +1,6 @@
-import { readFile, stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { openReviewFiles } from '@/utils/reviewFiles'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import requireApiSession from '@/utils/proxy/requireApiSession'
@@ -8,19 +10,17 @@ import config from '@/config'
 import serverDeviceProofHeaders from '@/utils/auth/serverDeviceProofHeaders'
 
 export const dynamic = 'force-dynamic'
-let source: Promise<CodeInventory> | undefined
-let signature = ''
-async function inventory() {
-    const file = process.env.CODE_REVIEW_INVENTORY_PATH || path.join(process.cwd(), 'code-inventory.json')
-    const info = await stat(file), next = `${info.mtimeMs}:${info.size}`
-    if (!source || signature !== next) {
-        signature = next
-        source = readFile(file, 'utf8').then(value => JSON.parse(value) as CodeInventory).catch(error => { source = undefined; throw error })
+let source: ReturnType<typeof openReviewFiles> | undefined
+async function inventory(id?: string, versionOnly = false) {
+    const directory = process.env.CODE_REVIEW_DIRECTORY || '/app/code-review'
+    const status = await readFile(path.join(/* turbopackIgnore: true */ directory, 'status.json'), 'utf8')
+    const sync = JSON.parse(status) as NonNullable<CodeInventory['sync']> & { revision?: string }
+    source ??= openReviewFiles(path.join(directory, 'files.db'))
+    const data = source.read(id, versionOnly)
+    const checked = Date.parse(sync.checkedAt || '')
+    if (!Number.isFinite(checked) || Math.abs(Date.now() - checked) > 120000 || sync.revision !== data.revision) {
+        sync.error = 'Git synchronization is behind. Showing the last indexed version.'
     }
-    const data = await source
-    if (!process.env.CODE_REVIEW_INVENTORY_PATH) return data
-    const sync = JSON.parse(await readFile(path.join(path.dirname(file), 'status.json'), 'utf8')) as NonNullable<CodeInventory['sync']>
-    if (!sync.checkedAt || Date.now() - Date.parse(sync.checkedAt) > 120000) sync.error = 'Git synchronization has stopped. The last indexed version is shown.'
     return { ...data, sync }
 }
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } })
@@ -48,18 +48,27 @@ export async function GET(request: NextRequest) {
     if ('response' in access) return access.response
     try {
         const internal = !access.session.canEditInternalPages
-        const data = await inventory(), id = request.nextUrl.searchParams.get('id')
+        const id = request.nextUrl.searchParams.get('id')
         if (id) {
-            const item = data.nodes.find(node => node.id === id)
+            const item = (await inventory(id)).nodes[0]
             if (!item) return json({ error: 'This item is not in the current release. Refresh the inventory.' }, 404)
             const before = request.nextUrl.searchParams.get('before')
             const history = await reviews(access.session, '?' + new URLSearchParams({ id, ...(before ? { before } : {}) }), undefined, internal)
             return json({ item, history })
         }
-        if (request.nextUrl.searchParams.get('since') === data.hash + ':' + (data.revision || '') && (!data.sync || data.sync.phase === 'ready') && !data.sync?.error && !data.sync?.warning) return new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'private, no-store' } })
         const events = await reviews(access.session, '', undefined, internal) as ReviewEvent[]
+        const hash = createHash('sha256').update(JSON.stringify(events.map(event => event.event_id))).digest('hex')
+        const since = request.nextUrl.searchParams.get('since')
+        if (since) {
+            const { revision, sync } = await inventory(undefined, true)
+            if (since === hash + ':' + revision && sync.phase === 'ready' && !sync.error && !sync.warning) {
+                return new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'private, no-store' } })
+            }
+        }
+        const data = await inventory()
         const byId = new Map(events.map(event => [event.item_id, event]))
-        return json({ ...data, release: data.revision || process.env.HANASAND_RELEASE_COMMIT || 'development', nodes: data.nodes.map(item => ({ ...item, content: undefined, review: byId.get(item.id) })) })
+        const nodes = data.nodes.map(item => ({ ...item, review: byId.get(item.id) }))
+        return json({ ...data, hash, release: data.revision, nodes })
     } catch { return json({ error: 'The code inventory or review history could not be loaded. Please retry.' }, 503) }
 }
 export async function POST(request: NextRequest) {
@@ -69,7 +78,8 @@ export async function POST(request: NextRequest) {
         const origin = request.headers.get('origin')
         if (!origin || !URL.canParse(origin) || new URL(origin).host !== request.headers.get('host') || !access.session.canEditInternalPages) return json({ error: 'Hanasand organization owners and editors can review source code.' }, 403)
         const input = await request.json().catch(() => null)
-        const data = await inventory()
+        if (typeof input?.id !== 'string' || !input.id) return json({ error: 'Invalid file.' }, 400)
+        const data = await inventory(input.id)
         if (data.sync && (data.sync.phase !== 'ready' || data.sync.error)) return json({ error: 'Git is being synchronized. Wait for the current version before approving.' }, 409)
         const item = data.nodes.find(node => node.id === input?.id)
         if (!item || typeof input.approved !== 'boolean' || typeof input.eventId !== 'string') return json({ error: 'Invalid review.' }, 400)

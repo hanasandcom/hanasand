@@ -13,6 +13,11 @@ services:
 
   frontend:
     container_name: hanasand_app_staging_frontend
+    volumes:
+      - type: bind
+        source: ${HANASAND_STAGING_REVIEW_DIR:-../ops/code-review/staging}
+        target: /app/code-review
+        read_only: true
     image: hanasand_app_staging_frontend:${HANASAND_RELEASE_COMMIT:?set HANASAND_RELEASE_COMMIT}
     env_file: !override []
     environment:

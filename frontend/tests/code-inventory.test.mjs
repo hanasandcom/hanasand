@@ -1,56 +1,67 @@
-import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { collectSources, inventory, sha256 } from '../scripts/code-inventory.mjs'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { sourcePath, syncFiles } from '../scripts/review-index.mjs'
+import { openReviewFiles } from '../src/utils/reviewFiles'
+import { reviewStatus } from '../src/utils/codeReviewTypes'
 
-test('routes, aliases, queries and transitive review hashes follow source changes', () => {
-    const files = new Map([
-        ['frontend/src/app/page.tsx', 'import View from \'@/components/view\'; export default View'],
-        ['frontend/src/app/layout.tsx', 'export default function Layout() { return null }'],
-        ['frontend/src/components/view.tsx', 'export default function View() { return fetch(\'/api/things\') }'],
-        ['frontend/src/app/api/things/route.ts', 'export async function GET() { return fetch(`${config.url.api}/things`) }'],
-        ['api/src/routes.ts', 'import handler from \'./handlers/things\'; fastify.get(\'/things\', handler)'],
-        ['api/src/handlers/things.ts', 'import run from \'#db\'; export default () => run(\'SELECT id FROM things\', [])'],
-        ['api/src/utils/db.ts', 'export default function run(sql) { return sql }'],
-        ['app/Main.swift', 'struct Main {}'],
-        ['db/init.sql', 'CREATE TABLE things (id INT);'],
-    ])
-    const first = inventory(files), byId = new Map(first.nodes.map(node => [node.id, node]))
-    const page = byId.get('frontend:frontend/src/app/page.tsx')
-    assert.equal(page.sha256, sha256(files.get(page.file)))
-    assert.ok(page.dependencyCount >= 7)
-    assert.ok(first.nodes.some(node => node.kind === 'database' && node.file === 'api/src/handlers/things.ts'))
-    assert.ok(first.nodes.some(node => node.kind === 'api' && node.title === 'GET /api/things'))
-    assert.ok(byId.get('source:app/Main.swift').unresolved.length)
-    files.set('api/src/handlers/things.ts', files.get('api/src/handlers/things.ts').replace('SELECT id', 'SELECT id, name'))
-    const after = new Map(inventory(files).nodes.map(node => [node.id, node]))
-    assert.equal(after.get(page.id).sha256, page.sha256)
-    assert.notEqual(after.get(page.id).reviewHash, page.reviewHash)
-    assert.equal(after.get('source:app/Main.swift').reviewHash, byId.get('source:app/Main.swift').reviewHash)
-})
-test('cyclic modules terminate and dynamic references remain visible', () => {
-    const result = inventory(new Map([
-        ['frontend/src/a.ts', 'import \'./b\'; import(target); fetch(dynamicUrl)'],
-        ['frontend/src/b.ts', 'import \'./a\''],
-    ]))
-    assert.equal(result.nodes.length, 2)
-    assert.equal(result.nodes[0].dependencyCount, 1)
-    assert.ok(result.nodes[0].unresolved.some(value => value.includes('Dynamic import')))
-    assert.ok(result.nodes[0].unresolved.some(value => value.includes('dynamicUrl')))
+test('hand-written files exclude generated assets, packages, credentials and bundles', () => {
+    for (const file of ['src/page.tsx', 'db/schema.sql', 'README.md', 'frontend/Dockerfile']) assert.ok(sourcePath(file))
+    for (const file of ['.env.ts', 'dist/app.js', '.next/out.ts', 'node_modules/p/index.ts', 'secrets.json',
+        'assets/lib.min.js', 'src/generatedSearchRoutes.ts', 'bun.lock', 'vendor/a.ts']) assert.ok(!sourcePath(file))
 })
 
-test('native build files and shaders are included while credentials and output are excluded', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'review-inventory-'))
+test('one shared file list catches up after 100 commits, including reversions, renames and deletion', () => {
+    const root = mkdtempSync(join(tmpdir(), 'review-db-'))
+    const repo = join(root, 'repo.git'), database = join(root, 'index.db')
+    const env = { ...process.env }
+    for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[key]
+    const git = (args, input) => execFileSync('git', ['--git-dir=' + repo, ...args], { input, env, encoding: 'utf8' }).trim()
+    const write = (path, body) => `M 100644 inline "${path}"\ndata ${body.length}\n${body}\n`
+    const commit = (n, files) => [
+        'commit refs/heads/main', 'committer Test <test@example.test> 1700000000 +0000', 'data 1', 'x',
+        ...(n === 1 ? ['from refs/heads/main^0'] : []), files,
+    ].join('\n') + '\n'
+    let reader
     try {
-        for (const name of ['CMakeLists.txt', 'kernel.wgsl', 'source.metal', 'repoCredentials.ts', '.env', 'credentials.json']) fs.writeFileSync(path.join(root, name), 'source')
-        fs.mkdirSync(path.join(root, 'CMakeFiles'))
-        fs.writeFileSync(path.join(root, 'CMakeFiles', 'generated.c'), 'generated')
-        fs.mkdirSync(path.join(root, 'ops/runtime/releases/old-release/frontend/src/app'), { recursive: true })
-        fs.writeFileSync(path.join(root, 'ops/runtime/releases/old-release/frontend/src/app/page.tsx'), 'archived')
-        fs.mkdirSync(path.join(root, 'ops/runtime/source/frontend/src/app'), { recursive: true })
-        fs.writeFileSync(path.join(root, 'ops/runtime/source/frontend/src/app/page.tsx'), 'runtime snapshot')
-        assert.deepEqual([...collectSources(root).keys()].sort(), ['CMakeLists.txt', 'kernel.wgsl', 'repoCredentials.ts', 'source.metal'])
-    } finally { fs.rmSync(root, { recursive: true, force: true }) }
+        git(['init', '--bare', '-q'])
+        const initial = ['a.ts', 'b.ts', 'old path.ts', 'same.ts', 'gone.ts', 'dist/app.js'].map(path => write(path, 'one')).join('')
+        git(['fast-import', '--quiet'], commit(0, initial + write('src/auto.ts', '// Generated by build')))
+        const first = git(['rev-parse', 'main'])
+        syncFiles(repo, database, first)
+        reader = openReviewFiles(database)
+        const read = path => reader.read('source:' + path).nodes[0]
+        assert.equal(reader.read().nodes.length, 5)
+        const same = read('same.ts'), original = read('a.ts')
+        const commits = Array.from({ length: 100 }, (_, n) => {
+            const changes = n === 0 ? write('a.ts', 'two') + 'R "old path.ts" renamed.ts\nD gone.ts\n' :
+                n === 1 ? write('a.ts', 'one') + write('added.ts', 'new') : ''
+            return commit(n + 1, changes + write('b.ts', String(n)))
+        })
+        git(['fast-import', '--quiet'], commits.join(''))
+        const last = git(['rev-parse', 'main'])
+        assert.equal(syncFiles(repo, database, last), 6)
+        assert.equal(syncFiles(repo, database, last), 0)
+        assert.equal(reader.read().revision, last)
+        assert.equal(reader.read().nodes.length, 7)
+        assert.equal(read('b.ts').content, '99')
+        assert.equal(read('added.ts').content, 'new')
+        assert.equal(read('old path.ts').deleted, true)
+        assert.equal(read('renamed.ts').deleted, false)
+        assert.equal(read('gone.ts').deleted, true)
+        assert.equal(read('gone.ts').content, 'one')
+        assert.equal(read('a.ts').sha256, original.sha256)
+        const status = item => reviewStatus({ ...read(item.file), review: { approved: true, review_hash: item.reviewHash } })
+        assert.equal(status(original), 'changed')
+        assert.equal(status(same), 'approved')
+        assert.equal(reader.read().nodes.some(item => item.content !== undefined), false)
+        assert.throws(() => syncFiles(repo, database, first))
+        assert.equal(reader.read().revision, last)
+    } finally {
+        reader?.close()
+        rmSync(root, { recursive: true, force: true })
+    }
 })

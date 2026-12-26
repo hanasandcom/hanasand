@@ -1,1 +1,3 @@
-export { default, dynamic } from '../../../cases/[id]/page'
+export { default } from '../../../cases/[id]/page'
+
+export const dynamic = 'force-dynamic'

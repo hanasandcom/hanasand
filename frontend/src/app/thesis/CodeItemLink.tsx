@@ -8,7 +8,7 @@ export function CodeItemLink({ item, selected = false, onSelect }: {
 }) {
     return <button aria-current={selected ? 'true' : undefined} onClick={() => onSelect(item.id)}>
         <ItemIcon item={item} />
-        <span>{item.title}</span>
+        <span>{item.deleted ? 'Deleted · ' : ''}{item.title}</span>
         <StatusIcon item={item} />
     </button>
 }

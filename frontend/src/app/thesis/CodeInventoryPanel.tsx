@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { reviewPriority, type CodeItem } from '@/utils/codeReviewTypes'
+import { reviewStatus, type CodeItem } from '@/utils/codeReviewTypes'
 import { kinds, names } from './codeReviewShared'
 import { CodeItemLink } from './CodeItemLink'
 
@@ -46,7 +46,7 @@ export function CodeInventoryPanel({
                     <Search size={15} />
                     <input
                         aria-label='Search code inventory'
-                        placeholder='Search routes, queries or files'
+                        placeholder='Search file paths'
                         value={query}
                         onChange={event => onQueryChange(event.target.value)}
                     />
@@ -72,6 +72,7 @@ export function CodeInventoryPanel({
                     value={status}
                     onChange={event => onStatusChange(event.target.value)}
                 >
+                    <option value='pending'>Outstanding reviews</option>
                     <option value='all'>All review states</option>
                     <option value='unreviewed'>Not reviewed</option>
                     <option value='changed'>Needs new review</option>
@@ -79,7 +80,7 @@ export function CodeInventoryPanel({
                 </select>
             </div>
             <p className='code-caption'>
-                {scoped.filter(node => reviewPriority(node) > 0).length}/{scoped.length} files reviewed.
+                {scoped.filter(node => reviewStatus(node) === 'approved').length}/{scoped.length} files reviewed.
             </p>
             <div className='code-columns'>
                 <aside aria-label='Alphabetical code inventory'>

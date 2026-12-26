@@ -4,13 +4,18 @@ const path = require('node:path')
 const monorepoRoot = path.resolve(__dirname, '..')
 
 const nextConfig = {
-    typescript: { tsconfigPath: 'tsconfig.typecheck.json' },
+    typescript: {
+        tsconfigPath: 'tsconfig.typecheck.json',
+        // Only set by builds gated on typecheck:build. Direct Next builds still check types.
+        ignoreBuildErrors: process.env.HANASAND_EXTERNAL_TYPECHECK === '1',
+    },
     distDir: process.env.NEXT_DIST_DIR || '.next',
     ...(process.env.NODE_ENV === 'development' ? { outputFileTracingRoot: monorepoRoot } : {}),
     deploymentId: process.env.NEXT_PUBLIC_HANASAND_RELEASE_COMMIT || process.env.NEXT_DEPLOYMENT_ID,
     allowedDevOrigins: ['127.0.0.1'],
     experimental: {
         cpus: 2,
+        turbopackFileSystemCacheForBuild: true,
     },
     output: 'standalone',
     async headers() {
@@ -139,6 +144,11 @@ const nextConfig = {
         return config
     },
     turbopack: {
+        rules: {
+            '**/packages/hanasand/src/mail/**/*.ts*': {
+                loaders: [path.resolve(__dirname, 'scripts/mail-source-loader.cjs')],
+            },
+        },
         root: monorepoRoot,
     },
     images: {

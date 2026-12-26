@@ -6,7 +6,6 @@ import { RotateCcw } from 'lucide-react'
 import { reviewPriority, reviewStatus, type CodeInventory } from '@/utils/codeReviewTypes'
 import { website } from './codeReviewShared'
 import { CodeInventoryPanel } from './CodeInventoryPanel'
-import { DependencyMap } from './DependencyMap'
 import { SourceDetail } from './SourceDetail'
 import './codeReview.css'
 
@@ -19,8 +18,8 @@ export default function CodeReview({ canReview, toolbar }: { canReview: boolean,
     const version = useRef('')
     const [selected, setSelected] = useState('')
     const [query, setQuery] = useState('')
-    const [scope, setScope] = useState('website')
-    const [status, setStatus] = useState('all')
+    const [scope, setScope] = useState('repository')
+    const [status, setStatus] = useState('pending')
     const [limit, setLimit] = useState(100)
 
     const load = useCallback(async (automatic = false) => {
@@ -75,13 +74,13 @@ export default function CodeReview({ canReview, toolbar }: { canReview: boolean,
     const filtered = useMemo(() => scoped
         .filter(item => (
             (item.title + ' ' + item.file).toLowerCase().includes(query.toLowerCase())
-            && (status === 'all' || reviewStatus(item) === status)
+            && (status === 'all' || (status === 'pending' ? reviewStatus(item) !== 'approved' : reviewStatus(item) === status))
         ))
         .sort((a, b) => (
             (order === 'priority' ? reviewPriority(a) - reviewPriority(b) : 0)
             || a.title.localeCompare(b.title, 'en')
         )), [scoped, query, status, order, clock])
-    const item = byId.get(selected) || scoped.find(node => node.kind === 'frontend') || scoped[0]
+    const item = filtered.find(node => node.id === selected) || filtered[0]
     const select = (id: string) => {
         setSelected(id)
         const selectedItem = byId.get(id)
@@ -134,14 +133,11 @@ export default function CodeReview({ canReview, toolbar }: { canReview: boolean,
                     onSelect={select}
                     onShowMore={() => setLimit(value => value + 100)}
                 >
-                    <DependencyMap items={data.nodes} selected={item} onSelect={select} />
                     {item && (
                         <SourceDetail
                             canReview={canReview}
                             key={item.id + ':' + item.reviewHash}
                             item={item}
-                            byId={byId}
-                            onSelect={select}
                             onReview={event => setData(current => current && ({
                                 ...current,
                                 nodes: current.nodes.map(node => node.id === event.item_id
@@ -154,12 +150,10 @@ export default function CodeReview({ canReview, toolbar }: { canReview: boolean,
                 <details className='code-caption'>
                     <summary>Inventory details and coverage</summary>
                     <p>
-                        Repository commit: {data.release}. Updates from Git appear automatically; a site redeployment is not needed.
-                        Runtime data, credentials, binary files and build output are excluded. Route and query entries describe
-                        source declarations, not recorded production requests. Computed requests and non-JavaScript dependencies
-                        require manual inspection; see “References to inspect” on each source file.
+                        Shared checklist at commit {data.release}. Each file stays outstanding until someone approves that version.
+                        Later edits reopen only the affected files. Deletions show the last tracked contents.
+                        Generated assets, build output, binaries and sensitive paths are excluded.
                     </p>
-                    <code>Inventory SHA-256: {data.hash}</code>
                 </details>
             </>}
         </section>

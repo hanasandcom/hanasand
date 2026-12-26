@@ -68,6 +68,10 @@ services:
       - "127.0.0.1:3100:3000"
     volumes:
       - type: bind
+        source: ${HANASAND_REVIEW_DIR:-../ops/code-review/published}
+        target: /app/code-review
+        read_only: true
+      - type: bind
         source: ${HANASAND_GAME_ASSETS_ROOT:-../game/art}
         target: /mnt/game-art
         read_only: true
