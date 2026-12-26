@@ -81,3 +81,13 @@ test('recent reads stay independent of the all-time query and retain the origina
     expect(read(false).summary?.total).toBe(42)
     expect(read(true).summary).toBeNull()
 })
+
+test('restored durable totals are available immediately while the refresh is pending', () => {
+    const snapshot = { summary: { total: 42 }, summary_available: true, summary_checked_at: '2026-10-23T09:00:00.000Z' }
+    const initial = new Map([[false, snapshot]])
+    const pending = new Promise<typeof snapshot>(() => {})
+    const read = backgroundSummaries(() => pending, () => Date.parse('2026-10-23T10:00:00Z'), initial)
+    expect(read(false)).toEqual(snapshot)
+    expect(read(false).summary_checked_at).toBe(snapshot.summary_checked_at)
+    expect(read(false).summary_warning).toBeUndefined()
+})

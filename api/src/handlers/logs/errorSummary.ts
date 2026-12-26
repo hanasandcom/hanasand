@@ -1,5 +1,5 @@
 import { isTransientDatabaseError, withTransaction } from '#db'
-import type { queryOnce } from '#db'
+import { queryOnce } from '#db'
 import { authStatusCode, expectedHttpProbePredicate, expectedTrafficProbePredicate } from './errorPredicates.ts'
 
 export type ErrorSummarySnapshot = {
@@ -44,11 +44,11 @@ export function createErrorSummaryReader(transaction = withTransaction, now = Da
 
 // Keep all-time scans off the request path. Separate the two probe scopes
 // and preserve the original as-of time across a failed refresh.
-export function backgroundSummaries(read: ReturnType<typeof createErrorSummaryReader>, now = Date.now) {
+export function backgroundSummaries(read: ReturnType<typeof createErrorSummaryReader>, now = Date.now, initial: Map<boolean, ErrorSummarySnapshot> = new Map()) {
     type Entry = { next: number; pending?: Promise<void>; snapshot?: ErrorSummarySnapshot }
     const cache = new Map<boolean, Entry>()
     return function load(includeExpected: boolean): ErrorSummarySnapshot {
-        const entry: Entry = cache.get(includeExpected) || { next: 0 }
+        const entry: Entry = cache.get(includeExpected) || { next: 0, snapshot: initial.get(includeExpected) }
         cache.set(includeExpected, entry)
         if (!entry.pending && now() >= entry.next) {
             entry.pending = read(includeExpected).then(value => {
@@ -68,7 +68,34 @@ export function backgroundSummaries(read: ReturnType<typeof createErrorSummaryRe
     }
 }
 
-export const loadErrorSummary = backgroundSummaries(createErrorSummaryReader(withTransaction, Date.now, true))
+const persisted = new Map<boolean, ErrorSummarySnapshot>()
+const readSummary = createErrorSummaryReader(withTransaction, Date.now, true)
+async function refreshPersistedSummary(includeExpected: boolean) {
+    const snapshot = await readSummary(includeExpected)
+    if (snapshot.summary_available) {
+        await queryOnce(`INSERT INTO log_error_summary_snapshots (include_expected, snapshot) VALUES ($1,$2::jsonb)
+            ON CONFLICT (include_expected) DO UPDATE SET snapshot=EXCLUDED.snapshot`, [includeExpected, JSON.stringify(snapshot)])
+        persisted.set(includeExpected, snapshot)
+    }
+    return snapshot
+}
+export const loadErrorSummary = backgroundSummaries(refreshPersistedSummary, Date.now, persisted)
+
+export async function initializeErrorSummaries() {
+    await queryOnce(`CREATE TABLE IF NOT EXISTS log_error_summary_snapshots (
+        include_expected BOOLEAN PRIMARY KEY, snapshot JSONB NOT NULL
+    )`)
+    const rows = await queryOnce('SELECT include_expected, snapshot FROM log_error_summary_snapshots')
+    for (const row of rows.rows) {
+        const value = row.snapshot as ErrorSummarySnapshot
+        if (value?.summary_available && value.summary && Number.isFinite(Date.parse(value.summary_checked_at))) persisted.set(row.include_expected, value)
+    }
+    // Populate the normal scope before accepting traffic on the first installation.
+    if (!persisted.has(false)) await refreshPersistedSummary(false)
+    const timer = setInterval(() => { loadErrorSummary(false); loadErrorSummary(true) }, 60_000)
+    timer.unref()
+    return () => clearInterval(timer)
+}
 
 async function queryErrorSummary(query: typeof queryOnce, includeExpected: boolean) {
     return (await query(`
