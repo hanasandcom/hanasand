@@ -13,6 +13,9 @@ const { refreshLocalLxdDetails, lxdProjectPath, provisionLocalLxdInstance, setLx
 const { waitForLxdOperation } = await import('../../src/utils/vms/lxdOperations.ts')
 const resetRequest = setLxdRequestForTest(async (path, options) => {
     calls.push({ path, options })
+    if (path === '/1.0/resources') return { status_code: 200, status: 'Success', metadata: { cpu: { sockets: [
+        { cores: [0, 1, 2].map(id => ({ threads: [{ id, online: true, isolated: false }] })) },
+    ] } } }
     if (path === '/1.0/networks/lxdbr0/leases') return { status_code: 200, status: 'Success', metadata: [
         { hwaddr: '00:16:3e:00:00:02', address: '192.0.2.2' },
         { hwaddr: '00:16:3e:00:00:ab', address: 'fd00::1' },
@@ -252,7 +255,7 @@ test.serial('PureDarwin needs the cached Inspur image and never injects Linux cl
         const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body
         expect(body).toMatchObject({ source: { alias: 'hanasand-puredarwin-vm' },
             devices: { root: { 'io.bus': 'virtio-blk', size: '25GiB' } },
-            config: { 'user.hanasand.desktop': 'argon', 'security.secureboot': 'false', 'limits.cpu': '3', 'limits.memory': '5GiB' } })
+            config: { 'user.hanasand.desktop': 'argon', 'security.secureboot': 'false', 'limits.cpu': '0,1,2', 'limits.memory': '5GiB' } })
         expect(JSON.stringify(body)).not.toContain('cloud-init')
     } finally { darwinHost = undefined }
 })
@@ -261,4 +264,17 @@ test('PureDarwin without a guest agent matches only its own IPv4 lease', async (
     created = { status: 'Running', config: { 'user.hanasand.desktop': 'argon', 'volatile.eth0.hwaddr': '00:16:3E:00:00:AB' },
         expanded_devices: { eth0: { network: 'lxdbr0' } } }
     expect((await refreshLocalLxdDetails('pd-test')).device_eth0_ipv4_address).toBe('192.0.2.3')
+})
+
+test('Ubuntu without an IPv4 lease exposes its own IPv6 and shares the bridge lookup', async () => {
+    const { networkLease } = await import('../../src/utils/vms/networkLease.ts')
+    let requests = 0
+    const load = async () => {
+        requests++
+        return [{ hwaddr: 'aa', address: 'fd42::1' }, { hwaddr: 'bb', address: '192.0.2.1' }]
+    }
+    const nic = (hwaddr: string) => ({ devices: { eth0: { network: 'testbr1', hwaddr } } })
+    expect((await networkLease(nic('aa'), load)).ipv6).toBe('fd42::1')
+    expect((await networkLease(nic('bb'), load)).ipv4).toBe('192.0.2.1')
+    expect(requests).toBe(1)
 })

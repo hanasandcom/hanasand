@@ -65,7 +65,8 @@ export function mapLxdDetails(instance: LxdInstance, state: LxdState | null) {
         config_image_serial: configValues['image.serial'] || '',
         config_image_type: configValues['image.type'] || instance.type || 'container',
         config_image_version: desktop && version === 'noble' ? '24.04' : version,
-        limits_cpu: configValues['limits.cpu'] || '1',
+        limits_cpu: configValues['user.hanasand.desktop'] === 'argon' && configValues['limits.cpu']?.includes(',')
+            ? String(configValues['limits.cpu'].split(',').length) : configValues['limits.cpu'] || '1',
         limits_memory: configValues['limits.memory'] || '1GiB',
         volatile_base_image: configValues['volatile.base_image'] || '',
         volatile_cloud_init_instance_id: configValues['volatile.cloud-init.instance-id'] || '',

@@ -46,7 +46,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
     const instanceMissing = vm.deletion_restore?.instanceMissing === true
     const countdown = deleted && <span title={formatUtcDateTime(vm.delete_after, '')}>{deletionCountdown(vm.delete_after, now)}</span>
     const name = vm.name || 'Unnamed virtual machine'
-    const ip = vm.instance_missing ? 'Missing on host' : vm.device_eth0_ipv4_address || 'IP pending'
+    const ip = vm.instance_missing ? 'Missing on host' : vm.device_eth0_ipv4_address || vm.device_eth0_ipv6_address || (['RUNNING', 'STARTING', 'PROVISIONING'].includes(vm.status?.toUpperCase() || '') ? 'IP pending' : 'No IP assigned')
     const status = deleted ? 'Scheduled for deletion' : formatStatus(vm.status) || 'Syncing'
     const os = [vm.config_image_os, vm.config_image_version].filter(Boolean).join(' ')
     const image = os || formatDescription(vm.config_image_description)
@@ -140,7 +140,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                         {deleted && <div className='text-xs text-ui-muted @4xl:hidden'>{countdown}</div>}
                     </div>
                     <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-text/60 @2xl:grid'>
-                        <span className='truncate font-mono text-ui-text/80'>{ip}</span>
+                        <span title={ip} className='truncate font-mono text-ui-text/80'>{ip}</span>
                         <span className='truncate'>{image}</span>
                     </div>
                     <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-text/60 @4xl:grid'>

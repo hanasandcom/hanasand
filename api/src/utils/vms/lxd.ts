@@ -1,4 +1,4 @@
-import { isIPv4 } from 'node:net'
+import { networkLease } from './networkLease.ts'
 import { installAgentRecovery } from './guestAgentRecovery.ts'
 import { demandPage } from './demandPaging.ts'
 import { checkpointPatch, canCheckpoint } from './diskCheckpoint.ts'
@@ -117,7 +117,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                     root: { type: 'disk', path: '/', pool: rootDiskPool, size: selectedResources.disk, ...(darwin ? { 'io.bus': 'virtio-blk' } : {}) },
                 },
                 config: {
-                    'limits.cpu': selectedResources.cpu,
+                    'limits.cpu': darwin ? await desktopCpus(name, Number(selectedResources.cpu)) : selectedResources.cpu,
                     'limits.memory': selectedResources.memory,
                     ...(selectedOs === 'kali' ? { 'security.secureboot': 'false' } : {}),
                     'user.hanasand.setup_plan': setupHash,
@@ -153,6 +153,23 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
 
     await setLocalLxdInstanceState(name, 'start', { tolerateAlready: true })
     return refreshLocalLxdDetails(name)
+}
+
+// LXD hot-plugs CPUs for numeric limits. Argon needs the entire topology at boot.
+// Pick distinct physical cores from one socket, distributing guests by name.
+async function desktopCpus(name: string, count: number) {
+    if (count === 1) return '1'
+    type Socket = { cores: { threads: { id: number; online: boolean; isolated: boolean }[] }[] }
+    const { metadata } = await lxdRequest<{ cpu: { sockets: Socket[] } }>('/1.0/resources')
+    const pools = metadata.cpu.sockets.map(socket => socket.cores.flatMap(core => {
+        const thread = core.threads.find(item => item.online && !item.isolated)
+        return thread ? [thread.id] : []
+    })).filter(ids => ids.length >= count)
+    if (!pools.length) throw new Error('Insufficient online cores for this desktop.')
+    const hash = createHash('sha256').update(name).digest()
+    const pool = pools[hash.readUInt32BE(0) % pools.length]
+    const start = hash.readUInt32BE(4) % (pool.length - count + 1)
+    return pool.slice(start, start + count).join(',')
 }
 
 async function localRootDiskPool() {
@@ -276,21 +293,25 @@ export async function setLocalLxdInstanceState(name: string, action: 'start' | '
     return details
 }
 
-export async function refreshLocalLxdDetails(name: string, requireState = false, pendingAddress = false) {
+export function instanceLease(instance: Partial<LxdInstance>) {
+    return networkLease(instance, async path => {
+        const response = await lxdRequest<Array<{ hwaddr: string; address: string }>>(path, { timeout: 1500 })
+        return Array.isArray(response.metadata) ? response.metadata : []
+    })
+}
+
+export async function refreshLocalLxdDetails(name: string, requireState = false) {
     const instance = await getLocalLxdInstance(name)
-    const state = await lxdRequest<LxdState>(`/1.0/instances/${encodeURIComponent(name)}/state`, pendingAddress ? { timeout: 1500 } : {}).then(response => response.metadata).catch(error => {
+    const state = await lxdRequest<LxdState>(`/1.0/instances/${encodeURIComponent(name)}/state`).then(response => response.metadata).catch(error => {
         if (requireState) throw error
         return null
     })
     const details = mapLxdDetails(instance, state)
-    if (instance.config?.['user.hanasand.desktop'] === 'argon' && details.status.toLowerCase() === 'running'
-        && !details.device_eth0_ipv4_address && details.volatile_eth0_hwaddr && details.device_eth0_network) {
-        const path = '/1.0/networks/' + encodeURIComponent(details.device_eth0_network) + '/leases'
-        const leases = await lxdRequest<Array<{ hwaddr: string; address: string }>>(path, { timeout: 1500 }).catch(() => null)
-        const lease = leases?.metadata?.find(item => item.hwaddr?.toLowerCase() === details.volatile_eth0_hwaddr.toLowerCase() && isIPv4(item.address))
-        if (lease) details.device_eth0_ipv4_address = lease.address
+    if (!details.device_eth0_ipv4_address) {
+        const lease = await instanceLease(instance)
+        details.device_eth0_ipv4_address = lease.ipv4 || ''
     }
-    if (!pendingAddress || details.device_eth0_ipv4_address) await vmDetailsWriter(details)
+    await vmDetailsWriter(details)
     return details
 }
 

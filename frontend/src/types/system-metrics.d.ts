@@ -101,6 +101,7 @@ type VM = Partial<Record<'instance_missing' | 'can_assign_organization' | 'can_m
     limits_cpu: string
     limits_memory: string
     device_eth0_ipv4_address: string
+    device_eth0_ipv6_address?: string
     last_checked: string
 }
 

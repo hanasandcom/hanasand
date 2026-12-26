@@ -6,7 +6,7 @@ import { getLocalProvisionState } from './localProvisionState.ts'
 
 type Vm = { config_image_os?: string; device_eth0_ipv4_address?: string; name: string; primary_host?: string | null; deleted_at?: string | Date | null; status?: string; last_checked?: string | Date | null }
 type State = { status: string; status_reason?: string; instance_missing?: true }
-type LocalInstance = { name?: string; status?: string; config?: Record<string, string> }
+type LocalInstance = Partial<import('./lxdDetails.ts').LxdInstance>
 const checks = new Map<string, { expires: number; result: Promise<State> }>()
 let localInventory: { expires: number; result: Promise<Map<string, State>> } | undefined
 const provisioningConfigKey = 'user.hanasand.provisioning_state'
@@ -215,11 +215,10 @@ export async function withLiveVmStatus<T extends Vm>(vm: T, check: (name: string
     try {
         const state = await check(vm.name, vm.primary_host || config.vm_host_id)
         if (state.instance_missing) return { ...vm, ...state, status: 'ERROR', status_checked_at }
-        // Agentless desktops acquire DHCP after the initial provisioning snapshot.
-        if (vm.config_image_os === 'PureDarwin' && !vm.device_eth0_ipv4_address && state.status.toLowerCase() === 'running'
-            && (vm.primary_host || config.vm_host_id) === config.vm_host_id) {
-            const details = await import('./lxd.ts').then(lxd => lxd.refreshLocalLxdDetails(vm.name, false, true)).catch(() => null)
-            if (details?.device_eth0_ipv4_address) vm = { ...vm, device_eth0_ipv4_address: details.device_eth0_ipv4_address }
+        if (vm.device_eth0_ipv4_address === '' && (vm.primary_host || config.vm_host_id) === config.vm_host_id) {
+            const lease = await localAddress(vm.name).catch(() => undefined)
+            if (lease?.ipv4) vm = { ...vm, device_eth0_ipv4_address: lease.ipv4 }
+            else if (lease?.ipv6) vm = { ...vm, device_eth0_ipv6_address: lease.ipv6 }
         }
         return { ...vm, status: state.status.toUpperCase(), status_reason: state.status_reason || (state.status === 'Running' ? '' : `VM is ${state.status.toLowerCase()}.`), status_checked_at }
     } catch {
@@ -271,6 +270,16 @@ function parsePersistedSetupState(raw: string): State | undefined {
     return undefined
 }
 
+const inventoryInstances = new WeakMap<State, LocalInstance>()
+
+async function localAddress(name: string) {
+    const state = (await localVmStatusInventory()).get(name.toLowerCase())
+    const instance = state && inventoryInstances.get(state)
+    if (!instance) return
+    const { instanceLease } = await import('./lxd.ts')
+    return instanceLease(instance)
+}
+
 function localVmStatusInventory() {
     if (localInventory && localInventory.expires > Date.now()) return localInventory.result
     const result = (async () => {
@@ -282,10 +291,11 @@ function localVmStatusInventory() {
         if (!Array.isArray(body.metadata)) throw new Error('VM host did not return its instances.')
         return new Map(publicInstances(body.metadata)
             .filter((instance): instance is LocalInstance & { name: string; status: string } => Boolean(instance.name && instance.status))
-            .map(instance => [
-                instance.name.toLowerCase(),
-                instance.status === 'Frozen' ? { status: instance.status } : provisioningState(instance) || { status: instance.status },
-            ] as [string, State]))
+            .map(instance => {
+                const state = instance.status === 'Frozen' ? { status: instance.status } : provisioningState(instance) || { status: instance.status }
+                inventoryInstances.set(state, instance)
+                return [instance.name.toLowerCase(), state] as [string, State]
+            }))
     })()
     localInventory = { expires: Date.now() + 5000, result }
     return result
