@@ -26,7 +26,7 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
         boot.reset()
         if (!enabled) {
             setOpening(false)
-            setStatus('This VM is not available in the current workspace.')
+            setStatus('Checking workspace…')
             return () => { disposed = true; controller.abort() }
         }
         void (async () => {
@@ -123,12 +123,14 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                     socket = nextSocket
                     // Boot and service installation can outlast the initial workspace ticket.
                     if (!host) {
-                        ticketRefresh = refreshWorkspaceConsoleTicket(nextSocket, name || '', () => {
+                        ticketRefresh = refreshWorkspaceConsoleTicket(nextSocket, name || '', statusCode => {
                             if (disposed || attempt !== connectionAttempt || nextSocket.readyState !== WebSocket.OPEN) return
-                            failed = true
-                            setOpening(false)
-                            setStatus('This VM is not available in the current workspace.')
-                            nextSocket.close(1008)
+                            if (statusCode === 403 || statusCode === 404) {
+                                failed = true
+                                setOpening(false)
+                                setStatus('Console access is no longer available in this workspace.')
+                                nextSocket.close(1008)
+                            } else nextSocket.close(4001, 'Refresh console authorization')
                         })
                     }
                 } catch (error) {
@@ -136,7 +138,7 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                     return
                 }
                 socket.onmessage = event => {
-                    if (disposed) return
+                    if (disposed || attempt !== connectionAttempt) return
                     try {
                         const message = JSON.parse(event.data)
                         if (message.type === 'output') {
@@ -159,7 +161,6 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                         } else if (message.type === 'status') {
                             ready = false
                             setStatus(message.message)
-                            if (!host && message.message !== 'Opening console…') boot.setExpanded(true)
                         } else if (message.type === 'boot-output') {
                             boot.setError('')
                             boot.setOutput(previous => (previous + message.data).slice(-65536))

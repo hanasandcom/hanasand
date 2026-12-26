@@ -26,7 +26,8 @@ test('keeps boot output during restart and reconnects the shell without recreati
         await waitFor(() => messages.some(message => message.message?.includes('(stopped)')))
         session.write('must not reach boot console')
         expect(input).toEqual([])
-        bootOutput('\u001b[32m[ OK ]\u001b[0m Starting services\r\n')
+        bootOutput('\u001b[0;1;')
+        bootOutput('39m[ OK ]\u001b[0m Starting services\r\n')
         state = 'Running'
         await waitFor(() => shells === 2)
         expect(messages.filter(message => message.type === 'ready')).toHaveLength(2)

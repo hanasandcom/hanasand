@@ -204,13 +204,20 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
 
     async function sendPlan(result: object, suggestion?: unknown) {
         if (!body?.suggestName) return res.send(result)
-        const valid = (value: unknown) => typeof value === 'string' && /^[a-z][a-z0-9-]{0,30}[a-z0-9]$/.test(value)
-        const name = valid(suggestion) ? suggestion : await requestAiCompletion([
-            { role: 'system', content: 'Return only a short VM hostname describing the purpose of this request, 2-32 lowercase ' +
-                    'letters, digits or internal hyphens. Start with a letter.' },
+        function hostname(value: unknown) {
+            if (typeof value !== 'string') return ''
+            const clean = value.trim().replace(/^[`"']+|[`"'.]+$/g, '').toLowerCase()
+            return /^[a-z][a-z0-9-]{0,30}[a-z0-9]$/.test(clean) ? clean : ''
+        }
+        const name = hostname(suggestion) || await requestAiCompletion([
+            { role: 'system', content: 'Suggest a meaningful hostname for this VM. Return just the hostname, no formatting. ' +
+                'Use 2-32 lowercase letters, digits or internal hyphens. Start with a letter.' },
             { role: 'user', content: String(prompt) },
-        ], 6000, 64).then(value => value.trim()).catch(() => '')
-        return res.send({ ...result, suggestedName: valid(name) ? name : '' })
+        ], 15000, 600).then(hostname).catch(() => '')
+        const fallback = String(prompt).toLowerCase().match(/[a-z][a-z0-9]+/g)
+            ?.filter(word => !/^(please|create|with|and|install|installed|the|for|vm|make|set|up|from|on)$/.test(word))
+            .slice(0, 3).join('-').slice(0, 32).replace(/-$/, '')
+        return res.send({ ...result, suggestedName: name || fallback || 'vm-' + Date.now().toString(36) })
     }
 
     // A desktop image with just Codex and/or Hanasand needs no generated package list.

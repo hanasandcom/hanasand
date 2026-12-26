@@ -41,9 +41,11 @@ export default async function syncUserCertificatesToVm({ vmName, userIds }: Sync
         return { ok: true, received: 0, added: 0, total: 0, certificates }
     }
 
-    const response = await fetch(`${config.internal_api}/vm/${encodeURIComponent(vmName)}/authorized-keys`, {
+    // The public web proxy expects a browser session. The VM service authenticates the server token directly.
+    const base = config.internal_api === 'https://internal.hanasand.com/api' ? 'http://internal:8200/api' : config.internal_api
+    const response = await fetch(`${base}/vm/${encodeURIComponent(vmName)}/authorized-keys`, {
         method: 'POST',
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(15000),
         headers: {
             'Authorization': `Bearer ${encodeURIComponent(config.vm_api_token || '')}`,
             'Content-Type': 'application/json',

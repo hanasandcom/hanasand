@@ -80,7 +80,9 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                     starting = true
                     credentials = { id: message.id, token: message.token }
                     workspaceTicket = verifyVmConsoleWorkspaceTicket(message.workspaceTicket, { vm: request.params.name, userId: credentials.id, sessionToken: credentials.token }) || undefined
-                    if (!workspaceTicket || !consumeVmConsoleWorkspaceTicket(workspaceTicket)) return fail('This VM is not available in the current workspace.')
+                    if (!workspaceTicket || !consumeVmConsoleWorkspaceTicket(workspaceTicket)) {
+                        return fail('Console authorization expired. Reconnect to continue.')
+                    }
                     clearTimeout(authenticationDeadline)
                     authenticationDeadline = undefined
                     connectionDeadline = setTimeout(() => fail('Unable to open the console. Check that the VM and its host are running.'), 30000)
@@ -132,7 +134,12 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                 }
                 if (message.type === 'workspace-auth' && typeof message.ticket === 'string' && credentials) {
                     const refreshed = verifyVmConsoleWorkspaceTicket(message.ticket, { vm: request.params.name, userId: credentials.id, sessionToken: credentials.token })
-                    if (!refreshed || refreshed.organizationId !== workspaceTicket?.organizationId || !consumeVmConsoleWorkspaceTicket(refreshed)) return fail('This VM is not available in the current workspace.')
+                    if (refreshed && refreshed.organizationId !== workspaceTicket?.organizationId) {
+                        return fail('Your workspace changed. Reopen the VM from its workspace.')
+                    }
+                    if (!refreshed || !consumeVmConsoleWorkspaceTicket(refreshed)) {
+                        return fail('Console authorization expired. Reconnect to continue.')
+                    }
                     workspaceTicket = refreshed
                 } else if (message.type === 'input' && typeof message.data === 'string') {
                     if (upstream) sendToUpstream(message)

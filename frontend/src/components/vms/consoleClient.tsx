@@ -1,8 +1,9 @@
 'use client'
 
+import { RestartOverlay, VmReadyToast } from './consoleOverlays'
 import VmSkippedNotice from './vmSkippedNotice'
 import Link from 'next/link'
-import { AlertCircle, ArrowLeft, Check, CheckCircle2, ChevronDown, LoaderCircle, Maximize2, Minimize2, RefreshCw } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, ScrollText, ChevronDown, LoaderCircle, Maximize2, Minimize2, RefreshCw } from 'lucide-react'
 import { useConsoleViewport } from './useConsoleViewport'
 import { useVmConsoleSession } from './useVmConsoleSession'
 import VMAccessActions from './vmAccessActions'
@@ -30,7 +31,6 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
     const consoleTarget = host === 'ovh' ? 'OVH' : host === 'inspur' ? 'Inspur' : name || 'Host'
     const session = useVmConsoleSession(name, host, workspaceMatches && !loading, workspaceOrganizationId)
     const viewport = useConsoleViewport(message => session.setStatus(message))
-    const followBoot = session.boot.follow
 
     useEffect(() => {
         if (!hostMenuOpen) return
@@ -76,10 +76,15 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                 <div>
                     <h1 className='text-lg font-semibold'>{consoleTarget} console</h1>
                     <p role='status' title={session.status} className='h-5 min-h-5 max-w-full truncate text-sm text-ui-muted'>
-                        {session.status}{session.username ? ` · ${session.username}` : ''}
+                        {session.status}
                     </p>
                 </div>
                 <div className='flex flex-wrap items-center gap-2'>
+                    {name && <button type='button' aria-label='Restart log' title='Restart log'
+                        aria-expanded={session.boot.expanded} onClick={() => session.boot.setExpanded(true)}
+                        className='grid size-9 place-items-center rounded-lg border border-ui-border text-ui-muted hover:text-ui-text'>
+                        <ScrollText className='size-4' aria-hidden />
+                    </button>}
                     {name && <VMAccessActions vmName={name} />}
                     {host && onHostChange && (
                         <div ref={hostPicker} className='relative'>
@@ -141,43 +146,19 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                     </button>
                 </div>
             </header>
-            {session.provisioning?.state === 'ready' && <VmSkippedNotice />}
-            {session.provisioning && (
-                <div
-                    role={session.provisioning.state === 'error' ? 'alert' : 'status'}
-                    aria-live='polite'
-                    className={`flex h-10 min-h-10 shrink-0 items-center gap-2 overflow-hidden rounded-lg border px-3 py-2 text-sm ${session.provisioning.state === 'error'
-                        ? 'border-ui-danger/25 bg-ui-danger/5 text-ui-danger'
-                        : session.provisioning.state === 'ready'
-                            ? 'border-ui-success/25 bg-ui-success/5 text-ui-success'
-                            : 'border-ui-primary/20 bg-ui-primary/5 text-ui-text'}`}>
+            {session.provisioning?.state === 'ready' ? <>
+                <VmSkippedNotice />
+                <VmReadyToast message={session.provisioning.message} />
+            </> : session.provisioning && (
+                <div role={session.provisioning.state === 'error' ? 'alert' : 'status'}
+                    className='flex items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-3 py-2 text-sm'>
                     {session.provisioning.state === 'error'
-                        ? <AlertCircle className='h-4 w-4 shrink-0' aria-hidden />
-                        : session.provisioning.state === 'ready'
-                            ? <CheckCircle2 className='h-4 w-4 shrink-0' aria-hidden />
-                            : <LoaderCircle className='h-4 w-4 shrink-0 animate-spin text-ui-loader' aria-hidden />}
-                    <span title={session.provisioning.message} className='min-w-0 wrap-anywhere'>{session.provisioning.message}</span>
+                        ? <AlertCircle className='size-4 shrink-0 text-ui-danger' aria-hidden />
+                        : <LoaderCircle className='size-4 shrink-0 animate-spin text-ui-loader' aria-hidden />}
+                    <span className='min-w-0 wrap-anywhere'>{session.provisioning.message}</span>
                 </div>
             )}
-            {(session.boot.output || session.boot.error || session.boot.expanded) && (
-                <details
-                    open={session.boot.expanded}
-                    onToggle={event => session.boot.setExpanded(event.currentTarget.open)}
-                    className='shrink-0 rounded-lg border border-ui-border px-3 py-2 text-sm'>
-                    <summary className='cursor-pointer'>Restart log</summary>
-                    {session.boot.error && <p className='text-ui-muted'>{session.boot.error}</p>}
-                    <pre
-                        ref={session.boot.panel}
-                        onScroll={event => {
-                            const el = event.currentTarget
-                            followBoot.current = el.scrollHeight - el.scrollTop - el.clientHeight < 4
-                        }}
-                        className='mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-xs'
-                        aria-label='VM restart log'>
-                        {session.boot.output || 'Waiting for boot output…'}
-                    </pre>
-                </details>
-            )}
+            {session.boot.expanded && <RestartOverlay boot={session.boot} />}
             {session.opening && (
                 <div role='status' className='flex items-center gap-3 rounded-lg border border-ui-primary/25 bg-ui-primary/5 px-4 py-3 text-sm text-ui-primary'>
                     <LoaderCircle className='h-5 w-5 animate-spin text-ui-loader' aria-hidden />

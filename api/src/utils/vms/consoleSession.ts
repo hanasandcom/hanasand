@@ -17,6 +17,7 @@ export function startConsoleSession(name: string, send: (message: object) => voi
     let timer: ReturnType<typeof setTimeout> | undefined
     let connecting = false
     let bootTail = ''
+    let partialEscape = ''
     let connected = false
     let restarting = false
     let status = ''
@@ -30,7 +31,14 @@ export function startConsoleSession(name: string, send: (message: object) => voi
     const output = (data: string) => { if (!closed) send({ type: 'output', data }) }
     const bootOutput = (data: string) => {
         if (closed) return
-        const text = stripVTControlCharacters(data).replace(/\r/g, '')
+        // The serial websocket can split a terminal color sequence between frames.
+        const chunk = partialEscape + data
+        const lastEscape = chunk.lastIndexOf(String.fromCharCode(27))
+        const suffix = lastEscape < 0 ? '' : chunk.slice(lastEscape + 1)
+        const pending = lastEscape >= 0 && (!suffix || /^\[[0-?]*[ -/]*$/.test(suffix))
+        partialEscape = pending && suffix.length < 128 ? chunk.slice(lastEscape) : ''
+        const text = stripVTControlCharacters(pending ? chunk.slice(0, lastEscape) : chunk).replace(/\r/g, '')
+        if (!text) return
         send({ type: 'boot-output', data: text })
         bootTail = (bootTail + text).slice(-2000)
         if (!restarting && /reboot: Restarting system|Reached target .*Reboot|Restarting system\./i.test(bootTail)) {

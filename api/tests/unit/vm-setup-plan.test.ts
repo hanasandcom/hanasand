@@ -233,7 +233,7 @@ test('an empty AI plan cannot be used to create a blank VM silently', async () =
 test('Ubuntu desktop requests install both Codex clients, skip unavailable Hanasand and generate a name', async () => {
     const before = completion
     try {
-        completion = 'workbench'
+        completion = '`workbench`'
         const prompt = 'ubuntu desktop with codex and hanasand desktop installed.'
         const result = await app.inject({
             method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt, os: 'ubuntu-24.04', suggestName: true },
