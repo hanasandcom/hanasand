@@ -10,6 +10,7 @@ export const vmOperatingSystems = [
     { id: 'almalinux-9', label: 'AlmaLinux 9', description: 'Enterprise Linux compatible server release' },
     { id: 'rocky-9', label: 'Rocky Linux 9', description: 'Enterprise Linux compatible server release' },
     { id: 'centos-stream-10', label: 'CentOS Stream 10', description: 'Current CentOS Stream release for Enterprise Linux workloads' },
+    { id: 'nixos-26.05', label: 'NixOS 26.05', description: 'Declarative Linux system with reproducible package and service setup' },
 ] as const
 
 export const vmResourceOptions = [

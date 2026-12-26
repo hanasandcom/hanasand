@@ -19,7 +19,8 @@ const createRequest = new URL('../src/utils/vms/fetch/postVM.ts', import.meta.ur
 
 test('the VM create form offers locally bundled operating systems and installable services', async () => {
     const [source, submission, picker, resourcePickerSource, websiteEditor, minecraftAddonPicker] = await Promise.all([readFile(createForm, 'utf8'), readFile(createSubmission, 'utf8'), readFile(osPicker, 'utf8'), readFile(resourcePicker, 'utf8'), readFile(new URL('../src/components/profile/vmWebsiteEditor.tsx', import.meta.url), 'utf8'), readFile(new URL('../src/components/profile/vmMinecraftAddonPicker.tsx', import.meta.url), 'utf8')])
-    expect(vmOperatingSystems.map(os => os.id)).toEqual(['ubuntu-24.04', 'ubuntu-24.04-desktop', 'puredarwin', 'ubuntu-26.04', 'ubuntu-22.04', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'])
+    expect(vmOperatingSystems.map(os => os.id)).toEqual(['ubuntu-24.04', 'ubuntu-24.04-desktop', 'puredarwin', 'ubuntu-26.04', 'ubuntu-22.04', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10', 'nixos-26.05'])
+    expect(source).not.toContain('Unavailable until Fedora provides a fixed Nginx package')
     expect(vmServices.slice(0, 17).map(service => service.id)).toEqual(['nodejs', 'bun', 'python', 'java', 'go', 'php', 'rust', 'ruby', 'cpp', 'docker', 'postgresql', 'mysql', 'redis', 'sqlite', 'nginx', 'website', 'minecraft-java'])
     expect(vmGameServers.map(game => game.id)).toEqual(['game-cs2', 'game-terraria', 'game-factorio', 'game-valheim', 'game-luanti', 'game-openra', 'game-xonotic', 'game-teeworlds', 'game-warfork', 'game-wolfet'])
     expect(vmServices.filter(service => service.group === 'Game servers')).toHaveLength(11)

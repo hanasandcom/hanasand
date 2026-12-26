@@ -98,12 +98,16 @@ test('Debian Docker setup uses Debian repositories and Enterprise Linux accepts 
     expect(kaliScript).toContain('kali) docker_distro=debian; docker_release=trixie ;;')
     execFileSync('bash', ['-n'], { input: kaliScript })
 
-    expect(() => vmSetupUserData('fedora-web', { os: 'fedora-44', services: ['nginx'] })).toThrow('Nginx is temporarily unavailable on Fedora 44')
+    const fedoraNginx = vmSetupUserData('fedora-web', { os: 'fedora-44', services: ['nginx'] })
+    const fedoraNginxScript = (parse(fedoraNginx.slice('#cloud-config\n'.length)) as { write_files: Array<{ content: string }> }).write_files[0]?.content || ''
+    expect(fedoraNginxScript).toContain('fedora) return 0 ;;')
+    expect(fedoraNginxScript).toContain('packages+=(nginx)')
+    expect(fedoraNginxScript).toContain('nginx/([0-9]+)\\.([0-9]+)\\.([0-9]+)')
     expect(() => vmSetupUserData('old-nginx', { os: 'ubuntu-24.04', aptPackages: ['nginx-full'] })).toThrow('distribution Nginx variants are unavailable until patched')
     for (const os of ['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'] as const) {
         const cloudInit = vmSetupUserData('enterprise-linux', { os, services: supportedSetupServices.filter(service =>
             !isGameServerService(service) && !service.startsWith('codex-')
-            && (os !== 'fedora-44' || !['nginx', 'website'].includes(service))) })
+        ) })
         const config = parse(cloudInit.slice('#cloud-config\n'.length)) as { write_files: Array<{ content: string }> }
         const script = config.write_files[0]?.content || ''
         expect(script).toContain('dnf install -y --setopt=retries=2 --setopt=timeout=30 "${packages[@]}"')

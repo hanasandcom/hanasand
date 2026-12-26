@@ -24,6 +24,9 @@ const resetRequest = setLxdRequestForTest(async (path, options) => {
     if (path.startsWith('/1.0/instances/') && path.endsWith('/state') && options?.method === 'PUT') {
         return { status_code: 200, status: 'Success', metadata: {}, operation: '/1.0/operations/start' }
     }
+    if (path.startsWith('/1.0/instances/') && path.endsWith('/exec')) {
+        return { status_code: 202, status: 'Accepted', metadata: {}, operation: '/1.0/operations/nixos-exec' }
+    }
     if (path === '/1.0/profiles/default') return { status_code: 200, status: 'Success', metadata: { devices: { root: { type: 'disk', path: '/', pool: 'test-pool' } } } }
     if (path.startsWith('/1.0/images/aliases/')) {
         if (!cachedAliases.has(decodeURIComponent(path.split('/').pop() || ''))) throw new Error('LXD returned 404')
@@ -45,7 +48,7 @@ const resetRequest = setLxdRequestForTest(async (path, options) => {
         created = { name: body.name, status: 'Running', type: 'virtual-machine', config: body.config, devices: {}, profiles: ['default'], architecture: 'x86_64' }
         return { status_code: 202, status: 'Accepted', metadata: {}, operation: '/1.0/operations/create' }
     }
-    if (path.includes('/1.0/operations/')) return { status_code: 200, status: 'Success', metadata: { status_code: 200, status: 'Success' } }
+    if (path.includes('/1.0/operations/')) return { status_code: 200, status: 'Success', metadata: { status_code: 200, status: 'Success', metadata: { return: 0 } } }
     return { status_code: 200, status: 'Success', metadata: { pending: [], running: [] } }
 })
 const resetWriter = setVmDetailsWriterForTest(async () => {})
@@ -132,6 +135,24 @@ test.serial('Kali requires its verified local VM image and disables Secure Boot'
     expect(body.type).toBe('virtual-machine')
     expect(body.source).toEqual({ type: 'image', alias: 'kali-vm' })
     expect(body.config['security.secureboot']).toBe('false')
+})
+
+test.serial('NixOS uses the qualified image and applies selected services through its pinned flake', async () => {
+    cachedAliases.add('nixos-26.05-vm')
+    await provisionLocalLxdInstance('nixos-vm', {
+        os: 'nixos-26.05', resources: { cpu: '2', memory: '4GiB', disk: '20GiB' },
+        services: ['nginx'], aptPackages: ['ripgrep'],
+    })
+    const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as {
+        source: { alias: string }; config: Record<string, string>
+    }
+    expect(body.source).toEqual({ type: 'image', alias: 'nixos-26.05-vm' })
+    expect(body.config['security.secureboot']).toBe('false')
+    const exec = calls.find(call => call.path.endsWith('/exec'))?.options?.body as { command: string[] }
+    expect(exec.command[2]).toContain('nixos-rebuild switch --flake /etc/nixos#hanasand-nixos-vm')
+    expect(exec.command[2]).toContain('/etc/nixos/hanasand-services.nix')
+    expect(calls.some(call => call.options?.method === 'PATCH'
+        && JSON.stringify(call.options.body).includes('Running'))).toBe(true)
 })
 
 test.serial('Rocky Linux uses its supported image alias and installs Docker and Nginx with DNF', async () => {

@@ -40,14 +40,16 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     const darwin = operatingSystem === 'puredarwin'
     const requiresLargePlan = operatingSystem === 'ubuntu-24.04-desktop'
     const requiresKaliDisk = operatingSystem === 'kali'
-    const requiresFourGiB = darwin || projectFiles.length > 0 || (selectedServices.includes('minecraft-java') && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(minecraftServerType))
+    const requiresNixosResources = operatingSystem === 'nixos-26.05' && (selectedServices.length > 0 || customAptPackages.length > 0)
+    const requiresFourGiB = darwin || requiresNixosResources || projectFiles.length > 0 || (selectedServices.includes('minecraft-java') && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(minecraftServerType))
     const selectedGame = vmGameServers.find(game => selectedServices.includes(game.id))
     const minimumMemory = Math.max(requiresLargePlan ? 8 : 1, requiresFourGiB ? 4 : 1, selectedGame?.minMemoryGiB || 1)
-    const minimumDisk = Math.max(requiresLargePlan ? 40 : requiresKaliDisk ? 30 : 20, selectedGame?.minDiskGiB || 20)
+    const requiresNixosDisk = operatingSystem === 'nixos-26.05'
+    const minimumDisk = Math.max(requiresLargePlan ? 40 : requiresKaliDisk ? 30 : requiresNixosDisk ? 20 : 20, selectedGame?.minDiskGiB || 20)
     const availableResources = vmResourceOptions.filter(option => option.id === 'custom' || (
         (!requiresLargePlan && !requiresKaliDisk || option.id === 'large')
         && Number.parseInt(option.memory, 10) >= minimumMemory
-        && Number.parseInt(option.disk, 10) >= (selectedGame?.minDiskGiB || (requiresLargePlan || requiresKaliDisk ? minimumDisk : 0))))
+        && Number.parseInt(option.disk, 10) >= (selectedGame?.minDiskGiB || (requiresLargePlan || requiresKaliDisk || requiresNixosDisk ? minimumDisk : 0))))
     const currentResources = getVmResourceAllocation(resourcePlan, customCpu, customMemory, customDisk)
     const resourceError = getVmResourceError(resourcePlan, customCpu, customMemory, customDisk, minimumMemory, minimumDisk)
         || (selectedGame && (Number.parseInt(currentResources.memory, 10) < minimumMemory || Number.parseInt(currentResources.disk, 10) < minimumDisk)
@@ -93,13 +95,12 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 if (resourcePlan !== 'custom') setResourcePlan('large')
             }
             const plannedGame = plan.services.find(isVmGameServer)
-            const safeServices = operatingSystem === 'fedora-44' ? plan.services.filter(service => service !== 'nginx' && service !== 'website') : plan.services
-            setSelectedServices(plannedGame ? safeServices.filter(service => !isVmGameServer(service) || service === plannedGame) : safeServices)
+            setSelectedServices(plannedGame ? plan.services.filter(service => !isVmGameServer(service) || service === plannedGame) : plan.services)
             if (plannedGame && plannedGame !== 'minecraft-java') fitGameResources(plannedGame)
             if (plan.services.includes('minecraft-java') && plan.minecraftServerType && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(plan.minecraftServerType) && resourcePlan === 'small') setResourcePlan('standard')
             setMinecraftAddons([])
             setCustomAptPackages(plan.aptPackages)
-            setSetupSuggestion(operatingSystem === 'fedora-44' && safeServices.length !== plan.services.length ? `${plan.summary} Nginx and Website were omitted because Fedora 44 does not yet have a fixed Nginx package.` : plan.summary)
+            setSetupSuggestion(plan.summary)
             setWebsitePlan(plan.website || starterWebsitePlan)
             setProjectFiles(plan.projectFiles || [])
             if (plan.os !== 'ubuntu-24.04-desktop' && plan.projectFiles?.length && resourcePlan === 'small') setResourcePlan('standard')
@@ -121,7 +122,6 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                     setMinecraftAddons([]); setCreationError('')
                     return
                 }
-                if (value === 'fedora-44') setSelectedServices(current => current.filter(service => service !== 'nginx' && service !== 'website'))
                 if (value !== 'ubuntu-24.04' && selectedServices.some(service => service.startsWith('game-'))) {
                     setSelectedServices(current => current.filter(service => !service.startsWith('game-')))
                     setSetupSuggestion('Dedicated game servers currently require Ubuntu 24.04. Choose the game again after switching back.')
@@ -136,6 +136,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 setSuggestedSetupKey('')
                 if (setupPrompt.trim()) setSetupSuggestion('The operating system changed. Generate the setup again to check package compatibility.')
                 if ((value === 'ubuntu-24.04-desktop' || value === 'kali') && resourcePlan !== 'custom') setResourcePlan('large')
+                else if (value === 'nixos-26.05' && resourcePlan === 'small') setResourcePlan('standard')
             }} disabled={creating} />
             <VmResourcePicker value={resourcePlan} onChange={setResourcePlan} disabled={creating} availableOptions={availableResources} />
         </div>
@@ -154,7 +155,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                     <VmServiceTabs selected={selectedServices} key={String(visible)}>{group =>
                         <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-4'>
                             {vmServices.filter(service => service.group === group).map(service => <label key={service.id} className='flex cursor-pointer items-start gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5'>
-                                <input type='checkbox' checked={selectedServices.includes(service.id)} disabled={(operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id)) || (projectFiles.length > 0 && ['nodejs', 'website', 'minecraft-java'].includes(service.id)) || (projectFiles.length > 0 && isVmGameServer(service.id))} onChange={event => {
+                                <input type='checkbox' checked={selectedServices.includes(service.id)} disabled={(projectFiles.length > 0 && ['nodejs', 'website', 'minecraft-java'].includes(service.id)) || (projectFiles.length > 0 && isVmGameServer(service.id))} onChange={event => {
                                     setSelectedServices(current => event.target.checked
                                         ? [...current.filter(id => !isVmGameServer(service.id) || !isVmGameServer(id)), service.id]
                                         : current.filter(id => id !== service.id))
@@ -164,7 +165,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                                         fitGameResources(service.id)
                                     }
                                 }} className='mt-1 accent-ui-primary' />
-                                <span className='grid'><span className='text-sm font-medium text-ui-text'>{service.label}</span><span className='text-xs text-ui-muted'>{operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id) ? 'Unavailable until Fedora provides a fixed Nginx package' : service.description}</span></span>
+                                <span className='grid'><span className='text-sm font-medium text-ui-text'>{service.label}</span><span className='text-xs text-ui-muted'>{service.description}</span></span>
                             </label>)}
                         </div>
                     }</VmServiceTabs>

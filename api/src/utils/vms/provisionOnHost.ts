@@ -4,7 +4,7 @@ import type { SupportedVmSetupService } from './supportedSetupServices.ts'
 type HostFetch = (host: string, path: string, options?: RequestInit) => Promise<Response>
 type StatusResponse = { status?: unknown; error?: unknown; status_reason?: unknown }
 export type VmProvisionOptions = {
-    os?: 'puredarwin' | 'ubuntu-24.04' | 'ubuntu-26.04' | 'ubuntu-22.04' | 'ubuntu-24.04-desktop' | 'debian-13' | 'kali'
+    os?: 'puredarwin' | 'ubuntu-24.04' | 'ubuntu-26.04' | 'ubuntu-22.04' | 'ubuntu-24.04-desktop' | 'debian-13' | 'kali' | 'nixos-26.05'
         | 'fedora-44' | 'almalinux-9' | 'rocky-9' | 'centos-stream-10'
     resources?: { cpu: string; memory: string; disk: string }
     services?: SupportedVmSetupService[]

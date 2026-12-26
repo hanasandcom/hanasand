@@ -7,6 +7,7 @@ import { normalizeGeneratedNextjsProjectFiles } from '#utils/vms/nextjsProject.t
 import { normalizeDnfPackages, normalizeUbuntuAptPackages } from '#utils/vms/ubuntuAptPackages.ts'
 import { isVmWebsitePlan } from '#utils/vms/website.ts'
 import { gameServerCatalog, isGameServerService } from '#utils/vms/gameServers.ts'
+import { nixosSupportsService } from '#utils/vms/nixosSetup.ts'
 
 const servicePackageAliases: Partial<Record<typeof supportedSetupServices[number], ReadonlySet<string>>> = {
     nodejs: new Set(['node', 'nodejs', 'npm']),
@@ -49,7 +50,7 @@ const setupPlanInstructions = [
         'means both CLI and desktop. Do not put these in packages.',
     `Example services with built-in installer IDs: ${supportedSetupServices.join(', ')}. Any service may be requested. These ` +
         'are examples, not a restriction. For explicitly requested software without a preset, put up ' +
-        'to 12 exact archive package names in packages, never in services. For example, installing ' +
+        'to 12 exact package names or Nixpkgs attributes from the selected OS in packages, never in services. For example, installing ' +
         'ripgrep and jq on Ubuntu uses services: [] and packages: ["ripgrep", "jq"]. Never use PPAs, ' +
         'third-party repositories, shell commands, credentials, or arbitrary install scripts.',
     'Use website for a simple informational site. For a custom interactive web app, return projectFiles with a complete Next.js App Router app: src/app/page.jsx, src/app/layout.jsx, and any required src/app/globals.css. Optional files may live only under src/app, src/lib, or public and must end in .js, .jsx, .css, or .json. Do not return package.json; the server adds a fixed manifest with only Next.js and React. Do not use external packages, environment variables, secrets, third-party APIs, or external images. Keep generated code self-contained and use browser storage for local data. Select nodejs when returning projectFiles; do not select website or any game server with projectFiles.',
@@ -137,13 +138,13 @@ function parseSetupPlan(content: string): GeneratedPlan {
     throw new Error('Invalid plan format.')
 }
 
-function archivePackages(value: unknown, dnf = false) {
-    const packages = dnf ? normalizeDnfPackages(value) : normalizeUbuntuAptPackages(value)
+function archivePackages(value: unknown, dnf = false, nix = false) {
+    const packages = dnf || nix ? normalizeDnfPackages(value) : normalizeUbuntuAptPackages(value)
     if (packages?.some(name => /^(?:nginx-|libnginx-mod-)/.test(name))) return null
     return packages
 }
 
-function validatedPlan(content: string, prompt: string, usesDnf: boolean) {
+function validatedPlan(content: string, prompt: string, usesDnf: boolean, usesNix = false) {
     const plan = parseSetupPlan(content)
     if (!Array.isArray(plan.services)) throw new Error('Invalid service list.')
     const packages = Array.isArray(plan.packages) ? [...plan.packages] : plan.packages ?? []
@@ -156,7 +157,7 @@ function validatedPlan(content: string, prompt: string, usesDnf: boolean) {
         else throw new Error('Invalid service name.')
     }
 
-    const selectedPackages = archivePackages(packages, usesDnf)
+    const selectedPackages = archivePackages(packages, usesDnf, usesNix)
     const hasProject = plan.projectFiles != null && !(Array.isArray(plan.projectFiles) && !plan.projectFiles.length)
     const projectFiles = hasProject ? normalizeGeneratedNextjsProjectFiles(plan.projectFiles) : null
     const websiteDraft = plan.website && typeof plan.website === 'object' && !Array.isArray(plan.website)
@@ -198,7 +199,7 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
         return res.status(400).send({ error: 'Describe what you want to build in 3 to 1,200 characters.' })
     }
     const operatingSystem = body?.os === undefined ? 'ubuntu-24.04' : body.os
-    if (typeof operatingSystem !== 'string' || !['ubuntu-22.04', 'ubuntu-24.04', 'ubuntu-26.04', 'ubuntu-24.04-desktop', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(operatingSystem)) {
+    if (typeof operatingSystem !== 'string' || !['ubuntu-22.04', 'ubuntu-24.04', 'ubuntu-26.04', 'ubuntu-24.04-desktop', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10', 'nixos-26.05'].includes(operatingSystem)) {
         return res.status(400).send({ error: 'Choose a supported operating system before generating a setup.' })
     }
 
@@ -257,7 +258,6 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
     }
 
     if (simpleNginxWebsite(prompt)) {
-        if (operatingSystem === 'fedora-44') return res.status(422).send({ error: 'Choose another operating system to install Nginx.' })
         return sendPlan({
             summary: 'Serve a Hello World page with Nginx.', services: ['nginx', 'website'], packages: [],
             website: { title: 'Hello World', tagline: '', sections: [], gallery: [], contactEmail: '' }, minecraftServerType: null,
@@ -265,11 +265,14 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
     }
 
     const usesDnf = ['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(operatingSystem)
-    const explicitPackages = usesDnf
-        ? /^(?:dnf install|install (?:dnf )?packages?:?)\s+([a-z0-9+.,_\s-]+)$/i.exec(prompt.trim())
+    const usesNix = operatingSystem === 'nixos-26.05'
+    const explicitPackages = usesNix
+        ? /^(?:nix(?:-env)? install|install (?:nix )?packages?:?)\s+([A-Za-z0-9+.,_\s-]+)$/i.exec(prompt.trim())
+        : usesDnf
+            ? /^(?:dnf install|install (?:dnf )?packages?:?)\s+([a-z0-9+.,_\s-]+)$/i.exec(prompt.trim())
         : /^(?:apt(?:-get)? install|install (?:apt )?packages?:?)\s+([a-z0-9+.,\s-]+)$/i.exec(prompt.trim())
     if (explicitPackages) {
-        const packages = archivePackages(explicitPackages[1].replace(/\.$/, '').split(/[\s,]+/).filter(name => name !== 'and'), usesDnf)
+        const packages = archivePackages(explicitPackages[1].replace(/\.$/, '').split(/[\s,]+/).filter(name => name !== 'and'), usesDnf, usesNix)
         if (!packages?.length) {
             return res.status(422).send({ error: 'Specify up to 12 valid package names. For Nginx, use the nginx package.' })
         }
@@ -281,7 +284,9 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
 
     try {
         const packageOs = desktopRequest ? desktopImage : operatingSystem
-        const packageGuidance = usesDnf
+        const packageGuidance = usesNix
+            ? 'This NixOS system uses pinned nixpkgs. Use exact package attribute names from nixpkgs.'
+            : usesDnf
             ? 'This Enterprise Linux distribution uses DNF. Use exact package names from its enabled repositories.'
             : operatingSystem === 'kali' ? 'Use package names from the Kali rolling archive.' : 'Use package names from the selected Ubuntu or Debian archive.'
         const messages = [
@@ -294,7 +299,7 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
         let content = await requestAiCompletion(messages, 40_000, 2400)
         let plan: ReturnType<typeof validatedPlan>
         try {
-            plan = validatedPlan(content, prompt, usesDnf)
+            plan = validatedPlan(content, prompt, usesDnf, usesNix)
         } catch {
             content = await requestAiCompletion([...messages, {
                 role: 'system',
@@ -306,13 +311,16 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
                     'informational website, use a static website plan with no projectFiles, no invented contact ' +
                     'email, and no invented image URLs.',
             }], 40_000, 2400)
-            plan = validatedPlan(content, prompt, usesDnf)
+            plan = validatedPlan(content, prompt, usesDnf, usesNix)
         }
         const { packages, projectFiles } = plan
         if (typeof plan.unsupportedReason === 'string' && plan.unsupportedReason.trim()) {
             return res.status(422).send({ error: plan.unsupportedReason.trim() })
         }
         const selectedServices = plan.services
+        if (usesNix && selectedServices.some(service => !nixosSupportsService(service))) {
+            return res.status(422).send({ error: 'That service does not have a NixOS installer yet. Choose a NixOS service from the service list or select another operating system.' })
+        }
         const desktop = plan.desktop || desktopRequest || selectedServices.some(id => id.endsWith('-desktop'))
         const image = desktop ? desktopImage : operatingSystem
         if (selectedServices.includes('codex-desktop') && !selectedServices.includes('codex-cli')

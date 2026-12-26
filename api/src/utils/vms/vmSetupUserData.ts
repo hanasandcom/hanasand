@@ -34,9 +34,6 @@ export function vmSetupUserData(name: string, options: VmProvisionOptions) {
     if (usesDnf && aptPackages.length) throw new Error('Custom Debian package names are not available on DNF-based images.')
     if (rpm.some(name => /^nginx(?:-|$)/i.test(name))) throw new Error('Choose the Nginx service for managed installation.')
     const needsNginx = services.includes('nginx') || services.includes('website') || aptPackages.includes('nginx')
-    if (needsNginx && options.os === 'fedora-44') {
-        throw new Error('Nginx is temporarily unavailable on Fedora 44 until a fixed package is available. Choose Ubuntu, Debian, AlmaLinux, Rocky Linux, or CentOS Stream.')
-    }
     const website = options.websiteHtml ? Buffer.from(options.websiteHtml).toString('base64') : ''
     const memoryGb = Number.parseInt(options.resources?.memory || '2', 10)
     const minecraftMemoryGb = Math.max(1, Math.floor(memoryGb * 0.75))
@@ -189,6 +186,7 @@ prepare_nginx_repo() {
   source /etc/os-release
   if [[ '${usesDnf}' == 'true' ]]; then
     case "$ID" in
+      fedora) return 0 ;;
       almalinux|rocky|centos) ;;
       *) printf 'No fixed Nginx repository is configured for %s.\\n' "$ID" >&2; return 1 ;;
     esac

@@ -96,6 +96,20 @@ test('VM setup suggestions separate preset installers from additional packages',
     expect(unsafePackage.statusCode).toBe(503)
 })
 
+test('NixOS setup plans accept the NixOS image and nixpkgs attributes', async () => {
+    const old = completion
+    try {
+        completion = JSON.stringify({ summary: 'Install Nginx and ripgrep', services: ['nginx'], packages: ['ripgrep'], website: null, minecraftServerType: null })
+        const result = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install Nginx and ripgrep', os: 'nixos-26.05' } })
+        expect(result.statusCode).toBe(200)
+        expect(result.json().services).toEqual(['nginx'])
+        expect(result.json().packages).toEqual(['ripgrep'])
+        expect(completionMessages[0].content).toContain('pinned nixpkgs')
+    } finally {
+        completion = old
+    }
+})
+
 test('unsupported game requests cannot be remapped to Minecraft Java', async () => {
     const callsBefore = completionRequests
     const bedrock = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Set up a Minecraft Bedrock server' } })
@@ -187,6 +201,11 @@ test('Fedora Server setup plans use DNF services and additional repository packa
     completion = JSON.stringify({ summary: 'Custom package', services: [], packages: ['ripgrep'], website: null, minecraftServerType: null })
     const customPackage = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Install ripgrep', os: 'fedora-44' } })
     expect(customPackage.json().packages).toEqual(['ripgrep'])
+
+    completion = JSON.stringify({ summary: 'Nginx website on Fedora', services: ['nginx', 'website'], packages: [], website: { title: 'Test', tagline: '', sections: [], gallery: [], contactEmail: '' }, minecraftServerType: null })
+    const nginx = await app.inject({ method: 'POST', url: '/vm/setup-plan', headers: { id: 'user' }, payload: { prompt: 'Create a hello world nginx website', os: 'fedora-44' } })
+    expect(nginx.statusCode).toBe(200)
+    expect(nginx.json().services).toEqual(['nginx', 'website'])
 })
 
 test('custom web app requests return validated source and a server-owned runtime manifest', async () => {

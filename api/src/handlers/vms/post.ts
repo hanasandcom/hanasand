@@ -23,6 +23,7 @@ import { isVmWebsitePlan, renderVmWebsite } from '#utils/vms/website.ts'
 import { normalizeNextjsProjectFiles } from '#utils/vms/nextjsProject.ts'
 import { minecraftAddonLoader, normalizeMinecraftAddons } from '#utils/vms/minecraftAddons.ts'
 import { gameServerCatalog, isGameServerService } from '#utils/vms/gameServers.ts'
+import { nixosSupportsService } from '#utils/vms/nixosSetup.ts'
 
 export default async function postVM(req: FastifyRequest, res: FastifyReply) {
     const body = req.body as {
@@ -293,17 +294,19 @@ export function normalizeProvisionOptions(
     os: unknown, resources: unknown, services: unknown, minecraftEulaAccepted: unknown, minecraftServerType: unknown,
     minecraftAddonsInput: unknown, customAptPackages: unknown, website: unknown, projectFilesInput?: unknown, customDnfPackages?: unknown,
 ): VmProvisionOptions | null {
-    const supportedOs = new Set(['puredarwin', 'ubuntu-24.04', 'ubuntu-26.04', 'ubuntu-22.04', 'ubuntu-24.04-desktop', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'])
+    const supportedOs = new Set(['puredarwin', 'ubuntu-24.04', 'ubuntu-26.04', 'ubuntu-22.04', 'ubuntu-24.04-desktop', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10', 'nixos-26.05'])
     if (os !== undefined && (typeof os !== 'string' || !supportedOs.has(os))) return null
     if (resources !== undefined && !isSupportedResourceAllocation(resources)) return null
     if (services !== undefined && (!Array.isArray(services) || services.length > supportedSetupServices.length || services.some(service => !isSupportedSetupService(service)))) return null
-    const selectedAptPackages = normalizeUbuntuAptPackages(customAptPackages)
-    if (!selectedAptPackages) return null
     const dnf = ['fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'].includes(String(os))
+    const nix = os === 'nixos-26.05'
+    const selectedAptPackages = nix ? normalizeDnfPackages(customAptPackages) : normalizeUbuntuAptPackages(customAptPackages)
+    if (!selectedAptPackages) return null
     const dnfPackages = normalizeDnfPackages(customDnfPackages)
     if (!dnfPackages || (dnf ? selectedAptPackages.length : dnfPackages.length)) return null
     const selectedServices = [...new Set((services || []) as NonNullable<VmProvisionOptions['services']>)]
     if (!compatibleApps(os, selectedServices)) return null
+    if (nix && selectedServices.some(service => !nixosSupportsService(service))) return null
     if (selectedServices.includes('minecraft-java') !== (minecraftEulaAccepted === true)) return null
     const selectedGameServers = selectedServices.filter(isGameServerService)
     if (selectedGameServers.length > 1 || (selectedGameServers.length && selectedServices.includes('minecraft-java'))) return null
@@ -322,6 +325,7 @@ export function normalizeProvisionOptions(
     if (selectedServices.includes('minecraft-java') && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(selectedMinecraftType)
         && (memoryGiB < 4 || diskGiB < 20)) return null
     if (os === 'ubuntu-24.04-desktop' && (memoryGiB < 8 || diskGiB < 40)) return null
+    if (nix && (selectedServices.length || selectedAptPackages.length) && (memoryGiB < 4 || diskGiB < 20)) return null
     if (os === 'puredarwin' && (selectedServices.length || selectedAptPackages.length || dnfPackages.length
         || memoryGiB < 4 || diskGiB < 20)) return null
     if (os === 'kali' && diskGiB < 30) return null

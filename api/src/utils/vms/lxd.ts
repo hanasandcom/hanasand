@@ -11,6 +11,7 @@ import { mapLxdDetails, type LxdInstance, type LxdState } from './lxdDetails.ts'
 import { waitForInstanceOperations, waitForLxdOperation as waitForOperation } from './lxdOperations.ts'
 import { writeVmDetails, type VmDetails } from './vmDetails.ts'
 import { vmSetupUserData } from './vmSetupUserData.ts'
+import { nixosProvisionCommand } from './nixosSetup.ts'
 import type { VmProvisionOptions } from './provisionOnHost.ts'
 
 // Match Inspur's configured `images` remote. The old linuxcontainers.org
@@ -27,6 +28,7 @@ function imageSource(os: NonNullable<VmProvisionOptions['os']>): { server: strin
         case 'debian-13': return { server: lxdImageServer, alias: 'debian/13/cloud' }
         case 'puredarwin':
         case 'kali': return undefined
+        case 'nixos-26.05': return undefined
         case 'fedora-44': return { server: lxdImageServer, alias: 'fedora/44/cloud' }
         case 'almalinux-9': return { server: lxdImageServer, alias: 'almalinux/9/cloud' }
         case 'rocky-9': return { server: lxdImageServer, alias: 'rockylinux/9/cloud' }
@@ -69,6 +71,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
     if (transfer && existing) throw new Error('Transfer requires an unused VM name.')
     const selectedOs = options.os || 'ubuntu-24.04'
     const darwin = selectedOs === 'puredarwin'
+    const nixos = selectedOs === 'nixos-26.05'
     if (darwin && (config.vm_host_id !== 'inspur' || config.lxd_project || transfer)) throw new Error('PureDarwin requires a new Inspur VM.')
     const selectedImage = imageSource(selectedOs)
     const selectedResources = options.resources || { cpu: '1', memory: '2GiB', disk: '10GiB' }
@@ -96,7 +99,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
         const rootDiskPool = await localRootDiskPool()
         const cs2Cache = selectedOs === 'ubuntu-24.04' && selectedServices.includes('game-cs2')
             && await lxdRequest('/1.0/instances/original-cs2/snapshots/clean').then(() => true).catch(() => false)
-        const cachedAlias = selectedOs === 'kali' ? 'kali-vm' : `hanasand-${selectedOs}-vm`
+        const cachedAlias = selectedOs === 'kali' ? 'kali-vm' : nixos ? 'nixos-26.05-vm' : `hanasand-${selectedOs}-vm`
         const cachedImage = cs2Cache ? false : await lxdRequest(`/1.0/images/aliases/${encodeURIComponent(cachedAlias)}`).then(() => true).catch(() => false)
         const image = cs2Cache
             ? { type: 'copy', source: 'original-cs2/clean', instance_only: true }
@@ -105,6 +108,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                 : selectedImage ? { type: 'image', mode: 'pull', server: selectedImage.server, protocol: 'simplestreams', alias: selectedImage.alias }
                     : undefined
         if (!image && darwin) throw new Error('PureDarwin desktop image is unavailable on this host.')
+        if (!image && nixos) throw new Error('The qualified NixOS 26.05 VM image is not installed on this host.')
         if (!image) throw new Error('The Kali VM image is not cached on this host. Import the verified Kali cloud image before creating VMs.')
         const response = await lxdRequest<unknown>('/1.0/instances', {
             method: 'POST',
@@ -120,6 +124,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                     'limits.cpu': darwin ? await desktopCpus(name, Number(selectedResources.cpu)) : selectedResources.cpu,
                     'limits.memory': selectedResources.memory,
                     ...(selectedOs === 'kali' ? { 'security.secureboot': 'false' } : {}),
+                    ...(nixos ? { 'security.secureboot': 'false' } : {}),
                     'user.hanasand.setup_plan': setupHash,
                     ...(transfer ? { 'user.hanasand.transfer': String(Date.now()) } : {}),
                     ...(darwin ? {
@@ -127,6 +132,8 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                         'raw.qemu': '-device usb-kbd -device usb-tablet -cpu host',
                         'raw.qemu.conf': '[device "qemu_gpu"]\ndriver = "VGA"',
                         'user.hanasand.desktop': 'argon',
+                    } : nixos ? {
+                        'user.hanasand.provisioning_state': JSON.stringify({ status: 'Provisioning', message: 'Applying the NixOS service configuration' }),
                     } : {
                         'user.hanasand.provisioning_state': JSON.stringify({ status: 'Provisioning', message: 'Preparing selected services' }),
                         'cloud-init.user-data': vmSetupUserData(name, { ...options, os: selectedOs, resources: selectedResources, services: selectedServices, aptPackages: selectedAptPackages }),
@@ -152,6 +159,18 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
     }
 
     await setLocalLxdInstanceState(name, 'start', { tolerateAlready: true })
+    if (nixos) {
+        if (selectedServices.length || selectedAptPackages.length || options.websiteHtml) {
+            const command = nixosProvisionCommand({ services: selectedServices, aptPackages: selectedAptPackages, websiteHtml: options.websiteHtml })
+            const started = await lxdRequest<{ operation?: string }>(`/1.0/instances/${encodeURIComponent(name)}/exec`, {
+                method: 'POST', timeout: 15000,
+                body: { command: ['bash', '-lc', command], 'wait-for-websocket': false, 'record-output': true },
+            })
+            const result = await waitForLxdOperation<{ metadata?: { return?: number } }>(started.operation, 1800)
+            if (result?.metadata?.metadata?.return !== 0) throw new Error('NixOS could not apply the selected packages and services. Check the VM setup log and try again.')
+        }
+        await updateLocalLxdConfig(name, { 'user.hanasand.provisioning_state': JSON.stringify({ status: 'Running', message: 'NixOS setup is ready' }) })
+    }
     return refreshLocalLxdDetails(name)
 }
 
