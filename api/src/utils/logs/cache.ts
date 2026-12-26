@@ -39,3 +39,8 @@ export async function cachedLogQuery<T>(key: string, ttl: number, load: () => Pr
     if (current.pending) return current.pending as Promise<T>
     throw new Error('Log snapshot is unavailable. Please retry shortly.')
 }
+
+export function restoreLogSnapshot(key: string, value: unknown, updatedAt: number) {
+    if (!Number.isFinite(updatedAt) || Date.now() - updatedAt >= MAX_STALE_MS || entries.size >= MAX_ENTRIES) return
+    entries.set(key, { value, updatedAt, retryAt: 0, failures: 0 })
+}
