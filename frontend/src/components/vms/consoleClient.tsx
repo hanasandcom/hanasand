@@ -166,7 +166,7 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                     {session.status}
                 </div>
             )}
-            <div id={hostListId + '-desktop'} ref={session.screen} aria-label="PureDarwin desktop"
+            <div id={hostListId + '-desktop'} ref={session.screen} aria-label='PureDarwin desktop'
                 className={session.desktop ? 'flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black' : 'hidden'} />
             <div hidden={session.desktop}
                 ref={session.container}

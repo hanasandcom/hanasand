@@ -136,53 +136,53 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 if (setupPrompt.trim()) setSetupSuggestion('The operating system changed. Generate the setup again to check package compatibility.')
                 if ((value === 'ubuntu-24.04-desktop' || value === 'kali') && resourcePlan !== 'custom') setResourcePlan('large')
             }} disabled={creating} />
-            {darwin ? <div className="grid gap-1 text-sm text-ui-muted">Resources
-                <span className="flex h-11 items-center rounded-xl border border-ui-border px-3">1 vCPU · 4 GB · 20 GB disk</span>
+            {darwin ? <div className='grid gap-1 text-sm text-ui-muted'>Resources
+                <span className='flex h-11 items-center rounded-xl border border-ui-border px-3'>1 vCPU · 4 GB · 20 GB disk</span>
             </div> : <VmResourcePicker value={resourcePlan} onChange={setResourcePlan} disabled={creating} availableOptions={availableResources} />}
         </div>
-        {darwin ? <p className="text-sm text-ui-muted">Open Console to use the Argon desktop. Choose your password on first login.</p> : <>
-        {resourcePlan === 'custom' && <VmCustomResourceFields cpu={customCpu} memory={customMemory} disk={customDisk} minimumMemory={minimumMemory} minimumDisk={minimumDisk} disabled={creating} onCpuChange={setCustomCpu} onMemoryChange={setCustomMemory} onDiskChange={setCustomDisk} />}
-        <VmSetupPrompt visible={visible} value={setupPrompt} creating={creating} generate={suggestSetup}
-            onChange={value => {
-                flow.clear(); setSetupPrompt(value); setSelectedServices([]); setWebsitePlan(starterWebsitePlan)
-                setProjectFiles([]); setCustomAptPackages([]); setSetupSuggestion(''); setSuggestedSetupKey('')
-            }} />
-        {(setupSuggestion || customAptPackages.length > 0) &&
-            <VmSetupFeedback os={operatingSystem} suggestion={setupSuggestion} packages={customAptPackages} />}
-        <div className='min-w-0'>
-            <fieldset disabled={creating} className='min-w-0'>
-                <legend className='sr-only'>Install services</legend>
-                <VmServiceTabs selected={selectedServices} key={String(visible)}>{group =>
-                    <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-4'>
-                        {vmServices.filter(service => service.group === group).map(service => <label key={service.id} className='flex cursor-pointer items-start gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5'>
-                            <input type='checkbox' checked={selectedServices.includes(service.id)} disabled={(operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id)) || (projectFiles.length > 0 && ['nodejs', 'website', 'minecraft-java'].includes(service.id)) || (projectFiles.length > 0 && isVmGameServer(service.id))} onChange={event => {
-                                setSelectedServices(current => event.target.checked
-                                    ? [...current.filter(id => !isVmGameServer(service.id) || !isVmGameServer(id)), service.id]
-                                    : current.filter(id => id !== service.id))
-                                if (service.id === 'minecraft-java' && event.target.checked && resourcePlan === 'small') setResourcePlan('standard')
-                                if (service.id.startsWith('game-') && event.target.checked) {
-                                    setOperatingSystem('ubuntu-24.04')
-                                    fitGameResources(service.id)
-                                }
-                            }} className='mt-1 accent-ui-primary' />
-                            <span className='grid'><span className='text-sm font-medium text-ui-text'>{service.label}</span><span className='text-xs text-ui-muted'>{operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id) ? 'Unavailable until Fedora provides a fixed Nginx package' : service.description}</span></span>
-                        </label>)}
-                    </div>
-                }</VmServiceTabs>
-            </fieldset>
-            {selectedServices.includes('website') && <details className='mt-3'>
-                <summary className='cursor-pointer text-sm text-ui-text'>Website settings</summary>
-                <VmWebsiteEditor plan={websitePlan} onChange={setWebsitePlan} disabled={creating} />
-            </details>}
-            <VmGameSettings minecraft={selectedServices.includes('minecraft-java')} game={selectedGame}
-                serverType={minecraftServerType} addons={minecraftAddons} setAddons={setMinecraftAddons}
-                disabled={creating}
-                onChange={type => {
-                    setMinecraftServerType(type); setMinecraftAddons([])
-                    if (resourcePlan === 'small' && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(type))
-                        setResourcePlan('standard')
+        {darwin ? <p className='text-sm text-ui-muted'>Open Console to use the Argon desktop. Choose your password on first login.</p> : <>
+            {resourcePlan === 'custom' && <VmCustomResourceFields cpu={customCpu} memory={customMemory} disk={customDisk} minimumMemory={minimumMemory} minimumDisk={minimumDisk} disabled={creating} onCpuChange={setCustomCpu} onMemoryChange={setCustomMemory} onDiskChange={setCustomDisk} />}
+            <VmSetupPrompt visible={visible} value={setupPrompt} creating={creating} generate={suggestSetup}
+                onChange={value => {
+                    flow.clear(); setSetupPrompt(value); setSelectedServices([]); setWebsitePlan(starterWebsitePlan)
+                    setProjectFiles([]); setCustomAptPackages([]); setSetupSuggestion(''); setSuggestedSetupKey('')
                 }} />
-        </div>
+            {(setupSuggestion || customAptPackages.length > 0) &&
+            <VmSetupFeedback os={operatingSystem} suggestion={setupSuggestion} packages={customAptPackages} />}
+            <div className='min-w-0'>
+                <fieldset disabled={creating} className='min-w-0'>
+                    <legend className='sr-only'>Install services</legend>
+                    <VmServiceTabs selected={selectedServices} key={String(visible)}>{group =>
+                        <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-4'>
+                            {vmServices.filter(service => service.group === group).map(service => <label key={service.id} className='flex cursor-pointer items-start gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5'>
+                                <input type='checkbox' checked={selectedServices.includes(service.id)} disabled={(operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id)) || (projectFiles.length > 0 && ['nodejs', 'website', 'minecraft-java'].includes(service.id)) || (projectFiles.length > 0 && isVmGameServer(service.id))} onChange={event => {
+                                    setSelectedServices(current => event.target.checked
+                                        ? [...current.filter(id => !isVmGameServer(service.id) || !isVmGameServer(id)), service.id]
+                                        : current.filter(id => id !== service.id))
+                                    if (service.id === 'minecraft-java' && event.target.checked && resourcePlan === 'small') setResourcePlan('standard')
+                                    if (service.id.startsWith('game-') && event.target.checked) {
+                                        setOperatingSystem('ubuntu-24.04')
+                                        fitGameResources(service.id)
+                                    }
+                                }} className='mt-1 accent-ui-primary' />
+                                <span className='grid'><span className='text-sm font-medium text-ui-text'>{service.label}</span><span className='text-xs text-ui-muted'>{operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id) ? 'Unavailable until Fedora provides a fixed Nginx package' : service.description}</span></span>
+                            </label>)}
+                        </div>
+                    }</VmServiceTabs>
+                </fieldset>
+                {selectedServices.includes('website') && <details className='mt-3'>
+                    <summary className='cursor-pointer text-sm text-ui-text'>Website settings</summary>
+                    <VmWebsiteEditor plan={websitePlan} onChange={setWebsitePlan} disabled={creating} />
+                </details>}
+                <VmGameSettings minecraft={selectedServices.includes('minecraft-java')} game={selectedGame}
+                    serverType={minecraftServerType} addons={minecraftAddons} setAddons={setMinecraftAddons}
+                    disabled={creating}
+                    onChange={type => {
+                        setMinecraftServerType(type); setMinecraftAddons([])
+                        if (resourcePlan === 'small' && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(type))
+                            setResourcePlan('standard')
+                    }} />
+            </div>
         </>}
         {!canCreate && permissionMessage && <p role='status' className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5 text-sm leading-5 text-ui-muted'>{permissionMessage}</p>}
         {unresolvedSetupPrompt && <p className='text-xs text-ui-muted'>Press Enter to create the VM from your description.</p>}
