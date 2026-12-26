@@ -92,10 +92,10 @@ export default function CodeReview({ canReview, toolbar }: { canReview: boolean,
             {toolbar && createPortal(
                 <button
                     className='inline-flex min-h-11 items-center gap-2 rounded-lg border border-ui-border px-3 py-2 text-sm hover:bg-ui-raised disabled:opacity-40'
-                    disabled={loading}
+                    title='Refresh' disabled={loading}
                     onClick={() => load()}
                 >
-                    <RotateCcw size={15} /> Refresh
+                    <RotateCcw size={15} /><span className='sr-only'>Refresh</span>
                 </button>,
                 toolbar,
             )}

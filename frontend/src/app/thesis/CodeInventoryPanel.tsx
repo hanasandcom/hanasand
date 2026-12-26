@@ -39,14 +39,15 @@ export function CodeInventoryPanel({
     onShowMore,
     children,
 }: Props) {
+    const reviewed = scoped.filter(node => reviewStatus(node) === 'approved').length
     return (
-        <>
+        <div className='code-browser'>
             <div className='code-filters'>
                 <label>
                     <Search size={15} />
                     <input
                         aria-label='Search code inventory'
-                        placeholder='Search file paths'
+                        placeholder='Find a file…'
                         value={query}
                         onChange={event => onQueryChange(event.target.value)}
                     />
@@ -57,14 +58,14 @@ export function CodeInventoryPanel({
                     onChange={event => onScopeChange(event.target.value)}
                 >
                     <option value='website'>Website, API and database</option>
-                    <option value='repository'>Entire repository</option>
+                    <option value='repository'>Repository</option>
                 </select>
                 <select
                     aria-label='Sort code inventory'
                     value={order}
                     onChange={event => onOrderChange(event.target.value)}
                 >
-                    <option value='priority'>Priority, then alphabetical</option>
+                    <option value='priority'>By priority</option>
                     <option value='alphabetical'>Alphabetical</option>
                 </select>
                 <select
@@ -72,20 +73,22 @@ export function CodeInventoryPanel({
                     value={status}
                     onChange={event => onStatusChange(event.target.value)}
                 >
-                    <option value='pending'>Outstanding reviews</option>
+                    <option value='pending'>Pending</option>
                     <option value='all'>All review states</option>
                     <option value='unreviewed'>Not reviewed</option>
                     <option value='changed'>Needs new review</option>
                     <option value='approved'>Approved</option>
                 </select>
+                <div className='code-progress'>
+                    <progress aria-label='Review progress' value={reviewed} max={scoped.length || 1} />
+                    <span>{reviewed} / {scoped.length} reviewed</span>
+                </div>
             </div>
-            <p className='code-caption'>
-                {scoped.filter(node => reviewStatus(node) === 'approved').length}/{scoped.length} files reviewed.
-            </p>
             <div className='code-columns'>
                 <aside aria-label='Alphabetical code inventory'>
                     {kinds.map(kind => {
                         const entries = filtered.filter(node => node.kind === kind)
+                        if (!entries.length) return null
                         return (
                             <details key={kind} open>
                                 <summary>{names[kind]} <span>{entries.length}</span></summary>
@@ -108,6 +111,6 @@ export function CodeInventoryPanel({
                 </aside>
                 <div className='code-main'>{children}</div>
             </div>
-        </>
+        </div>
     )
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { reviewStatus, type CodeItem, type ReviewEvent } from '@/utils/codeReviewTypes'
-import { ItemIcon, StatusIcon, statusNames } from './codeReviewShared'
+import { StatusIcon, statusNames } from './codeReviewShared'
 import { ReviewHistory } from './ReviewHistory'
 import { ReviewDiffView } from './ReviewDiffView'
 import type { ReviewDiff } from '@/utils/approvedDiff'
@@ -96,20 +96,15 @@ export function SourceDetail({ item, onReview, canReview }: Props) {
     return (
         <article className='code-detail' aria-label='Selected code item'>
             <div className='code-detail-heading'>
-                <ItemIcon item={item} />
                 <h3>{item.title}</h3>
                 <button
                     aria-label={`Review status: ${statusNames[reviewStatus(item)]}`}
                     aria-expanded={reviewOpen}
                     onClick={() => setReviewOpen(!reviewOpen)}
                 >
-                    <StatusIcon item={item} />
+                    <StatusIcon item={item} />{statusNames[reviewStatus(item)]}
                 </button>
             </div>
-            <p className='code-caption'>
-                {item.file}{item.line ? `:${item.line}` : ''} · {statusNames[reviewStatus(item)]}
-            </p>
-            <p className='code-caption'>Git snapshot: {item.changedAtCommit?.slice(0, 12)}</p>
             {item.deleted && <p role='status'>Deleted from Git. Review the removal using its previous content below.</p>}
             {error && (
                 <div role='alert'>
@@ -128,19 +123,21 @@ export function SourceDetail({ item, onReview, canReview }: Props) {
                     onLoadMore={loadOlderReviews}
                 />
             )}
-            <details>
-                <summary>SHA-256 and version details</summary>
-                <code>Source: {item.sha256}<br />Review version: {item.reviewHash}</code>
-            </details>
             {detail?.diff && <ReviewDiffView diff={detail.diff} />}
             {detail?.diff?.kind === 'changes' && canReview && !reviewOpen && reviewStatus(item) === 'changed' && (
                 <div>
                     <button disabled={busy} onClick={() => approve(true)}>Approve this version</button>
                 </div>
             )}
-            <details key={detail?.diff?.kind || 'full'} open={detail?.diff?.kind !== 'changes'}>
-                <summary>{item.deleted ? 'Content before deletion' : 'Full content'}</summary>
-                {detail && <pre tabIndex={0}><code>{detail.item.content}</code></pre>}
+            {detail?.diff?.kind === 'changes' ? (
+                <details>
+                    <summary>{item.deleted ? 'Content before deletion' : 'Full content'}</summary>
+                    <pre tabIndex={0}><code>{detail.item.content}</code></pre>
+                </details>
+            ) : detail && <pre tabIndex={0} aria-label={item.deleted ? 'Content before deletion' : 'Full content'}><code>{detail.item.content}</code></pre>}
+            <details>
+                <summary>Version details · {item.changedAtCommit?.slice(0, 12)}</summary>
+                <code>Git snapshot: {item.changedAtCommit}<br />SHA-256: {item.sha256}<br />Review version: {item.reviewHash}</code>
             </details>
         </article>
     )

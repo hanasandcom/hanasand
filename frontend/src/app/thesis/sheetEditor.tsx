@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { Images } from 'lucide-react'
 import { marked } from 'marked'
 import { replaceTableAt, reshape, tables, writeTable, type TableData } from './workspace'
 import InlineMarkdown from './inlineMarkdown'
@@ -161,7 +162,13 @@ export default function SheetEditor({ sheet, canEdit, onChange, actions, trailin
                 : <RenderMarkdown text={sheet.title || '# Untitled'} />}
             titleAside={titleAside}
             actions={actions}
-            trailingActions={trailingActions}
+            trailingActions={<>
+                {canEdit && contentOnly && <button type='button' className={sheetButton}
+                    aria-label={canvasMode ? 'Return to sheet editor' : 'Edit page with images and timelines'}
+                    title={canvasMode ? 'Return to sheet editor' : 'Edit page with images and timelines'}
+                    aria-pressed={canvasMode} onClick={() => setCanvasMode(value => !value)}><Images size={17} /></button>}
+                {trailingActions}
+            </>}
             canEdit={canEdit}
             compact={compact}
             writing={writing}
@@ -177,7 +184,7 @@ export default function SheetEditor({ sheet, canEdit, onChange, actions, trailin
             onSelectCell={selectCell}
             onInsertTable={insertTable}
         />
-        {canEdit && <button type='button' className={sheetButton + ' w-fit'} onClick={() => setCanvasMode(value => !value)} aria-pressed={canvasMode}>{canvasMode ? 'Return to sheet editor' : 'Edit page with images and timelines'}</button>}
+        {canEdit && !contentOnly && <button type='button' className={sheetButton + ' w-fit'} onClick={() => setCanvasMode(value => !value)} aria-pressed={canvasMode}>{canvasMode ? 'Return to sheet editor' : 'Edit page with images and timelines'}</button>}
         {beforeContent}
         {canvasMode && canEdit ? <MarkdownDocumentEditor value={sheet.body} onChange={value => onChange('body', value)} uploadImage={uploadMarkdownImage} /> : (!compact || writing || sheet.body.trim()) && <div className='min-w-0' onClick={() => setContextMenu(null)} onContextMenu={event => {
             if (!canEdit) return
