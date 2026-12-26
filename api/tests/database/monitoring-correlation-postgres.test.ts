@@ -18,7 +18,7 @@ const {mergeMonitoringCases:merge}=await import('../../src/utils/mergeMonitoring
 const {mergeMonitoringCaseSet}=await import('../../src/utils/mergeMonitoringCases.ts')
 const message='connect ECONNREFUSED git.example.com:443 Failed after 2 attempts.'
 test('merges scoped socket failures, retains evidence and aliases, serializes notifications, and waits for every check to recover',async()=>{
-    await q(`CREATE TABLE agent_automations(id text PRIMARY KEY,name text,owner_id text,organization_id text,target_url text,monitoring_type text,action_type text,notification_destinations text[],model_name text,expected_down boolean DEFAULT false,upside_down boolean DEFAULT false);
+    await q(`CREATE TABLE agent_automations(id text PRIMARY KEY,name text,timeout_seconds integer,owner_id text,organization_id text,target_url text,monitoring_type text,action_type text,notification_destinations text[],model_name text,expected_down boolean DEFAULT false,upside_down boolean DEFAULT false);
  CREATE TABLE agent_automation_runs(id text PRIMARY KEY,automation_id text,started_at timestamptz DEFAULT NOW(),status text,warning boolean DEFAULT false,completed_at timestamptz DEFAULT NOW());
  CREATE TABLE monitoring_case_vms(automation_id text,target_url text,vm_name text);
  CREATE TABLE organizations(id text,status text);
@@ -167,7 +167,7 @@ test('standby case grants allow reader fields but not case writes or unrelated s
  CREATE TABLE vms(name text,organization_id text,owner text,created_by text,access_users jsonb,deleted_at timestamptz,password text);
  CREATE TABLE case_repositories(id uuid,owner_id text,organization_id text,provider text,repository_url text,last_received_at timestamptz,last_warning text,created_at timestamptz,secret_encrypted text);
  CREATE TABLE case_development(repository_id uuid,title text,case_references text[] NOT NULL DEFAULT '{}');
- ALTER TABLE agent_automations ADD COLUMN timeout_seconds int,
+ ALTER TABLE agent_automations ADD COLUMN IF NOT EXISTS timeout_seconds int,
  ADD COLUMN retry_count int,ADD COLUMN follow_redirects boolean;
  ALTER TABLE agent_automation_runs ADD COLUMN duration_ms int,ADD COLUMN error text,ADD COLUMN result text;`)
     const grants=readFileSync(new URL('../../../db/standby-permissions.sql',import.meta.url),'utf8')
