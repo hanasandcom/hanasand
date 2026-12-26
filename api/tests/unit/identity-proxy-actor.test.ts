@@ -68,3 +68,26 @@ test('prompt session checks include membership and worker credentials stay on th
     expect(slugs).toEqual(['hanasand', 'hanasand'])
     expect(actor).toEqual({ scope: 'anonymous', identifier: 'ip:127.0.0.1' })
 })
+
+
+test('Studio music validates the single-use proof once with membership for handler reuse', async () => {
+    const { hanasandOrganizationSession } = await import('../../src/utils/thesisAccess.ts')
+    for (const url of ['/api/studio/music/items', '/api/studio/music/audio/:id', '/api/studio/music/generate']) {
+        const req = request({}, url)
+        let checks = 0
+        const session = {
+            user: { id: 'synthetic-user' },
+            session: { token: 'synthetic-token' },
+            organizationMember: true,
+            organizationMembership: { role: 'owner', status: 'active' },
+        }
+        const validate = async (input: { organizationSlug?: string }) => {
+            checks++
+            expect(input.organizationSlug).toBe('hanasand')
+            return session as never
+        }
+        await resolveRateLimitActor(req, async () => null, validate)
+        expect(await hanasandOrganizationSession('synthetic-user', 'synthetic-token', undefined, req)).toBe(session)
+        expect(checks).toBe(1)
+    }
+})
