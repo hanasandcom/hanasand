@@ -26,6 +26,7 @@ async function mount(page: Page, status = 'RUNNING', failOnce?: string, missing 
         primary_host: 'inspur', config_image_os: 'Ubuntu', config_image_version: '24.04',
         device_eth0_ipv4_address: '192.0.2.' + (index + 1), last_checked: '2026-09-13T12:00:00Z',
     }))
+    if (missing) rows.push({ ...rows[1], name: 'gamma', display_name: 'gamma' })
     page.on('pageerror', error => { throw error })
     await page.route('**/*', route => {
         const request = route.request()
@@ -58,11 +59,9 @@ async function mount(page: Page, status = 'RUNNING', failOnce?: string, missing 
     await page.goto('http://inventory.test/')
     return writes
 }
-
 test('compact VM creation and rotating prompts', async ({ page }) => checkVmCreateLayout(page, mount))
 
 const select = (page: Page, name: string) => page.getByRole('checkbox', { name: 'Select ' + name, exact: true })
-
 test('selection and row menus fit phone and desktop widths without hover', async ({ page }, testInfo) => {
     const writes = await mount(page)
     for (const width of [375, 1280]) {
@@ -150,7 +149,9 @@ test('absent records remain reviewable and stay out of the power controls and gr
     const writes = await mount(page, 'RUNNING', undefined, true)
     await page.getByRole('checkbox', { name: 'Select all visible VMs' }).check()
     await expect(page.getByText('2 selected')).toBeVisible()
-    await page.getByText('Missing on host (1)').click()
+    await page.getByRole('heading', { name: /Virtual machines missing on host 2/ }).getByRole('button').click()
+    expect(await page.locator('section:has(h2) > article').evaluateAll(rows =>
+        rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().bottom)).toBeGreaterThan(0)
     await expect(page.getByRole('heading', { name: 'beta' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Stop beta' })).toHaveCount(0)
     await expect(select(page, 'beta')).toHaveCount(0)

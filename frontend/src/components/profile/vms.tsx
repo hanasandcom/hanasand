@@ -1,6 +1,6 @@
 'use client'
 
-import { Plus, Trash2, X } from 'lucide-react'
+import { ChevronDown, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import VMRow from './vm'
 import VmGroupActions from './vmGroupActions'
@@ -23,6 +23,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const [selection, setSelection] = useState<string[]>([])
     const [now, setNow] = useState(initialNow)
     const router = useRouter()
+    const [showMissing, setShowMissing] = useState(false)
     const [showCreate, setShowCreate] = useState(false)
     const createFormId = useId()
     const [creating, setCreating] = useState(false)
@@ -163,11 +164,17 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                     <span>to provision one.</span>
                 </div>
             )}
-            {missing.length > 0 && <details className='rounded-xl border border-ui-border p-3 text-sm text-ui-muted'>
-                <summary className='cursor-pointer'>Missing on host ({missing.length})</summary>
-                <p className='my-3'>These records are saved. They’ll return to the list if their instances reappear.</p>
-                {missing.map(vm => <VMRow key={vm.name} vm={vm} now={now} update={update} onFeedback={notify} />)}
-            </details>}
+            {missing.length > 0 && <section className='grid gap-2 border-t border-ui-border pt-3'>
+                <h2>
+                    <button type='button' aria-expanded={showMissing} onClick={() => setShowMissing(open => !open)}
+                        className='flex min-h-9 w-full items-center gap-2 text-left text-base font-semibold text-ui-text'>
+                        Virtual machines missing on host
+                        <span className='rounded-md bg-ui-raised px-2 py-0.5 text-xs font-medium text-ui-muted'>{missing.length}</span>
+                        <ChevronDown className={`ml-auto size-4 shrink-0 text-ui-muted ${showMissing ? 'rotate-180' : ''}`} />
+                    </button>
+                </h2>
+                {showMissing && missing.map(vm => <VMRow key={vm.name} vm={vm} now={now} update={update} onFeedback={notify} />)}
+            </section>}
             <VmActionFeedback items={items} dismiss={dismiss} />
         </DashboardPanel>
     )
