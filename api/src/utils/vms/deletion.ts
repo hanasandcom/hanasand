@@ -37,6 +37,7 @@ async function quarantine(vm: DeletedVm) {
         })
         await finish(result.operation)
     }
+    if (instance.status?.toLowerCase() === 'stopped') return true
     await setLocalLxdInstanceState(vm.name, 'stop', { tolerateAlready: true })
     if ((await getLocalLxdInstance(vm.name)).status?.toLowerCase() !== 'stopped') throw new Error('VM has not stopped yet.')
     return true
@@ -76,7 +77,7 @@ export async function scheduleVmDeletion(name: string, confirmation: unknown, be
             newlyScheduled = true
         }
         try {
-            const present = await quarantine(vm)
+            const present = !vm.deletion_restore?.instanceMissing && await quarantine(vm)
             const error = present ? null : missingInstanceMessage
             return { ...(await run('UPDATE vms SET deletion_error = $2 WHERE name = $1 RETURNING *', [name, error])).rows[0], deletion_notification_pending: newlyScheduled }
         } catch (error) { await recordFailure(name, error); throw error }
@@ -118,6 +119,7 @@ export async function maintainDeletedVms() {
                 if (!vm.deleted_at) return
                 const expired = await run('SELECT name FROM vms WHERE name = $1 AND delete_after <= NOW()', [name])
                 if (!expired.rows.length) {
+                    if (vm.deletion_restore?.instanceMissing) return
                     const present = await quarantine(vm)
                     await run('UPDATE vms SET deletion_error = $2 WHERE name = $1', [name, present ? null : missingInstanceMessage])
                     return

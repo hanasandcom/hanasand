@@ -1,4 +1,4 @@
-import { ChevronDown, RotateCcw, TriangleAlert } from 'lucide-react'
+import { RotateCcw, TriangleAlert } from 'lucide-react'
 
 type Props = {
     canRestore: boolean
@@ -25,8 +25,7 @@ export default function DeletionActions({
         <button type='button' className={action} aria-expanded={showDeletion}
             aria-label={`Deletion details for ${display}`} onClick={toggle}
             title={instanceMissing ? 'Disk cannot be restored' : error ? 'Host operation failed' : 'Deletion details'}>
-            {error || instanceMissing ? <TriangleAlert className='size-4 text-ui-warning' />
-                : <ChevronDown className={`size-4 ${showDeletion ? 'rotate-180' : ''}`} />}
+            <TriangleAlert className='size-4 text-ui-warning' />
         </button>
     </div>
 }

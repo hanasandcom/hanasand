@@ -9,6 +9,7 @@ SELECT
     v.deleted_at,
     v.delete_after,
     v.deletion_error,
+    jsonb_build_object('instanceMissing', COALESCE(v.deletion_restore->'instanceMissing' = 'true'::jsonb, false)) AS deletion_restore,
     v.always_running_premium,
     v.always_running_enabled,
     v.failover_premium,

@@ -30,6 +30,7 @@ test('preserves the disk, disables startup, and retries without extending the 14
     expect(state.instance.ephemeral).toBe(false)
     expect(state.instance.config[operations.deletionMarker]).toBe(deadline)
     expect(state.instance.config['boot.autostart']).toBe('false')
+    state.failAt = 'stop'
     state.now += 5 * day
     await operations.scheduleVmDeletion('cashflow', 'cashflow')
     await operations.maintainDeletedVms()
@@ -50,8 +51,10 @@ test('records an already-missing instance accurately and keeps its tombstone unt
     expect(restore.statusCode).toBe(410)
     expect(restore.json().error).toContain('disk cannot be restored')
 
+    state.failAt = 'host'
     await operations.maintainDeletedVms()
     expect(state.vm).not.toBeNull()
+    state.failAt = ''
     state.now += 14 * day
     await operations.maintainDeletedVms()
     expect(state.vm).toBeNull()

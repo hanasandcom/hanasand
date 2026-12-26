@@ -54,7 +54,8 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
     const dot = status === 'Running' ? 'bg-ui-success'
         : deleted || ['Stopped', 'Offline', 'Shut off'].includes(status) ? 'bg-ui-danger' : 'bg-ui-warning'
     const owner = vm.owner || vm.created_by
-    const chip = 'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium tabular-nums'
+    const chip = 'bg-[color-mix(in_srgb,var(--ui-success)_12%,var(--ui-raised))] text-ui-success '
+        + 'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium tabular-nums'
     const icon = 'size-3 shrink-0'
     const action = `${vmActionStyle} w-9 border-transparent bg-ui-panel text-ui-muted hover:text-ui-text`
     const display = vm.display_name || name
@@ -122,10 +123,10 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                                 {vm.managed && <span className='text-xs font-medium text-ui-text/60'>Managed</span>}
                             </div>
                             <span className='inline-flex max-w-full flex-wrap gap-1'>
-                                <span className={`${chip} border-ui-success/25 bg-ui-success/10 text-ui-success`}>
+                                <span className={`${chip} border-ui-success/25`}>
                                     <Cpu className={icon} />{vm.limits_cpu ? `${vm.limits_cpu} CPU` : 'CPU —'}
                                 </span>
-                                <span className={`${chip} border-ui-success/35 bg-ui-success/15 text-ui-success`} title='Memory'>
+                                <span className={`${chip} border-ui-success/35`} title='Memory'>
                                     <MemoryStick className={icon} />{vm.limits_memory || 'RAM —'}
                                 </span>
                             </span>
@@ -183,12 +184,9 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                     </div>}
                 </div>
                 {deleted && showDeletion && <div className='min-w-0 wrap-break-word border-t border-ui-border pt-2 text-xs text-ui-muted'>
-                    <p>{instanceMissing
-                        ? 'The VM instance was already absent from its host. Its disk cannot be restored.'
-                        : vm.deletion_error
-                            ? 'Dashboard access is blocked. The host is retrying the shutdown.'
-                            : 'The VM is disabled while scheduled for deletion.'}</p>
-                    {vm.deletion_error && !instanceMissing && <p role='alert' className='mt-2 text-ui-text'>The host operation failed: {vm.deletion_error}</p>}
+                    {instanceMissing ? <p>The disk is missing and cannot be restored.</p>
+                        : vm.deletion_error ? <p role='alert'>{vm.deletion_error}</p>
+                            : <p>Access is disabled until you restore this VM.</p>}
                 </div>}
             </article>
             {transfer && <VmTransferDialog vm={vm} mode={transfer} close={() => setTransfer(undefined)}
