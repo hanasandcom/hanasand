@@ -66,7 +66,7 @@ export function useLogSearch({ view, hours, advanced, appliedHql, table, search,
         if (sameQuery && refresh === 0) void load()
         loadMore.current = cursor => void load(cursor)
         const interval = view !== 'errors' && view !== 'search'
-            ? setInterval(() => void load(), view === 'realtime' ? 10_000 : 5000) : undefined
+            ? setInterval(() => void load(), 5000) : undefined
         return () => { controller.abort(); clearTimeout(debounce); clearInterval(interval); loadMore.current = () => {} }
     }, [view, service, search, table, advanced, appliedHql, hours, severity, refresh, initialData, onErrorsLoaded])
 

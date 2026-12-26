@@ -51,7 +51,7 @@ export function LogResultsPanel({
             <span>{showRealtimeCount ? <><span aria-hidden>{resultLabel}</span><span className='sr-only'>{formatLogCount(resultCount)} of {data?.total_events === undefined ? 'an unknown number of' : formatLogCount(data.total_events)} high and critical events</span></> : resultLabel}</span>
             <div className='inline-flex items-center gap-2'>
                 {(busy || copied || view !== 'realtime') && <span role='status'>{busy ? 'Searching…' : view === 'realtime' ? '' : 'Results'}{copied ? ' · Event copied' : ''}</span>}
-                {view === 'realtime' && <button type='button' onClick={onRefresh} disabled={busy} aria-label='Refresh events' title='Refresh events · automatically every 10 seconds' className='inline-flex items-center gap-1 rounded-md px-1 py-0.5 hover:text-ui-primary disabled:opacity-50'><RefreshCw size={14} aria-hidden /><span>10s</span></button>}
+                {view === 'realtime' && <button type='button' onClick={onRefresh} disabled={busy} aria-label='Refresh events' title='Refresh events · automatically every 5 seconds' className='inline-flex items-center gap-1 rounded-md px-1 py-0.5 hover:text-ui-primary disabled:opacity-50'><RefreshCw size={14} aria-hidden /><span>5s</span></button>}
             </div>
         </div>
         <EventFeed rows={data?.rows || []} fill={view === 'realtime'} onLoadMore={realtimeLoadMore}>
