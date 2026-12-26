@@ -1,5 +1,5 @@
 import { afterEach, expect, setSystemTime, test } from 'bun:test'
-import { cachedLogQuery } from '../../src/utils/logs/cache.ts'
+import { cachedLogQuery, restoreLogSnapshot } from '../../src/utils/logs/cache.ts'
 
 afterEach(() => setSystemTime())
 
@@ -48,4 +48,15 @@ test('failed cold loads reject and stale records are not served indefinitely', a
 test('distinct filters cannot reuse another query result', async () => {
     expect(await cachedLogQuery('filter:a', 5000, async () => 'a')).toBe('a')
     expect(await cachedLogQuery('filter:b', 5000, async () => 'b')).toBe('b')
+})
+
+test('restored Traffic snapshots return immediately but expired snapshots require a fresh read', async () => {
+    const now = Date.now()
+    restoreLogSnapshot('traffic:restored', { rows: [{ count: 42 }] }, now - 31000)
+    let refresh = false
+    const pending = new Promise<{rows: Array<{count:number}>}>(() => {})
+    expect(await cachedLogQuery('traffic:restored', 30000, () => { refresh = true; return pending })).toEqual({ rows: [{ count: 42 }] })
+    expect(refresh).toBe(true)
+    restoreLogSnapshot('traffic:expired', { rows: [] }, now - 301000)
+    expect(await cachedLogQuery('traffic:expired', 30000, async () => 'fresh')).toBe('fresh')
 })
