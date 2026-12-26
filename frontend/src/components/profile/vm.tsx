@@ -182,7 +182,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                         </FloatingActionMenu>
                     </div>}
                 </div>
-                {deleted && showDeletion && <div className='min-w-0 break-words border-t border-ui-border pt-2 text-xs text-ui-muted'>
+                {deleted && showDeletion && <div className='min-w-0 wrap-break-word border-t border-ui-border pt-2 text-xs text-ui-muted'>
                     <p>{instanceMissing
                         ? 'The VM instance was already absent from its host. Its disk cannot be restored.'
                         : vm.deletion_error
