@@ -88,7 +88,8 @@ test('case action controls render and forward owner, rationale, resolution, acti
     assert.match(html, /owner@company\.com/)
     assert.match(html, /analyst@example\.test/)
     assert.match(html, /Review evidence/)
-    assert.match(html, /AI resolution \(when closing\) — requires human confirmation/)
+    assert.match(html, /AI resolution \(when closing\)/)
+    assert.doesNotMatch(html, /requires human confirmation/)
     assert.match(html, /Notify dry run/)
 
     const tree = CaseActionPanel(props)
