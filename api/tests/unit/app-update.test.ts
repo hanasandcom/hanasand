@@ -159,18 +159,29 @@ test('desktop releases isolate platforms and reject missing or mismatched packag
         const url = `/app/download?platform=${platform}`
         const named = `/app/download/${filename}`
         const metadata = `/app?platform=${platform}&version=0.1.0`
-        const digest = createHash('sha256').update(platform).digest('hex')
+        const contents = platform === 'linux' ? 'Hanasand Linux signing check\n' : platform
+        const digest = createHash('sha256').update(contents).digest('hex')
         const target = path.join(updateDirectory, filename)
         expect((await app.inject(metadata)).statusCode).toBe(404)
-        await writeFile(target, platform)
+        await writeFile(target, contents)
         expect((await app.inject(named)).statusCode).toBe(404)
         await writeFile(path.join(updateDirectory, `manifest-${platform}.json`), JSON.stringify({
             package: filename, version: '1.0.0', released_at: '2026-12-24T00:00:00Z', sha256: digest,
         }))
+        if (platform === 'linux') {
+            const signature = Buffer.from('MEUCIAHBG2tO4574cvf5Wou5c8c7MtkK4FAJ/2SHUB2AZdHrAiEAso2uVYVxEYQHdCs21eshqtc1LVmVSs4lcANFEUqAhRI=', 'base64')
+            expect((await app.inject(named)).statusCode).toBe(404)
+            await writeFile(target + '.sig', 'invalid')
+            expect((await app.inject(named + '.sig')).statusCode).toBe(404)
+            expect((await app.inject(metadata)).statusCode).toBe(404)
+            await writeFile(target + '.sig', signature)
+            expect((await app.inject(named + '.sig')).rawPayload.equals(signature)).toBe(true)
+            expect((await app.inject(metadata)).json().signature_url.endsWith(named + '.sig')).toBe(true)
+        }
         expect((await app.inject(metadata)).json()).toMatchObject({ platform, latest_version: '1.0.0', sha256: digest, update_available: true })
         for (const endpoint of [url, named]) {
             const response = await app.inject(endpoint)
-            expect(response.body).toBe(platform)
+            expect(response.body).toBe(contents)
             expect(response.headers['x-hanasand-app-platform']).toBe(platform)
             expect(response.headers['x-hanasand-app-version']).toBe('1.0.0')
         }

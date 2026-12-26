@@ -102,6 +102,9 @@ export async function getAppUpdate(req: FastifyRequest<{ Querystring: AppQuery }
         download_url: file
             ? `${publicBaseURL()}/app/download/${encodeURIComponent(path.basename(file.absolute))}`
             : `${publicBaseURL()}/app/download?platform=${encodeURIComponent(platform)}`,
+        ...('signature' in update && update.signature && file ? {
+            signature_url: `${publicBaseURL()}/app/download/${encodeURIComponent(path.basename(file.absolute))}.sig`,
+        } : {}),
         package_size: file?.size || null,
         sha256: file?.sha256 || null,
     })
@@ -230,6 +233,13 @@ async function sendNamedAppUpdatePackage(res: FastifyReply, name: string) {
         return res.status(400).send({ error: 'Invalid app update package name.' })
     }
 
+    if (safeName.endsWith('.sig') && packagePlatform(safeName.slice(0, -4)) === 'linux') {
+        const release = await platformRelease('linux')
+        if (!release || !('signature' in release) || !release.signature) {
+            return res.status(404).send({ error: 'No verified Linux signature.' })
+        }
+        return res.header('Cache-Control', 'no-store').type('application/octet-stream').send(release.signature)
+    }
     const platform = packagePlatform(safeName)
     if (platform) return sendAppUpdatePackage(res, platform)
     if (!/\.(?:dmg|pkg|zip)$/i.test(safeName)) return res.status(404).send({ error: 'App update package was not found.' })

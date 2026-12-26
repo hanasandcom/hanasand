@@ -89,13 +89,16 @@ function packageNameFromURL(rawURL?: string) {
     }
 }
 
-export async function fileMetadata(filePath: string) {
+export async function fileMetadata(filePath: string, onChunk?: (data: Buffer) => void) {
     if (!filePath) return null
     const absolute = path.resolve(filePath)
     const info = await stat(absolute)
     if (!info.isFile()) return null
     const hash = createHash('sha256')
-    for await (const chunk of createReadStream(absolute)) hash.update(chunk)
+    for await (const chunk of createReadStream(absolute)) {
+        hash.update(chunk)
+        onChunk?.(chunk)
+    }
     return {
         absolute,
         size: info.size,
