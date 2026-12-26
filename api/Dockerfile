@@ -22,7 +22,9 @@ COPY --from=k6builder /usr/bin/k6 /usr/bin/k6
 WORKDIR /app
 ENV NODE_ENV=production
 
-COPY api/default.vcl /etc/varnish/default.vcl
+# The deploy checkout may have a private umask. Varnish drops privileges before reading VCL.
+COPY --chown=root:varnish --chmod=0640 api/default.vcl /etc/varnish/default.vcl
+RUN su -s /bin/sh varnish -c 'test -r /etc/varnish/default.vcl' && varnishd -C -f /etc/varnish/default.vcl >/dev/null 2>&1
 COPY --from=deps /app/node_modules /app/node_modules
 COPY api/ .
 
