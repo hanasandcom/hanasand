@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { openVmTerminal } from './openVmTerminal'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
 import { prepareVmConsoleSession } from '@/utils/vms/consolePreflight'
@@ -38,32 +39,9 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                 if (!disposed) { setOpening(false); setStatus(error instanceof Error ? error.message : 'Unable to open container.'); reconnect.current = () => window.location.reload() }
             })
             if (!prepared || disposed) return
-            const [{ Terminal }, { FitAddon }] = await Promise.all([
-                import('@xterm/xterm'),
-                import('@xterm/addon-fit'),
-            ])
-            if (disposed || !container.current) return
-            const palette = getComputedStyle(document.documentElement)
-            const terminal = new Terminal({
-                cursorBlink: true,
-                fontSize: 14,
-                scrollback: 5000,
-                theme: {
-                    background: palette.getPropertyValue('--ui-canvas').trim(),
-                    foreground: palette.getPropertyValue('--ui-text').trim(),
-                    cursor: palette.getPropertyValue('--ui-primary').trim(),
-                    selectionBackground: palette.getPropertyValue('--ui-selection').trim(),
-                },
-            })
-            const fit = new FitAddon()
-            terminal.loadAddon(fit)
-            terminal.open(container.current)
-            const selection = terminal.onSelectionChange(() => {
-                const textarea = terminal.textarea
-                if (!textarea) return
-                textarea.value = terminal.getSelection()
-                textarea.setSelectionRange(0, textarea.value.length)
-            })
+            const opened = await openVmTerminal(() => disposed ? null : container.current)
+            if (!opened || !container.current || disposed) { opened?.terminal.dispose(); return }
+            const { terminal, fit, selection } = opened
             terminal.attachCustomKeyEventHandler(event => {
                 const copy = event.key.toLowerCase() === 'c' && !event.altKey
                     && (event.metaKey || (event.ctrlKey && event.shiftKey))

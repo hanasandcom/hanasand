@@ -6,7 +6,7 @@ import { usePromptFlow, VmProgress } from './vmPromptFlow'
 import { type VmWebsitePlan } from '@/utils/vms/fetch/suggestVmSetup'
 import { useEffect, useRef, useState } from 'react'
 import { isVmGameServer, vmGameServers, vmMinecraftServerTypes, vmOperatingSystems, vmResourceOptions, vmServices } from '@/utils/vms/createOptions'
-import type { NotifyVmAction } from '@/components/vms/vmActionFeedback'
+import { VmNameField, type VmCreateProps } from './vmCreateFields'
 import VmOperatingSystemPicker from './vmOperatingSystemPicker'
 import VmResourcePicker from './vmResourcePicker'
 import VmCustomResourceFields from './vmCustomResourceFields'
@@ -17,16 +17,7 @@ import { getVmResourceAllocation, getVmResourceError } from '@/utils/vms/resourc
 import { fitVmGameResources } from '@/utils/vms/gameResourceSelection'
 import { starterWebsitePlan } from '@/utils/vms/websiteStarter'
 import { submitVmCreation } from './vmCreateSubmission'
-export default function VmCreateForm({ id, visible, organizationId, canCreate, permissionMessage, notify, onCreating, onCreated }: {
-    id: string
-    visible: boolean
-    organizationId: string | null
-    canCreate: boolean
-    permissionMessage: string
-    notify: NotifyVmAction
-    onCreating: (creating: boolean) => void
-    onCreated: (vm: VM | undefined, name: string, skipped?: boolean) => void
-}) {
+export default function VmCreateForm({ id, visible, organizationId, canCreate, permissionMessage, notify, onCreating, onCreated }: VmCreateProps) {
     const nameInput = useRef<HTMLInputElement>(null)
     const [name, setName] = useState('')
     const [operatingSystem, setOperatingSystem] = useState<string>(vmOperatingSystems[0].id)
@@ -120,12 +111,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     if (creating) return <VmProgress text={`Requesting resources for ${name}…`} />
     return <form id={id} onSubmit={create} className={visible ? 'grid min-w-0 gap-4' : 'hidden'}>
         <div className='grid min-w-0 gap-3 md:grid-cols-[1fr_1fr_1.35fr]'>
-            <label className='grid min-w-0 gap-1 text-sm text-ui-muted'>VM name
-                <input ref={nameInput} value={name} onChange={event => setName(event.target.value)}
-                    required pattern='[a-z][a-z0-9-]{0,61}[a-z0-9]' minLength={2} maxLength={63}
-                    title='2–63 lowercase letters, numbers or hyphens, starting with a letter' disabled={creating}
-                    className='h-11 w-full min-w-0 rounded-xl border border-ui-border bg-ui-raised px-3 text-ui-text' />
-            </label>
+            <VmNameField {...{ nameInput, name, setName, creating }} />
             <VmOperatingSystemPicker creatingVm value={operatingSystem} onChange={value => {
                 flow.clear(); setOperatingSystem(value)
                 if (value === 'puredarwin') {
