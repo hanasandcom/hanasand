@@ -2,7 +2,7 @@ import { networkLease } from './networkLease.ts'
 import { installAgentRecovery } from './guestAgentRecovery.ts'
 import { demandPage } from './demandPaging.ts'
 import { checkpointPatch, canCheckpoint } from './diskCheckpoint.ts'
-import { publicInstances, resolveInstancePath } from './nginxInstances.ts'
+import { physicalName, publicInstances, resolveInstancePath } from './nginxInstances.ts'
 import { ubuntuAptCacheDevice } from './ubuntuAptCache.ts'
 import { createHash } from 'node:crypto'
 import config from '#constants'
@@ -234,6 +234,11 @@ export async function startExistingVm(name: string, instance: LxdInstance) {
     if (instance.config?.['user.hanasand.delete_after']) throw new Error('Restore this VM before starting.')
     if (instance.status?.toLowerCase() === 'running') return
     if (config.vm_host_id === 'inspur' && !config.lxd_project) {
+        if (instance.expanded_devices?.eth0?.network === 'lxdbr0' && !instance.expanded_devices.eth0['ipv4.address']) {
+            const { reserveIpv4 } = await import('./persistentIpv4.ts')
+            await reserveIpv4({ ...instance, name: await physicalName(name) })
+            instance = await getLocalLxdInstance(name)
+        }
         const patch = checkpointPatch(instance)
         if (patch && instance.etag) {
             const path = `/1.0/instances/${encodeURIComponent(name)}`

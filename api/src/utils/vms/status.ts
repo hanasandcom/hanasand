@@ -215,8 +215,8 @@ export async function withLiveVmStatus<T extends Vm>(vm: T, check: (name: string
     try {
         const state = await check(vm.name, vm.primary_host || config.vm_host_id)
         if (state.instance_missing) return { ...vm, ...state, status: 'ERROR', status_checked_at }
-        if (vm.device_eth0_ipv4_address === '' && (vm.primary_host || config.vm_host_id) === config.vm_host_id) {
-            const lease = await localAddress(vm.name).catch(() => undefined)
+        if (vm.device_eth0_ipv4_address !== undefined && (vm.primary_host || config.vm_host_id) === config.vm_host_id) {
+            const lease = await localAddress(vm.name, Boolean(vm.device_eth0_ipv4_address)).catch(() => undefined)
             if (lease?.ipv4) vm = { ...vm, device_eth0_ipv4_address: lease.ipv4 }
             else if (lease?.ipv6) vm = { ...vm, device_eth0_ipv6_address: lease.ipv6 }
         }
@@ -272,10 +272,10 @@ function parsePersistedSetupState(raw: string): State | undefined {
 
 const inventoryInstances = new WeakMap<State, LocalInstance>()
 
-async function localAddress(name: string) {
+async function localAddress(name: string, hasAddress: boolean) {
     const state = (await localVmStatusInventory()).get(name.toLowerCase())
     const instance = state && inventoryInstances.get(state)
-    if (!instance) return
+    if (!instance || (hasAddress && !instance.expanded_devices?.eth0?.['ipv4.address'])) return
     const { instanceLease } = await import('./lxd.ts')
     return instanceLease(instance)
 }

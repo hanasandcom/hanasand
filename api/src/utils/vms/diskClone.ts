@@ -66,6 +66,8 @@ export async function cloneDisk(source: string, name: string, authorize: () => P
         if (clone.status !== 'Stopped' || !clone.config?.['volatile.uuid']
             || clone.config['volatile.uuid'] === vm.config?.['volatile.uuid']
             || clone.config['boot.autostart'] !== 'false') throw new Error('Could not verify independent disk copy.')
+        const { reserveIpv4 } = await import('./persistentIpv4.ts')
+        await reserveIpv4(clone)
         await refreshLocalLxdDetails(name)
     } finally {
         // Expiry is a fallback if the host is interrupted during snapshot cleanup.

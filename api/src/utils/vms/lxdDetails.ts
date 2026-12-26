@@ -44,9 +44,9 @@ export function mapLxdDetails(instance: LxdInstance, state: LxdState | null) {
     // The guest agent can report no interfaces during startup. The NIC's
     // assigned static address is still valid; never reuse old telemetry.
     const assignedIpv4 = eth0['ipv4.address'] || ''
-    const ipv4 = primaryNetwork?.[1].addresses
+    const ipv4 = isIPv4(assignedIpv4) ? assignedIpv4 : primaryNetwork?.[1].addresses
         ?.find(address => address.family === 'inet' && address.scope !== 'link' && address.scope !== 'local')?.address
-        || (isIPv4(assignedIpv4) ? assignedIpv4 : '')
+        || ''
     const now = new Date().toISOString()
 
     return {

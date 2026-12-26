@@ -126,6 +126,8 @@ async function buildReserve() {
             'cloud-init.user-data': vmSetupUserData(name, { services: ['nginx'] }) },
         source: { type: 'image', alias: 'hanasand-ubuntu-24.04-vm' },
     })
+    const { reserveIpv4 } = await import('./persistentIpv4.ts')
+    await reserveIpv4((await request<LxdInstance>('/1.0/instances/' + name)).metadata)
     await change('/1.0/instances/' + name + '/state', 'PUT', { action: 'start' })
 }
 
