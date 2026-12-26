@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
 
-const initial = { name: 'cashflow', owner: 'admin', created_by: 'admin', access_users: [], status: 'Running', primary_host: 'inspur' }
+const initial = { can_delete: true, name: 'cashflow', owner: 'admin', created_by: 'admin', access_users: [], status: 'Running', primary_host: 'inspur' }
 let vm = { ...initial }
 let failDelete = false
 let failRestore = false
@@ -18,7 +18,7 @@ const server = Bun.serve({ port: 0, async fetch(request) {
     if (request.method === 'DELETE') {
         deletions.push(await request.json())
         if (failDelete) return Response.json({ error: 'Host is temporarily unavailable.' }, { status: 503 })
-        vm = { ...initial, deleted_at: new Date().toISOString(), delete_after: new Date(Date.now() + 30 * 86400000).toISOString() }
+        vm = { ...initial, deletion_error: 'Shutdown failed', deleted_at: new Date().toISOString(), delete_after: new Date(Date.now() + 30 * 86400000).toISOString() }
         return Response.json({ vm })
     }
     if (path.endsWith('/restore')) {
@@ -34,7 +34,7 @@ const build = await Bun.build({ entrypoints: ['deletion-fixture'], target: 'brow
     builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ loader: 'tsx', resolveDir: process.cwd(), contents: args.path === 'next/link' ? 'export default function Link(props){return <a {...props}/>}' : args.path === 'next/navigation' ? 'export const useRouter=()=>({push:()=>{},refresh:()=>{}})' : args.path === '@/config' ? 'export default {url:{api:location.origin},abortTimeout:1000}' : `
         import {createRoot} from 'react-dom/client';import {useState} from 'react';import VMRow from './src/components/profile/vm';
         document.cookie='id=admin';document.cookie='access_token=fixture';
-        function App(){const[vm,setVM]=useState(${JSON.stringify(initial)});return <VMRow vm={vm} update={async()=>setVM(await(await fetch('/vm')).json())}/>}
+        function App(){const [message,feedback]=useState('');const[vm,setVM]=useState(${JSON.stringify(initial)});return <><span>{message}</span><VMRow onFeedback={feedback} vm={vm} update={async()=>setVM(await(await fetch('/vm')).json())}/> </>}
         createRoot(document.getElementById('root')).render(<App/>);
     ` }))
 } }] })
@@ -54,15 +54,15 @@ try {
     const input = modal.getByRole('textbox')
     const confirm = modal.getByRole('button', { name: 'Delete VM', exact: true })
     assert(await modal.isVisible())
-    assert(await input.evaluate(el => el === document.activeElement))
+    assert(await modal.evaluate(el => el === document.activeElement))
     assert(await confirm.isDisabled())
     for (const value of ['Cashflow', 'cashflow ', 'other']) { await input.fill(value); assert(await confirm.isDisabled()) }
     assert.equal(deletions.length, 0)
     await page.keyboard.press('Escape'); assert.equal(await modal.count(), 0)
-    await open(); assert.equal(await input.inputValue(), '')
+    await moreActions().click(); await open(); assert.equal(await input.inputValue(), '')
     await input.fill('cashflow')
     failDelete = true; await confirm.click()
-    await modal.getByRole('alert').filter({ hasText: 'Host is temporarily unavailable.' }).waitFor()
+    await page.getByText('Host is temporarily unavailable.').waitFor()
     assert(await modal.isVisible())
     failDelete = false; await confirm.click()
     await page.getByRole('button', { name: 'Restore VM', exact: true }).waitFor()
@@ -70,6 +70,14 @@ try {
     assert(deletions.every(body => body.confirmation === 'cashflow'))
     assert.equal(await page.getByRole('link', { name: 'Open cashflow console' }).count(), 0)
     assert.equal(await moreActions().count(), 0)
+    const details = page.getByRole('button', { name: 'Deletion details for cashflow' })
+    assert((await page.locator('article').boundingBox()).height < 85)
+    await details.click()
+    await page.getByText(/Shutdown failed/).waitFor()
+    await page.setViewportSize({ width: 390, height: 800 })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.setViewportSize({ width: 1200, height: 800 })
+    await details.click()
     failRestore = true
     await page.getByRole('button', { name: 'Restore VM', exact: true }).click()
     await page.getByText('Could not restore. Try again.', { exact: true }).waitFor()
@@ -84,7 +92,6 @@ try {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         const box = await modal.boundingBox(); assert(box.width <= width && box.x >= 0)
         await modal.getByRole('button', { name: 'Cancel', exact: true }).click()
-        await moreActions().click()
     }
     assert.deepEqual(errors, []); assert.deepEqual(nativeDialogs, [])
     console.log('VM deletion UI: typed confirmation, accessible modal, retry, one-click restore and responsive layout passed.')
