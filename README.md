@@ -168,16 +168,17 @@ The collector has its own `bun run test` and `bun run check` commands in the TI 
 
 The root Compose project owns only the Hanasand website, its application API, and the website database. Monitoring, public status, Identity, Logs, Mail, AI, Scanner, and other independently operated services are deployed by their own projects; this command does not start or recreate them.
 
-Deploy from the canonical checkout on Inspur. The source and game-asset bind mounts are resolved relative to this directory, and the deploy-path guard rejects another production checkout.
+Deploy through the Ops candidate cutover from the canonical checkouts on Inspur. It builds the API and frontend on reserved candidate ports, waits for both to become healthy, warms the frontend, and switches OpenResty only after that pair passes. The old pair remains available while traffic drains. The deploy-path guard rejects another application checkout.
 
 ```sh
 ssh inspur
-cd /home/hanasand/hanasand
+cd /home/hanasand/ops
 git pull --ff-only origin main
-docker compose up --build
+cd /home/hanasand/hanasand
+sh ../ops/scripts/hanasand/deploy-all.sh
 ```
 
-Compose builds and updates the website and API, and ensures the database is running. This uses the checked-in static article snapshot; a separate Articles checkout is not needed to build. The frontend and API may restart briefly; OpenResty continues routing to their stable host ports. The database data stays on `/data/datasets/hanasand-postgres`. Keep `.env`, the sibling `../game/art` asset directory, the host-console key files, and the external Compose networks in place. The game assets are mounted at runtime, so the website renders the directory contents without pinning them to a website release.
+The release command builds and validates both candidates before cutover. Their reserved ports are `3101` for frontend and `8083` for API; if a reserved port is occupied, deployment stops instead of choosing an arbitrary port. Do not deploy production with plain `docker compose up --build`, which recreates the live API directly and can interrupt requests. The database data stays on `/data/datasets/hanasand-postgres`. Keep `.env`, the sibling `../game/art` asset directory, host-console key files, and external Compose networks in place. The game assets are mounted at runtime, so the website renders the directory contents without pinning them to a website release. This build uses the checked-in static article snapshot; a separate Articles checkout is not needed.
 
 Check `docker compose ps`, `curl -fsS http://127.0.0.1:3100/api/health`, and `curl -fsS http://127.0.0.1:8082/health` after the update. Review `docker compose logs --tail=100 frontend api` if either health check fails. Do not use the old component-specific deployment scripts for a normal website release.
 
