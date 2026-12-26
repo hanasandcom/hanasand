@@ -1,7 +1,7 @@
 import { processLiveLogs, processStoredLogs } from '#utils/events/processLogs.ts'
 import { processRuleReprocessJob } from '#utils/events/ruleReprocess.ts'
 import { LIVE_LOG_PROCESSOR_JOB_ID, RULE_REPROCESSOR_JOB_ID, startLogProcessor, STORED_LOG_PROCESSOR_JOB_ID } from '#utils/events/processor.ts'
-import { loadErrorSummary } from './handlers/logs/errorSummary.ts'
+import { loadErrorSummary, initializeErrorSummaries } from './handlers/logs/errorSummary.ts'
 import { startBackgroundAnalytics } from './utils/backgroundAnalytics.ts'
 import { recoveryRequestAllowed, recoveryReadOnly } from './utils/recovery.ts'
 import { queryOnce, closeDatabase, withEventDatabase, warmDatabasePools } from './utils/db.ts'
@@ -157,6 +157,10 @@ async function start() {
         if (!httpWorkerOnly && runLegacyLogProcessing && process.env.AUTH_SERVICE_ONLY !== '1') {
             const stopLogTuningRefresh = startLogTuningSnapshotRefresh(fastify.log)
             fastify.addHook('onClose', async () => { stopLogTuningRefresh() })
+        }
+        if (!httpWorkerOnly && !recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
+            const stopErrorSummaries = await initializeErrorSummaries()
+            fastify.addHook('onClose', async () => stopErrorSummaries())
         }
         await fastify.listen({ port, host: process.env.LISTEN_HOST || '0.0.0.0' })
         if (httpWorkerOnly) return
