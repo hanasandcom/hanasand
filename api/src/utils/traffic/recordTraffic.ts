@@ -1,3 +1,4 @@
+import { sessionNetwork } from '../auth/sessionNetwork.ts'
 import { recordProxyRequest } from './proxyRequest.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import run from '#db'
@@ -73,7 +74,7 @@ export default async function recordTraffic(req: FastifyRequest, res: FastifyRep
         || readHeader(req.headers['fly-client-ip-country'])
         || readHeader(req.headers['x-appengine-country'])
         || readHeader(req.headers['x-country-code'])
-    )
+    ) || await trafficCountry(access.ip)
     const elapsed = Math.max(0, Math.round(Number(res.elapsedTime || 0)))
 
     await run(`
@@ -107,6 +108,27 @@ function normalizeDomain(value: string) {
     if (!trimmed) return 'unknown'
     const withoutPort = trimmed.split(',')[0]?.trim().replace(/:\d+$/, '') || ''
     return withoutPort || 'unknown'
+}
+
+// Bound GeoIP work on the response hook. Unknown locations stay unlocated.
+const countryCache = new Map<string, { iso: string, until: number }>()
+const pendingCountries = new Map<string, Promise<string>>()
+function trafficCountry(ip: string) {
+    const cached = countryCache.get(ip)
+    if (cached && cached.until > Date.now()) return cached.iso
+    const pending = pendingCountries.get(ip)
+    if (pending) return pending
+    if (pendingCountries.size >= 32) return ''
+
+    const lookup = sessionNetwork(ip).then(({ network }) => {
+        const iso = normalizeCountryIso(network?.country_code || '')
+        countryCache.delete(ip)
+        if (countryCache.size >= 4096) countryCache.delete(countryCache.keys().next().value!)
+        countryCache.set(ip, { iso, until: Date.now() + (iso ? 3600000 : 30000) })
+        return iso
+    }).catch(() => '').finally(() => pendingCountries.delete(ip))
+    pendingCountries.set(ip, lookup)
+    return lookup
 }
 
 function normalizeCountryIso(value: string) {

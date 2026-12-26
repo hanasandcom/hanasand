@@ -14,6 +14,14 @@ export async function getAutomations(req: FastifyRequest, res: FastifyReply) {
 
     const canManageSystem = await canManageAllAutomations(req)
     const includeAll = canManageSystem && (req.query as { scope?: string }).scope !== 'personal'
+    if ((req.query as { view?: string }).view === 'list') {
+        const list = await run(`
+            SELECT a.* FROM agent_automations a
+            WHERE ${automationReadScope('a', '$1', '$2')} AND a.status <> 'archived'
+            ORDER BY a.updated_at DESC, a.created_at DESC
+        `, [includeAll, id])
+        return res.send({ canManageSystem, automations: list.rows.map(row => toAutomation(row as AutomationRow)) })
+    }
     const result = await run(`
         SELECT a.*, stats.history, stats.uptime,
             ARRAY(SELECT 'HA-' || i.id FROM monitoring_issues i WHERE i.merged_into IS NULL AND (i.automation_id = a.id OR EXISTS (SELECT 1 FROM monitoring_issue_checks c WHERE c.issue_id=i.id AND c.automation_id=a.id)) ORDER BY i.last_seen_at DESC) AS case_numbers

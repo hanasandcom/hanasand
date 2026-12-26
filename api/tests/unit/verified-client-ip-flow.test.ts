@@ -4,7 +4,7 @@ import Fastify from 'fastify'
 
 const loadTestInsertCalls: Array<{ sql: string, values: unknown[] }> = []
 const loadTestQuotaQueries: Array<{ sql: string, values: unknown[] }> = []
-const quotaRows: Array<{ quota_identity: string, status: string, exit_code: number | null }> = []
+const quotaRows: Array<{ quota_identity: string, status: string, exit_code: number | null, created_at?: Date }> = []
 const myTestsQueries: Array<{ sql: string, values: unknown[] }> = []
 const trafficEvents: unknown[][] = []
 const rateLimitKeys: string[] = []
@@ -12,9 +12,13 @@ const rateLimitKeys: string[] = []
 async function query(sql: string, values: unknown[] = []) {
     const normalizedSql = sql.replace(/\s+/g, ' ').trim()
     const call = { sql: normalizedSql, values }
+    if (normalizedSql.startsWith('SELECT plan FROM load_test_subscriptions')) {
+        return { rows: values[0] === 'paid' ? [{ plan: 'starter' }] : [] }
+    }
     if (normalizedSql.startsWith('SELECT COUNT(*)::int AS used FROM load_tests')) {
         loadTestQuotaQueries.push(call)
         const used = quotaRows.filter(row => row.quota_identity === values[0]
+            && (!row.created_at || (row.created_at >= (values[1] as Date) && row.created_at < (values[2] as Date)))
             && row.status !== 'failed'
             && (row.exit_code === null || row.exit_code === 0)).length
         return { rows: [{ used }] }
@@ -51,6 +55,13 @@ mock.module('#utils/events/customRetention.ts', () => ({
     retentionStoreMatches: () => false,
 }))
 mock.module('#utils/events/analyzeLog.ts', () => ({ analyzeAccess: async () => false }))
+const countryLookups: string[] = []
+mock.module('#utils/auth/sessionNetwork.ts', () => ({
+    sessionNetwork: async (ip: string) => {
+        countryLookups.push(ip)
+        return { network: { country_code: 'no' } }
+    },
+}))
 mock.module('#utils/traffic/proxyRequest.ts', () => ({ recordProxyRequest: async () => false }))
 mock.module('../../src/handlers/test/follow.ts', () => ({ enqueueLoadTestRun: async () => {} }))
 mock.module('#utils/rateLimit/config.ts', () => ({
@@ -156,6 +167,8 @@ test('uses the verified client IP for rate actor, load-test quota and recorded t
             { path: '/api/tests/quota', ip: clientIp },
             { path: '/api/tests/mine', ip: clientIp },
         ])
+        expect(countryLookups).toEqual([clientIp])
+        expect(trafficEvents.map(values => values[5])).toEqual(['NO', 'NO', 'NO'])
         expect(JSON.stringify({ rateLimitKeys, quotaIdentity, trafficEvents })).not.toContain(forgedIp)
     } finally {
         await app.close()
@@ -196,7 +209,33 @@ test('failed load-test runs do not use the free quota', async () => {
         })
 
         expect(response.statusCode).toBe(200)
-        expect(response.json()).toMatchObject({ used: 2, remaining: 3 })
+        const { sql, values } = loadTestQuotaQueries[0]
+        expect(sql).toContain('created_at >= $2 AND created_at < $3')
+        const start = values[1] as Date
+        expect(start.toISOString().slice(11)).toBe('00:00:00.000Z')
+        const reset = new Date(start.getTime() + 86_400_000)
+        expect(values[2]).toEqual(reset)
+        expect(response.json()).toMatchObject({ limit: 5, used: 2, remaining: 3, resetsAt: reset.toISOString() })
+    } finally {
+        await app.close()
+        quotaRows.length = 0
+        loadTestQuotaQueries.length = 0
+    }
+})
+
+test('signed-in free checks reset daily while paid checks reset monthly', async () => {
+    const app = Fastify()
+    app.get('/api/tests/quota', getTestQuota)
+    const now = new Date()
+    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    for (const time of [today - 1, today]) {
+        quotaRows.push({ quota_identity: 'user:free', status: 'done', exit_code: 0, created_at: new Date(time) })
+    }
+    try {
+        const get = (id: string) => app.inject({ method: 'GET', url: '/api/tests/quota', headers: { id } })
+        expect((await get('free')).json()).toMatchObject({ remaining: 4, resetsAt: new Date(today + 86_400_000).toISOString() })
+        const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+        expect((await get('paid')).json()).toMatchObject({ remaining: 50, resetsAt: nextMonth.toISOString() })
     } finally {
         await app.close()
         quotaRows.length = 0

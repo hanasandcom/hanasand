@@ -9,12 +9,15 @@ test('idle containers report zero CPU while missing samples remain unavailable',
 })
 let authenticated = true, internalMember = false
 mock.module('../../src/utils/auth/session.ts', () => ({ validateSession: async () => authenticated ? { user: { id: 'member' } } : null }))
-mock.module('../../src/utils/auth/organizationPageAccess.ts', () => ({ hasHanasandInternalPageAccess: async () => internalMember }))
+mock.module('../../src/utils/auth/organizationPageAccess.ts', () => ({ hasHanasandInternalPageAccess: async () => false, hasHanasandInternalPageReadAccess: async () => internalMember }))
 const { canViewSystem } = await import('../../src/handlers/metrics/systemStream.ts')
-test('live system telemetry requires an active Hanasand owner or editor session', async () => {
+test('live system telemetry allows active Hanasand readers without edit rights and rechecks membership', async () => {
     expect(await canViewSystem('member', 'test')).toBe(false)
     internalMember = true
     expect(await canViewSystem('member', 'test')).toBe(true)
+    internalMember = false
+    expect(await canViewSystem('member', 'test', undefined, true)).toBe(false)
+    internalMember = true
     authenticated = false
     expect(await canViewSystem('member', 'test')).toBe(false)
 })

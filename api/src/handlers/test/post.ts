@@ -35,7 +35,7 @@ export default async function postTest(req: FastifyRequest, res: FastifyReply) {
     const quota = await getLoadTestQuota(req, ownerId)
     if (quota.remaining <= 0) {
         return res.status(402).send({
-            error: 'The free load-testing allowance has been used. Choose a plan to keep running checks.',
+            error: quota.plan === 'free' ? 'Daily test limit reached.' : 'Monthly test limit reached.',
             quota,
         })
     }
@@ -130,7 +130,12 @@ function stageDurationMs(duration: string) {
 async function getLoadTestQuota(req: FastifyRequest, ownerId: string | undefined) {
     const plan = ownerId ? await loadOwnerPlan(ownerId) : 'free'
     const limit = limitForPlan(plan)
-    const periodStart = plan === 'free' ? null : currentMonthStart()
+    const now = new Date()
+    const year = now.getUTCFullYear(), month = now.getUTCMonth()
+    const daily = plan === 'free'
+    const day = daily ? now.getUTCDate() : 1
+    const periodStart = new Date(Date.UTC(year, month, day))
+    const resetsAt = new Date(daily ? Date.UTC(year, month, day + 1) : Date.UTC(year, month + 1, 1))
     const identity = ownerId
         ? `user:${ownerId}`
         : `anon:${hashIdentity([
@@ -139,24 +144,15 @@ async function getLoadTestQuota(req: FastifyRequest, ownerId: string | undefined
             headerValue(req.headers['user-agent']),
         ].join('|'))}`
 
-    const usedResult = periodStart
-        ? await run(
-            `SELECT COUNT(*)::int AS used
-             FROM load_tests
-             WHERE quota_identity = $1
-               AND created_at >= $2
-               AND status <> 'failed'
-               AND COALESCE(exit_code, 0) = 0`,
-            [identity, periodStart]
-        )
-        : await run(
-            `SELECT COUNT(*)::int AS used
-             FROM load_tests
-             WHERE quota_identity = $1
-               AND status <> 'failed'
-               AND COALESCE(exit_code, 0) = 0`,
-            [identity]
-        )
+    const usedResult = await run(
+        `SELECT COUNT(*)::int AS used
+         FROM load_tests
+         WHERE quota_identity = $1
+           AND created_at >= $2 AND created_at < $3
+           AND status <> 'failed'
+           AND COALESCE(exit_code, 0) = 0`,
+        [identity, periodStart, resetsAt]
+    )
     const used = Number(usedResult.rows[0]?.used || 0)
     return {
         identity,
@@ -164,7 +160,7 @@ async function getLoadTestQuota(req: FastifyRequest, ownerId: string | undefined
         limit,
         used,
         remaining: Math.max(0, limit - used),
-        resetsAt: plan === 'free' ? null : nextMonthStart().toISOString(),
+        resetsAt: resetsAt.toISOString(),
     }
 }
 
@@ -196,14 +192,4 @@ function headerValue(value: string | string[] | undefined) {
 
 function hashIdentity(value: string) {
     return createHash('sha256').update(value || 'anonymous').digest('hex').slice(0, 32)
-}
-
-function currentMonthStart() {
-    const now = new Date()
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
-}
-
-function nextMonthStart() {
-    const now = new Date()
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
 }

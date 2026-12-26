@@ -149,3 +149,14 @@ test('non-monitoring actions retain their existing save-failure handling', async
     expect(outcomes).toEqual([])
     expect(statements.some(sql => sql.includes('SET status = \'failed\''))).toBe(true)
 })
+
+test('mobile automation list preserves authorization scope without per-check history and uptime', async () => {
+    const { getAutomations } = await import('../../src/handlers/automationReads.ts')
+    const reply = { send: (value: unknown) => value }
+    await getAutomations({ headers: { id: 'owner' }, query: { view: 'list', scope: 'personal' } } as never, reply as never)
+    expect(scheduledValues).toHaveLength(1)
+    expect(scheduledValues[0]?.values).toEqual([false, 'owner'])
+    expect(statements[0]).toContain('FROM agent_automations')
+    expect(statements[0]).not.toContain('agent_automation_runs')
+    expect(statements[0]).not.toContain('monitoring_issues')
+})

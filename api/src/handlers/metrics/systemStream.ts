@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import WebSocket from 'ws'
 import { validateSession } from '#utils/auth/session.ts'
-import { hasHanasandInternalPageAccess } from '#utils/auth/organizationPageAccess.ts'
+import { hasHanasandInternalPageReadAccess } from '#utils/auth/organizationPageAccess.ts'
 import { listRuntimeContainersWithStats } from '#utils/docker/engine.ts'
 import getStats from '#utils/refresh/queries/stats.ts'
 import { deviceProofFromWebSocket } from '#utils/auth/deviceProofRequest.ts'
@@ -9,7 +9,7 @@ import { deviceProofFromWebSocket } from '#utils/auth/deviceProofRequest.ts'
 export async function canViewSystem(id: string, token: string, deviceProof?: { proof?: string, method: string, url: string }, trustedInternal = false) {
     const session = await validateSession({ id, token, deviceProof, trustedInternal })
     if (!session) return false
-    return hasHanasandInternalPageAccess(session.user.id)
+    return hasHanasandInternalPageReadAccess(session.user.id)
 }
 
 export default function registerSystemStream(fastify: FastifyInstance) {
