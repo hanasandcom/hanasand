@@ -10,7 +10,7 @@ WORKDIR /workspace/frontend
 COPY frontend/package.json frontend/bun.lock* frontend/bunfig.toml ./
 RUN bun install
 
-FROM deps AS builder
+FROM deps AS source
 
 WORKDIR /workspace/frontend
 ARG HANASAND_RELEASE_COMMIT=unknown
@@ -43,9 +43,23 @@ COPY api /workspace/api
 COPY docker-compose.yml /workspace/docker-compose.yml
 COPY docker-compose.api.yml /workspace/docker-compose.api.yml
 RUN bun scripts/code-inventory.mjs /workspace /workspace/frontend/code-inventory.json
-RUN bun run test
-RUN bun run lint
-RUN bun run build
+# BuildKit runs these branches concurrently. Each gets an isolated source tree.
+FROM source AS tests
+RUN bun run test && touch /tests-passed
+
+# lint includes the same standalone tsc used by the local build command.
+# Its success gates the image, so bundling can run in parallel without repeating tsc.
+FROM source AS lint
+RUN --mount=type=cache,id=hanasand-frontend-lint,target=/workspace/frontend/node_modules/.cache,sharing=locked \
+    bun run lint && touch /lint-passed
+
+FROM source AS compiled
+RUN bun run build:bundle
+
+# Make verification mandatory even when targeting the builder stage directly.
+FROM compiled AS builder
+COPY --from=tests /tests-passed /tests-passed
+COPY --from=lint /lint-passed /lint-passed
 
 FROM oven/bun:1.5.0-alpine AS runner
 
