@@ -15,3 +15,32 @@ test('log throughput cases retain one fingerprint while rates and backlog change
     expect(monitoringIssueFingerprint({ ...automation, json_rule: { ...automation.json_rule, value: false } }, 'failure', first))
         .not.toBe(monitoringIssueFingerprint(automation, 'failure', later))
 })
+
+import { monitoringCause, matchesIncident, selectIncident } from '../../src/utils/monitoringCause.ts'
+
+test('same outage can change transport symptoms, closed and stale episodes require better evidence', async () => {
+    const row = { summary: 'Connection refused.', inactive: false, stale: false, fingerprint: 'old', correlation_key: 'family' }
+    const timeout = monitoringCause('Connection timed out after 10 seconds.')
+    expect(matchesIncident(row, timeout)).toBe(true)
+    expect(matchesIncident({ ...row, inactive: true }, timeout)).toBe(false)
+    expect(matchesIncident({ ...row, stale: true }, monitoringCause(row.summary))).toBe(false)
+    const query = (async () => ({ rows: [{ ...row, inactive: true }] })) as never
+    const next = await selectIncident(query, 'family', 'old', 'failure', 'HTTP 503', 'r', 'a')
+    expect(next.key).not.toBe('family')
+    expect(next.fingerprint).not.toBe('old')
+    expect(await selectIncident(query, 'family', 'old', 'failure', 'connect ECONNREFUSED 192.0.2.1:443', 'r2', 'a'))
+        .toEqual({ key: 'family', fingerprint: 'old' })
+})
+
+test('throughput distinguishes changing limits from fluctuating samples and stale consequences', () => {
+    const title = 'Logs throughput is outside its configured limits: '
+    const key = (message: string) => monitoringIssueFingerprint(automation, 'failure', title + message)
+    const first = 'incoming event rate 177 above 100 events/s; processing rate 100 below 200 logs/s'
+    const second = first.replace('177', '156').replace('rate 100', 'rate 144')
+    expect(key(first)).toBe(key(second))
+    expect(key(first)).not.toBe(key('processing rate 100 below 200 logs/s'))
+    const row = { summary: title + first, inactive: true, stale: false, fingerprint: 'old', correlation_key: 'family' }
+    expect(matchesIncident(row, monitoringCause(title + second))).toBe(true)
+    expect(matchesIncident({ ...row, stale: true }, monitoringCause(title + second))).toBe(false)
+    expect(matchesIncident(row, 'HTTP 503')).toBe(false)
+})

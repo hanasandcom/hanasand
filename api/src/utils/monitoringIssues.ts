@@ -1,3 +1,4 @@
+import { selectIncident } from './monitoringCause.ts'
 import { attachDiskDiagnostics } from './monitoringDiskDiagnostics.ts'
 import { monitoringAlertReady } from './monitoringAlertPolicy.ts'
 import { correlationKey, isIntelHealthCheck, monitoringScope, monitoringTargetIdentity, monitoringTransportTarget } from './monitoringCorrelation.ts'
@@ -20,7 +21,7 @@ export function isRootStorageThresholdCheck(automation: Pick<AutomationRow, 'tar
 export function monitoringIssueFingerprint(automation: Pick<AutomationRow, 'target_url' | 'monitoring_type' | 'json_rule'>, kind: string, message: string) {
     const targetUrl = monitoringTargetIdentity(automation.target_url)
     if (automation.monitoring_type === 'push') return createHash('sha256').update(JSON.stringify(['push', targetUrl, kind])).digest('hex')
-    // A job keeps its case when the blocker changes, including after recovery.
+    // A job defines the family. Compare its actual blocker before reusing a case.
     if (targetUrl?.startsWith('system:cron:')) return createHash('sha256').update(targetUrl).digest('hex')
     // Synthetic service checks report changing ages, counts and affected sources.
     // Those details update the case; they do not identify a new incident.
@@ -36,7 +37,7 @@ export function monitoringIssueFingerprint(automation: Pick<AutomationRow, 'targ
         : isLogThroughputAlert
             ? JSON.stringify([automation.json_rule, message
                 .replace(/(NPPS\b.*?\))\s+-?\d+(?:\.\d+)?(?=\s+(?:below|above)\b)/i, '$1 <current>')
-                .replace(/(processing rate\s+)-?\d+(?:\.\d+)?(?=\s+(?:below|above)\b)/i, '$1<current>')
+                .replace(/((?:processing rate|incoming event rate)\s+)-?\d+(?:\.\d+)?(?=\s+(?:below|above)\b)/gi, '$1<current>')
                 .replace(/(Pending backlog:\s*)\d+(?:\.\d+)?/i, '$1<count>')])
             : redactSecretBearingText(message)
                 .replace(/ Failed after \d+ attempts?\.$/, '')
@@ -84,17 +85,19 @@ export async function recordMonitoringOutcome(automation: AutomationRow, runId: 
             if (!kind) return null
         }
         if (check.issue_id) return check.issue_id as string
-        const fingerprint = monitoringIssueFingerprint(automation, kind, message)
-        const key = await correlationKey(query, automation, fingerprint, kind, message)
+        const base = monitoringIssueFingerprint(automation, kind, message)
+        const family = await correlationKey(query, automation, base, kind, message)
+        const { key, fingerprint } = await selectIncident(query, family, base, kind, message, runId, automation.id)
         const result = await query(`INSERT INTO monitoring_issues (automation_id, fingerprint, kind, summary, correlation_key, severity_override)
             VALUES (COALESCE((SELECT automation_id FROM monitoring_issues WHERE correlation_key=$6),$1),
                 COALESCE((SELECT fingerprint FROM monitoring_issues WHERE correlation_key=$6),$2), $3, $4, $6, $7)
             ON CONFLICT (correlation_key) DO UPDATE
-            SET disk_diagnostics = CASE WHEN monitoring_issues.resolved_at IS NOT NULL THEN NULL ELSE monitoring_issues.disk_diagnostics END,
+            SET status_override = CASE WHEN monitoring_issues.status_override IN ('closed','resolved') THEN NULL ELSE monitoring_issues.status_override END,
+                disk_diagnostics = CASE WHEN monitoring_issues.resolved_at IS NOT NULL OR monitoring_issues.status_override IN ('closed','resolved') THEN NULL ELSE monitoring_issues.disk_diagnostics END,
                 occurrences = monitoring_issues.occurrences + 1, last_seen_at = NOW(), resolved_at = NULL, summary = EXCLUDED.summary,
-                history = monitoring_issues.history || CASE WHEN monitoring_issues.resolved_at IS NOT NULL THEN jsonb_build_array(jsonb_build_object(
+                history = monitoring_issues.history || CASE WHEN monitoring_issues.resolved_at IS NOT NULL OR monitoring_issues.status_override IN ('closed','resolved') THEN jsonb_build_array(jsonb_build_object(
                     'id', $5::text, 'at', NOW(), 'actor', 'Health monitoring', 'actorType', 'automation', 'action', 'recurred', 'note', EXCLUDED.summary, 'runId', $5::text)) ELSE '[]'::jsonb END,
-                resolution = CASE WHEN monitoring_issues.status_override IS NULL THEN NULL ELSE monitoring_issues.resolution END
+                resolution = CASE WHEN monitoring_issues.status_override IS NULL OR monitoring_issues.status_override IN ('closed','resolved') THEN NULL ELSE monitoring_issues.resolution END
             RETURNING id`, [automation.id, fingerprint, kind, redactSecretBearingText(message), runId, key, automation.target_url !== null && ['system:ti-delivery', 'system:ti-collection', 'system:ti-enrichment'].includes(automation.target_url) && kind === 'failure' && !isMonitoringStateUnknown(message) ? 'critical' : null])
         const id = result.rows[0].id as string
         await query('INSERT INTO monitoring_issue_checks VALUES ($1,$2,true) ON CONFLICT(issue_id,automation_id) DO UPDATE SET active=true', [id, automation.id])

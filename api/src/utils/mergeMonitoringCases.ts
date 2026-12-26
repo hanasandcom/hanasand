@@ -1,3 +1,4 @@
+import { matchesIncident, monitoringCause } from './monitoringCause.ts'
 import run, { withTransaction } from './db.ts'
 import { correlationKey, monitoringScope } from './monitoringCorrelation.ts'
 import type { AutomationRow } from './automations.ts'
@@ -156,6 +157,10 @@ export async function mergeMonitoringCases(automationIds?: string[]) {
         const key = await correlationKey(query, a, monitoringIssueFingerprint(a, row.kind, row.summary), row.kind, row.summary)
         const canonical = (await query('SELECT * FROM monitoring_issues WHERE correlation_key=$1 AND id<>$2 FOR UPDATE', [key, row.id])).rows[0]
         if (!canonical) { await query('UPDATE monitoring_issues SET correlation_key=$2 WHERE id=$1', [row.id,key]); return }
+        // Maintenance must not silently undo incident boundaries created at ingestion.
+        const inactive = (issue: typeof row) => issue.status_override ? ['resolved', 'closed'].includes(issue.status_override) : Boolean(issue.resolved_at)
+        const stale = Math.abs(new Date(row.last_seen_at).getTime() - new Date(canonical.last_seen_at).getTime()) > 86400000
+        if (!matchesIncident({ ...canonical, stale, inactive: inactive(row) || inactive(canonical) }, monitoringCause(row.summary))) return
         const ids = [row.id, canonical.id]
         await query(`INSERT INTO monitoring_issue_checks(issue_id,automation_id,active)
             SELECT $2,automation_id,active FROM monitoring_issue_checks WHERE issue_id=$1
