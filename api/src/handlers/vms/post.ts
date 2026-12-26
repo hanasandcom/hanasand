@@ -323,7 +323,7 @@ export function normalizeProvisionOptions(
         && (memoryGiB < 4 || diskGiB < 20)) return null
     if (os === 'ubuntu-24.04-desktop' && (memoryGiB < 8 || diskGiB < 40)) return null
     if (os === 'puredarwin' && (selectedServices.length || selectedAptPackages.length || dnfPackages.length
-        || selectedResources.cpu !== '1' || memoryGiB !== 4 || diskGiB !== 20)) return null
+        || memoryGiB < 4 || diskGiB < 20)) return null
     if (os === 'kali' && diskGiB < 30) return null
     const supportedMinecraftTypes = new Set(['PAPER', 'VANILLA', 'FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'PURPUR', 'FOLIA'])
     if (minecraftServerType !== undefined && (typeof minecraftServerType !== 'string' || !supportedMinecraftTypes.has(minecraftServerType))) return null

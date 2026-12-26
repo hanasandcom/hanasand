@@ -9,10 +9,15 @@ let cs2SnapshotAvailable = false
 mock.module('../../src/constants.ts', () => ({ default: { get vm_host_id() { return darwinHost }, lxd_image_server: 'https://images.example', lxd_image_alias: '24.04', lxd_socket_path: '/tmp/lxd.sock' } }))
 mock.module('../../src/utils/db.ts', () => ({ default: async () => ({ rows: [] }) }))
 
-const { lxdProjectPath, provisionLocalLxdInstance, setLxdRequestForTest, setVmDetailsWriterForTest } = await import('../../src/utils/vms/lxd.ts')
+const { refreshLocalLxdDetails, lxdProjectPath, provisionLocalLxdInstance, setLxdRequestForTest, setVmDetailsWriterForTest } = await import('../../src/utils/vms/lxd.ts')
 const { waitForLxdOperation } = await import('../../src/utils/vms/lxdOperations.ts')
 const resetRequest = setLxdRequestForTest(async (path, options) => {
     calls.push({ path, options })
+    if (path === '/1.0/networks/lxdbr0/leases') return { status_code: 200, status: 'Success', metadata: [
+        { hwaddr: '00:16:3e:00:00:02', address: '192.0.2.2' },
+        { hwaddr: '00:16:3e:00:00:ab', address: 'fd00::1' },
+        { hwaddr: '00:16:3e:00:00:ab', address: '192.0.2.3' },
+    ] }
     if (path.startsWith('/1.0/instances/') && path.endsWith('/state') && options?.method === 'PUT') {
         return { status_code: 200, status: 'Success', metadata: {}, operation: '/1.0/operations/start' }
     }
@@ -237,7 +242,7 @@ test('existing VM start respects deletion markers and already running VMs', asyn
 })
 
 test.serial('PureDarwin needs the cached Inspur image and never injects Linux cloud-init', async () => {
-    const options = { os: 'puredarwin' as const, resources: { cpu: '1', memory: '4GiB', disk: '20GiB' } }
+    const options = { os: 'puredarwin' as const, resources: { cpu: '3', memory: '5GiB', disk: '25GiB' } }
     await expect(provisionLocalLxdInstance('pd-test', options)).rejects.toThrow('Inspur')
     darwinHost = 'inspur'
     try {
@@ -246,8 +251,14 @@ test.serial('PureDarwin needs the cached Inspur image and never injects Linux cl
         await provisionLocalLxdInstance('pd-test', options)
         const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body
         expect(body).toMatchObject({ source: { alias: 'hanasand-puredarwin-vm' },
-            devices: { root: { 'io.bus': 'virtio-blk' } },
-            config: { 'user.hanasand.desktop': 'argon', 'security.secureboot': 'false' } })
+            devices: { root: { 'io.bus': 'virtio-blk', size: '25GiB' } },
+            config: { 'user.hanasand.desktop': 'argon', 'security.secureboot': 'false', 'limits.cpu': '3', 'limits.memory': '5GiB' } })
         expect(JSON.stringify(body)).not.toContain('cloud-init')
     } finally { darwinHost = undefined }
+})
+
+test('PureDarwin without a guest agent matches only its own IPv4 lease', async () => {
+    created = { status: 'Running', config: { 'user.hanasand.desktop': 'argon', 'volatile.eth0.hwaddr': '00:16:3E:00:00:AB' },
+        expanded_devices: { eth0: { network: 'lxdbr0' } } }
+    expect((await refreshLocalLxdDetails('pd-test')).device_eth0_ipv4_address).toBe('192.0.2.3')
 })

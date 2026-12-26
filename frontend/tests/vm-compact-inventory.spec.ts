@@ -141,18 +141,25 @@ for (const [action, status] of [['Switch OS', 'RUNNING'], ['Duplicate', 'RUNNING
     })
 }
 
-test('PureDarwin submits the tested desktop allocation without Linux setup', async ({ page }) => {
+test('PureDarwin submits a custom desktop allocation without Linux setup', async ({ page }) => {
     const writes = await mount(page)
     await page.getByRole('button', { name: 'Create VM' }).click()
     const dialog = page.getByRole('dialog', { name: 'Create VM' })
     await dialog.getByLabel('VM name').fill('darwin-test')
     await dialog.getByRole('combobox', { name: 'Operating system' }).click()
     await dialog.getByRole('option', { name: /PureDarwin/ }).click()
+    const picker = dialog.getByRole('combobox', { name: 'Resources' })
+    await expect(picker).toContainText('Standard')
+    await picker.click()
+    await dialog.getByRole('option', { name: /Custom allocation/ }).click()
+    await dialog.getByLabel('vCPU').fill('3')
+    await dialog.getByLabel('Memory (GB)').fill('5')
+    await dialog.getByLabel('Disk (GB)').fill('25')
     await expect(dialog.getByText(/Argon desktop/)).toBeVisible()
     await expect(dialog.getByRole('tab')).toHaveCount(0)
     await dialog.getByRole('button', { name: 'Create VM', exact: true }).click()
     await expect.poll(() => writes.length).toBe(1)
     expect(writes[0]).toMatchObject({ path: '/api/backend/vm', body: {
-        os: 'puredarwin', services: [], resources: { cpu: '1', memory: '4GiB', disk: '20GiB' },
+        os: 'puredarwin', services: [], resources: { cpu: '3', memory: '5GiB', disk: '25GiB' },
     } })
 })

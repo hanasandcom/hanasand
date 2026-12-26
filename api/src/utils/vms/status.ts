@@ -4,7 +4,7 @@ import { internalHostFetch } from './hostTransport.ts'
 import { getLocalLxdInstance, lxdProjectPath, updateLocalLxdConfig } from './lxd.ts'
 import { getLocalProvisionState } from './localProvisionState.ts'
 
-type Vm = { name: string; primary_host?: string | null; deleted_at?: string | Date | null; status?: string; last_checked?: string | Date | null }
+type Vm = { config_image_os?: string; device_eth0_ipv4_address?: string; name: string; primary_host?: string | null; deleted_at?: string | Date | null; status?: string; last_checked?: string | Date | null }
 type State = { status: string; status_reason?: string; instance_missing?: true }
 type LocalInstance = { name?: string; status?: string; config?: Record<string, string> }
 const checks = new Map<string, { expires: number; result: Promise<State> }>()
@@ -215,6 +215,12 @@ export async function withLiveVmStatus<T extends Vm>(vm: T, check: (name: string
     try {
         const state = await check(vm.name, vm.primary_host || config.vm_host_id)
         if (state.instance_missing) return { ...vm, ...state, status: 'ERROR', status_checked_at }
+        // Agentless desktops acquire DHCP after the initial provisioning snapshot.
+        if (vm.config_image_os === 'PureDarwin' && !vm.device_eth0_ipv4_address && state.status.toLowerCase() === 'running'
+            && (vm.primary_host || config.vm_host_id) === config.vm_host_id) {
+            const details = await import('./lxd.ts').then(lxd => lxd.refreshLocalLxdDetails(vm.name, false, true)).catch(() => null)
+            if (details?.device_eth0_ipv4_address) vm = { ...vm, device_eth0_ipv4_address: details.device_eth0_ipv4_address }
+        }
         return { ...vm, status: state.status.toUpperCase(), status_reason: state.status_reason || (state.status === 'Running' ? '' : `VM is ${state.status.toLowerCase()}.`), status_checked_at }
     } catch {
         return { ...vm, status: 'OFFLINE', status_reason: 'Cannot reach this VM on its host.', status_checked_at }

@@ -1,3 +1,4 @@
+import { isIPv4 } from 'node:net'
 import { installAgentRecovery } from './guestAgentRecovery.ts'
 import { demandPage } from './demandPaging.ts'
 import { checkpointPatch, canCheckpoint } from './diskCheckpoint.ts'
@@ -275,14 +276,21 @@ export async function setLocalLxdInstanceState(name: string, action: 'start' | '
     return details
 }
 
-export async function refreshLocalLxdDetails(name: string, requireState = false) {
+export async function refreshLocalLxdDetails(name: string, requireState = false, pendingAddress = false) {
     const instance = await getLocalLxdInstance(name)
-    const state = await lxdRequest<LxdState>(`/1.0/instances/${encodeURIComponent(name)}/state`).then(response => response.metadata).catch(error => {
+    const state = await lxdRequest<LxdState>(`/1.0/instances/${encodeURIComponent(name)}/state`, pendingAddress ? { timeout: 1500 } : {}).then(response => response.metadata).catch(error => {
         if (requireState) throw error
         return null
     })
     const details = mapLxdDetails(instance, state)
-    await vmDetailsWriter(details)
+    if (instance.config?.['user.hanasand.desktop'] === 'argon' && details.status.toLowerCase() === 'running'
+        && !details.device_eth0_ipv4_address && details.volatile_eth0_hwaddr && details.device_eth0_network) {
+        const path = '/1.0/networks/' + encodeURIComponent(details.device_eth0_network) + '/leases'
+        const leases = await lxdRequest<Array<{ hwaddr: string; address: string }>>(path, { timeout: 1500 }).catch(() => null)
+        const lease = leases?.metadata?.find(item => item.hwaddr?.toLowerCase() === details.volatile_eth0_hwaddr.toLowerCase() && isIPv4(item.address))
+        if (lease) details.device_eth0_ipv4_address = lease.address
+    }
+    if (!pendingAddress || details.device_eth0_ipv4_address) await vmDetailsWriter(details)
     return details
 }
 
