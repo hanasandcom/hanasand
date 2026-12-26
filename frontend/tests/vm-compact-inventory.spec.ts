@@ -3,6 +3,7 @@ import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import postcss from 'postcss'
 import tailwind from '@tailwindcss/postcss'
+import { checkVmCreateLayout } from './vmCreateLayout'
 import { registerFixtureBundle } from './fixtureBundle'
 
 const fixture = registerFixtureBundle({
@@ -57,6 +58,8 @@ async function mount(page: Page, status = 'RUNNING', failOnce?: string, missing 
     await page.goto('http://inventory.test/')
     return writes
 }
+
+test('compact VM creation and rotating prompts', async ({ page }) => checkVmCreateLayout(page, mount))
 
 const select = (page: Page, name: string) => page.getByRole('checkbox', { name: 'Select ' + name, exact: true })
 

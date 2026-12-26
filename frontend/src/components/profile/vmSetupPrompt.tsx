@@ -1,14 +1,33 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Loader2, Sparkles } from 'lucide-react'
 
-export default function VmSetupPrompt({ value, creating, busy, generate, onChange }: {
+const examples = [
+    'Next.js frontend for a bakery…',
+    'Gaming website…',
+    'Nginx landing page…',
+    'Bakery website…',
+    'Minecraft server…',
+    'Portfolio website…',
+]
+
+export default function VmSetupPrompt({ visible, value, creating, busy, generate, onChange }: {
+    visible: boolean
     value: string
     creating: boolean
     busy: boolean
     generate: () => Promise<void>
     onChange: (value: string) => void
 }) {
+    const [example, setExample] = useState(0)
+    const [focused, setFocused] = useState(false)
+    useEffect(() => {
+        if (!visible || focused || value || creating || busy || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        const timer = window.setInterval(() => setExample(index => (index + 1) % examples.length), 4000)
+        return () => window.clearInterval(timer)
+    }, [visible, focused, value, creating, busy])
+
     const disabled = creating || busy || value.trim().length < 3
     return <div className={'flex min-w-0 items-center rounded-lg border border-ui-border bg-ui-raised '
         + 'focus-within:ring-2 focus-within:ring-ui-primary/40'}>
@@ -18,7 +37,7 @@ export default function VmSetupPrompt({ value, creating, busy, generate, onChang
         </button>
         <input value={value} onChange={event => onChange(event.target.value)}
             aria-label='Describe what you want to build'
-            placeholder='Describe what you want to build, like a custom app or an Nginx site'
+            placeholder={examples[example]} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
             maxLength={1200} disabled={creating || busy}
             onKeyDown={event => {
                 if (event.key !== 'Enter' || event.nativeEvent.isComposing) return

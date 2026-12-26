@@ -42,8 +42,8 @@ test('the VM create form offers locally bundled operating systems and installabl
     expect(source).toContain('Install services')
     const prompt = await readFile(new URL('./vmSetupPrompt.tsx', createForm), 'utf8')
     expect(source.indexOf('<VmResourcePicker')).toBeLessThan(source.indexOf('<VmSetupPrompt'))
-    expect(source).toContain('Or select manually')
-    expect(source).toContain('vmServiceTabs.flatMap(tab => tab.groups).map(group => <details')
+    expect(source).toContain('<VmServiceTabs selected={selectedServices}>')
+    expect(source).not.toContain('Or select manually')
     expect(source).not.toContain('<details open')
     expect(prompt).toContain('<Sparkles')
     expect(prompt).toContain('event.key !== \'Enter\' || event.nativeEvent.isComposing')
@@ -81,7 +81,9 @@ test('the VM create form offers locally bundled operating systems and installabl
     expect(submission).toContain('project_files: input.projectFiles.length ? input.projectFiles : undefined')
     expect(source).toContain('projectFiles.length > 0 || (selectedServices.includes(\'minecraft-java\') && [\'FABRIC\', \'QUILT\', \'FORGE\', \'NEOFORGE\', \'FOLIA\'].includes(minecraftServerType))')
     expect(source).toContain('if (plan.projectFiles?.length && resourcePlan === \'small\') setResourcePlan(\'standard\')')
-    expect(prompt).toContain('a custom app')
+    for (const hint of ['Next.js frontend for a bakery…', 'Bakery website…', 'Gaming website…', 'Nginx landing page…']) {
+        expect(prompt).toContain(hint)
+    }
     expect(source).toContain('projectFiles.length > 0 && isVmGameServer(service.id)')
     expect(source).toContain('fitGameResources(service.id)')
     expect(source).toContain('game={selectedGame}')
