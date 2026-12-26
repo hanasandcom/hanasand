@@ -6,6 +6,9 @@ import { readWorkspaceMetadata, workspaceRepositoryId } from './workspaceMetadat
 // stable references so the model can request current content when needed.
 export function buildWorkspaceContext(conversation: AIConversation, importedRepos: AIImportedRepo[]) {
     const sections: string[] = []
+    if (importedRepos.length) {
+        sections.push(`Repositories available in this account: ${importedRepos.map(repo => repo.fullName).join(', ')}.`)
+    }
     if (conversation.shareIds.length) {
         const active = conversation.workspaceId || conversation.shareIds[0]
         sections.push(...conversation.shareIds.map(id =>

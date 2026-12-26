@@ -39,7 +39,8 @@ test('logged-out prompts do not claim verified account identity', () => {
         contextMessages: [], isDraft: true, prompt: 'Who am I?', workspaceContext: null, currentPage: null,
         activeModel: 'model', conversations: [], accountContext: null, deviceContext: null,
     })
-    expect(messages[0]?.content).toContain('Account context: logged out or unavailable')
+    expect(messages[0]?.content).toContain('Hanasand session: signed out')
+    expect(messages[0]?.content).toContain('Verified account identity is unavailable')
     expect(messages[0]?.content).not.toContain('Name: Ari')
 })
 

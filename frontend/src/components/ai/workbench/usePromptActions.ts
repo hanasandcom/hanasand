@@ -72,7 +72,8 @@ export function usePromptActions(
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             userMessage.id = messageId
-            const workspaceContext = buildWorkspaceContext(conversation, importedRepos)
+            const workspaceContext = buildWorkspaceContext(conversation,
+                state.isAuthenticated && hasCurrentSession ? importedRepos : [])
             const currentPage = typeof window === 'undefined' ? null : {
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
@@ -82,6 +83,7 @@ export function usePromptActions(
             const model = clients.find(client => client.name === resolvedModel)
             const messages = buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
                 activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
+                hasAuthenticatedSession: state.isAuthenticated && hasCurrentSession,
                 accountContext, coreMemory, deviceContext, imageDataUrls })
             const optimisticUpdatedAt = new Date().toISOString()
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)

@@ -11,6 +11,7 @@ export function chatHistory(messages: AIConversationMessage[]) {
 export function buildPromptMessages({
     conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage, activeModel, conversations,
     accountContext, coreMemory, deviceContext, imageDataUrls,
+    hasAuthenticatedSession = false,
 }: {
     conversation: AIConversation
     contextMessages: AIConversationMessage[]
@@ -24,6 +25,7 @@ export function buildPromptMessages({
     coreMemory: Array<{ id: string, content: string }>
     deviceContext: { browser: string, operatingSystem: string, operatingSystemVersion: string | null, screen: string, sessionDuration: string } | null
     imageDataUrls?: string[]
+    hasAuthenticatedSession?: boolean
 }) {
     const asksAboutHistory = /\b(earlier|before|previous|history|other chats|last time|what did i ask|hva spurte jeg|i sta|tidligere|forrige samtale)\b/i.test(prompt)
     const verifiedOwnerId = accountContext?.identity.id
@@ -38,6 +40,7 @@ export function buildPromptMessages({
         { role: 'system' as const, content: buildSystemPrompt({
             conversation, workspaceContext, currentPage, activeModel, priorChatHistory,
             accountContext,
+            hasAuthenticatedSession,
             coreMemory, deviceContext,
         }) },
         ...chatHistory(history),
