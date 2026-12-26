@@ -1,3 +1,4 @@
+import { buildWorkspaceContext } from '../src/components/ai/workbench/workspaceContext'
 import { expect, test } from 'bun:test'
 import { buildPromptMessages } from '../src/components/ai/workbench/promptMessageBuilder'
 import { encodePromptImages, MAX_PROMPT_IMAGE_COUNT, validatePromptImages } from '../src/components/ai/workbench/imageAttachments'
@@ -168,4 +169,30 @@ test('25 uploads run concurrently in bounded batches and retain picker order', a
     })
     expect(peak).toBe(4)
     expect(result).toEqual(files.map(file => file.name))
+})
+
+test('each new turn carries the conversation and memory without old tool output or attached code', () => {
+    const transcript = Array.from({ length: 42 }, (_, index) => ({
+        role: index % 2 ? 'assistant' as const : 'user' as const, content: 'verbatim ' + index,
+    }))
+    const messages = [...transcript,
+        { role: 'tool', content: 'private terminal output'.repeat(500) },
+        { role: 'assistant', content: 'partial', pending: true },
+        { role: 'assistant', content: 'transport error', error: true },
+        { role: 'assistant', content: 'queued', metadata: { promptPortalStatus: 'queued' } },
+    ] as AIConversationMessage[]
+    const conversation = { id: 'chat', messages, shareIds: ['share'], workspaceKind: 'repo',
+        workspaceId: 'repo', modelStrategy: 'auto' } as AIConversation
+    const workspaceContext = buildWorkspaceContext(conversation, [{ id: 'repo', branch: 'main',
+        fullName: 'sample/repo', files: [{ path: 'test.ts', content: 'sensitive source'.repeat(800) }] } as AIImportedRepo])
+    for (const isDraft of [true, false]) {
+        const request = buildPromptMessages({ conversation, contextMessages: isDraft ? [] : messages,
+            isDraft, prompt: 'continue', workspaceContext, activeModel: 'hanasand', conversations: [],
+            deviceContext: null, currentPage: null, accountContext: null, coreMemory: [{ id: 'm', content: 'Use metric units' }] })
+        expect(request.slice(1)).toEqual([...transcript, { role: 'user', content: 'continue' }])
+        expect(request[0]?.content).toContain('Use metric units')
+        expect(request[0]?.content).toContain('test.ts')
+        expect(JSON.stringify(request)).not.toContain('sensitive source')
+    }
+    expect(messages[42]?.content).toContain('private terminal output')
 })

@@ -25,7 +25,7 @@ export function usePromptActions(
 ) {
     const {
         composer, setComposer, clients, socketRef, setConversations, conversationsRef,
-        importedRepos, shareContents, shareTrees, shareFileContents, setStatusNotice, originatingTurnIdsRef,
+        importedRepos, setStatusNotice, originatingTurnIdsRef,
         pendingConversationDraft, setPendingConversationDraft, continueAfterToolResultsRef,
         queuedPromptsByConversation, setQueuedPromptsByConversation,
     } = state
@@ -72,9 +72,7 @@ export function usePromptActions(
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             userMessage.id = messageId
-            const workspaceContext = await buildWorkspaceContext(
-                conversation, importedRepos, shareContents, shareTrees, shareFileContents
-            )
+            const workspaceContext = buildWorkspaceContext(conversation, importedRepos)
             const currentPage = typeof window === 'undefined' ? null : {
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
@@ -191,7 +189,7 @@ export function usePromptActions(
         }
     }, [activeConversation, composer, clients, importedRepos, patchConversation, persistMessage, setComposer,
         setConversations, queuedPromptsByConversation, setQueuedPromptsByConversation, setStatusNotice,
-        shareContents, shareFileContents, shareTrees, socketRef, conversationsRef, pendingConversationDraft,
+        socketRef, conversationsRef, pendingConversationDraft,
         setPendingConversationDraft, state.isAuthenticated])
 
     const queueActions = usePromptQueueActions(state, activeConversation, sendPrompt)
