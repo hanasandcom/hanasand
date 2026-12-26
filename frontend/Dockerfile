@@ -7,6 +7,7 @@ RUN if [ "$HANASAND_STAGE_BUILD" = "1" ]; then test -s /tmp/hanasand-source-head
 
 WORKDIR /workspace/frontend
 
+COPY frontend/patches ./patches
 COPY frontend/package.json frontend/bun.lock* frontend/bunfig.toml ./
 RUN bun install
 

@@ -44,7 +44,7 @@ export default async function transferVM(req: FastifyRequest, res: FastifyReply)
     if (mode === 'switch' && !actor.admin) return res.status(403).send({ error: 'Administrator access required.' })
     const options = normalizeProvisionOptions(clone ? undefined : os, clone ? undefined : resources,
         [], false, undefined, undefined, undefined, undefined)
-    if (!options) return res.status(400).send({ error: 'Choose a supported OS and allocation.' })
+    if (!options || options.os === 'puredarwin') return res.status(400).send({ error: 'Choose a supported OS and allocation.' })
     const event = { actorId: actor.id, targetType: 'vm', targetId: source, organizationId: org }
     const readSource = async () => {
         const admin = actor.admin && await hasHanasandInternalPageAccess(actor.id)
@@ -59,7 +59,7 @@ export default async function transferVM(req: FastifyRequest, res: FastifyReply)
     if (!original) return res.status(403).send({ error: 'Check VM ownership, workspace and primary host.' })
     const identity = async (vm: string) => {
         const instance = await getLocalLxdInstance(vm)
-        if (instance.type !== 'virtual-machine' || instance.ephemeral) return
+        if (instance.type !== 'virtual-machine' || instance.ephemeral || instance.config?.['user.hanasand.desktop'] === 'argon') return
         if (instance.status !== 'Running' && !(clone && instance.status === 'Stopped')) return
         return instance.config?.['volatile.uuid'] || instance.created_at
     }

@@ -94,6 +94,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
         body.minecraft_eula_accepted, body.minecraft_server_type, body.minecraft_addons, body.custom_apt_packages,
         body.website, body.project_files, body.custom_dnf_packages)
     if (!provisionOptions) return res.status(400).send({ error: 'Choose a supported operating system and services.' })
+    if (provisionOptions.os === 'puredarwin' && config.vm_host_id !== 'inspur') return res.status(503).send({ error: 'PureDarwin requires Inspur.' })
     if (!canAssignOwner && !/^[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(name)) return res.status(400).send({ error: 'Use 2–63 lowercase letters, numbers or hyphens, starting with a letter.' })
 
     try {
@@ -276,6 +277,7 @@ async function queueVmProvision(name: string, host: string, options: VmProvision
         throw new VmProvisionQueueError('The VM host could not start this setup. Try again in a moment.')
     }
     void waitForVmProvisionOnHost(host, name, internalHostFetch, { timeoutMs: vmProvisionTimeoutForOptions(options) }).then(async () => {
+        if (options.os === 'puredarwin') return
         await syncUserCertificatesToVm({ vmName: name, userIds }).catch(error => {
             void recordVmProvisioningError(name, error, 'certificate_sync')
         })
@@ -291,7 +293,7 @@ export function normalizeProvisionOptions(
     os: unknown, resources: unknown, services: unknown, minecraftEulaAccepted: unknown, minecraftServerType: unknown,
     minecraftAddonsInput: unknown, customAptPackages: unknown, website: unknown, projectFilesInput?: unknown, customDnfPackages?: unknown,
 ): VmProvisionOptions | null {
-    const supportedOs = new Set(['ubuntu-24.04', 'ubuntu-26.04', 'ubuntu-22.04', 'ubuntu-24.04-desktop', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'])
+    const supportedOs = new Set(['puredarwin', 'ubuntu-24.04', 'ubuntu-26.04', 'ubuntu-22.04', 'ubuntu-24.04-desktop', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'])
     if (os !== undefined && (typeof os !== 'string' || !supportedOs.has(os))) return null
     if (resources !== undefined && !isSupportedResourceAllocation(resources)) return null
     if (services !== undefined && (!Array.isArray(services) || services.length > supportedSetupServices.length || services.some(service => !isSupportedSetupService(service)))) return null
@@ -320,6 +322,8 @@ export function normalizeProvisionOptions(
     if (selectedServices.includes('minecraft-java') && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(selectedMinecraftType)
         && (memoryGiB < 4 || diskGiB < 20)) return null
     if (os === 'ubuntu-24.04-desktop' && (memoryGiB < 8 || diskGiB < 40)) return null
+    if (os === 'puredarwin' && (selectedServices.length || selectedAptPackages.length || dnfPackages.length
+        || selectedResources.cpu !== '1' || memoryGiB !== 4 || diskGiB !== 20)) return null
     if (os === 'kali' && diskGiB < 30) return null
     const supportedMinecraftTypes = new Set(['PAPER', 'VANILLA', 'FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'PURPUR', 'FOLIA'])
     if (minecraftServerType !== undefined && (typeof minecraftServerType !== 'string' || !supportedMinecraftTypes.has(minecraftServerType))) return null

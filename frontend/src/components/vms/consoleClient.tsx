@@ -80,12 +80,12 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                     </p>
                 </div>
                 <div className='flex flex-wrap items-center gap-2'>
-                    {name && <button type='button' aria-label='Restart log' title='Restart log'
+                    {name && !session.desktop && <button type='button' aria-label='Restart log' title='Restart log'
                         aria-expanded={session.boot.expanded} onClick={() => session.boot.setExpanded(true)}
                         className='grid size-9 place-items-center rounded-lg border border-ui-border text-ui-muted hover:text-ui-text'>
                         <ScrollText className='size-4' aria-hidden />
                     </button>}
-                    {name && <VMAccessActions vmName={name} />}
+                    {name && !session.desktop && <VMAccessActions vmName={name} />}
                     {host && onHostChange && (
                         <div ref={hostPicker} className='relative'>
                             <button
@@ -146,7 +146,7 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                     </button>
                 </div>
             </header>
-            {session.provisioning?.state === 'ready' ? <>
+            {session.desktop ? null : session.provisioning?.state === 'ready' ? <>
                 <VmSkippedNotice />
                 <VmReadyToast message={session.provisioning.message} />
             </> : session.provisioning && (
@@ -158,7 +158,7 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                     <span className='min-w-0 wrap-anywhere'>{session.provisioning.message}</span>
                 </div>
             )}
-            {name && <RestartLog boot={session.boot} starting={session.opening || session.status.startsWith('VM is restarting')
+            {name && !session.desktop && <RestartLog boot={session.boot} starting={session.opening || session.status.startsWith('VM is restarting')
                 || session.status.includes('Waiting for it to start')} />}
             {session.opening && (
                 <div role='status' className='flex items-center gap-3 rounded-lg border border-ui-primary/25 bg-ui-primary/5 px-4 py-3 text-sm text-ui-primary'>
@@ -166,7 +166,9 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                     {session.status}
                 </div>
             )}
-            <div
+            <div id={hostListId + '-desktop'} ref={session.screen} aria-label="PureDarwin desktop"
+                className={session.desktop ? 'flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black' : 'hidden'} />
+            <div hidden={session.desktop}
                 ref={session.container}
                 aria-label={consoleTarget + ' terminal'}
                 className='min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-ui-border bg-ui-canvas p-2'

@@ -65,6 +65,7 @@ export async function localVmStatus(name: string, statusOptions: { allowHostWork
     }
 
     const instance = await getLocalLxdInstance(name)
+    if (instance.config?.['user.hanasand.desktop'] === 'argon') return body.metadata
     const planHash = instance.config?.['user.hanasand.setup_plan']
     if (!planHash) return body.metadata
 

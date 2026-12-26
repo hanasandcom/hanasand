@@ -46,6 +46,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     const flow = usePromptFlow(visible, id, name, setName)
     const [creating, setCreating] = useState(false)
     const [creationError, setCreationError] = useState('')
+    const darwin = operatingSystem === 'puredarwin'
     const requiresLargePlan = operatingSystem === 'ubuntu-24.04-desktop'
     const requiresKaliDisk = operatingSystem === 'kali'
     const requiresFourGiB = projectFiles.length > 0 || (selectedServices.includes('minecraft-java') && ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'FOLIA'].includes(minecraftServerType))
@@ -56,8 +57,8 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
         (!requiresLargePlan && !requiresKaliDisk || option.id === 'large')
         && Number.parseInt(option.memory, 10) >= minimumMemory
         && Number.parseInt(option.disk, 10) >= (selectedGame?.minDiskGiB || (requiresLargePlan || requiresKaliDisk ? minimumDisk : 0))))
-    const currentResources = getVmResourceAllocation(resourcePlan, customCpu, customMemory, customDisk)
-    const resourceError = getVmResourceError(resourcePlan, customCpu, customMemory, customDisk, minimumMemory, minimumDisk)
+    const currentResources = darwin ? { cpu: '1', memory: '4GiB', disk: '20GiB' } : getVmResourceAllocation(resourcePlan, customCpu, customMemory, customDisk)
+    const resourceError = darwin ? '' : getVmResourceError(resourcePlan, customCpu, customMemory, customDisk, minimumMemory, minimumDisk)
         || (selectedGame && (Number.parseInt(currentResources.memory, 10) < minimumMemory || Number.parseInt(currentResources.disk, 10) < minimumDisk)
             ? `${selectedGame.label} needs at least ${minimumMemory} GB of memory and ${minimumDisk} GB of disk.` : '')
     const currentSetupKey = `${operatingSystem}\n${setupPrompt.trim()}`
@@ -125,8 +126,14 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                     title='2–63 lowercase letters, numbers or hyphens, starting with a letter' disabled={creating}
                     className='h-11 w-full min-w-0 rounded-xl border border-ui-border bg-ui-raised px-3 text-ui-text' />
             </label>
-            <VmOperatingSystemPicker value={operatingSystem} onChange={value => {
+            <VmOperatingSystemPicker creatingVm value={operatingSystem} onChange={value => {
                 flow.clear(); setOperatingSystem(value)
+                if (value === 'puredarwin') {
+                    setSetupPrompt(''); setSetupSuggestion(''); setSuggestedSetupKey('')
+                    setSelectedServices([]); setCustomAptPackages([]); setProjectFiles([])
+                    setMinecraftAddons([]); setCreationError('')
+                    return
+                }
                 if (value === 'fedora-44') setSelectedServices(current => current.filter(service => service !== 'nginx' && service !== 'website'))
                 if (value !== 'ubuntu-24.04' && selectedServices.some(service => service.startsWith('game-'))) {
                     setSelectedServices(current => current.filter(service => !service.startsWith('game-')))
@@ -143,8 +150,11 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 if (setupPrompt.trim()) setSetupSuggestion('The operating system changed. Generate the setup again to check package compatibility.')
                 if ((value === 'ubuntu-24.04-desktop' || value === 'kali') && resourcePlan !== 'custom') setResourcePlan('large')
             }} disabled={creating} />
-            <VmResourcePicker value={resourcePlan} onChange={setResourcePlan} disabled={creating} availableOptions={availableResources} />
+            {darwin ? <div className="grid gap-1 text-sm text-ui-muted">Resources
+                <span className="flex h-11 items-center rounded-xl border border-ui-border px-3">1 vCPU · 4 GB · 20 GB disk</span>
+            </div> : <VmResourcePicker value={resourcePlan} onChange={setResourcePlan} disabled={creating} availableOptions={availableResources} />}
         </div>
+        {darwin ? <p className="text-sm text-ui-muted">Open Console to use the Argon desktop. Choose your password on first login.</p> : <>
         {resourcePlan === 'custom' && <VmCustomResourceFields cpu={customCpu} memory={customMemory} disk={customDisk} minimumMemory={minimumMemory} minimumDisk={minimumDisk} disabled={creating} onCpuChange={setCustomCpu} onMemoryChange={setCustomMemory} onDiskChange={setCustomDisk} />}
         <VmSetupPrompt visible={visible} value={setupPrompt} creating={creating} generate={suggestSetup}
             onChange={value => {
@@ -187,6 +197,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                         setResourcePlan('standard')
                 }} />
         </div>
+        </>}
         {!canCreate && permissionMessage && <p role='status' className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5 text-sm leading-5 text-ui-muted'>{permissionMessage}</p>}
         {unresolvedSetupPrompt && <p className='text-xs text-ui-muted'>Press Enter to create the VM from your description.</p>}
         <button disabled={creating || Boolean(permissionMessage) || unresolvedSetupPrompt}

@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto'
 const calls: Array<{ path: string, options?: { method?: string; body?: unknown } }> = []
 let created: Record<string, unknown> | undefined
 const cachedAliases = new Set<string>()
+let darwinHost: string | undefined
 let cs2SnapshotAvailable = false
-mock.module('../../src/constants.ts', () => ({ default: { lxd_image_server: 'https://images.example', lxd_image_alias: '24.04', lxd_socket_path: '/tmp/lxd.sock' } }))
+mock.module('../../src/constants.ts', () => ({ default: { get vm_host_id() { return darwinHost }, lxd_image_server: 'https://images.example', lxd_image_alias: '24.04', lxd_socket_path: '/tmp/lxd.sock' } }))
 mock.module('../../src/utils/db.ts', () => ({ default: async () => ({ rows: [] }) }))
 
 const { lxdProjectPath, provisionLocalLxdInstance, setLxdRequestForTest, setVmDetailsWriterForTest } = await import('../../src/utils/vms/lxd.ts')
@@ -233,4 +234,20 @@ test('existing VM start respects deletion markers and already running VMs', asyn
     const config = { 'user.hanasand.delete_after': 'scheduled' }
     await expect(startExistingVm('demo', { name: 'demo', config })).rejects.toThrow('Restore')
     expect(calls).toHaveLength(0)
+})
+
+test.serial('PureDarwin needs the cached Inspur image and never injects Linux cloud-init', async () => {
+    const options = { os: 'puredarwin' as const, resources: { cpu: '1', memory: '4GiB', disk: '20GiB' } }
+    await expect(provisionLocalLxdInstance('pd-test', options)).rejects.toThrow('Inspur')
+    darwinHost = 'inspur'
+    try {
+        await expect(provisionLocalLxdInstance('pd-test', options)).rejects.toThrow('unavailable')
+        cachedAliases.add('hanasand-puredarwin-vm')
+        await provisionLocalLxdInstance('pd-test', options)
+        const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body
+        expect(body).toMatchObject({ source: { alias: 'hanasand-puredarwin-vm' },
+            devices: { root: { 'io.bus': 'virtio-blk' } },
+            config: { 'user.hanasand.desktop': 'argon', 'security.secureboot': 'false' } })
+        expect(JSON.stringify(body)).not.toContain('cloud-init')
+    } finally { darwinHost = undefined }
 })

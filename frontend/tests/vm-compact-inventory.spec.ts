@@ -198,3 +198,19 @@ for (const [action, status] of [['Switch OS', 'RUNNING'], ['Duplicate', 'RUNNING
         if (!switching) expect(writes[0].body).toEqual({ name: 'alpha-copy', mode: 'duplicate' })
     })
 }
+
+test('PureDarwin submits the tested desktop allocation without Linux setup', async ({ page }) => {
+    const writes = await mount(page)
+    await page.getByRole('button', { name: 'Create VM' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Create VM' })
+    await dialog.getByLabel('VM name').fill('darwin-test')
+    await dialog.getByRole('combobox', { name: 'Operating system' }).click()
+    await dialog.getByRole('option', { name: /PureDarwin/ }).click()
+    await expect(dialog.getByText(/Argon desktop/)).toBeVisible()
+    await expect(dialog.getByRole('tab')).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Create VM', exact: true }).click()
+    await expect.poll(() => writes.length).toBe(1)
+    expect(writes[0]).toMatchObject({ path: '/api/backend/vm', body: {
+        os: 'puredarwin', services: [], resources: { cpu: '1', memory: '4GiB', disk: '20GiB' },
+    } })
+})

@@ -170,7 +170,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                                 className={`${vmActionStyle} justify-start px-3 text-ui-text`}>
                                 <Pencil className='size-4' /> Rename
                             </button>}
-                            {canTransfer && vm.can_manage && <TransferActions vm={vm} choose={setTransfer} />}
+                            {canTransfer && vm.config_image_os !== 'PureDarwin' && vm.can_manage && <TransferActions vm={vm} choose={setTransfer} />}
                             {vm.name && <VMConnectLocally vmName={vm.name} className={`${vmActionStyle} w-full justify-start px-3 text-ui-text`} />}
                             {vm.name && <VMSudoPassword vmName={vm.name} compact triggerClassName={`${vmActionStyle} w-full justify-start px-3 text-ui-primary`} />}
                             <div data-vm-menu-keep-open>

@@ -24,6 +24,7 @@ function imageSource(os: NonNullable<VmProvisionOptions['os']>): { server: strin
         case 'ubuntu-26.04': return { server: config.lxd_image_server, alias: '26.04' }
         case 'ubuntu-24.04-desktop': return { server: lxdImageServer, alias: 'ubuntu/24.04/desktop' }
         case 'debian-13': return { server: lxdImageServer, alias: 'debian/13/cloud' }
+        case 'puredarwin':
         case 'kali': return undefined
         case 'fedora-44': return { server: lxdImageServer, alias: 'fedora/44/cloud' }
         case 'almalinux-9': return { server: lxdImageServer, alias: 'almalinux/9/cloud' }
@@ -66,6 +67,8 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
     const existing = await getLocalLxdInstance(name).catch(() => null)
     if (transfer && existing) throw new Error('Transfer requires an unused VM name.')
     const selectedOs = options.os || 'ubuntu-24.04'
+    const darwin = selectedOs === 'puredarwin'
+    if (darwin && (config.vm_host_id !== 'inspur' || config.lxd_project || transfer)) throw new Error('PureDarwin requires a new Inspur VM.')
     const selectedImage = imageSource(selectedOs)
     const selectedResources = options.resources || { cpu: '1', memory: '2GiB', disk: '10GiB' }
     const selectedServices = [...new Set(options.services || [])].sort()
@@ -100,6 +103,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                 ? { type: 'image', alias: cachedAlias }
                 : selectedImage ? { type: 'image', mode: 'pull', server: selectedImage.server, protocol: 'simplestreams', alias: selectedImage.alias }
                     : undefined
+        if (!image && darwin) throw new Error('PureDarwin desktop image is unavailable on this host.')
         if (!image) throw new Error('The Kali VM image is not cached on this host. Import the verified Kali cloud image before creating VMs.')
         const response = await lxdRequest<unknown>('/1.0/instances', {
             method: 'POST',
@@ -109,7 +113,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                 profiles: ['default'],
                 devices: {
                     ...(selectedServices.length || selectedAptPackages.length ? ubuntuAptCacheDevice(selectedOs) : {}),
-                    root: { type: 'disk', path: '/', pool: rootDiskPool, size: selectedResources.disk },
+                    root: { type: 'disk', path: '/', pool: rootDiskPool, size: selectedResources.disk, ...(darwin ? { 'io.bus': 'virtio-blk' } : {}) },
                 },
                 config: {
                     'limits.cpu': selectedResources.cpu,
@@ -117,8 +121,15 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                     ...(selectedOs === 'kali' ? { 'security.secureboot': 'false' } : {}),
                     'user.hanasand.setup_plan': setupHash,
                     ...(transfer ? { 'user.hanasand.transfer': String(Date.now()) } : {}),
-                    'user.hanasand.provisioning_state': JSON.stringify({ status: 'Provisioning', message: 'Preparing selected services' }),
-                    'cloud-init.user-data': vmSetupUserData(name, { ...options, os: selectedOs, resources: selectedResources, services: selectedServices, aptPackages: selectedAptPackages }),
+                    ...(darwin ? {
+                        'security.secureboot': 'false',
+                        'raw.qemu': '-device usb-kbd -device usb-tablet -cpu host',
+                        'raw.qemu.conf': '[device "qemu_gpu"]\ndriver = "VGA"',
+                        'user.hanasand.desktop': 'argon',
+                    } : {
+                        'user.hanasand.provisioning_state': JSON.stringify({ status: 'Provisioning', message: 'Preparing selected services' }),
+                        'cloud-init.user-data': vmSetupUserData(name, { ...options, os: selectedOs, resources: selectedResources, services: selectedServices, aptPackages: selectedAptPackages }),
+                    }),
                 },
                 source: image,
             },
@@ -178,6 +189,7 @@ export async function updateLocalLxdConfig(name: string, configValues: Record<st
 
 // Keep agent readiness off the start response path. Stop retries if the VM was replaced or stopped.
 function scheduleAgentRecovery(name: string, instance: LxdInstance) {
+    if (instance.config?.['user.hanasand.desktop'] === 'argon') return
     const uuid = instance.config?.['volatile.uuid']
     if (!uuid || config.lxd_project || config.vm_host_id === 'staging-disabled' || instance.type !== 'virtual-machine') return
     const retry = (attempt: number) => {

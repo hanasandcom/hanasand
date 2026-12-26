@@ -1,0 +1,51 @@
+import { SpiceMainConn } from 'spice-client'
+
+export function desktopSession(panel: HTMLElement, socket: WebSocket, connected: () => void) {
+    const channels: EventTarget[] = []
+    let disposed = false
+    const uri = {
+        openChannel() {
+            const channel = channels.length
+            function write(data: string | null) {
+                if (disposed || socket.readyState !== WebSocket.OPEN) return
+                socket.send(JSON.stringify({ type: 'input', data: JSON.stringify({ channel, data }) }))
+            }
+            const stream = Object.assign(new EventTarget(), {
+                url: uri, binaryType: 'arraybuffer', readyState: 0,
+                send(buffer: ArrayBuffer) {
+                    const bytes = new Uint8Array(buffer)
+                    for (let i = 0; i < bytes.length; i += 8192) {
+                        write(btoa(String.fromCharCode(...bytes.subarray(i, i + 8192))))
+                    }
+                },
+                close() { write(null) },
+            })
+            channels.push(stream)
+            write('open')
+            return stream
+        },
+    }
+    panel.replaceChildren()
+    const session = new SpiceMainConn({ uri, screen_id: panel.id, password: '', scale_view: true,
+        onsuccess: connected, onerror: () => { if (!disposed) socket.close() } })
+    return {
+        receive(channel: number, value: string | null) {
+            if (disposed) return
+            const stream = channels[channel]
+            if (!stream) return
+            if (value === null) { socket.close(); return }
+            if (value === 'open') {
+                Object.assign(stream, { readyState: 1 })
+                stream.dispatchEvent(new Event('open'))
+            } else {
+                const data = Uint8Array.from(atob(value), char => char.charCodeAt(0)).buffer
+                stream.dispatchEvent(new MessageEvent('message', { data }))
+            }
+        },
+        close() {
+            disposed = true
+            session.stop()
+            panel.replaceChildren()
+        },
+    }
+}

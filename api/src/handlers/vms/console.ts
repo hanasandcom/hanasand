@@ -41,7 +41,7 @@ export default function registerVmConsole(fastify: FastifyInstance) {
         let heartbeat: ReturnType<typeof setInterval> | undefined
         let stopConsoleActivity: (() => void) | undefined
         const send = (value: object) => {
-            if (socket.bufferedAmount > 1024 * 1024) { socket.close(1013); close(); return }
+            if (socket.bufferedAmount > ('type' in value && value.type === 'display' ? 8 : 1) * 1024 * 1024) { socket.close(1013); close(); return }
             if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value))
         }
         const close = () => {

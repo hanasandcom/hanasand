@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util'
-import { lxdRequest } from './lxd.ts'
+import { desktopConsole } from './desktopConsole.ts'
+import { getLocalLxdInstance, lxdRequest } from './lxd.ts'
 import { openLxdBootConsole, openLxdConsole } from './lxdConsole.ts'
 
 const defaults = {
@@ -11,6 +12,7 @@ const defaults = {
 // Keep the browser session alive across guest shutdown and agent startup. All channels
 // belong to the already-authorized browser session and are closed on revocation.
 export function startConsoleSession(name: string, send: (message: object) => void, dependencies = defaults, retryMs = 2000) {
+    let desktop: ReturnType<typeof desktopConsole> | undefined
     let closed = false
     let shell: Awaited<ReturnType<typeof openLxdConsole>> | undefined
     let boot: Awaited<ReturnType<typeof openLxdBootConsole>> | undefined
@@ -66,6 +68,14 @@ export function startConsoleSession(name: string, send: (message: object) => voi
                 retry()
                 return
             }
+            if (dependencies === defaults && !boot && !shell) {
+                const vm = await getLocalLxdInstance(name)
+                if (closed) return
+                if (vm.config?.['user.hanasand.desktop'] === 'argon') {
+                    desktop = desktopConsole(name, send)
+                    return
+                }
+            }
             if (!boot) {
                 try {
                     let ended = false
@@ -102,8 +112,8 @@ export function startConsoleSession(name: string, send: (message: object) => voi
     }
     void connect()
     return {
-        write: (data: string) => shell?.write(data),
+        write: (data: string) => desktop ? desktop.write(data) : shell?.write(data),
         resize: (width: number, height: number) => { cols = width; rows = height; shell?.resize(cols, rows) },
-        close: () => { closed = true; clearTimeout(timer); shell?.close(); boot?.close() },
+        close: () => { closed = true; clearTimeout(timer); desktop?.close(); shell?.close(); boot?.close() },
     }
 }

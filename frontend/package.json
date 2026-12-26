@@ -66,6 +66,7 @@
     "remark-gfm": "^4.0.1",
     "server-only": "0.0.1",
     "sharp": "^0.34.5",
+    "spice-client": "1.2.0",
     "sql-formatter": "^15.8.2",
     "three": "^0.187.0",
     "yup": "^1.7.1"
@@ -91,5 +92,8 @@
   "overrides": {
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3"
+  },
+  "patchedDependencies": {
+    "spice-client@1.2.0": "patches/spice-client@1.2.0.patch"
   }
 }

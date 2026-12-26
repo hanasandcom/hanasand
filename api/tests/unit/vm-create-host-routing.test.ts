@@ -504,3 +504,15 @@ test('a user cannot create a VM with a provisioning reserve identifier', async (
     expect(calls).toHaveLength(0)
     expect(databaseCalls.every(call => !/INSERT INTO vms/.test(call.sql))).toBe(true)
 })
+
+test('PureDarwin accepts its desktop profile only and rejects Linux setup', async () => {
+    const payload = { name: 'pd-browser', os: 'puredarwin', resources: { cpu: '1', memory: '4GiB', disk: '20GiB' } }
+    for (const changes of [{ services: ['nginx'] }, { custom_apt_packages: ['git'] }, { resources: undefined }]) {
+        const result = await app.inject({ method: 'POST', url: '/vm', headers: { id: 'member' }, payload: { ...payload, ...changes } })
+        expect(result.statusCode).toBe(400)
+    }
+    expect(calls).toHaveLength(0)
+    const result = await app.inject({ method: 'POST', url: '/vm', headers: { id: 'member' }, payload })
+    expect(result.statusCode).toBe(201)
+    expect(calls.find(call => call.path.endsWith('/provision'))?.host).toBe('inspur')
+})

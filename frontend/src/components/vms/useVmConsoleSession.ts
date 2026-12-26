@@ -7,6 +7,8 @@ import { useVmConsoleBootLog } from './useVmConsoleBootLog'
 import { useVmProvisioningStatus } from './useVmProvisioningStatus'
 export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enabled = true, organizationId?: string) {
     const container = useRef<HTMLDivElement>(null)
+    const screen = useRef<HTMLDivElement>(null)
+    const [desktop, setDesktop] = useState(false)
     const boot = useVmConsoleBootLog()
     const reconnect = useRef<() => void>(() => {})
     const [status, setStatus] = useState('Connecting…')
@@ -14,6 +16,8 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
     const [opening, setOpening] = useState(true)
     const provisioning = useVmProvisioningStatus(name, enabled, organizationId)
     useEffect(() => {
+        let display: ReturnType<typeof import('./desktopSession').desktopSession> | undefined
+        setDesktop(false)
         let disposed = false
         const controller = new AbortController()
         let socket: WebSocket | undefined, retry: ReturnType<typeof setTimeout> | undefined
@@ -111,6 +115,8 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
             }
             const connect = async () => {
                 if (disposed) return
+                display?.close()
+                display = undefined
                 const attempt = ++connectionAttempt
                 clearTimeout(retry)
                 clearInterval(ticketRefresh)
@@ -137,11 +143,23 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                     if (!disposed) { failed = true; setOpening(false); setStatus(error instanceof Error ? error.message : 'VM console authorization is unavailable.') }
                     return
                 }
-                socket.onmessage = event => {
+                const active = socket
+                socket.onmessage = async event => {
                     if (disposed || attempt !== connectionAttempt) return
                     try {
                         const message = JSON.parse(event.data)
-                        if (message.type === 'output') {
+                        if (message.type === 'desktop') {
+                            setDesktop(true)
+                            setStatus('Opening desktop…')
+                            const { desktopSession } = await import('./desktopSession')
+                            if (disposed || attempt !== connectionAttempt || !screen.current || active.readyState !== WebSocket.OPEN) return
+                            display = desktopSession(screen.current, active, () => {
+                                setStatus('Connected to PureDarwin')
+                                setOpening(false)
+                            })
+                        } else if (message.type === 'display') {
+                            display?.receive(message.channel, message.data)
+                        } else if (message.type === 'output') {
                             pendingWrites++
                             terminal.write(message.data, () => {
                                 if (!disposed && followOutput) terminal.scrollToBottom()
@@ -175,6 +193,8 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                     if (!disposed && !failed) setStatus('Connection lost. Reconnecting automatically…')
                 }
                 socket.onclose = event => {
+                    display?.close()
+                    display = undefined
                     ready = false
                     clearInterval(ticketRefresh)
                     if (disposed || failed || event.code === 1008) return
@@ -192,8 +212,9 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
             clearInterval(ticketRefresh)
             reconnect.current = () => {}
             socket?.close()
+            display?.close()
             disposeTerminal?.()
         }
     }, [name, host, enabled])
-    return { container, boot, reconnect, status, setStatus, username, opening, provisioning }
+    return { desktop, screen, container, boot, reconnect, status, setStatus, username, opening, provisioning }
 }
