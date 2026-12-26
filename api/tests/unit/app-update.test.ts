@@ -151,3 +151,32 @@ test('desktop manifest package and environment metadata precedence remain stable
         delete process.env.HANASAND_APP_UPDATE_FILE
     }
 })
+
+test('desktop releases isolate platforms and reject missing or mismatched packages', async () => {
+    for (const [platform, filename] of Object.entries({
+        linux: 'hanasand-desktop_amd64.deb', windows: 'Hanasand-Desktop-x64.exe', 'flutter-macos': 'Hanasand-Desktop-macos.zip',
+    })) {
+        const url = `/app/download?platform=${platform}`
+        const named = `/app/download/${filename}`
+        const metadata = `/app?platform=${platform}&version=0.1.0`
+        const digest = createHash('sha256').update(platform).digest('hex')
+        const target = path.join(updateDirectory, filename)
+        expect((await app.inject(metadata)).statusCode).toBe(404)
+        await writeFile(target, platform)
+        expect((await app.inject(named)).statusCode).toBe(404)
+        await writeFile(path.join(updateDirectory, `manifest-${platform}.json`), JSON.stringify({
+            package: filename, version: '1.0.0', released_at: '2026-12-24T00:00:00Z', sha256: digest,
+        }))
+        expect((await app.inject(metadata)).json()).toMatchObject({ platform, latest_version: '1.0.0', sha256: digest, update_available: true })
+        for (const endpoint of [url, named]) {
+            const response = await app.inject(endpoint)
+            expect(response.body).toBe(platform)
+            expect(response.headers['x-hanasand-app-platform']).toBe(platform)
+            expect(response.headers['x-hanasand-app-version']).toBe('1.0.0')
+        }
+        await writeFile(target, 'wrong binary')
+        for (const endpoint of [metadata, named, url]) expect((await app.inject(endpoint)).statusCode).toBe(404)
+    }
+    expect((await app.inject('/app/download?platform=unknown')).statusCode).toBe(404)
+    expect((await app.inject('/app/windows-x86_64/0.0.1')).statusCode).toBe(204)
+})

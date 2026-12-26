@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
@@ -91,10 +92,13 @@ function packageNameFromURL(rawURL?: string) {
 export async function fileMetadata(filePath: string) {
     if (!filePath) return null
     const absolute = path.resolve(filePath)
-    const [info, bytes] = await Promise.all([stat(absolute), readFile(absolute)])
+    const info = await stat(absolute)
+    if (!info.isFile()) return null
+    const hash = createHash('sha256')
+    for await (const chunk of createReadStream(absolute)) hash.update(chunk)
     return {
         absolute,
         size: info.size,
-        sha256: createHash('sha256').update(bytes).digest('hex'),
+        sha256: hash.digest('hex'),
     }
 }

@@ -4,6 +4,8 @@ import path from 'node:path'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { configuredUpdate, fileMetadata, firstTauriPlatform, updateDirectory } from './updateFiles.ts'
 
+import { packagePlatform, platformRelease } from './platformRelease.ts'
+
 const currentApiBase = process.env.HANASAND_APP_API_BASE || 'https://api.hanasand.com/api'
 
 type AppQuery = {
@@ -82,7 +84,8 @@ export async function getAppUpdate(req: FastifyRequest<{ Querystring: AppQuery }
     res.header('Cache-Control', 'no-store')
     const platform = normalizePlatform(req.query.platform)
     const installedVersion = req.query.version || '0.0.0'
-    const update = await configuredUpdate()
+    const update = await platformRelease(platform)
+    if (!update) return res.status(404).send({ error: 'No verified release for this platform.' })
     const version = update.version
     const file = update.file
     const updateAvailable = Boolean(file) && compareVersions(version, installedVersion) > 0
@@ -161,7 +164,7 @@ export async function getAppUpdateHistory(_req: FastifyRequest, res: FastifyRepl
             byVersion.set(match[1], {
                 version: match[1],
                 released_at: '',
-                notes: "Patch notes aren't available for this version.",
+                notes: 'Patch notes aren\'t available for this version.',
             })
         }
     }
@@ -171,6 +174,7 @@ export async function getAppUpdateHistory(_req: FastifyRequest, res: FastifyRepl
 export async function getTauriAppUpdate(req: FastifyRequest<{ Params: TauriUpdateParams }>, res: FastifyReply) {
     res.header('Cache-Control', 'no-store')
     const target = req.params.target || 'darwin-aarch64'
+    if (!/^darwin(?:-|$)/.test(target)) return res.status(204).send()
     const installedVersion = req.params.version || '0.0.0'
     const update = await configuredUpdate()
     const version = update.version
@@ -205,16 +209,9 @@ export async function downloadNamedAppUpdate(req: FastifyRequest<{ Params: Tauri
 }
 
 async function sendAppUpdatePackage(res: FastifyReply, platform: string) {
-    const update = await configuredUpdate()
+    const update = await platformRelease(platform)
+    if (!update?.file) return res.status(404).send({ error: 'No verified release for this platform.' })
     const file = update.file
-
-    if (!file) {
-        return res.status(404).send({
-            error: 'No app update package is configured.',
-            hint: `Upload manifest.json and the package to ${updateDirectory()}, or set HANASAND_APP_UPDATE_FILE to a readable dmg, zip, or pkg.`,
-        })
-    }
-
     const filename = path.basename(file.absolute)
     res.header('Content-Type', 'application/octet-stream')
     res.header('Cache-Control', 'no-store')
@@ -233,6 +230,9 @@ async function sendNamedAppUpdatePackage(res: FastifyReply, name: string) {
         return res.status(400).send({ error: 'Invalid app update package name.' })
     }
 
+    const platform = packagePlatform(safeName)
+    if (platform) return sendAppUpdatePackage(res, platform)
+    if (!/\.(?:dmg|pkg|zip)$/i.test(safeName)) return res.status(404).send({ error: 'App update package was not found.' })
     const file = await fileMetadata(path.resolve(updateDirectory(), safeName)).catch(() => null)
     if (!file) {
         return res.status(404).send({ error: 'App update package was not found.' })
