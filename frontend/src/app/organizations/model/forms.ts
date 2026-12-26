@@ -13,6 +13,7 @@ export function normalizeSettings(settings: OrganizationSettings = {}) {
         slug: (settings.slug || '').trim(),
         defaultWebhookPolicy: settings.defaultWebhookPolicy || 'active_destinations',
         alertVisibilityPolicy: settings.alertVisibilityPolicy || 'members',
+        requireAiResolutionReview: settings.requireAiResolutionReview === true,
         lifecycleStatus: settings.lifecycleStatus || 'active',
         retentionDays: Number(settings.retentionDays || 365),
     }

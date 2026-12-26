@@ -24,6 +24,7 @@ export type OrganizationSettings = {
     slug?: string
     defaultWebhookPolicy?: string
     alertVisibilityPolicy?: string
+    requireAiResolutionReview?: boolean
     lifecycleStatus?: string
     retentionDays?: number
     auditSafeMetadata?: Record<string, unknown>

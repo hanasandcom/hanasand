@@ -112,25 +112,30 @@ export async function updateMonitoringCase(req: FastifyRequest<{ Params: { id: s
     const comment = body.comment === undefined ? [] : [{ id: eventId, author: actor, actorType: machine ? 'automation' : 'human', body: body.comment.trim(), createdAt: at }]
     const metadata = JSON.stringify({ id: eventId, actor, actorType: machine ? 'automation' : 'human', at, note: body.comment?.trim() })
     const resolution = ['closed', 'resolved'].includes(body.status || '') ? JSON.stringify({ id: eventId, actor, type: body.resolutionMethod === 'ai' ? 'ai' : machine ? 'automation' : 'human', at, note: body.comment!.trim() }) : null
+    const awaitingReview = `($10::jsonb->>'type' = 'ai'
+        AND o.audit_safe_metadata->'requireAiResolutionReview' = 'true'::jsonb)`
+    const nextStatus = `CASE WHEN $11::text IS NOT NULL THEN i.resolution->>'pendingStatus'
+        WHEN ${awaitingReview} THEN 'open' ELSE $5::text END`
     const result = await run(`UPDATE monitoring_issues i SET
-        status_override = COALESCE($5, i.status_override),
+        status_override = COALESCE(${nextStatus}, i.status_override),
         severity_override = COALESCE($6, i.severity_override),
         notifications_enabled = COALESCE($7, i.notifications_enabled),
         comments = i.comments || $8::jsonb,
         history = i.history || jsonb_build_array($9::jsonb || jsonb_build_object(
             'action', CASE WHEN $11::text IS NOT NULL THEN 'confirmed' WHEN $5::text IS NOT NULL THEN 'status_changed' WHEN $6::text IS NOT NULL THEN 'severity_changed' WHEN $7::boolean IS NOT NULL THEN 'notifications_changed' ELSE 'commented' END,
             'fromStatus', COALESCE(i.status_override, CASE WHEN i.resolved_at IS NULL THEN 'open' ELSE 'resolved' END),
-            'toStatus', COALESCE($5, i.status_override, CASE WHEN i.resolved_at IS NULL THEN 'open' ELSE 'resolved' END),
+            'toStatus', COALESCE(${nextStatus}, i.status_override, CASE WHEN i.resolved_at IS NULL THEN 'open' ELSE 'resolved' END),
             'fromSeverity', COALESCE(i.severity_override, CASE WHEN i.kind = 'failure' THEN 'high' ELSE 'medium' END),
             'toSeverity', COALESCE($6, i.severity_override, CASE WHEN i.kind = 'failure' THEN 'high' ELSE 'medium' END),
             'notificationsEnabled', COALESCE($7, i.notifications_enabled))),
-        resolution = CASE WHEN $11::text IS NOT NULL THEN i.resolution || jsonb_build_object('confirmedBy', $12::text, 'confirmedAt', $13::text)
+        resolution = CASE WHEN $11::text IS NOT NULL THEN (i.resolution - 'pendingStatus') || jsonb_build_object('confirmedBy', $12::text, 'confirmedAt', $13::text)
+            WHEN ${awaitingReview} THEN $10::jsonb || jsonb_build_object('pendingStatus', $5::text)
             WHEN $10::jsonb IS NOT NULL THEN $10::jsonb WHEN $5::text IN ('open', 'in_progress') THEN NULL ELSE i.resolution END
-        FROM agent_automations a WHERE a.id = i.automation_id
+        FROM agent_automations a LEFT JOIN organizations o ON o.id = a.organization_id WHERE a.id = i.automation_id
         AND ${automationWriteScope('a', '$1', '$2')}
         AND (a.organization_id IS NOT DISTINCT FROM $3::text) AND i.id = (SELECT COALESCE(merged_into,id) FROM monitoring_issues WHERE id::text=$4)
         AND ($11::text IS NULL OR (i.resolution->>'id' = $11 AND i.resolution->>'type' IN ('ai', 'automation')
-            AND i.resolution->>'confirmedAt' IS NULL AND COALESCE(i.status_override, CASE WHEN i.resolved_at IS NULL THEN 'open' ELSE 'resolved' END) IN ('resolved', 'closed')))
+            AND i.resolution->>'confirmedAt' IS NULL AND i.resolution->>'pendingStatus' IN ('resolved', 'closed')))
         RETURNING i.id`, [includeAll, id, organizationId, caseId.slice(3), body.status ?? null, body.severity ?? null, body.notificationsEnabled ?? null, JSON.stringify(comment), metadata, resolution, body.confirmResolutionId ?? null, actor, at])
     if (!result.rows.length) return res.status(body.confirmResolutionId ? 409 : 404).send({ error: body.confirmResolutionId ? 'Resolution changed, was already confirmed, or is unavailable. Refresh the case before reviewing it.' : 'Case not found.' })
     return res.send({ ok: true })

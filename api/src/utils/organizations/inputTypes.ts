@@ -78,6 +78,7 @@ export type OrganizationSettingsInput = {
     retention_days?: unknown
     auditSafeMetadata?: unknown
     audit_safe_metadata?: unknown
+    requireAiResolutionReview?: unknown
 }
 
 export type OrganizationOwnershipTransferInput = {

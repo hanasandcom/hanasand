@@ -32,6 +32,7 @@ export async function putOrganizationSettings(req: FastifyRequest<{ Params: Orga
             alertVisibilityPolicy: req.body?.alertVisibilityPolicy ?? req.body?.alert_visibility_policy,
             lifecycleStatus: req.body?.lifecycleStatus ?? req.body?.lifecycle_status,
             retentionDays: req.body?.retentionDays ?? req.body?.retention_days,
+            requireAiResolutionReview: req.body?.requireAiResolutionReview,
             auditSafeMetadata: req.body?.auditSafeMetadata ?? req.body?.audit_safe_metadata,
         }).filter(([, value]) => value !== undefined).map(([key]) => key)
         const requestId = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'] : null
@@ -82,7 +83,11 @@ export async function putOrganizationSettings(req: FastifyRequest<{ Params: Orga
                 alert_visibility_policy = COALESCE($5, alert_visibility_policy),
                 status = COALESCE($6, status),
                 retention_days = COALESCE($7, retention_days),
-                audit_safe_metadata = COALESCE($8::jsonb, audit_safe_metadata),
+                audit_safe_metadata = (COALESCE($8::jsonb, audit_safe_metadata) - 'requireAiResolutionReview')
+                    || CASE WHEN $9::boolean IS NOT NULL OR audit_safe_metadata ? 'requireAiResolutionReview'
+                        THEN jsonb_build_object('requireAiResolutionReview', COALESCE($9::boolean,
+                            audit_safe_metadata->'requireAiResolutionReview' = 'true'::jsonb, false))
+                        ELSE '{}'::jsonb END,
                 updated_at = NOW()
             WHERE id = $1
             RETURNING *
@@ -95,6 +100,7 @@ export async function putOrganizationSettings(req: FastifyRequest<{ Params: Orga
             input.lifecycleStatus ?? null,
             input.retentionDays ?? null,
             input.auditSafeMetadata === undefined ? null : JSON.stringify(input.auditSafeMetadata),
+            input.requireAiResolutionReview ?? null,
         ])
         return { error: null, organization: lockedOrganization }
     })
@@ -113,6 +119,7 @@ export async function putOrganizationSettings(req: FastifyRequest<{ Params: Orga
         alertVisibilityPolicy: input.alertVisibilityPolicy,
         lifecycleStatus: input.lifecycleStatus,
         retentionDays: input.retentionDays,
+        requireAiResolutionReview: input.requireAiResolutionReview,
         auditSafeMetadata: input.auditSafeMetadata === undefined ? undefined : Object.keys(input.auditSafeMetadata),
     }).filter(([, value]) => value !== undefined).map(([key]) => key)
 

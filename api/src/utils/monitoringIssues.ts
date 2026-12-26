@@ -92,12 +92,12 @@ export async function recordMonitoringOutcome(automation: AutomationRow, runId: 
             VALUES (COALESCE((SELECT automation_id FROM monitoring_issues WHERE correlation_key=$6),$1),
                 COALESCE((SELECT fingerprint FROM monitoring_issues WHERE correlation_key=$6),$2), $3, $4, $6, $7)
             ON CONFLICT (correlation_key) DO UPDATE
-            SET status_override = CASE WHEN monitoring_issues.status_override IN ('closed','resolved') THEN NULL ELSE monitoring_issues.status_override END,
+            SET status_override = CASE WHEN monitoring_issues.status_override IN ('closed','resolved') OR monitoring_issues.resolution ? 'pendingStatus' THEN NULL ELSE monitoring_issues.status_override END,
                 disk_diagnostics = CASE WHEN monitoring_issues.resolved_at IS NOT NULL OR monitoring_issues.status_override IN ('closed','resolved') THEN NULL ELSE monitoring_issues.disk_diagnostics END,
                 occurrences = monitoring_issues.occurrences + 1, last_seen_at = NOW(), resolved_at = NULL, summary = EXCLUDED.summary,
                 history = monitoring_issues.history || CASE WHEN monitoring_issues.resolved_at IS NOT NULL OR monitoring_issues.status_override IN ('closed','resolved') THEN jsonb_build_array(jsonb_build_object(
                     'id', $5::text, 'at', NOW(), 'actor', 'Health monitoring', 'actorType', 'automation', 'action', 'recurred', 'note', EXCLUDED.summary, 'runId', $5::text)) ELSE '[]'::jsonb END,
-                resolution = CASE WHEN monitoring_issues.status_override IS NULL OR monitoring_issues.status_override IN ('closed','resolved') THEN NULL ELSE monitoring_issues.resolution END
+                resolution = CASE WHEN monitoring_issues.status_override IS NULL OR monitoring_issues.status_override IN ('closed','resolved') OR monitoring_issues.resolution ? 'pendingStatus' THEN NULL ELSE monitoring_issues.resolution END
             RETURNING id`, [automation.id, fingerprint, kind, redactSecretBearingText(message), runId, key, automation.target_url !== null && ['system:ti-delivery', 'system:ti-collection', 'system:ti-enrichment'].includes(automation.target_url) && kind === 'failure' && !isMonitoringStateUnknown(message) ? 'critical' : null])
         const id = result.rows[0].id as string
         await query('INSERT INTO monitoring_issue_checks VALUES ($1,$2,true) ON CONFLICT(issue_id,automation_id) DO UPDATE SET active=true', [id, automation.id])

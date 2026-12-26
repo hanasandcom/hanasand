@@ -78,17 +78,18 @@ test('a MON reference in Recent checks opens the shared case', async ({ context,
     await expect(page.getByRole('heading', { name: 'HA-3 · Inference health' })).toBeVisible()
 })
 
-test('case filters hide resolved cases by default and reveal AI resolutions needing human review', async ({ context, page, baseURL }) => {
+test('case filters distinguish active AI review from prior confirmations', async ({ context, page, baseURL }) => {
     await authenticate(context, baseURL)
     const items = [
         { id: 'HA-1', title: 'Active high monitor', status: 'open', severity: 'high', source: 'monitoring', assignedOwner: 'alice' },
-        { id: 'HA-2', title: 'AI resolved monitor', status: 'resolved', severity: 'low', source: 'monitoring', assignedOwner: 'bob', resolution: { id: 'r1', type: 'ai', actor: 'agent', at: '2026-09-12T10:00:00Z' } },
+        { id: 'HA-2', title: 'AI resolved monitor', status: 'open', severity: 'low', source: 'monitoring', assignedOwner: 'bob', resolution: { id: 'r1', type: 'ai', pendingStatus: 'resolved', actor: 'agent', at: '2026-09-12T10:00:00Z' } },
         { id: 'HA-3', title: 'Confirmed AI monitor', status: 'closed', severity: 'critical', source: 'monitoring', resolution: { id: 'r2', type: 'ai', confirmedAt: '2026-09-12T11:00:00Z' } },
     ]
     await page.route('**/api/cases?**', route => route.fulfill({ json: { items: new URL(route.request().url()).searchParams.get('collection') === 'monitoring' ? items : [] } }))
     await page.goto('/cases')
     await expect(page.getByRole('link', { name: 'Active high monitor' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'AI resolved monitor', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'AI resolved monitor', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Show filters' }).click()
     await page.getByLabel('Resolved by', { exact: true }).selectOption('ai')
     await page.getByLabel('Human review', { exact: true }).selectOption('pending')
     await expect(page.getByRole('link', { name: 'AI resolved monitor', exact: true })).toBeVisible()
@@ -146,8 +147,8 @@ test('resolution requires a comment, records AI provenance and confirms the exac
         if (route.request().method() === 'PATCH') {
             const body = route.request().postDataJSON()
             patches.push(body)
-            if (body.status === 'resolved') { item.status = 'resolved'; item.resolution = { id: 'resolution-1', type: body.resolutionMethod, actor: 'alice', note: body.comment, at: '2026-09-12T10:00:00Z' } }
-            if (body.confirmResolutionId) item.resolution = { ...item.resolution!, confirmedBy: 'bob', confirmedAt: '2026-09-12T11:00:00Z' }
+            if (body.status === 'resolved') { item.status = 'open'; item.resolution = { id: 'resolution-1', type: body.resolutionMethod, pendingStatus: 'resolved', actor: 'alice', note: body.comment, at: '2026-09-12T10:00:00Z' } }
+            if (body.confirmResolutionId) { item.status = 'resolved'; item.resolution = { ...item.resolution!, pendingStatus: undefined, confirmedBy: 'bob', confirmedAt: '2026-09-12T11:00:00Z' } }
             return route.fulfill({ json: { ok: true } })
         }
         return route.fulfill({ json: { case: item } })
@@ -180,7 +181,7 @@ test('resolution requires a comment, records AI provenance and confirms the exac
     await page.getByRole('button', { name: 'Resolve case', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Resolve with comment' })).toBeDisabled()
     await page.getByLabel('Resolution comment (required)', { exact: true }).fill('AI fixed the dependency; the check now passes.')
-    await page.getByLabel('Resolved by AI — requires human confirmation').check()
+    await page.getByLabel('Resolved by AI').check()
     await page.getByRole('button', { name: 'Resolve with comment' }).click()
     await expect(page.getByRole('button', { name: 'Confirm resolution', exact: true })).toBeVisible()
     expect(patches[0]).toEqual({ status: 'resolved', comment: 'AI fixed the dependency; the check now passes.', resolutionMethod: 'ai' })

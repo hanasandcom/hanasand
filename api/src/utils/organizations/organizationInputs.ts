@@ -75,6 +75,10 @@ export function normalizeOrganizationSettingsInput(body: OrganizationSettingsInp
     const alertVisibilityPolicy = normalizeAlertVisibilityPolicy(body?.alertVisibilityPolicy ?? body?.alert_visibility_policy)
     const lifecycleStatus = normalizeOrganizationLifecycleStatus(body?.lifecycleStatus ?? body?.lifecycle_status)
     const retentionDays = normalizeRetentionDays(body?.retentionDays ?? body?.retention_days)
+    const requireAiResolutionReview = body?.requireAiResolutionReview
+    if (requireAiResolutionReview !== undefined && typeof requireAiResolutionReview !== "boolean") {
+        throw new Error("AI resolution review must be a boolean.")
+    }
     const auditSafeMetadata = normalizeAuditSafeMetadata(body?.auditSafeMetadata ?? body?.audit_safe_metadata)
 
     if (
@@ -85,6 +89,7 @@ export function normalizeOrganizationSettingsInput(body: OrganizationSettingsInp
         && lifecycleStatus === undefined
         && retentionDays === undefined
         && auditSafeMetadata === undefined
+        && requireAiResolutionReview === undefined
     ) {
         throw new Error('Add at least one organization setting to update.')
     }
@@ -97,6 +102,7 @@ export function normalizeOrganizationSettingsInput(body: OrganizationSettingsInp
         lifecycleStatus,
         retentionDays,
         auditSafeMetadata,
+        requireAiResolutionReview,
     }
 }
 

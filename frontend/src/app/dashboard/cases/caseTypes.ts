@@ -5,6 +5,7 @@ export type CaseResolution = {
     at?: string
     note?: string
     confirmedBy?: string
+    pendingStatus?: string
     confirmedAt?: string
 }
 

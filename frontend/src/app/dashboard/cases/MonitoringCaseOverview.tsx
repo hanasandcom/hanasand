@@ -28,7 +28,7 @@ export function MonitoringCaseOverview({ item, caseId, organizationId, resolving
         }}>
             <label htmlFor='resolution-comment' className='font-medium'>Resolution comment (required)</label>
             <textarea id='resolution-comment' className={`${control} min-h-24`} required maxLength={5000} value={comment} onChange={event => setComment(event.target.value)} placeholder='What was fixed, and how did you verify it?' />
-            <label className='flex items-center gap-2 text-sm'><input type='checkbox' checked={aiAssisted} onChange={event => setAiAssisted(event.target.checked)} />Resolved by AI — requires human confirmation</label>
+            <label className='flex items-center gap-2 text-sm'><input type='checkbox' checked={aiAssisted} onChange={event => setAiAssisted(event.target.checked)} />Resolved by AI</label>
             <div className='flex gap-2'>
                 <button className={control} disabled={busy || item.canManage === false || !comment.trim()}>Resolve with comment</button>
                 <button type='button' className={control} disabled={busy || item.canManage === false} onClick={() => setResolving(false)}>Cancel</button>
