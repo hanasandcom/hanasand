@@ -40,7 +40,7 @@ export function nixosSetupModule(options: Pick<VmProvisionOptions, 'services' | 
         if (!/^[A-Za-z0-9][A-Za-z0-9+._-]{0,127}$/.test(pkg)) throw new Error('Invalid Nix package attribute.')
         packages.add(pkg)
     }
-    const packageExprs = [...packages].map(pkg => `pkgs.${pkg}`).join(' ')
+    const packageExprs = [...packages].map(pkg => `pkgs.${pkg.split('.').map(segment => JSON.stringify(segment)).join('.')}`).join(' ')
     const declarations = [...new Set(services.flatMap(service => serviceOptions[service] || []))]
     const site = services.includes('website') && options.websiteHtml
         ? `environment.etc."hanasand-site/index.html".text = ${nixString(options.websiteHtml)};`
