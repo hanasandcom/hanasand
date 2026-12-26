@@ -151,7 +151,7 @@ export default function CodeReview({ canReview, toolbar }: { canReview: boolean,
                     <summary>Inventory details and coverage</summary>
                     <p>
                         Shared checklist at commit {data.release}. Each file stays outstanding until someone approves that version.
-                        Later edits reopen only the affected files. Deletions show the last tracked contents.
+                        Later edits show the changes since the last shared approval. Deletions show the last tracked contents.
                         Generated assets, build output, binaries and sensitive paths are excluded.
                     </p>
                 </details>

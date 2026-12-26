@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { approvedDiff } from '../src/utils/approvedDiff'
 import { sourcePath, syncFiles } from '../scripts/review-index.mjs'
 import { openReviewFiles } from '../src/utils/reviewFiles'
 import { reviewStatus } from '../src/utils/codeReviewTypes'
@@ -14,7 +15,7 @@ test('hand-written files exclude generated assets, packages, credentials and bun
         'assets/lib.min.js', 'src/generatedSearchRoutes.ts', 'bun.lock', 'vendor/a.ts']) assert.ok(!sourcePath(file))
 })
 
-test('one shared file list catches up after 100 commits, including reversions, renames and deletion', () => {
+test('one shared file list catches up after 5,000 commits, including reversions, renames and deletion', () => {
     const root = mkdtempSync(join(tmpdir(), 'review-db-'))
     const repo = join(root, 'repo.git'), database = join(root, 'index.db')
     const env = { ...process.env }
@@ -23,7 +24,7 @@ test('one shared file list catches up after 100 commits, including reversions, r
     const write = (path, body) => `M 100644 inline "${path}"\ndata ${body.length}\n${body}\n`
     const commit = (n, files) => [
         'commit refs/heads/main', 'committer Test <test@example.test> 1700000000 +0000', 'data 1', 'x',
-        ...(n === 1 ? ['from refs/heads/main^0'] : []), files,
+        ...(n === 1 || n === 101 ? ['from refs/heads/main^0'] : []), files,
     ].join('\n') + '\n'
     let reader
     try {
@@ -35,19 +36,41 @@ test('one shared file list catches up after 100 commits, including reversions, r
         reader = openReviewFiles(database)
         const read = path => reader.read('source:' + path).nodes[0]
         assert.equal(reader.read().nodes.length, 5)
-        const same = read('same.ts'), original = read('a.ts')
-        const commits = Array.from({ length: 100 }, (_, n) => {
+        const same = read('same.ts'), original = read('a.ts'), approved = read('b.ts'), gone = read('gone.ts')
+        const event = item => ({
+            approved: true, item_id: item.id, review_hash: item.reviewHash, content_hash: item.sha256,
+            reviewer: 'Reviewer', reviewed_at: '2026-01-01T00:00:00Z',
+        })
+        const commits = Array.from({ length: 5000 }, (_, n) => {
             const changes = n === 0 ? write('a.ts', 'two') + 'R "old path.ts" renamed.ts\nD gone.ts\n' :
                 n === 1 ? write('a.ts', 'one') + write('added.ts', 'new') : ''
             return commit(n + 1, changes + write('b.ts', String(n)))
         })
-        git(['fast-import', '--quiet'], commits.join(''))
+        git(['fast-import', '--quiet'], commits.slice(0, 100).join(''))
+        const middle = git(['rev-parse', 'main'])
+        assert.equal(syncFiles(repo, database, middle), 6)
+        const nextApproval = read('b.ts')
+        assert.equal(nextApproval.content, '99')
+        git(['fast-import', '--quiet'], commits.slice(100).join(''))
         const last = git(['rev-parse', 'main'])
-        assert.equal(syncFiles(repo, database, last), 6)
+        assert.equal(git(['rev-list', '--count', first + '..' + last]), '5000')
+        assert.equal(syncFiles(repo, database, last), 1)
+        reader.close()
+        reader = openReviewFiles(database)
         assert.equal(syncFiles(repo, database, last), 0)
         assert.equal(reader.read().revision, last)
         assert.equal(reader.read().nodes.length, 7)
-        assert.equal(read('b.ts').content, '99')
+        assert.equal(read('b.ts').content, '4999')
+        const compare = base => approvedDiff(read(base.file), event(base), reader.previous)
+        assert.deepEqual(compare(approved).hunks[0].lines.filter(line => /^[+-]/.test(line)), ['-one', '+4999'])
+        assert.deepEqual(compare(nextApproval).hunks[0].lines.filter(line => /^[+-]/.test(line)), ['-99', '+4999'])
+        assert.equal(compare(original).hunks.length, 0)
+        assert.equal(compare(gone).removed, 1)
+        assert.equal(compare(gone).added, 0)
+        assert.equal(compare(same), undefined)
+        assert.equal(reader.previous('a.ts', approved.reviewHash), undefined)
+        assert.equal(approvedDiff(read('b.ts'), event(approved), () => undefined).kind, 'unavailable')
+        assert.equal(approvedDiff(read('b.ts'), undefined, reader.previous), undefined)
         assert.equal(read('added.ts').content, 'new')
         assert.equal(read('old path.ts').deleted, true)
         assert.equal(read('renamed.ts').deleted, false)

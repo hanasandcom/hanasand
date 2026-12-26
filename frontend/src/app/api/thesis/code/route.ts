@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { approvedDiff } from '@/utils/approvedDiff'
 import { openReviewFiles } from '@/utils/reviewFiles'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -54,7 +55,9 @@ export async function GET(request: NextRequest) {
             if (!item) return json({ error: 'This item is not in the current release. Refresh the inventory.' }, 404)
             const before = request.nextUrl.searchParams.get('before')
             const history = await reviews(access.session, '?' + new URLSearchParams({ id, ...(before ? { before } : {}) }), undefined, internal)
-            return json({ item, history })
+            const latest = (history as ReviewEvent[])[0]
+            const diff = !before && source ? approvedDiff(item, latest, source.previous) : undefined
+            return json({ item, history, diff })
         }
         const events = await reviews(access.session, '', undefined, internal) as ReviewEvent[]
         const hash = createHash('sha256').update(JSON.stringify(events.map(event => event.event_id))).digest('hex')

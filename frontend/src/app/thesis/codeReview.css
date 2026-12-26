@@ -65,3 +65,9 @@
 .code-map-search-input { display:flex; gap:.5rem; align-items:center; }
 .code-map-search input { min-width:0; flex:1; padding:.6rem; border:1px solid var(--color-ui-border); border-radius:.4rem; background:var(--color-ui-canvas); color:var(--color-ui-text); }
 .code-map-search-results { position:absolute; inset:100% 0 auto; max-height:40vh; overflow:auto; z-index:2; padding:.5rem; border:1px solid var(--color-ui-border); border-radius:.4rem; background:var(--color-ui-panel); box-shadow:0 8px 24px var(--ui-shadow); }
+.review-diff { min-width:0; display:grid; gap:.5rem; }
+.review-hunk { display:block; min-width:100%; width:max-content; }
+.review-hunk > span { display:block; padding-inline:.45rem; }
+.review-range { background:var(--color-ui-raised); color:var(--color-ui-muted); }
+.review-hunk [data-change="+"] { background:color-mix(in srgb, var(--ui-success) 16%, transparent); }
+.review-hunk [data-change="-"] { background:color-mix(in srgb, var(--ui-danger) 16%, transparent); }

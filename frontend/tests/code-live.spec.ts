@@ -68,6 +68,10 @@ test('Git pushes update the open page and preserve age-based review priority', a
         await page.getByRole('combobox', { name: 'Sort code inventory' }).selectOption('alphabetical')
         await expect(list.getByRole('button')).toHaveText(['frontend/src/app/priority-a-recent.ts', 'frontend/src/app/priority-b-old.ts', 'frontend/src/app/priority-c-new.ts'])
         await list.getByRole('button').filter({ hasText: 'priority-a-recent.ts' }).click()
+        const changes = page.getByRole('region', { name: 'Changes since approval' })
+        await expect(changes).toContainText('-export default 1')
+        await expect(changes).toContainText('+export default 2')
+        await expect(page.locator('.code-detail details pre')).toBeHidden()
         await page.getByRole('button', { name: 'Review status: Needs new review', exact: true }).click()
         await expect(page.getByRole('region', { name: 'Review history' })).toContainText('Approved')
         const after = await (await page.request.get('/api/thesis/code')).json()
@@ -76,7 +80,9 @@ test('Git pushes update the open page and preserve age-based review priority', a
         expect(afterPage.reviewHash).toBe(beforePage.reviewHash)
         await page.screenshot({ path: '/tmp/thesis-code-live-priority.png', fullPage: true })
         await page.setViewportSize({ width: 390, height: 844 })
-        await expect.poll(() => page.locator('.code-detail pre').evaluate(element => element.getBoundingClientRect().right <= window.innerWidth)).toBe(true)
+        await expect.poll(() => changes.locator('pre').evaluate(element =>
+            element.getBoundingClientRect().right <= window.innerWidth,
+        )).toBe(true)
     } finally {
         if (worker && worker.exitCode === null && worker.signalCode === null) { worker.kill('SIGTERM'); await new Promise(resolve => worker!.once('exit', resolve)) }
         for (const file of ['files.db', 'status.json', 'commits.json']) {

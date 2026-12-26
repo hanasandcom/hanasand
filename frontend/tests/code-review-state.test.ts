@@ -1,3 +1,6 @@
+import { approvedDiff } from '../src/utils/approvedDiff'
+import { ReviewDiffView } from '../src/app/thesis/ReviewDiffView'
+import type { ReviewEvent } from '../src/utils/codeReviewTypes'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readSheets, writeSheets, sheetChanges } from '../src/app/thesis/workspace'
@@ -45,4 +48,22 @@ test('code inventory and dependency links preserve selected and unselected butto
     assert.match(selected, /class="code-status" data-status="unreviewed"/)
     assert.match(unselected, /<button>/)
     assert.doesNotMatch(unselected, /aria-current/)
+})
+
+test('the approval diff shows only net changes, limited context and escaped source', () => {
+    const content = Array.from({ length: 60 }, (_, i) => 'line ' + i + '\n').join('')
+    const old = { id: 'source:a.ts', file: 'a.ts', content, changedAtCommit: 'abc', sha256: 'old' } as CodeItem
+    const item = { ...old, reviewHash: 'new', content: content.replace('line 30', '<script>') }
+    const approval = {
+        item_id: old.id, approved: true, review_hash: 'base', content_hash: old.sha256, reviewed_at: '2026-01-01',
+    } as ReviewEvent
+    const diff = approvedDiff(item, approval, () => old)
+    assert.ok(diff?.kind === 'changes')
+    const html = renderToStaticMarkup(createElement(ReviewDiffView, { diff }))
+    assert.match(html, /-line 30/)
+    assert.match(html, /\+&lt;script&gt;/)
+    assert.match(html, /line 27/)
+    assert.doesNotMatch(html, /line 26|line 34/)
+    assert.equal(approvedDiff(item, { ...approval, approved: false }, () => old), undefined)
+    assert.equal(approvedDiff(item, { ...approval, content_hash: 'wrong' }, () => old)?.kind, 'unavailable')
 })

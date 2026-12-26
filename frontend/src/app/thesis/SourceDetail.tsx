@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { reviewStatus, type CodeItem, type ReviewEvent } from '@/utils/codeReviewTypes'
 import { ItemIcon, StatusIcon, statusNames } from './codeReviewShared'
 import { ReviewHistory } from './ReviewHistory'
+import { ReviewDiffView } from './ReviewDiffView'
+import type { ReviewDiff } from '@/utils/approvedDiff'
 
 type Props = {
     canReview: boolean
@@ -10,7 +12,7 @@ type Props = {
 }
 
 export function SourceDetail({ item, onReview, canReview }: Props) {
-    const [detail, setDetail] = useState<{ item: CodeItem, history: ReviewEvent[] } | null>(null)
+    const [detail, setDetail] = useState<{ item: CodeItem, history: ReviewEvent[], diff?: ReviewDiff } | null>(null)
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
     const [reviewOpen, setReviewOpen] = useState(false)
@@ -26,6 +28,8 @@ export function SourceDetail({ item, onReview, canReview }: Props) {
             })
             const result = await response.json()
             if (!response.ok) throw new Error(result.error)
+            if (signal?.aborted) return
+            if (result.item.reviewHash !== item.reviewHash) throw new Error('File changed. Refresh the list before reviewing.')
             setDetail(result)
             setMore(result.history.length === 50)
         } catch (cause) {
@@ -33,7 +37,7 @@ export function SourceDetail({ item, onReview, canReview }: Props) {
                 setError(cause instanceof Error ? cause.message : 'Source could not be loaded.')
             }
         }
-    }, [item.id])
+    }, [item.id, item.reviewHash, item.review?.event_id])
 
     useEffect(() => {
         const controller = new AbortController()
@@ -128,7 +132,13 @@ export function SourceDetail({ item, onReview, canReview }: Props) {
                 <summary>SHA-256 and version details</summary>
                 <code>Source: {item.sha256}<br />Review version: {item.reviewHash}</code>
             </details>
-            <details open>
+            {detail?.diff && <ReviewDiffView diff={detail.diff} />}
+            {detail?.diff?.kind === 'changes' && canReview && !reviewOpen && reviewStatus(item) === 'changed' && (
+                <div>
+                    <button disabled={busy} onClick={() => approve(true)}>Approve this version</button>
+                </div>
+            )}
+            <details key={detail?.diff?.kind || 'full'} open={detail?.diff?.kind !== 'changes'}>
                 <summary>{item.deleted ? 'Content before deletion' : 'Full content'}</summary>
                 {detail && <pre tabIndex={0}><code>{detail.item.content}</code></pre>}
             </details>

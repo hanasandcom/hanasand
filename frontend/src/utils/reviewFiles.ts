@@ -45,5 +45,9 @@ export function openReviewFiles(path: string) {
             return data
         })()
     }
-    return { read, close: () => db.close() }
+    function previous(file: string, version: string) {
+        const row = db.query<FileRow>('SELECT * FROM review_versions WHERE path=? AND review_hash=?').get(file, version)
+        return row ? toItem(row) : undefined
+    }
+    return { read, previous, close: () => db.close() }
 }
