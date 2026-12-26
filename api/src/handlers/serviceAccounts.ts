@@ -33,7 +33,7 @@ export async function serviceAccountSelf(req: FastifyRequest, res: FastifyReply)
 export async function getServiceAccounts(req: FastifyRequest, res: FastifyReply) {
     if (!await authorize(req, res)) return
     const [users, keys] = await Promise.all([
-        run('SELECT id, name, service_description AS description, active, created_at FROM users WHERE account_type = \'service\' ORDER BY name'),
+        run('SELECT id, name, service_description AS description, active, created_at, deactivated_at, deletion_scheduled_at FROM users WHERE account_type = \'service\' ORDER BY name'),
         listApiKeys(),
     ])
     return res.send({ endpoints: serviceAccountEndpoints.map(({ method, route, label }) => ({ method, route, label })), accounts: users.rows.map(user => ({
@@ -91,7 +91,13 @@ export async function deleteServiceAccount(req: FastifyRequest, res: FastifyRepl
     if (!actorId) return
     const { id } = req.params as { id: string }
     const deleted = await withTransaction(async query => {
-        const result = await query('UPDATE users SET active = FALSE, deactivated_at = NOW(), deactivated_by = $2 WHERE id = $1 AND account_type = \'service\' RETURNING id', [id, actorId])
+        const result = await query(`
+            UPDATE users SET active = FALSE,
+                deactivated_at = COALESCE(deactivated_at, NOW()), deactivated_by = $2,
+                deletion_requested_at = COALESCE(deletion_requested_at, NOW()),
+                deletion_scheduled_at = COALESCE(deletion_scheduled_at, NOW() + INTERVAL '30 days')
+            WHERE id = $1 AND account_type = 'service' RETURNING id
+        `, [id, actorId])
         if (!result.rows.length) return false
         await query('UPDATE api_keys SET enabled = FALSE, updated_at = NOW() WHERE owner_id = $1', [id])
         return true
@@ -99,5 +105,5 @@ export async function deleteServiceAccount(req: FastifyRequest, res: FastifyRepl
     if (!deleted) return res.status(404).send({ error: 'Service account not found.' })
     await revokeAllTokens({ userId: id, revokedBy: actorId })
     await recordSystemEvent(req, { actionType: 'service_account.revoked', actorId, targetType: 'service_account', targetId: id })
-    return res.send({ message: 'Service account deleted. Its credentials are revoked; usage history is retained.' })
+    return res.send({ message: 'Credentials revoked. Account deletion scheduled.' })
 }

@@ -4,7 +4,10 @@ test('service account creation and mandatory deletion confirmation', async ({ br
     assert(baseURL)
     const context = await browser.newContext({viewport:{width:1280,height:1000}, extraHTTPHeaders:{'x-hanasand-render-proof-auth':'local-dashboard-render-proof'}})
     await context.addCookies([{name:'id',value:'dashboard-render-proof-user',url:baseURL},{name:'access_token',value:'local-dashboard-render-proof-token',url:baseURL}])
-    let accounts=[{id:'svc_fixture',name:'Existing monitor',active:true,created_at:'2026-09-01T12:00:00Z',keys:[{lastUsedAt:'2026-09-12T12:00:00Z',scopes:[{method:'GET',route:'/api/service-accounts/self'}]}]}]
+    let accounts=[
+        {id:'svc_fixture',name:'Existing monitor',active:true,created_at:'2026-09-01T12:00:00Z',keys:[{lastUsedAt:'2026-09-12T12:00:00Z',scopes:[{method:'GET',route:'/api/service-accounts/self'}]}]},
+        {id:'svc_revoked',name:'Revoked monitor',active:false,created_at:'2026-09-01T12:00:00Z',deactivated_at:'2026-09-12T12:00:00Z',deletion_scheduled_at:'2026-10-12T12:00:00Z',keys:[]},
+    ]
     let deletes=0, creates=0
     const endpoints=[{method:'GET',route:'/api/service-accounts/self',label:'Check authentication'},{method:'GET',route:'/api/db',label:'Read database overview'}]
     await context.route(url=>url.pathname.startsWith('/api/service-accounts'),async route=>{
@@ -17,6 +20,9 @@ test('service account creation and mandatory deletion confirmation', async ({ br
     const errors: string[]=[];page.on('pageerror',e=>errors.push(e.message))
     await page.goto(`${baseURL}/management/service-accounts`)
     await page.getByText('Existing monitor',{exact:true}).waitFor()
+    await expect(page.getByRole('heading',{name:'Revoked accounts'})).toBeVisible()
+    await expect(page.getByText('Revoked monitor',{exact:true})).toBeVisible()
+    await expect(page.getByText('Deletion scheduled')).toBeVisible()
     await page.evaluate(() => sessionStorage.setItem('account-delete-confirmation:dashboard-render-proof-user', 'skip'))
     const createDialog = page.getByRole('dialog',{name:'Add service account',exact:true,includeHidden:true})
     await expect(createDialog.getByLabel('Name',{exact:true})).toBeHidden()

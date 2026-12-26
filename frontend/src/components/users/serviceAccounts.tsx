@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Copy, KeyRound, Plus, Search, X } from 'lucide-react'
+import { CalendarClock, Check, Copy, KeyRound, Plus, Search, Trash2, X } from 'lucide-react'
 import config from '@/config'
 import { backendRequestHeaders } from '@/utils/auth/backendRequestHeaders'
 import DeleteAccountButton from './deleteAccountButton'
@@ -12,7 +12,7 @@ import { useManagementSearchShortcut } from '@/hooks/useManagementSearchShortcut
 import FormField from '@/components/forms/formField'
 
 type Endpoint = { method: string, route: string, label: string }
-type Account = { id: string, name: string, description?: string, active: boolean, created_at: string | null, keys: { lastUsedAt: string | null, scopes: Endpoint[] }[] }
+type Account = { id: string, name: string, description?: string, active: boolean, created_at: string | null, deactivated_at?: string | null, deletion_scheduled_at?: string | null, keys: { lastUsedAt: string | null, scopes: Endpoint[] }[] }
 
 export async function requestServiceAccounts(path = '', options: RequestInit = {}) {
     const response = await fetch(`${config.url.api}/service-accounts${path}`, { ...options, cache: 'no-store', headers: backendRequestHeaders() })
@@ -52,6 +52,7 @@ export default function ServiceAccounts() {
     }, () => !document.querySelector('dialog[open]'))
 
     const activeAccounts = accounts.filter(account => account.active)
+    const revokedAccounts = accounts.filter(account => !account.active)
     const query = search.trim().toLowerCase()
     const visibleAccounts = activeAccounts.filter(account => [account.name, account.id, account.description || '', ...account.keys.flatMap(key => key.scopes.map(scope => `${scope.method} ${scope.route} ${scope.label || ''}`))].some(value => value.toLowerCase().includes(query)))
         .sort((a, b) => (sort === 'asc' ? 1 : -1) * (a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }) || a.id.localeCompare(b.id)))
@@ -130,6 +131,20 @@ export default function ServiceAccounts() {
                 }} /><DeleteAccountButton alwaysConfirm name={account.name} onDelete={async () => { await requestServiceAccounts(`/${encodeURIComponent(account.id)}`, { method: 'DELETE' }); await load() }} /></div></td></tr>)}
             </tbody></table></div>
             {!visibleAccounts.length && <p className='text-sm text-ui-muted'>{activeAccounts.length ? 'No service accounts match your search.' : 'No service accounts yet.'}</p>}
+            {revokedAccounts.length > 0 && <section aria-labelledby='revoked-service-accounts-title' className='grid gap-3'>
+                <h2 id='revoked-service-accounts-title' className='text-base font-semibold'>Revoked accounts</h2>
+                <ul className='divide-y divide-ui-border rounded-xl border border-ui-border'>
+                    {revokedAccounts.map(account => <li key={account.id} className='flex flex-wrap items-center justify-between gap-3 px-3 py-3 text-sm'>
+                        <span className='font-medium'>{account.name}</span>
+                        <span className='inline-flex items-center gap-2 text-ui-muted'>
+                            <Trash2 className='h-4 w-4 text-ui-muted' aria-hidden='true' />
+                            {account.deletion_scheduled_at
+                                ? <>Deletion scheduled <CalendarClock className='ml-1 h-4 w-4' aria-hidden='true' /><AccountDate value={account.deletion_scheduled_at} /></>
+                                : <>Revoked <AccountDate value={account.deactivated_at} empty='Date unavailable' /></>}
+                        </span>
+                    </li>)}
+                </ul>
+            </section>}
         </>}
     </div>
 }
