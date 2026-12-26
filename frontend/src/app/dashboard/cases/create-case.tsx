@@ -35,7 +35,7 @@ export function CreateCase({ organizationId }: { organizationId?: string }) {
         finally { setBusy(false) }
     }
     return <>
-        <button type='button' onClick={open} className='inline-flex items-center gap-2 rounded-lg bg-ui-canvas px-3 py-2 text-sm font-medium text-ui-text transition-colors hover:bg-ui-raised'><Plus aria-hidden='true' className='h-4 w-4' />Create case</button>
+        <button type='button' onClick={open} className='inline-flex h-8 items-center justify-center gap-1.5 rounded px-2 text-sm font-medium text-ui-text transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary'><Plus aria-hidden='true' className='h-4 w-4' />Create case</button>
         <dialog ref={dialog} aria-labelledby='create-case-title' onCancel={event => { if (busy) event.preventDefault() }} className='m-auto w-[90vw] max-w-lg rounded-lg border border-ui-border bg-ui-panel p-5 text-ui-text backdrop:bg-ui-backdrop'>
             <form onSubmit={create} className='grid gap-4'>
                 <h2 id='create-case-title' className='text-lg font-semibold'>Create case</h2>

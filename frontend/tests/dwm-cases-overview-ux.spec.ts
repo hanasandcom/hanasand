@@ -27,7 +27,7 @@ test('shared cases preserves scope and has a product-independent empty state', a
     expect(dwmRequests).toEqual([])
 })
 
-test('monitoring and unrelated cases share the list, links, search and pagination', async ({ context, page, baseURL }) => {
+test('monitoring and unrelated cases share the list, links, search and infinite scrolling', async ({ context, page, baseURL }) => {
     await authenticate(context, baseURL)
     const monitor = { id: 'HA-3', title: 'HA-3 · Inference health', summary: 'FETCH check failed: HTTP 503.', source: 'monitoring', status: 'open', severity: 'high', occurrences: 53, automationId: 'inference', notifications: [], createdAt: '2026-09-07T09:00:00Z', updatedAt: '2026-09-07T09:20:00Z' }
     await page.route('**/api/cases?**', async route => {
@@ -40,7 +40,9 @@ test('monitoring and unrelated cases share the list, links, search and paginatio
     await expect(page.getByRole('link', { name: 'Credential exposure', exact: true })).toHaveAttribute('href', '/cases/case-1?organizationId=org_acme')
     await expect(page.getByText('Lumma', { exact: true })).toBeVisible()
     await expect(page.getByRole('alert').filter({ hasText: 'temporarily unavailable' })).toContainText('temporarily unavailable')
-    await page.getByRole('button', { name: 'Load more cases' }).click()
+    await expect(page.getByText('No more cases')).toBeVisible()
+    await expect(page.getByText('2 cases', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Show filters' }).click()
     await expect(page.getByRole('link', { name: 'Unrelated service review' })).toHaveCount(0)
     await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('all')
     await expect(page.getByRole('link', { name: 'Unrelated service review' })).toBeVisible()

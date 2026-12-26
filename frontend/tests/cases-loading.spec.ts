@@ -49,7 +49,7 @@ for (const delayed of ['monitoring', 'intelligence']) {
     })
 }
 
-test('pagination keeps monitoring rows, filters work, and organization switches discard old cases', async ({ page }) => {
+test('infinite scrolling keeps monitoring rows, filters work, and organization switches discard old cases', async ({ page }) => {
     let monitoringRequests = 0
     await page.route('**/api/cases?**', async route => {
         const params = new URL(route.request().url()).searchParams
@@ -61,11 +61,12 @@ test('pagination keeps monitoring rows, filters work, and organization switches 
             : { items: [intel], nextCursor: 'next' } })
     })
     await page.goto('http://cases.test/')
-    await page.getByRole('button', { name: 'Load more cases' }).click()
-    await expect(page.getByRole('button', { name: 'Load more cases' })).toHaveCount(0)
+    await expect(page.getByText('No more cases')).toBeVisible()
+    await expect(page.getByText('2 cases', { exact: true })).toBeVisible()
     expect(monitoringRequests).toBe(1)
     await expect(page.getByRole('link', { name: monitor.title })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Older resolved case' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Show filters' }).click()
     await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('all')
     await expect(page.getByRole('link', { name: 'Older resolved case' })).toBeVisible()
     await page.getByRole('button', { name: 'Switch organization' }).click()
