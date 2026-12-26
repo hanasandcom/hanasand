@@ -38,26 +38,28 @@ test('preserves the disk, disables startup, and retries without extending the 14
     expect(state.removed).toBe(0)
 })
 
-test('records an already-missing instance accurately and keeps its tombstone until retention expires', async () => {
+test('deleting a confirmed missing instance removes only its record immediately', async () => {
     state.instance = null
     const response = await app.inject({ method: 'DELETE', url: '/vm/cashflow', headers: { id: 'admin' }, payload: { confirmation: 'cashflow' } })
     expect(response.statusCode).toBe(200)
-    expect(response.json().message).toContain('Its record is retained for 14 days.')
-    expect(state.vm.deleted_at).not.toBeNull()
-    expect(state.vm.deletion_restore).toMatchObject({ instanceMissing: true })
-    expect(state.vm.deletion_error).toContain('disk cannot be restored')
-
-    const restore = await app.inject({ method: 'POST', url: '/vm/cashflow/restore', headers: { id: 'admin' } })
-    expect(restore.statusCode).toBe(410)
-    expect(restore.json().error).toContain('disk cannot be restored')
-
-    state.failAt = 'host'
-    await operations.maintainDeletedVms()
-    expect(state.vm).not.toBeNull()
-    state.failAt = ''
-    state.now += 14 * day
-    await operations.maintainDeletedVms()
+    expect(response.json().message).toBe('Missing VM record deleted.')
     expect(state.vm).toBeNull()
+    expect(state.removed).toBe(0)
+})
+
+test('host outages and reappearing instances prevent immediate cleanup', async () => {
+    const instance = state.instance
+    state.instance = null
+    state.failAt = 'host'
+    await expect(operations.scheduleVmDeletion('cashflow', 'cashflow')).rejects.toThrow('Host unavailable')
+    expect(state.vm.deleted_at).toBeNull()
+    state.failAt = ''
+    state.instance = instance
+    state.vm.deleted_at = new Date(state.now).toISOString()
+    state.vm.deletion_restore = { instanceMissing: true }
+    await expect(operations.scheduleVmDeletion('cashflow', 'cashflow')).rejects.toThrow('Instance found')
+    expect(state.instance.status).toBe('Running')
+    expect(state.vm).not.toBeNull()
 })
 
 test('anonymous VM is scheduled exactly 24 hours after recorded shutdown', async () => {

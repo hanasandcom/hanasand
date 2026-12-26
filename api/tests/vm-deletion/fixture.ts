@@ -31,6 +31,12 @@ mock.module('../../src/utils/db.ts', () => ({
         try { return await work() } finally { release() }
     },
     default: async (sql: string, params: any[] = []) => {
+        if (sql.startsWith('WITH removed AS')) {
+            const vm = state.vm
+            if (!vm?.deleted_at || !vm.deletion_restore?.instanceMissing) return { rows: [] }
+            state.vm = null
+            return { rows: [{ name: vm.name }] }
+        }
         if (sql.startsWith('SELECT *')) return { rows: state.vm ? [clone(state.vm)] : [] }
         if (sql.includes('WHERE v.owner = \'anonymous\'')) return { rows: state.vm?.owner === 'anonymous' && !state.vm.deleted_at ? [{ name: state.vm.name, powered_off_at: state.vm.powered_off_at ?? null, stopped_at: state.vm.powered_off_at ?? null, retention_due: Boolean(state.instance?.status === 'Stopped' && state.vm.powered_off_at && Date.parse(state.vm.powered_off_at) <= state.now - day) }] : [] }
         if (sql.startsWith('SELECT name')) {

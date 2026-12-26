@@ -10,6 +10,7 @@ import VmTransferDialog, { TransferActions, type TransferMode } from './vmTransf
 import VmRenameDialog from './vmRenameDialog'
 import DeletionActions from './vmDeletionActions'
 import { Cpu, MemoryStick, UserRound, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
+import deletionCountdown from '@/utils/vms/deletionCountdown'
 import formatUtcDateTime from '@/utils/date/formatUtcDateTime'
 import formatDescription from '@/utils/vms/formatDescription'
 import formatStatus from '@/utils/vms/formatStatus'
@@ -43,8 +44,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
     const deleted = Boolean(vm.deleted_at || vm.delete_after)
     const expired = Boolean(vm.delete_after && new Date(vm.delete_after).getTime() <= now)
     const instanceMissing = vm.deletion_restore?.instanceMissing === true
-    const deadline = !deleted ? '' : expired ? 'Deletion pending' : formatUtcDateTime(vm.delete_after)
-    const deletionLabel = expired ? 'Recovery period ended' : instanceMissing ? 'Cannot restore · Deletes after' : 'Restore before'
+    const countdown = deleted && <span title={formatUtcDateTime(vm.delete_after, '')}>{deletionCountdown(vm.delete_after, now)}</span>
     const name = vm.name || 'Unnamed virtual machine'
     const ip = vm.instance_missing ? 'Missing on host' : vm.device_eth0_ipv4_address || 'IP pending'
     const status = deleted ? 'Scheduled for deletion' : formatStatus(vm.status) || 'Syncing'
@@ -70,12 +70,12 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
     async function handleDelete(confirmation: string) {
         if (!vm.name || busy) return
         setBusy(true)
-        onFeedback?.(`Scheduling ${vm.name} for deletion…`, 'progress', `vm-${vm.name}-delete`)
+        onFeedback?.(`Deleting ${vm.name}…`, 'progress', `vm-${vm.name}-delete`)
         try {
             const result = await deleteVM(vm.name, confirmation)
             if (result.status === 200) {
                 setConfirmingDelete(false)
-                onFeedback?.(`${vm.name} is scheduled for deletion.`, 'success', `vm-${vm.name}-delete`)
+                onFeedback?.(result.message, 'success', `vm-${vm.name}-delete`)
             } else {
                 onFeedback?.(result.message, 'error', `vm-${vm.name}-delete`)
             }
@@ -137,15 +137,17 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                             <UserRound className={icon} /><span className='truncate'>{owner || 'Unknown owner'}</span>
                             <span className='hidden truncate @md:inline @2xl:hidden'>· {ip}</span>
                         </div>
-                        {deleted && <div className='text-xs text-ui-muted @4xl:hidden'>{deletionLabel} {deadline}</div>}
+                        {deleted && <div className='text-xs text-ui-muted @4xl:hidden'>{countdown}</div>}
                     </div>
                     <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-text/60 @2xl:grid'>
                         <span className='truncate font-mono text-ui-text/80'>{ip}</span>
                         <span className='truncate'>{image}</span>
                     </div>
                     <div className='hidden min-w-0 flex-[0_1_12rem] gap-1 text-xs text-ui-text/60 @4xl:grid'>
-                        <span className='truncate text-ui-text/75'>{deleted ? deletionLabel : vm.status_reason || status}</span>
-                        <span className='truncate' title={deleted ? status : 'Last used'}>{deleted ? deadline : lastUsed}</span>
+                        {deleted ? countdown : <>
+                            <span className='truncate text-ui-text/75'>{vm.status_reason || status}</span>
+                            <span className='truncate' title='Last used'>{lastUsed}</span>
+                        </>}
                     </div>
                     {vm.instance_missing && vm.can_delete && <button type='button' onClick={() => setConfirmingDelete(true)}
                         className={`${vmActionStyle} px-3 text-ui-danger`} aria-label={`Delete ${display}`}>

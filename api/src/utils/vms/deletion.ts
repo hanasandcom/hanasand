@@ -50,7 +50,8 @@ async function getLocalInstanceIfPresent(name: string) {
         // An individual GET can fail because of a transient host problem. Confirm absence
         // against LXD's instance list before treating the VM as an already-missing disk.
         const instances = await lxdRequest<Array<{ name?: string }>>('/1.0/instances?recursion=1')
-        if (instances.metadata.some(instance => instance.name === name)) throw error
+        if (!Array.isArray(instances.metadata) || instances.metadata.some(instance =>
+            !instance.name || instance.name.toLowerCase() === name.toLowerCase())) throw error
         return null
     }
 }
@@ -77,7 +78,18 @@ export async function scheduleVmDeletion(name: string, confirmation: unknown, be
             newlyScheduled = true
         }
         try {
-            const present = !vm.deletion_restore?.instanceMissing && await quarantine(vm)
+            if (vm.deletion_restore?.instanceMissing) {
+                if (!newlyScheduled && await getLocalInstanceIfPresent(name)) return fail('Instance found. Refresh the VM inventory.')
+                const removed = await run(`WITH removed AS (
+                    DELETE FROM vms WHERE name = $1 AND owner = $2 AND deleted_at IS NOT NULL
+                    AND deletion_restore->>'instanceMissing' = 'true'
+                    AND organization_id IS NOT DISTINCT FROM $3 AND primary_host = $4 RETURNING name
+                ), cleared AS (DELETE FROM vm_shutdown WHERE name IN (SELECT name FROM removed))
+                SELECT name FROM removed`, [name, vm.owner, vm.organization_id, vm.primary_host])
+                if (!removed.rows.length) return fail('VM changed. Refresh the VM inventory.')
+                return { ...vm, deletion_notification_pending: false }
+            }
+            const present = await quarantine(vm)
             const error = present ? null : missingInstanceMessage
             return { ...(await run('UPDATE vms SET deletion_error = $2 WHERE name = $1 RETURNING *', [name, error])).rows[0], deletion_notification_pending: newlyScheduled }
         } catch (error) { await recordFailure(name, error); throw error }

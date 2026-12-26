@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { vmViewer } from '#utils/vms/access.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
-import { missingInstanceMessage, restoreVm, scheduleVmDeletion } from '#utils/vms/deletion.ts'
+import { restoreVm, scheduleVmDeletion } from '#utils/vms/deletion.ts'
 import { sessionNetwork } from '#utils/auth/sessionNetwork.ts'
 import { sendSystemMail } from '#utils/mail/system.ts'
 import { vmDeletionNotificationRecipients, vmDeletionScheduledMail } from '#utils/vms/deletionMail.ts'
@@ -18,14 +18,17 @@ async function changeDeletion(req: FastifyRequest, res: FastifyReply, restore: b
     try {
         const result = restore ? await restoreVm(id) : await scheduleVmDeletion(id, (req.body as { confirmation?: string } | undefined)?.confirmation)
         const { deletion_notification_pending: notifyResponsibleUsers, ...vm } = result
-        await recordSystemEvent(req, { actionType: restore ? 'vm.restored' : 'vm.deletion_scheduled', actorId: viewer.id, targetType: 'vm', targetId: id, context: { deleteAfter: vm.delete_after } })
+        const removed = !restore && vm.deletion_restore?.instanceMissing
+        const actionType = restore ? 'vm.restored' : removed ? 'vm.deleted' : 'vm.deletion_scheduled'
+        await recordSystemEvent(req, { actionType, actorId: viewer.id, targetType: 'vm', targetId: id,
+            context: removed ? { instanceMissing: true } : { deleteAfter: vm.delete_after } })
         const notificationWarning = !restore && notifyResponsibleUsers ? await notifyDeletion(req, result, viewer.id) : undefined
         const message = restore
             ? 'VM restored.'
-            : vm.deletion_restore?.instanceMissing
-                ? `${missingInstanceMessage} Its record is retained for 14 days.`
+            : removed
+                ? 'Missing VM record deleted.'
                 : 'VM stopped. You can restore it for 14 days.'
-        return res.send({ message: `${message}${notificationWarning || ''}`, vm })
+        return res.send({ message: `${message}${notificationWarning || ''}`, vm: removed ? null : vm })
     } catch (error) {
         req.log.error({ err: error, id }, 'Unable to change VM deletion state.')
         const status = error && typeof error === 'object' && 'statusCode' in error ? Number(error.statusCode) : 503
