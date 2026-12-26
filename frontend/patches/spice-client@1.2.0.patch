@@ -11,3 +11,12 @@ index f2a1a2c5ee411822ede235305ce2b70a998e5852..33e41fba87e123b956e3df69acc2aedf
        throw new Error("WebSocket doesn't support binaryType.  Try a different browser.");
      if (this.connection_id = t.connection_id !== void 0 ? t.connection_id : 0, this.type = t.type !== void 0 ? t.type : o.SPICE_CHANNEL_MAIN, this.chan_id = t.chan_id !== void 0 ? t.chan_id : 0, t.parent !== void 0 && (this.parent = t.parent, this.message_id = t.parent.message_id, this.password = t.parent.password), t.screen_id !== void 0 && (this.screen_id = t.screen_id), t.dump_id !== void 0 && (this.dump_id = t.dump_id), t.message_id !== void 0 && (this.message_id = t.message_id), t.password !== void 0 && (this.password = t.password), t.onerror !== void 0 && (this.onerror = t.onerror), t.onsuccess !== void 0 && (this.onsuccess = t.onsuccess), t.onagent !== void 0 && (this.onagent = t.onagent), t.scale_view !== void 0 ? this.scale_view = t.scale_view : this.scale_view = !0, this.state = "connecting", this.ws.parent = this, this.wire_reader = new nr(this, this.process_inbound.bind(this)), this.messages_sent = 0, this.warnings = [], this.event_handlers = /* @__PURE__ */ new Map(), this.emit("connection_status", "connecting"), this.ws.addEventListener("open", function(e) {
        this.parent.send_hdr(), this.parent.wire_reader.request(ve.prototype.buffer_size()), this.parent.state = "start", this.parent.emit("connection_status", "connecting");
+@@ -4939,6 +4939,6 @@
+   }
+   delete_surface(t) {
+-    const e = document.getElementById("spice_surface_" + t);
+-    this.primary_surface == t && (this.unhook_events(), this.primary_surface = void 0, document.getElementById(this.parent.screen_id).removeChild(e)), delete this.surfaces[t];
++    const e = this.surfaces[t]?.canvas;
++    this.primary_surface == t && (this.unhook_events(), this.primary_surface = void 0, e?.remove()), delete this.surfaces[t];
+   }
+   draw_copy_helper(t) {
