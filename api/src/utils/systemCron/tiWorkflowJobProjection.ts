@@ -38,6 +38,11 @@ export function tiSourcePackWorkerJob(result: TiFetchResult, resourceUsage: Sche
     const payload = record(result.json)
     const readiness = record(payload.readiness)
     const lastRun = record(payload.lastRun)
+    const blockers = arrayValue(readiness.blockers)
+    const idle = (numberValue(record(payload.counts).candidateCount) ?? 0) === 0
+        && (numberValue(record(payload.counts).packCount) ?? 0) === 0
+        && blockers.length > 0
+        && blockers.every(item => ['source-pack worker has not run', 'no active or collection-ready source-pack rows'].includes(String(item)))
     return tiScheduledJob({
         id: 'ti-source-pack-worker',
         name: 'DWM source-pack worker',
@@ -47,16 +52,16 @@ export function tiSourcePackWorkerJob(result: TiFetchResult, resourceUsage: Sche
         cadenceSeconds: null,
         enabled: result.ok,
         running: false,
-        status: result.ok ? readiness.ready === false ? 'failed' : 'observable' : 'blocked',
+        status: result.ok ? !idle && readiness.ready === false ? 'failed' : 'observable' : 'blocked',
         lastRunAt: stringValue(lastRun.updatedAt ?? payload.generatedAt),
         lastSuccessAt: result.ok ? stringValue(lastRun.updatedAt ?? payload.generatedAt) : null,
         lastFinishedAt: stringValue(lastRun.updatedAt ?? payload.generatedAt),
         nextRunAt: null,
         currentRunDurationMs: null,
         averageRuntimeMs: null,
-        failureCount: arrayValue(readiness.blockers).length,
-        lastError: arrayValue(readiness.blockers).join('; ') || result.error,
-        logExcerpt: result.ok ? `${record(payload.counts).candidateCount ?? 0} candidates; ${record(payload.counts).packCount ?? 0} packs.` : result.error,
+        failureCount: result.ok && !idle ? blockers.length : 0,
+        lastError: !result.ok ? result.error : idle ? null : blockers.join('; ') || null,
+        logExcerpt: result.ok ? `${record(payload.counts).candidateCount ?? 0} candidates; ${record(payload.counts).packCount ?? 0} packs.${idle ? ' Waiting for a source-pack request.' : ''}` : result.error,
         controls: ['run_now'],
         controlMode: 'run_only',
         resourceUsage,
