@@ -1,3 +1,4 @@
+import { tiSourcePackWorkerJob } from '../../src/utils/systemCron/tiWorkflowJobProjection.ts'
 import { expect, test } from 'bun:test'
 import { tiAutomaticReviewJob } from '../../src/utils/systemCron.ts'
 import { tiAutomaticEvaluationJob, tiCollectionJob } from '../../src/utils/systemCron/tiCollectionJobProjection.ts'
@@ -58,4 +59,17 @@ test('collection uses the latest run outcome rather than retained task-failure h
     const failed = tiCollectionJob(result, telemetry)
     expect(failed.failureCount).toBe(2)
     expect(failed.lastError).toBe('Current source timed out')
+})
+
+test('a request-driven source-pack worker with no work is idle, but stale or failed work remains visible', () => {
+    const payload = { counts: { candidateCount: 0, packCount: 0 }, readiness: { ready: false, blockers: ['source-pack worker has not run', 'no active or collection-ready source-pack rows'] } }
+    const idle = tiSourcePackWorkerJob({ ok: true, status: 200, error: null, json: payload }, telemetry)
+    expect(idle.status).toBe('observable')
+    expect(idle.failureCount).toBe(0)
+    expect(idle.lastError).toBeNull()
+    expect(idle.logExcerpt).toContain('Waiting for a source-pack request')
+    payload.readiness.blockers = ['source-pack worker last run is older than 120 minutes']
+    const stale = tiSourcePackWorkerJob({ ok: true, status: 200, error: null, json: payload }, telemetry)
+    expect(stale.status).toBe('failed')
+    expect(stale.lastError).toContain('older than 120 minutes')
 })

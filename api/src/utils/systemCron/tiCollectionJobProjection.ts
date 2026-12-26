@@ -44,8 +44,8 @@ export function tiAutomaticEvaluationJob(result: TiFetchResult, resourceUsage: S
     const backlog = ['pending', 'queued', 'running', 'retrying', 'retry_scheduled']
         .reduce((total, state) => total + (numberValue(counts[state]) ?? 0), 0)
     const deadLetters = numberValue(counts.dead_letter) ?? 0
-    const running = pressure.running === true
     const enabled = result.ok && pressure.enabled === true
+    const running = enabled && pressure.running === true
     const latestError = stringValue(pressure.lastError)
     const errorAt = Date.parse(stringValue(pressure.lastErrorAt) || '')
     const successAt = Date.parse(stringValue(pressure.lastSuccessAt) || '')

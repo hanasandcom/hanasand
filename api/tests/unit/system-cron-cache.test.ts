@@ -95,7 +95,7 @@ test('fast snapshots stay provisional while concurrent reads share the active re
         expect(firstJobs.find(job => job.id === 'api-cron-health-monitor')).toMatchObject({ controls: ['resume', 'run_now'], controlMode: 'safe_control' })
         expect(firstJobs.find(job => job.id === 'api-agent-automations')).toMatchObject({ controls: ['resume', 'run_now'], controlMode: 'safe_control' })
         expect(firstJobs.find(job => job.id === 'ti-automatic-review')?.status).toBe('running')
-        expect(firstJobs.find(job => job.id === 'ti-automatic-evaluation')).toMatchObject({ enabled: false, running: true, status: 'paused' })
+        expect(firstJobs.find(job => job.id === 'ti-automatic-evaluation')).toMatchObject({ enabled: false, running: false, status: 'paused' })
         expect(firstJobs.find(job => job.id === 'ti-restricted-metadata-collection')?.status).toBe('failed')
         expect(firstJobs.find(job => job.id === 'ti-automatic-review')).toMatchObject({
             category: 'TI / Exposure', service: 'ti-scraper', costEstimate: { scope: 'service', powerWatts: 75 },
