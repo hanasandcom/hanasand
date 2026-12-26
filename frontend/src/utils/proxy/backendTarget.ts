@@ -1,6 +1,9 @@
 export type BackendTargetRouting = { url: string; directLogsRead: boolean; blocked?: string }
 
 export function backendTargetBase(pathSegments: string[], apiUrl: string, aiUrl: string, logsApiUrl?: string, allowDirectLogs = true): BackendTargetRouting {
+    if (pathSegments[0] === 'ai' && ['context', 'core-memory'].includes(pathSegments[1] || '')) {
+        return { url: apiUrl, directLogsRead: false }
+    }
     if (pathSegments[0] === 'ai') return { url: aiUrl, directLogsRead: false }
     const supportedLogRuleHitRead = pathSegments[0] === 'rules' && (
         (pathSegments.length === 2 && pathSegments[1] === 'hits')

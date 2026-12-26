@@ -47,3 +47,9 @@ test('direct Logs reads receive the active organization without replacing an exp
     const selected = applyOrganizationId(new URL('https://logs.hanasand.com/api/logs/search?organizationId=tenant-b'), 'tenant-a')
     expect(selected.searchParams.get('organizationId')).toBe('tenant-b')
 })
+
+test('account context and memory reach the API that owns their routes', () => {
+    expect(backendTargetBase(['ai', 'context'], api, ai)).toEqual({ url: api, directLogsRead: false })
+    expect(backendTargetBase(['ai', 'core-memory'], api, ai)).toEqual({ url: api, directLogsRead: false })
+    expect(backendTargetBase(['ai', 'conversations'], api, ai)).toEqual({ url: ai, directLogsRead: false })
+})
