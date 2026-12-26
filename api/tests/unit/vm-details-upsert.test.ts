@@ -149,3 +149,12 @@ test('only exact warm reserve names register under administrator without replaci
         expect(insert?.sql).toContain('ON CONFLICT (name) DO NOTHING')
     }
 })
+
+test('Ubuntu desktop image variant distinguishes Noble from the standard image', async () => {
+    const { mapLxdDetails } = await import('../../src/utils/vms/lxdDetails.ts')
+    const config = { 'image.os': 'Ubuntu', 'image.release': 'noble' }
+    const desktop = mapLxdDetails({ name: 'dev', config: { ...config, 'image.variant': 'desktop' } }, null)
+    expect(desktop.config_image_os).toBe('Ubuntu Desktop')
+    expect(desktop.config_image_version).toBe('24.04')
+    expect(mapLxdDetails({ name: 'server', config }, null).config_image_os).toBe('Ubuntu')
+})

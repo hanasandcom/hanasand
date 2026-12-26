@@ -28,6 +28,9 @@ export type LxdState = {
 
 export function mapLxdDetails(instance: LxdInstance, state: LxdState | null) {
     const configValues = instance.config || {}
+    const os = configValues['image.os'] || 'ubuntu'
+    const desktop = os.toLowerCase() === 'ubuntu' && configValues['image.variant'] === 'desktop'
+    const version = configValues['image.version'] || configValues['image.release'] || ''
     const eth0 = instance.expanded_devices?.eth0 || instance.devices?.eth0 || {}
     const currentStatus = state?.status || instance.status || ''
     // VM guests may rename eth0 (for example to enp5s0). Match the attached
@@ -57,11 +60,11 @@ export function mapLxdDetails(instance: LxdInstance, state: LxdState | null) {
         config_image_architecture: configValues['image.architecture'] || '',
         config_image_description: configValues['image.description'] || config.lxd_image_alias,
         config_image_label: configValues['image.label'] || '',
-        config_image_os: configValues['image.os'] || 'ubuntu',
+        config_image_os: desktop ? 'Ubuntu Desktop' : os,
         config_image_release: configValues['image.release'] || config.lxd_image_alias.replace(/^.*?(\d+\.\d+).*$/, '$1'),
         config_image_serial: configValues['image.serial'] || '',
         config_image_type: configValues['image.type'] || instance.type || 'container',
-        config_image_version: configValues['image.version'] || configValues['image.release'] || '',
+        config_image_version: desktop && version === 'noble' ? '24.04' : version,
         limits_cpu: configValues['limits.cpu'] || '1',
         limits_memory: configValues['limits.memory'] || '1GiB',
         volatile_base_image: configValues['volatile.base_image'] || '',

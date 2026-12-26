@@ -52,7 +52,15 @@ const vmDetailsUpdateColumns = vmDetailsColumns.filter(column => column !== 'nam
 export async function writeVmDetails(details: VmDetails) {
     const columns = vmDetailsColumns.join(', ')
     const placeholders = vmDetailsColumns.map((_, index) => `$${index + 1}`).join(', ')
-    const updates = vmDetailsUpdateColumns.map(column => `${column} = EXCLUDED.${column}`).join(', ')
+    // Older host reports omit image.variant. Keep the edition only for the same immutable base image.
+    const updates = vmDetailsUpdateColumns.map(column => {
+        if (column !== 'config_image_os' && column !== 'config_image_version') return `${column} = EXCLUDED.${column}`
+        return `${column} = CASE WHEN vm_details.config_image_os = 'Ubuntu Desktop'
+            AND lower(EXCLUDED.config_image_os) = 'ubuntu'
+            AND vm_details.volatile_base_image <> ''
+            AND vm_details.volatile_base_image = EXCLUDED.volatile_base_image
+            THEN vm_details.${column} ELSE EXCLUDED.${column} END`
+    }).join(', ')
 
     return run(`
         INSERT INTO vm_details (${columns})
