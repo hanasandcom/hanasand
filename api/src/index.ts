@@ -1,8 +1,9 @@
 import { processLiveLogs, processStoredLogs } from '#utils/events/processLogs.ts'
 import { processRuleReprocessJob } from '#utils/events/ruleReprocess.ts'
 import { LIVE_LOG_PROCESSOR_JOB_ID, RULE_REPROCESSOR_JOB_ID, startLogProcessor, STORED_LOG_PROCESSOR_JOB_ID } from '#utils/events/processor.ts'
+import { loadErrorSummary } from './handlers/logs/errorSummary.ts'
 import { startBackgroundAnalytics } from './utils/backgroundAnalytics.ts'
-import { recoveryRequestAllowed } from './utils/recovery.ts'
+import { recoveryRequestAllowed, recoveryReadOnly } from './utils/recovery.ts'
 import { queryOnce, closeDatabase, withEventDatabase, warmDatabasePools } from './utils/db.ts'
 import Fastify from 'fastify'
 import cron from './utils/cron.ts'
@@ -159,6 +160,9 @@ async function start() {
         }
         await fastify.listen({ port, host: process.env.LISTEN_HOST || '0.0.0.0' })
         if (httpWorkerOnly) return
+        if (!recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
+            loadErrorSummary(false)
+        }
         if (process.env.SKIP_REPOSITORY_SYNC !== '1') {
             void ensureRepositoryUpToDate().catch(error => {
                 fastify.log.warn({ err: error }, 'Failed to warm articles repository')

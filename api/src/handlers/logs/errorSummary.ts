@@ -11,7 +11,7 @@ export type ErrorSummarySnapshot = {
 
 // Historical distributions are supplemental. Cancel their own SQL transaction
 // without discarding recent errors or leaving work running after a timeout.
-export function createErrorSummaryReader(transaction = withTransaction, now = Date.now) {
+export function createErrorSummaryReader(transaction = withTransaction, now = Date.now, background = false) {
     const entries = new Map<boolean, { snapshot?: ErrorSummarySnapshot; pending?: Promise<ErrorSummarySnapshot> }>()
     return function read(includeExpected: boolean): Promise<ErrorSummarySnapshot> {
         const entry = entries.get(includeExpected) || {}
@@ -19,11 +19,12 @@ export function createErrorSummaryReader(transaction = withTransaction, now = Da
         const snapshot = entry.snapshot
         if (snapshot && now() - Date.parse(snapshot.summary_checked_at) < (snapshot.summary_available ? 60_000 : 30_000)) return Promise.resolve(snapshot)
         if (!entry.pending) entry.pending = (async () => {
+            const checkedAt = new Date(now()).toISOString()
             let summary: Record<string, unknown> | null
             try {
                 summary = await transaction(async query => {
                     await query('SET TRANSACTION READ ONLY')
-                    await query('SET LOCAL statement_timeout = \'750ms\'; SET LOCAL lock_timeout = \'100ms\'; SET LOCAL max_parallel_workers_per_gather = 0')
+                    await query(`SET LOCAL statement_timeout = '${background ? '90s' : '750ms'}'; SET LOCAL lock_timeout = '100ms'; SET LOCAL max_parallel_workers_per_gather = 0`)
                     const row = await queryErrorSummary(query, includeExpected)
                     if (!row || !Number.isSafeInteger(row.total) || row.total < 0) throw new Error('Invalid historical error summary response.')
                     return row
@@ -33,7 +34,7 @@ export function createErrorSummaryReader(transaction = withTransaction, now = Da
                 if (code !== '57014' && code !== '55P03' && code !== 'DB_QUEUE_FULL' && !isTransientDatabaseError(error)) throw error
                 summary = null
             }
-            entry.snapshot = { summary, summary_available: summary !== null, summary_checked_at: new Date(now()).toISOString(),
+            entry.snapshot = { summary, summary_available: summary !== null, summary_checked_at: checkedAt,
                 ...(summary === null ? { summary_warning: 'Historical error totals are temporarily unavailable. Recent error records are still available.' } : {}) }
             return entry.snapshot
         })().finally(() => { entry.pending = undefined })
@@ -41,7 +42,33 @@ export function createErrorSummaryReader(transaction = withTransaction, now = Da
     }
 }
 
-export const loadErrorSummary = createErrorSummaryReader()
+// Keep all-time scans off the request path. Separate the two probe scopes
+// and preserve the original as-of time across a failed refresh.
+export function backgroundSummaries(read: ReturnType<typeof createErrorSummaryReader>, now = Date.now) {
+    type Entry = { next: number; pending?: Promise<void>; snapshot?: ErrorSummarySnapshot }
+    const cache = new Map<boolean, Entry>()
+    return function load(includeExpected: boolean): ErrorSummarySnapshot {
+        const entry: Entry = cache.get(includeExpected) || { next: 0 }
+        cache.set(includeExpected, entry)
+        if (!entry.pending && now() >= entry.next) {
+            entry.pending = read(includeExpected).then(value => {
+                if (value.summary_available || !entry.snapshot?.summary_available) entry.snapshot = value
+                else entry.snapshot = { ...entry.snapshot, summary_warning: 'Showing earlier totals. The last refresh timed out.' }
+            }).catch(error => {
+                console.warn('Error summary refresh failed', error?.code)
+                entry.snapshot = { ...entry.snapshot || { summary: null, summary_available: false, summary_checked_at: new Date(now()).toISOString() },
+                    summary_warning: 'Could not refresh historical error totals.' }
+            }).finally(() => {
+                entry.next = now() + (entry.snapshot?.summary_warning ? 60_000 : 300_000)
+                entry.pending = undefined
+            })
+        }
+        return entry.snapshot || { summary: null, summary_available: false, summary_checked_at: new Date(now()).toISOString(),
+            summary_warning: 'Calculating historical error totals.' }
+    }
+}
+
+export const loadErrorSummary = backgroundSummaries(createErrorSummaryReader(withTransaction, Date.now, true))
 
 async function queryErrorSummary(query: typeof queryOnce, includeExpected: boolean) {
     return (await query(`

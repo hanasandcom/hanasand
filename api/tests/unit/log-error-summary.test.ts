@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { queryOnce, withTransaction } from '../../src/utils/db.ts'
-import { createErrorSummaryReader } from '../../src/handlers/logs/errorSummary.ts'
+import { backgroundSummaries, createErrorSummaryReader } from '../../src/handlers/logs/errorSummary.ts'
 
 function transaction(work: (sql: string, params?: unknown[]) => unknown) {
     return (async callback => callback((async (sql: string, params?: unknown[]) => work(sql, params)) as unknown as typeof queryOnce)) as typeof withTransaction
@@ -59,4 +59,25 @@ test('only known cancellation and connection pressure are optional failures', as
         await expect(createErrorSummaryReader(transaction(() => { throw failure }))(false)).rejects.toBe(failure)
     }
     await expect(createErrorSummaryReader(transaction(() => ({ rows: [] })))(false)).rejects.toThrow('Invalid historical')
+})
+
+test('recent reads stay independent of the all-time query and retain the original as-of time on failures', async () => {
+    let now = 0, calls = 0
+    const read = backgroundSummaries(createErrorSummaryReader(transaction(sql => {
+        if (sql.startsWith('SET ')) return { rows: [] }
+        if (++calls > 1) throw Object.assign(new Error('timeout'), { code: '57014' })
+        return { rows: [{ total: 42 }] }
+    }), () => now, true), () => now)
+    expect(read(false).summary).toBeNull()
+    expect(read(false).summary).toBeNull()
+    await Bun.sleep(0)
+    expect(calls).toBe(1)
+    expect(read(false).summary?.total).toBe(42)
+    now += 301_000
+    expect(read(false).summary?.total).toBe(42)
+    await Bun.sleep(0)
+    expect(calls).toBe(2)
+    expect(read(false).summary_checked_at).toBe(new Date(0).toISOString())
+    expect(read(false).summary?.total).toBe(42)
+    expect(read(true).summary).toBeNull()
 })

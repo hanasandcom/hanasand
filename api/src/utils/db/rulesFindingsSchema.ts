@@ -87,8 +87,8 @@ export default async function ensureRulesFindingsSchema() {
     await ensureLegacyHealthRuleHitMigration()
     for (const indexName of [
         'idx_logs_phrase_trgm', 'idx_logs_phrase_trgm_ram320', 'idx_logs_service_time',
-        'idx_logs_realtime_page_time', 'idx_events_log_http_error_summary', 'idx_events_ssh_key_usage',
-        'idx_events_native_pending', 'idx_events_logs_skipped',
+        'idx_logs_realtime_page_time', 'idx_events_ssh_key_usage',
+        'idx_events_native_pending',
         'idx_events_org_time', 'idx_events_org_user_time', 'idx_auth_failure_source_time', 'idx_logs_severity_time', 'idx_logs_type_time',
         'idx_logs_executable_suffix', 'idx_log_dimensions_time', 'idx_log_dimensions_service_time',
     ]) await run(`DROP INDEX CONCURRENTLY IF EXISTS ${indexName}`)
