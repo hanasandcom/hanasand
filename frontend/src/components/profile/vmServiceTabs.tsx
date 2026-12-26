@@ -10,8 +10,8 @@ export default function VmServiceTabs({ selected, children }: {
     children: (group: string) => ReactNode
 }) {
     const prefix = useId()
-    const [active, setActive] = useState(0)
-    return <div className='grid min-w-0 gap-3'>
+    const [active, setActive] = useState(-1)
+    return <div className={active < 0 ? 'min-w-0' : 'grid min-w-0 gap-3'}>
         <div role='tablist' aria-label='Service categories'
             className='flex min-w-0 overflow-x-auto rounded-full bg-ui-raised p-1'>
             {groups.map((group, index) => {
@@ -19,8 +19,8 @@ export default function VmServiceTabs({ selected, children }: {
                 const count = vmServices.filter(service => service.group === group && selected.includes(service.id)).length
                 const current = active === index
                 return <button type='button' role='tab' key={group} id={`${prefix}-tab-${index}`}
-                    aria-controls={`${prefix}-panel-${index}`} aria-selected={current} tabIndex={current ? 0 : -1}
-                    onClick={() => setActive(index)}
+                    aria-controls={`${prefix}-panel-${index}`} aria-selected={current} aria-expanded={current} tabIndex={current || (active < 0 && index === 0) ? 0 : -1}
+                    onClick={() => setActive(current ? -1 : index)}
                     onKeyDown={event => {
                         const next = event.key === 'Home' ? 0 : event.key === 'End' ? groups.length - 1
                             : event.key === 'ArrowRight' ? (index + 1) % groups.length

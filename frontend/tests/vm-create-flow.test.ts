@@ -42,7 +42,7 @@ test('the VM create form offers locally bundled operating systems and installabl
     expect(source).toContain('Install services')
     const prompt = await readFile(new URL('./vmSetupPrompt.tsx', createForm), 'utf8')
     expect(source.indexOf('<VmResourcePicker')).toBeLessThan(source.indexOf('<VmSetupPrompt'))
-    expect(source).toContain('<VmServiceTabs selected={selectedServices}>')
+    expect(source).toContain('<VmServiceTabs selected={selectedServices}')
     expect(source).not.toContain('Or select manually')
     expect(source).not.toContain('<details open')
     expect(prompt).toContain('<Sparkles')

@@ -112,7 +112,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
             setSuggestedSetupKey('')
         } finally { setSuggestingSetup(false) }
     }
-    return <form id={id} onSubmit={create} className={visible ? 'grid gap-4 rounded-xl border border-ui-border bg-ui-canvas/50 p-4' : 'hidden'}>
+    return <form id={id} onSubmit={create} className={visible ? 'grid min-w-0 gap-4' : 'hidden'}>
         <div className='grid min-w-0 gap-3 md:grid-cols-[1fr_1fr_1.35fr]'>
             <label className='grid min-w-0 gap-1 text-sm text-ui-muted'>VM name
                 <input ref={nameInput} value={name} onChange={event => setName(event.target.value)}
@@ -151,7 +151,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
         <div className='min-w-0'>
             <fieldset disabled={creating || suggestingSetup} className='min-w-0'>
                 <legend className='sr-only'>Install services</legend>
-                <VmServiceTabs selected={selectedServices}>{group =>
+                <VmServiceTabs selected={selectedServices} key={String(visible)}>{group =>
                     <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-4'>
                         {vmServices.filter(service => service.group === group).map(service => <label key={service.id} className='flex cursor-pointer items-start gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5'>
                             <input type='checkbox' checked={selectedServices.includes(service.id)} disabled={(operatingSystem === 'fedora-44' && ['nginx', 'website'].includes(service.id)) || (projectFiles.length > 0 && ['nodejs', 'website', 'minecraft-java'].includes(service.id)) || (projectFiles.length > 0 && isVmGameServer(service.id))} onChange={event => {

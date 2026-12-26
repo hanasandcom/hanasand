@@ -42,7 +42,7 @@ export default function VmOptionPicker({ value, onChange, disabled, label, menuL
             : event.key === 'ArrowUp' ? (index - 1 + options.length) % options.length
                 : event.key === 'Home' ? 0
                     : event.key === 'End' ? options.length - 1 : -1
-        if (event.key === 'Escape') { setOpen(false); trigger.current?.focus() }
+        if (event.key === 'Escape') { event.preventDefault(); setOpen(false); trigger.current?.focus() }
         if (next >= 0) { event.preventDefault(); optionRefs.current[next]?.focus() }
     }
 
@@ -57,7 +57,7 @@ export default function VmOptionPicker({ value, onChange, disabled, label, menuL
         </button>
         {toggleDescriptions && <button type='button' aria-label={`Show ${label.toLowerCase()} descriptions`} aria-pressed={details}
             disabled={disabled} onClick={() => { setDetails(current => !current); setOpen(true) }}
-            onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); trigger.current?.focus() } }}
+            onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setOpen(false); trigger.current?.focus() } }}
             className='absolute bottom-1 right-9 grid size-9 place-items-center rounded-lg text-ui-muted hover:text-ui-text aria-pressed:text-ui-primary disabled:opacity-50'>
             <Info aria-hidden='true' className='size-4' />
         </button>}

@@ -10,6 +10,7 @@ import { DashboardPanel } from '../dashboard/ui'
 import VmFiltersButton from './vmFilters'
 import { defaultVmFilters, filterVms, type VmFilters } from '@/utils/vms/filterVms'
 import { useVmActionFeedback, VmActionFeedback } from '@/components/vms/vmActionFeedback'
+import VmCreateDialog from './vmCreateDialog'
 import VmCreateForm from './vmCreateForm'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import useVmDiskFilter from './useVmDiskFilter'
@@ -89,7 +90,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                     <button
                         type='button'
                         aria-label={showCreate ? 'Close VM creation controls' : 'Create VM'}
-                        aria-expanded={showCreate}
+                        aria-haspopup='dialog' aria-expanded={showCreate}
                         aria-controls={createFormId}
                         disabled={creating}
                         onClick={() => setShowCreate(open => !open)}
@@ -105,13 +106,17 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                 </div>
             </div>
             {hasOrganizationContext && !canCreateInWorkspace && createPermissionMessage && <p role='status' className='-mt-2 text-xs leading-5 text-ui-muted'>{createPermissionMessage}</p>}
-            <VmCreateForm id={createFormId} visible={showCreate}
-                organizationId={organizationId || null} canCreate={canCreateInWorkspace} permissionMessage={createPermissionMessage}
-                notify={notify} onCreating={setCreating} onCreated={(vm, name) => {
-                    if (vm) setVms(current => [vm, ...current.filter(item => item.name !== name)])
-                    setShowCreate(false)
-                    router.push(`/vms/${encodeURIComponent(name)}/console?provisioning=1`)
-                }} />
+            <VmCreateDialog open={showCreate} busy={creating} close={() => setShowCreate(false)}>
+                <VmCreateForm id={createFormId} visible={showCreate}
+                    organizationId={organizationId || null} canCreate={canCreateInWorkspace} permissionMessage={createPermissionMessage}
+                    notify={notify} onCreating={setCreating} onCreated={(vm, name) => {
+                        if (vm) setVms(current => [vm, ...current.filter(item => item.name !== name)])
+                        setShowCreate(false)
+                        router.push(`/vms/${encodeURIComponent(name)}/console?provisioning=1`)
+                    }} />
+                {items.filter(item => item.id === 'vm-create').map(item => <p key={item.id}
+                    role={item.tone === 'error' ? 'alert' : 'status'} className='mt-3 text-sm text-ui-muted'>{item.message}</p>)}
+            </VmCreateDialog>
             {inventoryUnavailable && <div role='status' className='flex flex-wrap items-center gap-x-2 text-sm text-ui-muted'>
                 <span>{vms.length > 0 ? 'Couldn’t refresh. Showing the last loaded list.' : 'Couldn’t load virtual machines.'}</span>
                 <button type='button' onClick={() => void update()} className='font-medium text-ui-primary hover:underline'>Try again</button>
