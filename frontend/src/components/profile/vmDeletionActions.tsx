@@ -1,4 +1,4 @@
-import { ChevronDown, TriangleAlert } from 'lucide-react'
+import { ChevronDown, RotateCcw, TriangleAlert } from 'lucide-react'
 import { vmActionStyle } from '../vms/actionStyle'
 
 type Props = {
@@ -19,13 +19,14 @@ export default function DeletionActions({
 }: Props) {
     return <div className='ml-auto flex shrink-0 items-center justify-end gap-1 @2xl:w-40 @max-sm:flex-col'>
         {canRestore && <button type='button' disabled={busy || expired} onClick={restore}
-            className={`${vmActionStyle} bg-ui-panel px-2 text-xs text-ui-muted hover:text-ui-text`}>
-            {busy ? 'Restoring…' : 'Restore VM'}
+            aria-label={`Restore ${display}`} title={busy ? 'Restoring…' : 'Restore VM'}
+            className={`${vmActionStyle} w-9 border-ui-danger/30! bg-ui-danger/10 text-ui-danger hover:bg-ui-danger/20!`}>
+            <RotateCcw aria-hidden className={`size-4 ${busy ? 'animate-spin' : ''}`} />
         </button>}
         <button type='button' className={action} aria-expanded={showDeletion}
             aria-label={`Deletion details for ${display}`} onClick={toggle}
             title={instanceMissing ? 'Disk cannot be restored' : error ? 'Host operation failed' : 'Deletion details'}>
-            {error || instanceMissing ? <TriangleAlert className='size-4 text-ui-warning' />
+            {error || instanceMissing ? <TriangleAlert className='size-4 text-ui-danger' />
                 : <ChevronDown className={`size-4 ${showDeletion ? 'rotate-180' : ''}`} />}
         </button>
     </div>

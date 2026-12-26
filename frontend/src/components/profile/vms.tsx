@@ -1,7 +1,8 @@
 'use client'
 
-import { ChevronDown, Plus, Trash2, X } from 'lucide-react'
+import { ChevronDown, Plus, X } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
+import VmDeletionToggle from './vmDeletionToggle'
 import VMRow from './vm'
 import VmGroupActions from './vmGroupActions'
 import { useRouter } from 'next/navigation'
@@ -66,26 +67,8 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                                 : `${visibleVms.length} of ${vms.length} virtual machines`}</p>
                 </div>
                 <div className='flex shrink-0 items-center gap-2'>
-                    {scheduledDeletionCount > 0 && <button
-                        type='button'
-                        aria-pressed={showScheduledDeletions}
-                        aria-label={`${scheduledDeletionCount} virtual machines scheduled for deletion${
-                            showScheduledDeletions ? ', visible' : ', hidden'
-                        }`}
-                        title={showScheduledDeletions ? 'Hide scheduled deletions' : 'Show scheduled deletions'}
-                        onClick={() => setShowScheduledDeletions(show => !show)}
-                        className={[
-                            'inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg border px-3',
-                            'text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2',
-                            'focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-50',
-                            showScheduledDeletions
-                                ? 'border-ui-primary/40 bg-ui-primary/10 text-ui-primary'
-                                : 'border-ui-border bg-ui-panel text-ui-muted hover:bg-ui-raised hover:text-ui-text',
-                        ].join(' ')}
-                    >
-                        {scheduledDeletionCount} <span className='ml-1 hidden sm:inline'>scheduled for deletion</span>
-                        <Trash2 className='ml-1 size-4 sm:hidden' />
-                    </button>}
+                    {scheduledDeletionCount > 0 && <VmDeletionToggle count={scheduledDeletionCount}
+                        visible={showScheduledDeletions} toggle={() => setShowScheduledDeletions(show => !show)} />}
                     <VmFiltersButton filters={filters} onChange={next => { setSelection([]); setFilters(next) }}
                         editors={editorOptions} diskState={diskState} onOpen={loadDiskMetrics} />
                     <button

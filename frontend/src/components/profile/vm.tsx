@@ -52,7 +52,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
     const image = os || formatDescription(vm.config_image_description)
     const lastUsed = vm.last_used ? formatUtcDateTime(vm.last_used) : vm.last_checked ? `Checked ${formatUtcDateTime(vm.last_checked)}` : 'Telemetry pending'
     const dot = status === 'Running' ? 'bg-ui-success'
-        : ['Stopped', 'Offline', 'Shut off'].includes(status) ? 'bg-ui-danger' : 'bg-ui-warning'
+        : deleted || ['Stopped', 'Offline', 'Shut off'].includes(status) ? 'bg-ui-danger' : 'bg-ui-warning'
     const owner = vm.owner || vm.created_by
     const chip = 'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium tabular-nums'
     const icon = 'size-3 shrink-0'
@@ -98,11 +98,11 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
             onFeedback?.(`Unable to restore ${name}. Please try again.`, 'error', `vm-${name}-restore`)
         } finally { setBusy(false) }
     }
-
     return (
         <>
-            <article className={`@container grid min-w-0 gap-2 rounded-2xl border px-3 py-2.5 transition-colors ${selected
-                ? 'border-ui-primary/50 bg-ui-primary/5' : 'border-ui-border bg-ui-raised hover:border-ui-muted/60'}`}>
+            <article className={`@container grid min-w-0 gap-2 rounded-2xl border px-3 py-2.5 transition-colors ${deleted
+                ? 'border-ui-danger/35 bg-ui-danger/10 hover:border-ui-danger/60' : selected
+                    ? 'border-ui-primary/50 bg-ui-primary/5' : 'border-ui-border bg-ui-raised hover:border-ui-muted/60'}`}>
                 <div className='flex min-w-0 items-center gap-2'>
                     {deleted && <span aria-hidden='true' className='hidden size-4 shrink-0 @4xl:block' />}
                     {!deleted && toggle && <input type='checkbox' aria-label={`Select ${display}`} checked={selected}

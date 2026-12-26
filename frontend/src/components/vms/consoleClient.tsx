@@ -1,6 +1,6 @@
 'use client'
 
-import { RestartOverlay, VmReadyToast } from './consoleOverlays'
+import { RestartLog, VmReadyToast } from './consoleOverlays'
 import VmSkippedNotice from './vmSkippedNotice'
 import Link from 'next/link'
 import { AlertCircle, ArrowLeft, Check, ScrollText, ChevronDown, LoaderCircle, Maximize2, Minimize2, RefreshCw } from 'lucide-react'
@@ -158,7 +158,8 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                     <span className='min-w-0 wrap-anywhere'>{session.provisioning.message}</span>
                 </div>
             )}
-            {session.boot.expanded && <RestartOverlay boot={session.boot} />}
+            {name && <RestartLog boot={session.boot} starting={session.opening || session.status.startsWith('VM is restarting')
+                || session.status.includes('Waiting for it to start')} />}
             {session.opening && (
                 <div role='status' className='flex items-center gap-3 rounded-lg border border-ui-primary/25 bg-ui-primary/5 px-4 py-3 text-sm text-ui-primary'>
                     <LoaderCircle className='h-5 w-5 animate-spin text-ui-loader' aria-hidden />
