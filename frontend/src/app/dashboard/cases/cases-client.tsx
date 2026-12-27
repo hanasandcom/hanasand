@@ -2,7 +2,7 @@
 
 import Link from '@/components/organizations/workspaceLink'
 import { CreateCase } from './create-case'
-import { CalendarClock, Filter, Loader2, RefreshCw } from 'lucide-react'
+import { CalendarClock, CloudOff, Filter, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { caseDetailHref } from './caseRoutes'
@@ -18,6 +18,8 @@ export default function CasesClient({ organizationId }: { organizationId?: strin
     const [warnings, setWarnings] = useState<Partial<Record<'intelligence' | 'monitoring', string>>>({})
     const [pending, setPending] = useState(2)
     const loading = pending > 0
+    const hasWarnings = Object.values(warnings).some(Boolean)
+    const unavailable = !loading && rows.length === 0 && hasWarnings
     const [revision, setRevision] = useState(0)
     const [nextCursor, setNextCursor] = useState<string | null>(null)
     const [query, setQuery] = useState('')
@@ -59,19 +61,24 @@ export default function CasesClient({ organizationId }: { organizationId?: strin
                 const payload = await response.json().catch(() => null)
                 if (controller.signal.aborted) return
                 const incoming: CaseRow[] = payload?.items || payload?.cases
-                if (!response.ok || !Array.isArray(incoming)) throw new Error(typeof payload?.error === 'string' ? payload.error : payload?.error?.message || `${collection === 'intelligence' ? 'Intelligence' : 'Monitoring'} cases are unavailable. Please retry.`)
+                if (!response.ok || !Array.isArray(incoming)) throw new Error(safeCaseLoadError(response.status))
                 setCollections(current => ({ ...current, [collection]: cursor ? Array.from(new Map([...current[collection], ...incoming].map(row => [row.caseId || row.id, row])).values()) : incoming }))
                 if (collection === 'intelligence') setNextCursor(payload.nextCursor && payload.nextCursor !== cursor ? payload.nextCursor : null)
                 setWarnings(current => ({ ...current, [collection]: payload.warnings?.join(' ') || undefined }))
             }).catch(error => {
                 if (controller.signal.aborted) return
                 if (collection === 'intelligence') setNextCursor(null)
-                setWarnings(current => ({ ...current, [collection]: error.message || 'Cases are unavailable.' }))
+                setWarnings(current => ({ ...current, [collection]: error instanceof Error ? error.message : safeCaseLoadError(503) }))
             }).finally(() => { if (!controller.signal.aborted) setPending(current => current - 1) })
         }
         return () => controller.abort()
     }, [organizationId, revision, cursor])
     useEffect(() => { if (!loading) loadingMore.current = false }, [loading])
+    useEffect(() => {
+        if (loading || !hasWarnings) return
+        const retry = window.setTimeout(() => setRevision(value => value + 1), 5_000)
+        return () => window.clearTimeout(retry)
+    }, [hasWarnings, loading])
     useEffect(() => {
         const sentinel = loadMoreSentinel.current
         const root = scrollContainer.current
@@ -129,7 +136,7 @@ export default function CasesClient({ organizationId }: { organizationId?: strin
         <div className='flex flex-wrap items-center justify-between gap-3 border-b border-ui-border p-4'>
             <div>
                 <h1 className='text-lg font-semibold text-ui-text'>Cases</h1>
-                {(!loading || rows.length > 0) && <p className='mt-1 text-xs text-ui-muted'>{visible.length} {visible.length === 1 ? 'case' : 'cases'}</p>}
+                {(!loading || rows.length > 0) && !unavailable && <p className='mt-1 text-xs text-ui-muted'>{visible.length} {visible.length === 1 ? 'case' : 'cases'}</p>}
             </div>
             <div className='flex items-center gap-2'>{selectedIds.length >= 2 && <button type='button' className='rounded border border-ui-border px-3 py-2 text-sm text-ui-text' onClick={() => { setMergeTarget(selectedIds[0]!); setMergeError(''); setMergeOpen(true) }}>Merge {selectedIds.length} cases</button>}<CreateCase organizationId={organizationId} />
                 <button type='button' aria-label={filtersOpen ? 'Hide filters' : 'Show filters'} aria-expanded={filtersOpen} title={filtersOpen ? 'Hide filters' : 'Show filters'} className='inline-flex h-8 w-8 items-center justify-center rounded text-ui-text transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary' onClick={() => setFiltersOpen(value => !value)}>
@@ -149,11 +156,15 @@ export default function CasesClient({ organizationId }: { organizationId?: strin
             <button type='button' className='px-2 py-2 text-sm text-ui-primary' onClick={() => { setQuery(''); setStatus('active'); setSeverity('all'); setSource('all'); setOwner('all'); setResolutionType('all'); setReview('all') }}>Reset filters</button>
             <input aria-label='Search cases' placeholder='Search cases' value={query} onChange={event => setQuery(event.target.value)} className='w-44 min-w-0 max-w-full rounded border border-ui-border bg-ui-canvas p-2 text-sm text-ui-text' />
         </div>}
-        {Object.values(warnings).filter(Boolean).map(warning => <p role='alert' key={warning} className='px-4 pb-3 text-sm text-ui-text'>{warning}</p>)}
+        {!unavailable && hasWarnings && <p role='status' className='px-4 pb-2 text-xs text-ui-muted'>Some cases couldn’t be loaded.</p>}
         {mergeError && !mergeOpen && <p role='alert' className='px-4 pb-3 text-sm text-ui-text'>{mergeError}</p>}
         {loading && rows.length > 0 && <p role='status' className='px-4 pb-3 text-sm text-ui-muted'>Updating cases…</p>}
         {loading && rows.length === 0 && <div role='status' aria-label='Loading cases' aria-busy='true' className='grid min-h-0 flex-1 place-items-center'><Loader2 className='site-loading-icon' aria-hidden='true' /></div>}
-        {(!loading || rows.length > 0) && <div ref={scrollContainer} className='min-h-0 flex-1 overflow-auto overscroll-contain'>{!visible.length && !loading && !nextCursor && <p className='p-4 text-ui-muted'>{Object.values(warnings).some(Boolean) ? 'No cases could be displayed from the available sources.' : rows.length ? 'No cases match the current filters.' : 'No cases yet.'}</p>}
+        {unavailable && <div role='status' className='grid min-h-0 flex-1 place-content-center justify-items-center gap-2 px-5 text-center text-ui-muted'>
+            <CloudOff className='h-5 w-5' aria-hidden='true' />
+            <p className='text-sm font-medium text-ui-text'>Server restarting…</p>
+        </div>}
+        {(!loading || rows.length > 0) && !unavailable && <div ref={scrollContainer} className='min-h-0 flex-1 overflow-auto overscroll-contain'>{!visible.length && !loading && !nextCursor && <p className='p-4 text-ui-muted'>{rows.length ? 'No cases match the current filters.' : 'No cases yet.'}</p>}
             {visible.length > 0 && <div className='grid gap-2.5 p-3'>
                 {visible.map(row => {
                     const reviewLabel = humanReviewLabel(row.resolution)
@@ -198,6 +209,12 @@ export default function CasesClient({ organizationId }: { organizationId?: strin
 
 function CasePill({ children }: { children: ReactNode }) {
     return <span className='inline-flex max-w-full items-center rounded-full border border-ui-border/80 bg-ui-panel px-2 py-0.5 text-[10px] font-medium capitalize leading-4 text-ui-muted'>{children}</span>
+}
+
+function safeCaseLoadError(status?: number) {
+    return status && status >= 500
+        ? 'Cases are temporarily unavailable.'
+        : 'Cases could not be loaded.'
 }
 
 function CaseFilter({ label, value, onChange, options }: { label: string, value: string, onChange: (value: string) => void, options: string[] }) {
