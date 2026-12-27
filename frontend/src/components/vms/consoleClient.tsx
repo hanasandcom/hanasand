@@ -71,7 +71,7 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
             style={viewport.expanded ? viewport.viewport : undefined}
             className={`flex min-h-0 flex-col gap-3 overflow-hidden border border-ui-border bg-ui-panel p-4 [&:fullscreen]:h-dvh [&:fullscreen]:w-screen [&:fullscreen]:rounded-none ${viewport.expanded
                 ? 'fixed inset-0 z-[1000] h-dvh rounded-none pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]'
-                : 'h-[calc(100dvh-7rem)] rounded-xl'}`}>
+                : session.desktop ? 'h-auto w-full self-start rounded-xl' : 'h-[calc(100dvh-7rem)] rounded-xl'}`}>
             <header className='flex flex-wrap items-center justify-between gap-3'>
                 <div>
                     <h1 className='text-lg font-semibold'>{consoleTarget} console</h1>
@@ -167,7 +167,9 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                 </div>
             )}
             <div id={hostListId + '-desktop'} ref={session.screen} aria-label='PureDarwin desktop'
-                className={session.desktop ? 'flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black' : 'hidden'} />
+                className={!session.desktop ? 'hidden' : viewport.fullscreen || viewport.expanded
+                    ? 'flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black'
+                    : 'flex h-auto! w-full shrink-0 items-start justify-center overflow-hidden [&>canvas]:h-auto [&>canvas]:max-h-none! [&>canvas]:w-full'} />
             <div hidden={session.desktop}
                 ref={session.container}
                 aria-label={consoleTarget + ' terminal'}

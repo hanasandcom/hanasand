@@ -25,6 +25,22 @@ export function desktopSession(panel: HTMLElement, socket: WebSocket, connected:
             return stream
         },
     }
+    // spice-client sends CSS offsets directly. Convert only its canvas events
+    // to framebuffer pixels, including any object-fit padding in fullscreen.
+    function mapPointer(event: MouseEvent) {
+        const canvas = event.target
+        if (!(canvas instanceof HTMLCanvasElement)) return
+        const rect = canvas.getBoundingClientRect()
+        const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height)
+        if (!scale || !Number.isFinite(scale)) return
+        const pixel = (pos: number, size: number, pixels: number) =>
+            Math.max(0, Math.min(pixels - 1, Math.floor((pos - (size - pixels * scale) / 2) / scale)))
+        Object.defineProperties(event, {
+            offsetX: { value: pixel(event.clientX - rect.left, rect.width, canvas.width) },
+            offsetY: { value: pixel(event.clientY - rect.top, rect.height, canvas.height) },
+        })
+    }
+    panel.addEventListener('mousemove', mapPointer, true)
     panel.replaceChildren()
     const session = new SpiceMainConn({ uri, screen_id: panel.id, password: '', scale_view: true,
         onsuccess: connected, onerror: () => { if (!disposed) socket.close() } })
@@ -44,6 +60,7 @@ export function desktopSession(panel: HTMLElement, socket: WebSocket, connected:
         },
         close() {
             disposed = true
+            panel.removeEventListener('mousemove', mapPointer, true)
             session.stop()
             panel.replaceChildren()
         },
