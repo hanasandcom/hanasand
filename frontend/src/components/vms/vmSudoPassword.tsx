@@ -19,10 +19,11 @@ function supportHref(vmName: string) {
 type VMSudoPasswordProps = {
     vmName: string
     compact?: boolean
+    desktop?: boolean
     triggerClassName?: string
 }
 
-export default function VMSudoPassword({ vmName, compact = false, triggerClassName }: VMSudoPasswordProps) {
+export default function VMSudoPassword({ vmName, compact = false, desktop = false, triggerClassName }: VMSudoPasswordProps) {
     const dialog = useRef<HTMLDialogElement>(null)
     const request = useRef<AbortController | null>(null)
     const titleId = useId()
@@ -118,11 +119,12 @@ export default function VMSudoPassword({ vmName, compact = false, triggerClassNa
         }
     }
 
-    const trigger = <button type='button' onClick={event => {
+    const trigger = <button type='button' title={desktop ? 'Show desktop password' : undefined}
+        aria-label={desktop ? 'Show desktop password' : undefined} onClick={event => {
         event.currentTarget.closest('details')?.removeAttribute('open')
         setError(''); setSudoPassword(null); setCurrentPassword(''); setCopied(false); setCopyFailed(false); setOpen(true)
     }} className={triggerClassName || 'inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-ui-border px-3 text-sm font-medium text-ui-primary transition hover:bg-ui-canvas'}>
-        <KeyRound className='h-4 w-4' /> Show sudo password
+        <KeyRound aria-hidden className='h-4 w-4' />{!desktop && ' Show sudo password'}
     </button>
 
     return <>
@@ -134,10 +136,10 @@ export default function VMSudoPassword({ vmName, compact = false, triggerClassNa
             {trigger}
         </div>}
         {mounted && createPortal(<dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId} onCancel={event => { event.preventDefault(); if (!busy) closeDialog() }} className='m-auto w-[calc(100%_-_2rem)] max-w-md rounded-xl border border-ui-border bg-ui-panel p-5 text-ui-text shadow-xl backdrop:bg-ui-backdrop'>
-            <h2 id={titleId} className='text-lg font-semibold'>Show {vmName} sudo password</h2>
-            <p id={descriptionId} className='mt-2 text-sm leading-6 text-ui-muted'>Enter your password so we're sure its you.</p>
+            <h2 id={titleId} className='text-lg font-semibold'>Show {vmName} {desktop ? 'desktop' : 'sudo'} password</h2>
+            <p id={descriptionId} className='mt-2 text-sm leading-6 text-ui-muted'>{desktop ? 'Enter your Hanasand password to reveal the desktop password.' : <>Enter your password so we're sure its you.</>}</p>
             {sudoPassword ? <div className='mt-4 grid gap-3'>
-                <label className='grid gap-2 text-sm font-medium'>Sudo password
+                <label className='grid gap-2 text-sm font-medium'>{desktop ? 'Desktop password' : 'Sudo password'}
                     <span className='flex min-w-0 items-stretch gap-2'>
                         <output className='min-w-0 flex-1 select-all break-all rounded-lg border border-ui-border bg-ui-canvas px-3 py-2 font-mono text-base' aria-live='polite'>{sudoPassword}</output>
                         <button type='button' onClick={() => void copyPassword()} aria-label={copied ? 'Sudo password copied' : 'Copy sudo password'} title={copied ? 'Copied' : 'Copy sudo password'} className='inline-flex h-10 w-10 shrink-0 items-center justify-center self-center rounded-lg border border-ui-border bg-ui-panel text-ui-text transition hover:bg-ui-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-primary/30'>

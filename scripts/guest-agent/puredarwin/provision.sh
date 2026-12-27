@@ -64,9 +64,15 @@ prepare() (
     losetup -d "$dev"
     trap - EXIT
     exec 8>&-
-    lxc config set "$name" user.hanasand.lxd-agent=ready
+    lxc config set "$name" user.hanasand.desktop_password=pending user.hanasand.lxd-agent=ready
 )
 
 for guest in $(lxc list status=stopped user.hanasand.lxd-agent=pending -fcsv -c n); do
     prepare "$guest"
+done
+
+# Only initialize guests explicitly marked by prepare on this approved image.
+for guest in $(lxc list status=running user.hanasand.desktop_password=pending -fcsv -c n); do
+    test "$(lxc config get "$guest" volatile.base_image)" = "$fingerprint" || continue
+    python3 /usr/local/lib/hanasand/desktop-password.py "$guest" || continue
 done

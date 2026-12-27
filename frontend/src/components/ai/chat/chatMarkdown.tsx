@@ -31,12 +31,26 @@ const codeBlockClassName = [
     '[&_code]:font-mono [&_code]:text-[13px] [&_code]:leading-6 [&_code]:text-ui-text',
 ].join(' ')
 
-export function MarkdownBlock({ content }: { content: string }) {
+// Only normalize assistant prose. Leave code, quotations and link destinations intact.
+function sentenceBreaks() {
+    type Node = { type: string; value?: string; children?: Node[] }
+    function visit(node: Node) {
+        if (['blockquote', 'link', 'linkReference'].includes(node.type)) return
+        if (node.type === 'text' && node.value) {
+            node.value = node.value.replace(/"[^"\n]*"|“[^”\n]*”|[ \t]*—[ \t]*([a-z]?)/g,
+                (match, next) => next === undefined ? match : '. ' + next.toUpperCase())
+        }
+        node.children?.forEach(visit)
+    }
+    return visit
+}
+
+export function MarkdownBlock({ content, assistant }: { content: string; assistant?: boolean }) {
     // A number followed by a period is otherwise parsed as an empty ordered list.
     if (/^\s*\d+\.\s*$/.test(content)) return <div className={markdownClassName}>{content}</div>
     return <div className={markdownClassName}>
         <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
+            remarkPlugins={assistant ? [remarkGfm, sentenceBreaks] : [remarkGfm]}
             skipHtml
             components={{
                 code({ className, children, ...props }) {

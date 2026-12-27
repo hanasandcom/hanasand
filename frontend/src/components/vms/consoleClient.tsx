@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { AlertCircle, ArrowLeft, Check, ScrollText, ChevronDown, LoaderCircle, Maximize2, Minimize2, RefreshCw } from 'lucide-react'
 import { useConsoleViewport } from './useConsoleViewport'
 import { useVmConsoleSession } from './useVmConsoleSession'
+import VMSudoPassword from './vmSudoPassword'
 import VMAccessActions from './vmAccessActions'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -86,6 +87,8 @@ export default function VmConsole({ name, host, onHostChange, workspaceOrganizat
                         <ScrollText className='size-4' aria-hidden />
                     </button>}
                     {name && !session.desktop && <VMAccessActions vmName={name} />}
+                    {name && session.desktop && !host && workspaceMatches && <VMSudoPassword key={name} vmName={name} compact desktop
+                        triggerClassName='grid size-9 place-items-center rounded-lg border border-ui-border text-ui-primary hover:bg-ui-raised' />}
                     {host && onHostChange && (
                         <div ref={hostPicker} className='relative'>
                             <button

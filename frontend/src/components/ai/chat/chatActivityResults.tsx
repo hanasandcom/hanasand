@@ -70,7 +70,7 @@ function TargetResultList({ targets, full }: {
             <h3 className='text-sm font-semibold text-ui-text'>{repositories ? 'Repositories' : 'Results'}</h3>
             <span className='text-xs text-ui-muted'>{matchingTargets.length} {matchingTargets.length === 1 ? 'item' : 'items'}</span>
         </div>
-        <label className='flex h-9 items-center gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 text-ui-muted'>
+        {targets.length > 1 && <label className='flex h-9 items-center gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 text-ui-muted'>
             <Search className='h-4 w-4 shrink-0' aria-hidden='true' />
             <input
                 type='search'
@@ -80,7 +80,7 @@ function TargetResultList({ targets, full }: {
                 aria-label='Search results'
                 className='min-w-0 flex-1 bg-transparent text-sm text-ui-text outline-none placeholder:text-ui-muted'
             />
-        </label>
+        </label>}
         <div
             role='list'
             key={query}

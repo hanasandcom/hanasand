@@ -42,8 +42,8 @@ export default function registerVmConsole(fastify: FastifyInstance) {
         let heartbeat: ReturnType<typeof setInterval> | undefined
         let stopConsoleActivity: (() => void) | undefined
         const send = (value: object) => {
-            if (socket.bufferedAmount > ('type' in value && value.type === 'display' ? 8 : 1) * 1024 * 1024) { socket.close(1013); close(); return }
-            if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value))
+            if (socket.bufferedAmount > (Buffer.isBuffer(value) || 'type' in value && value.type === 'display' ? 8 : 1) * 1024 * 1024) { socket.close(1013); close(); return }
+            if (socket.readyState === WebSocket.OPEN) socket.send(Buffer.isBuffer(value) ? value : JSON.stringify(value), { compress: false })
         }
         const close = () => {
             stopConsoleActivity?.()
@@ -114,7 +114,7 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                             upstream?.once('close', () => reject(new Error('VM host closed the console before connecting.')))
                         })
                     } else {
-                        terminal = startConsoleSession(request.params.name, send, undefined, 2000, terminalKey)
+                        terminal = startConsoleSession(request.params.name, send, undefined, 2000, terminalKey, message.binaryDisplay === true)
                         stopConsoleActivity = startVmConsoleActivity(request.params.name)
                     }
                     clearTimeout(connectionDeadline)

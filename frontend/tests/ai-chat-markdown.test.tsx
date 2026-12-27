@@ -18,3 +18,10 @@ test('numeric replies stay readable without changing numbered lists', () => {
     expect(renderToStaticMarkup(<MarkdownBlock content='16.' />)).toContain('>16.</div>')
     expect(renderToStaticMarkup(<MarkdownBlock content='1. First' />)).toContain('<li>First</li>')
 })
+
+test('only assistant prose changes sentence breaks', () => {
+    const content = 'Online — it works. `a — b`'
+    expect(renderToStaticMarkup(<MarkdownBlock assistant content={content} />)).toContain('Online. It works.')
+    expect(renderToStaticMarkup(<MarkdownBlock assistant content={content} />)).toContain('a — b')
+    expect(renderToStaticMarkup(<MarkdownBlock content={content} />)).toContain('Online — it works.')
+})

@@ -97,10 +97,16 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                     setStatus(error.message)
                     return
                 }
+                socket.binaryType = 'arraybuffer'
                 const active = socket
                 socket.onmessage = async event => {
                     if (disposed || attempt !== connectionAttempt) return
                     try {
+                        if (event.data instanceof ArrayBuffer) {
+                            const channel = new Uint8Array(event.data)[0]
+                            display?.receive(channel, event.data.slice(1))
+                            return
+                        }
                         const message = JSON.parse(event.data)
                         if (message.type === 'renew-workspace') {
                             if (idle.check()) void refresh?.()

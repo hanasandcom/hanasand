@@ -59,6 +59,15 @@ func routes() http.Handler {
 	mux.HandleFunc("GET /1.0", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, object{"environment": object{"server": "lxd-agent"}, "auth": "trusted", "api_version": "1.0", "api_extensions": []string{"container_exec_user_group_cwd"}})
 	})
+	// LXD notifies running guests after user.* config updates. Keep config
+	// values out of the operation stream, which is only used for exec.
+	mux.HandleFunc("POST /1.0/events", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, 1<<20)); err != nil {
+			http.Error(w, "Invalid event", 400)
+			return
+		}
+		reply(w, object{})
+	})
 	mux.HandleFunc("GET /1.0/events", func(w http.ResponseWriter, r *http.Request) {
 		c, err := upgrade.Upgrade(w, r, nil)
 		if err != nil {

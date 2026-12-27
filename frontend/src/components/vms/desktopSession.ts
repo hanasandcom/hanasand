@@ -45,7 +45,7 @@ export function desktopSession(panel: HTMLElement, socket: WebSocket, connected:
     const session = new SpiceMainConn({ uri, screen_id: panel.id, password: '', scale_view: true,
         onsuccess: connected, onerror: () => { if (!disposed) socket.close() } })
     return {
-        receive(channel: number, value: string | null) {
+        receive(channel: number, value: string | ArrayBuffer | null) {
             if (disposed) return
             const stream = channels[channel]
             if (!stream) return
@@ -54,7 +54,7 @@ export function desktopSession(panel: HTMLElement, socket: WebSocket, connected:
                 Object.assign(stream, { readyState: 1 })
                 stream.dispatchEvent(new Event('open'))
             } else {
-                const data = Uint8Array.from(atob(value), char => char.charCodeAt(0)).buffer
+                const data = typeof value !== 'string' ? value : Uint8Array.from(atob(value), char => char.charCodeAt(0)).buffer
                 stream.dispatchEvent(new MessageEvent('message', { data }))
             }
         },

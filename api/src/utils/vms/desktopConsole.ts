@@ -2,7 +2,7 @@ import { createConnection, type Socket } from 'node:net'
 
 // SPICE opens independent display, input and cursor streams. Keep all of them
 // inside the same authorized workspace session, never expose a TCP listener.
-export function desktopConsole(name: string, send: (message: object) => void) {
+export function desktopConsole(name: string, send: (message: object) => void, binary = false) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/.test(name)) throw new Error('Invalid desktop name')
     const path = '/var/snap/lxd/common/lxd/logs/' + name + '/qemu.spice'
     const sockets = new Map<number, Socket>()
@@ -26,7 +26,14 @@ export function desktopConsole(name: string, send: (message: object) => void) {
                     if (!closed) send({ type: 'display', channel, data: value })
                 }
                 socket.on('connect', () => relay('open'))
-                socket.on('data', chunk => relay(chunk.toString('base64')))
+                socket.on('data', chunk => {
+                    if (closed) return
+                    if (!binary) return relay(chunk.toString('base64'))
+                    const frame = Buffer.allocUnsafe(chunk.length + 1)
+                    frame[0] = channel
+                    chunk.copy(frame, 1)
+                    send(frame)
+                })
                 socket.on('error', () => socket.destroy())
                 socket.on('close', () => { sockets.delete(channel); relay(null) })
                 return
