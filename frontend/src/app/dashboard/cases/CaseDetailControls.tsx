@@ -141,8 +141,9 @@ export function CaseTabs({ item, tab, setTab }: {
         {caseTabs.map(value => {
             const Icon = tabIcons[value]
             const selected = tab === value
+            const eventCount = item.eventTotal ?? item.occurrences
             const label = value === 'events'
-                ? `Events (${item.eventTotal ?? item.occurrences})`
+                ? `Events (${eventCount})`
                 : value[0].toUpperCase() + value.slice(1)
             const tabTone = selected
                 ? 'bg-ui-canvas font-semibold text-ui-text'
@@ -167,10 +168,19 @@ export function CaseTabs({ item, tab, setTab }: {
                     document.getElementById(`case-tab-${next}`)?.focus()
                 }}
                 className={`${caseTabBase} ${tabTone}`}
+                aria-label={value === 'events' ? label : undefined}
                 onClick={() => setTab(value)}
             >
                 <Icon size={15} aria-hidden='true' />
-                <span>{label}</span>
+                {value === 'events' ? <>
+                    <span>Events</span>
+                    <span
+                        aria-hidden='true'
+                        className='inline-flex min-w-5 items-center justify-center rounded-full border border-ui-border bg-ui-panel px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-ui-muted'
+                    >
+                        {eventCount}
+                    </span>
+                </> : <span>{label}</span>}
             </button>
         })}
     </div>
