@@ -44,6 +44,7 @@ type GptSocketMessage = {
     browser?: { id: string, title?: string, host?: string, state: 'live' | 'closed', favicon?: string,
         cursor?: { x: number, y: number, clicked: boolean, source: 'ai' | 'user' },
         frame?: { encoding: 'jpeg', image: string, width: number, height: number } }
+    agentReply?: string
     toolProgressLabel?: string
     toolState?: 'running' | 'completed' | 'error'
     toolTargets?: Array<{

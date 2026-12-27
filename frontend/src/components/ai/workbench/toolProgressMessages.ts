@@ -13,6 +13,7 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
     const activityIndex = activities.findIndex((entry) => entry.id === toolId)
     const activity = {
         id: toolId,
+        ...(typeof message.agentReply === 'string' ? { reply: message.agentReply } : {}),
         label: sanitizeProgressLabel(message.toolProgressLabel) || activities[activityIndex]?.label || 'Working on your request',
         state: message.toolState || 'running',
         ...(message.toolTargets?.length ? { targets: message.toolTargets.map((target) => ({
