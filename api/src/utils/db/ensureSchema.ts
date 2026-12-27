@@ -1,3 +1,4 @@
+import { ensureVmCatalog } from '../vms/catalog.ts'
 import ensureRuleHitCountSchema from './ruleHitCountSchema.ts'
 import { queryOnce, withDatabaseAdvisoryLock, withSchemaLockTimeout, withTransaction } from '#db'
 import { ensureIdentityDataBoundary } from './identityDataBoundary.ts'
@@ -132,6 +133,7 @@ async function applySchema() {
     await ensureAccountDeletionSchema()
     await ensureVmLifecycleSchema()
     await ensureVmPublicPortsSchema()
+    await ensureVmCatalog()
     await ensureReservedAccountSchema()
     await ensureAuthenticationSchema()
     await ensureShareSchema()

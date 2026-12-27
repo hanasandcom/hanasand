@@ -1,0 +1,28 @@
+import run from '#db'
+
+export async function ensureVmCatalog() {
+    await run(`CREATE TABLE IF NOT EXISTS vm_catalog (
+        name TEXT PRIMARY KEY REFERENCES vms(name) ON DELETE CASCADE ON UPDATE CASCADE,
+        vm_created_at TIMESTAMPTZ NOT NULL,
+        power TEXT NOT NULL, desktop BOOLEAN NOT NULL, services JSONB,
+        observed_at TIMESTAMPTZ NOT NULL
+    )`)
+}
+
+export async function vmCatalog(actorId: string) {
+    const result = await run(`
+        SELECT v.name AS id, COALESCE(NULLIF(v.display_name,''),v.name) AS name,
+            COALESCE(c.power,'unknown') AS status, c.observed_at AS "observedAt",
+            COALESCE(c.desktop,false) OR COALESCE(d.config_image_os,'') ILIKE '%desktop%'
+                OR COALESCE(d.config_image_description,'') ILIKE '%desktop%'
+                OR COALESCE(c.services ?| array['gdm','gdm3','lightdm','sddm','xrdp'],false) AS desktop,
+            c.services, vm_user_can_manage(v.name,$1) AS "canManage"
+        FROM vms v
+        LEFT JOIN vm_catalog c ON c.name=v.name AND v.primary_host='inspur'
+            AND c.vm_created_at=v.created_at AND c.observed_at>now()-interval '3 minutes'
+        LEFT JOIN vm_details d ON d.name=v.name
+        WHERE v.deleted_at IS NULL AND vm_user_has_access(v.name,$1)
+        ORDER BY v.name
+    `, [actorId])
+    return result.rows
+}

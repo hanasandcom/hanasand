@@ -1,3 +1,4 @@
+import { vmCatalog } from '#utils/vms/catalog.ts'
 import { runAgentProject } from '#utils/vms/agentProject.ts'
 import { runAgentCommand } from '#utils/vms/agentCommand.ts'
 import { renameAgentVm, resolveAgentVmName } from '#utils/vms/agentRename.ts'
@@ -38,6 +39,7 @@ type AgentToolBody = {
     newName?: unknown
     command?: unknown
     inventoryOnly?: boolean
+    catalog?: boolean
     actorId?: unknown
     action?: unknown
     host?: unknown
@@ -121,6 +123,7 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
     }
 
     if (action === 'list_vms') {
+        if (body.catalog === true) return res.send({ vms: await vmCatalog(actorId) })
         const result = await run(`
             ${agentTargetSelect}
             WHERE vm_user_has_access(v.name, $1)
