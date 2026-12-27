@@ -48,17 +48,23 @@ ENV NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT
 FROM source AS tests
 RUN --mount=type=bind,source=frontend,target=/input \
     --mount=type=tmpfs,target=/workspace/frontend/src \
+    --mount=type=tmpfs,target=/workspace/frontend/tests \
+    --mount=type=tmpfs,target=/workspace/frontend/public \
     cp -a /input/. ./ && bun run test && touch /tests-passed
 
 FROM source AS lint
 RUN --mount=type=bind,source=frontend,target=/input \
     --mount=type=tmpfs,target=/workspace/frontend/src \
+    --mount=type=tmpfs,target=/workspace/frontend/tests \
+    --mount=type=tmpfs,target=/workspace/frontend/public \
     --mount=type=cache,id=hanasand-frontend-lint,target=/workspace/frontend/node_modules/.cache,sharing=locked \
     cp -a /input/. ./ && bun run lint:source && touch /lint-passed
 
 FROM source AS typed
 RUN --mount=type=bind,source=frontend,target=/input \
     --mount=type=tmpfs,target=/workspace/frontend/src \
+    --mount=type=tmpfs,target=/workspace/frontend/tests \
+    --mount=type=tmpfs,target=/workspace/frontend/public \
     --mount=type=cache,id=hanasand-frontend-types,target=/workspace/frontend/node_modules/.cache,sharing=locked \
     cp -a /input/. ./ && bun run build:generate && bun run typecheck:build && test -s .next/types/validator.ts
 
@@ -93,7 +99,7 @@ RUN --mount=type=tmpfs,target=/build \
     cd /build/workspace/frontend && cp -a /input/. ./ && \
     NODE_ENV=development bun install --frozen-lockfile && \
     export HANASAND_REPO_ROOT=/build/workspace NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT && \
-    bun scripts/generate-static-articles.mjs && bun scripts/generate-site-search-routes.mjs && \
+    bun --bun run build:generate && \
     HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
     cp -a .next/types /bundle-types && cp -a .next/standalone/. /app/ && cp -a .next/static /app/frontend/.next/static
 
