@@ -58,7 +58,7 @@ export function HomepageActivityFeedView(props: FeedViewProps) {
             <div ref={viewportRef} className='h-[clamp(19rem,56svh,33rem)] min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto
                 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                 {items.length ? (
-                    <ul className='divide-y divide-ui-border/50'>
+                    <ul aria-labelledby='latest-activity-title' aria-busy={refreshing || loadingMore} className='divide-y divide-ui-border/50'>
                         {visibleItems.map(item => <VictimRow key={item.id} item={item} now={now} />)}
                     </ul>
                 ) : <EmptyActivityState status={feed.status} refreshing={refreshing} />}
