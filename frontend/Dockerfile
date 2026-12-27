@@ -105,5 +105,5 @@ RUN --mount=type=bind,from=compiled,source=/bundle.tar,target=/packed tar -xf /p
 EXPOSE 3000
 
 # Probe frequently only during startup. Keep the steady-state cadence low.
-HEALTHCHECK --start-period=30s --start-interval=500ms --interval=5s --retries=5 CMD wget -qO- http://localhost:3000/api/health
+HEALTHCHECK --start-period=30s --start-interval=250ms --interval=5s --retries=5 CMD wget -qO- http://localhost:3000/api/health
 CMD ["sh", "/app/entrypoint.sh"]
