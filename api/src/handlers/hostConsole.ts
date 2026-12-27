@@ -14,7 +14,7 @@ async function canOpenHostConsole(id: string, token: string, deviceProof?: { pro
 }
 
 export default function registerHostConsole(fastify: FastifyInstance) {
-    fastify.addHook('onReady', async () => {
+    async function reconcileProfileKeys() {
         if (process.env.NODE_ENV !== 'production'
             || process.env.API_HTTP_ONLY === '1'
             || process.env.AUTH_SERVICE_ONLY === '1'
@@ -41,7 +41,15 @@ export default function registerHostConsole(fastify: FastifyInstance) {
         } catch (error) {
             fastify.log.error({ err: error }, 'Unable to reconcile profile SSH keys on both hosts during startup.')
         }
-    })
+    }
+
+    // Cold starts reconcile before serving. Hot replacements share the same
+    // hosts and key state. Reconcile once the new worker owns background jobs.
+    if (process.env.API_PREPARE_RELEASE === '1') {
+        process.once('SIGUSR2', () => void reconcileProfileKeys())
+    } else {
+        fastify.addHook('onReady', reconcileProfileKeys)
+    }
 
     fastify.get<{ Params: { name: string } }>('/api/ws/host/:name/console', { websocket: true }, (socket, request) => {
         const name = request.params.name as HostConsoleName
