@@ -10,7 +10,7 @@ test('model startup explains the usual wait and preserves the draft', () => {
     }))
     expect(html).toContain('role="status"')
     expect(html).toContain('Restarting...')
-    expect(html).toContain('Usually ready in about a minute')
+    expect(html).toContain('Usually ready in a few seconds')
     expect(html).not.toContain('Your draft stays here')
 })
 

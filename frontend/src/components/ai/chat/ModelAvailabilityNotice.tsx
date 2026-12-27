@@ -29,7 +29,7 @@ export function ModelAvailabilityNotice({ availability }: { availability: AIMode
                 <span className='mt-0.5 block text-xs leading-5'>
                     {takingLonger
                         ? 'We’re reconnecting now.'
-                        : 'Usually ready in about a minute.'}
+                        : 'Usually ready in a few seconds.'}
                 </span>
             </span>
         </div>
