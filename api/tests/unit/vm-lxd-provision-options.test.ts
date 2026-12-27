@@ -294,7 +294,7 @@ test('existing VM start respects deletion markers and already running VMs', asyn
     expect(calls).toHaveLength(0)
 })
 
-test.serial('PureDarwin needs the cached Inspur image and never injects Linux cloud-init', async () => {
+test.serial('PureDarwin gets generated login credentials through its first-boot config disk', async () => {
     const options = { os: 'puredarwin' as const, resources: { cpu: '3', memory: '5GiB', disk: '25GiB' } }
     await expect(provisionLocalLxdInstance('pd-test', options)).rejects.toThrow('Inspur')
     darwinHost = 'inspur'
@@ -304,9 +304,14 @@ test.serial('PureDarwin needs the cached Inspur image and never injects Linux cl
         await provisionLocalLxdInstance('pd-test', options)
         const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body
         expect(body).toMatchObject({ source: { alias: 'hanasand-puredarwin-vm' },
-            devices: { root: { 'io.bus': 'virtio-blk', size: '25GiB' } },
-            config: { 'user.hanasand.desktop': 'argon', 'user.hanasand.lxd-agent': 'initializing', 'security.agent.metrics': 'true', 'security.secureboot': 'false', 'limits.cpu': '0,1,2', 'limits.memory': '5GiB' } })
-        expect(JSON.stringify(body)).not.toContain('cloud-init')
+            devices: { root: { 'io.bus': 'virtio-blk', size: '25GiB' }, config: { type: 'disk', source: 'cloud-init:config' } },
+            config: { 'user.hanasand.desktop': 'argon', 'user.hanasand.lxd-agent': 'initializing', 'security.agent.metrics': 'true',
+                'security.secureboot': 'false', 'limits.cpu': '0,1,2', 'limits.memory': '5GiB', 'user.hanasand.disk_login': 'pd-test' } })
+        const guestConfig = (body as { config?: Record<string, string> }).config || {}
+        const password = guestConfig['user.hanasand.sudo_password']
+        expect(password).toMatch(/^[a-f0-9]{48}$/)
+        expect(guestConfig['cloud-init.user-data']).toBe(`HANASAND-VM-BOOTSTRAP 1\npd-test\n${password}\n`)
+        expect(calls.some(call => call.path === '/1.0/instances/pd-test/exec')).toBe(false)
     } finally { darwinHost = undefined }
 })
 
