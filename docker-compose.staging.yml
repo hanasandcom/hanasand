@@ -27,22 +27,22 @@ services:
       VM_API_TOKEN: ${VM_API_TOKEN:?set a staging-only VM_API_TOKEN}
       FRONTEND_INTERNAL_API: http://hanasand_app_staging_api:8080/api
       FRONTEND_INTERNAL_AI_API: http://172.31.254.6:19182/api
-      NEXT_PUBLIC_API: http://localhost:3282/api
-      NEXT_PUBLIC_API_WS: ws://localhost:3282/api/ws
+      NEXT_PUBLIC_API: http://localhost:3201/api
+      NEXT_PUBLIC_API_WS: ws://localhost:3201/api/ws
       NEXT_PUBLIC_BROWSER_API_URL: http://localhost:8285/api
       NEXT_PUBLIC_BROWSER_WS: ws://localhost:8285/api/ws/browser
       HANASAND_RELEASE_COMMIT: ${HANASAND_RELEASE_COMMIT:?set HANASAND_RELEASE_COMMIT}
     build:
       args:
-        NEXT_PUBLIC_API: http://localhost:3282/api
-        NEXT_PUBLIC_API_WS: ws://localhost:3282/api/ws
+        NEXT_PUBLIC_API: http://localhost:3201/api
+        NEXT_PUBLIC_API_WS: ws://localhost:3201/api/ws
         NEXT_PUBLIC_AI_API_WS: ws://127.0.0.1:8389/api
         NEXT_PUBLIC_BROWSER_API_URL: http://localhost:8285/api
         NEXT_PUBLIC_BROWSER_WS: ws://localhost:8285/api/ws/browser
         NEXT_PUBLIC_SCANNER_API_URL: http://localhost:18201/api
         NEXT_PUBLIC_SCANNER_SERVICES_PAUSED: "true"
     ports: !override
-      - "127.0.0.1:3280:3000"
+      - "127.0.0.1:3200:3000"
     networks: !override
       hanasandnet: {}
       identity-staging: {}
@@ -88,7 +88,7 @@ services:
       API_PORT: "8080"
       VM_API_TOKEN: ${VM_API_TOKEN:?set a staging-only VM_API_TOKEN}
       LISTEN_HOST: 0.0.0.0
-      API_CORS_ALLOWED_ORIGINS: http://localhost:3280,http://127.0.0.1:3280
+      API_CORS_ALLOWED_ORIGINS: http://localhost:3200,http://127.0.0.1:3200
       HANASAND_IDENTITY_SERVICE_URL: http://hanasand_identity_staging_primary:8081
       HANASAND_IDENTITY_FDW_HOST: ""
       HANASAND_IDENTITY_DB_ENABLED: "0"
@@ -105,7 +105,7 @@ services:
       DB_BACKUP_WORKER_URL: http://127.0.0.1:1
       HANASAND_MODEL_CLIENT_HEALTH_BASE: http://127.0.0.1:1
     ports: !override
-      - "127.0.0.1:3282:8080"
+      - "127.0.0.1:3201:8080"
     volumes: !override
       - prompt_portal_state:/var/lib/hanasand-prompt
       - api_state:/var/lib/hanasand
