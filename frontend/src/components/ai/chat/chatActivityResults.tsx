@@ -116,11 +116,12 @@ function TargetResultList({ targets, onSelectSuggestion }: {
                     <summary className='cursor-pointer truncate' title='Show services'>
                         {[target.services?.length && target.services.length + ' running', target.installed?.length && target.installed.length + ' installed'].filter(Boolean).join(' · ')} services
                     </summary>
-                    <div className='max-h-40 overflow-auto break-words py-1'>
+                    <div className='max-h-40 overflow-auto wrap-break-word py-1'>
                         {target.services?.length ? <p><strong>Running</strong> {target.services.join(', ')}</p> : null}
                         {target.installed?.length ? <p><strong>Installed units</strong> {target.installed.join(', ')}</p> : null}
                     </div>
-                </details> : null}
+                </details> : target.type === 'vm' && target.state?.toLowerCase() === 'running'
+                    ? <span className='pl-4 text-xs text-ui-muted'>Services unavailable</span> : null}
             </div>)}
             {!matchingTargets.length ? <p className='py-4 text-center text-sm text-ui-muted'>No matching results.</p> : null}
         </div>
