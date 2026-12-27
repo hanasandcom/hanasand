@@ -119,28 +119,12 @@ const apps: Record<string, string> = {
     forgejo: 'Forgejo', jellyfin: 'Jellyfin', portainer: 'Portainer', nodejs: 'Node.js',
 }
 
-function VmApps({ services, installed, full }: { services?: string[], installed?: string[], full: boolean }) {
-    const [open, setOpen] = useState(false)
+function vmApps({ services, installed, full }: { services?: string[], installed?: string[], full: boolean }) {
     const names = [...new Set((services || []).flatMap(value =>
         full ? [value] : value.toLowerCase().split(/[-_.@]/).map(key => apps[key]).filter(name => typeof name === 'string')
     ))].sort((a, b) => full ? a.localeCompare(b) : Object.values(apps).indexOf(a) - Object.values(apps).indexOf(b))
     const inactive = full ? (installed || []).filter(name => !names.includes(name)) : []
-    if (!names.length && !inactive.length) return null
-    const preview = names.slice(0, 4).join(' · ')
-    return <div className='mt-1 min-w-0 pl-4 text-xs'>
-        <button type='button' aria-expanded={open} onClick={() => setOpen(!open)}
-            className='flex max-w-full items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-2 py-1 text-ui-muted transition-colors hover:bg-ui-border/50 hover:text-ui-text'>
-            <span className='truncate'>{full ? 'All services' : preview}</span>
-            {!full && names.length > 4 && <span>+{names.length - 4}</span>}
-            <ChevronDown aria-hidden size={14} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </button>
-        {open && <div className='mt-1 max-h-48 overflow-auto rounded-lg border border-ui-border px-2'>
-            {[...names, ...inactive].map(name => <div key={name} className='flex items-center justify-between gap-2 border-b border-ui-border py-1.5 last:border-0'>
-                <span className='truncate' title={name}>{name}</span>
-                {names.includes(name) ? <PowerDot state='Running' /> : <span className='text-ui-muted'>Installed</span>}
-            </div>)}
-        </div>}
-    </div>
+    return { names, inactive }
 }
 
 function VmResult({ target, full }: {
@@ -149,18 +133,26 @@ function VmResult({ target, full }: {
 }) {
     const [status, setStatus] = useState(target.state || 'unknown')
     const [error, setError] = useState('')
+    const [open, setOpen] = useState(false)
+    const { names, inactive } = vmApps({ services: target.services, installed: target.installed, full })
+    const count = status.toLowerCase() === 'running' ? names.length + inactive.length : 0
     const path = '/vms/' + encodeURIComponent(target.id)
     const action = `${vmActionStyle} w-9 rounded-full text-ui-muted hover:text-ui-text`
     return <div role='listitem' className='rounded-3xl border border-ui-border bg-ui-raised px-3 py-2.5'>
         <div className='flex items-center gap-2'>
             <div className='min-w-0 flex-1'>
                 <div className='@container'>
-                    <div className='flex flex-col items-start gap-1.5 @min-[13rem]:flex-row @min-[13rem]:items-center'>
-                        <div className='flex min-w-0 max-w-full items-center gap-1.5 text-sm font-medium text-ui-text'>
+                    <div className='flex flex-wrap items-center gap-1.5'>
+                        <div className={`flex min-w-0 max-w-full items-center gap-1.5 text-sm font-medium text-ui-text ${count ? '@min-[19rem]:max-w-[calc(100%-14rem)]' : '@min-[13rem]:max-w-[calc(100%-8rem)]'}`}>
                             <PowerDot state={status} />
                             <Link prefetch={false} href={path} title={target.name} className='truncate hover:underline'>{target.name}</Link>
                         </div>
                         {(target.cpu || target.memory) && <VmResourcePills cpu={target.cpu} memory={target.memory} />}
+                        {count > 0 && <button type='button' aria-expanded={open} onClick={() => setOpen(!open)}
+                            className='inline-flex shrink-0 items-center gap-1 rounded-lg border border-ui-border px-1.5 py-0.5 text-[11px] font-medium text-ui-muted tabular-nums hover:bg-ui-border/50 hover:text-ui-text'>
+                            {count} {count === 1 ? 'service' : 'services'}
+                            <ChevronDown aria-hidden size={12} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                        </button>}
                     </div>
                 </div>
                 <div className='mt-1 flex items-center gap-1.5 text-xs text-ui-muted'>
@@ -179,7 +171,12 @@ function VmResult({ target, full }: {
                     onPowerChanged={setStatus} onFeedback={(message, tone) => setError(tone === 'error' ? message : '')} />}
             </div>
         </div>
-        {status.toLowerCase() === 'running' && <VmApps services={target.services} installed={target.installed} full={full} />}
+        {open && count > 0 && <div className='mt-2 max-h-48 overflow-auto rounded-lg border border-ui-border px-2 text-xs'>
+            {[...names, ...inactive].map(name => <div key={name} className='flex items-center justify-between gap-2 border-b border-ui-border py-1.5 last:border-0'>
+                <span className='truncate' title={name}>{name}</span>
+                {names.includes(name) ? <PowerDot state='Running' /> : <span className='text-ui-muted'>Installed</span>}
+            </div>)}
+        </div>}
         {error && <p role='alert' className='text-xs text-ui-danger'>{error}</p>}
     </div>
 }
