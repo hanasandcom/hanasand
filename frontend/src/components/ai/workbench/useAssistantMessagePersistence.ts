@@ -1,5 +1,5 @@
 import { completeGuestTurn } from './conversationDraftStorage'
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { stripToolTags } from './toolTags'
 import { findLatestAssistantIndex, updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
@@ -12,6 +12,7 @@ export function useAssistantMessagePersistence(
         isAuthenticated, pendingConversationDraftRef, setPendingConversationDraft,
         conversationsRef, setConversations, drainQueuedPromptsRef, setStatusNotice, originatingTurnIdsRef,
     } = state
+    const checkpoints = useRef(new Map<string, number>())
     return useCallback(async (message: GptSocketMessage) => {
         if (message.type !== 'prompt_complete' && message.type !== 'prompt_error' && message.type !== 'prompt_tool') return
         if (!message.conversationId) return
@@ -24,9 +25,13 @@ export function useAssistantMessagePersistence(
         const lastMessage = conversation.messages[messageIndex]
         if (!lastMessage) return
         if (message.type === 'prompt_tool') {
+            const now = Date.now()
+            if (now - (checkpoints.current.get(lastMessage.id) || 0) < 5000) return
+            checkpoints.current.set(lastMessage.id, now)
             await persistMessage(message.conversationId, lastMessage)
             return
         }
+        checkpoints.current.delete(lastMessage.id)
         const rawContent = message.type === 'prompt_complete'
             ? (message.content || lastMessage.content)
             : (message.error || lastMessage.content || 'The model failed to answer this prompt.')

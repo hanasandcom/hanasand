@@ -35,13 +35,13 @@ export function AIPageNotices({
     if (!visibleStatusNotice && !resumeNotice) return null
 
     return (
-        <div className='pointer-events-none fixed bottom-52 right-4 z-50 grid w-[min(28rem,calc(100%-2rem))] gap-3'>
+        <div className='mx-auto grid w-full max-w-3xl shrink-0 gap-1 px-4 py-1'>
             {visibleStatusNotice ? (
                 <div
                     role='alert'
                     aria-live='assertive'
                     aria-atomic='true'
-                    className='pointer-events-auto flex items-start gap-3 rounded-2xl border border-ui-danger/30 bg-ui-panel/95 px-4 py-3.5 text-sm leading-5 text-ui-text shadow-xl backdrop-blur-xl'
+                    className='flex items-center gap-2 text-xs leading-5 text-ui-danger'
                 >
                     <CircleAlert aria-hidden='true' className='mt-0.5 h-4 w-4 shrink-0 text-ui-danger' />
                     <p className='min-w-0 flex-1'>{visibleStatusNotice}</p>

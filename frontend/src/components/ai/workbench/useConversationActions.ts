@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { aiClientRequest } from '@/utils/ai/client'
 import { conversationPatch } from './conversationUpdate'
 
@@ -125,31 +125,39 @@ export function useConversationActions({
         }
     }, [conversations, isAuthenticated, resolvedActiveConversationId, setActiveConversationId, setConversations, setStatusNotice])
 
+    const writes = useRef(new Map<string, Promise<void>>())
+    const failures = useRef(new Set<string>())
     const persistMessage = useCallback(async (conversationId: string, message: AIConversationMessage) => {
-        if (!isAuthenticated) {
-            return
-        }
-
-        try {
-            const response = await aiClientRequest(`/ai/conversations/${conversationId}/messages`, {
-                method: 'PUT',
-                body: JSON.stringify({
-                    id: message.id,
-                    role: message.role,
-                    content: message.content,
-                    pending: Boolean(message.pending),
-                    error: Boolean(message.error),
-                    modelName: message.modelName || null,
-                    metadata: message.metadata || {},
-                    createdAt: message.createdAt,
-                }),
-            })
-            if (!response.ok) {
-                throw new Error('Couldn’t save chat history.')
+        if (!isAuthenticated) return
+        const key = conversationId + '/' + message.id
+        const notice = 'Couldn’t save chat history. Keep this tab open and check your connection.'
+        const body = JSON.stringify({
+            id: message.id, role: message.role, content: message.content,
+            pending: Boolean(message.pending), error: Boolean(message.error),
+            modelName: message.modelName || null, metadata: message.metadata || {}, createdAt: message.createdAt,
+        })
+        const save = async () => {
+            for (let attempt = 0; attempt < 3; attempt++) {
+                if (attempt) await new Promise(resolve => setTimeout(resolve, attempt * 750))
+                const response = await aiClientRequest(`/ai/conversations/${conversationId}/messages`, {
+                    method: 'PUT', body, signal: AbortSignal.timeout(10000),
+                }).catch(() => null)
+                if (response?.ok) {
+                    if (failures.current.delete(key) && !failures.current.size) {
+                        setStatusNotice(current => current === notice ? null : current)
+                    }
+                    return
+                }
+                if (response && response.status < 500 && ![408, 429].includes(response.status)) break
             }
-        } catch (error) {
-            setStatusNotice(error instanceof Error ? error.message : 'Couldn’t save chat history.')
+            failures.current.add(key)
+            setStatusNotice(notice)
         }
+        // A retry of a progress checkpoint must never overwrite a completed answer.
+        const write = (writes.current.get(key) || Promise.resolve()).then(save)
+        writes.current.set(key, write)
+        await write
+        if (writes.current.get(key) === write) writes.current.delete(key)
     }, [isAuthenticated, setStatusNotice])
 
     return {
