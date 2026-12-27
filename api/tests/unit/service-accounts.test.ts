@@ -3,11 +3,14 @@ let authenticated = true
 let administrator = true
 let writes: string[] = []
 let values: unknown[][] = []
+let identityTransactions = 0
 let found = true
 let revokedUsers: string[] = []
 let auditFails = false
 const query = async (sql: string, params: unknown[] = []) => { writes.push(sql); values.push(params); return { rows: found ? [{ id: 'svc_fixture', name: params[1] ?? 'Existing monitor', description: params[2] ?? 'Existing description' }] : [] } }
-mock.module('#db', () => ({ default: query, withTransaction: async (work: any) => work(query) }))
+mock.module('#db', () => ({ default: query, identityQueryOnce: query,
+    withTransaction: async (work: any) => work(query),
+    withIdentityTransaction: async (work: any) => { identityTransactions++; return work(query) } }))
 mock.module('#utils/auth/tokenWrapper.ts', () => ({ default: async () => ({ valid: authenticated, id: 'actor' }) }))
 mock.module('#utils/auth/organizationPageAccess.ts', () => ({ default: async () => ({ valid: administrator }) }))
 mock.module('#utils/auth/apiKeys.ts', () => ({ createApiKey: async (input: any) => ({ apiKey: { ownerId: input.ownerId, scopes: input.scopes }, secret: 'once' }), listApiKeys: async () => [], rotateServiceAccountApiKey: async (ownerId: string, id: string) => ownerId === 'svc_fixture' && id === 'key_fixture' ? { secret: 'replacement-once' } : null }))
@@ -16,7 +19,7 @@ mock.module('#utils/systemEvent.ts', () => ({ recordSystemEvent: async () => { i
 const { getServiceAccounts, postServiceAccount, patchServiceAccount, deleteServiceAccount, rotateServiceAccountKey } = await import('../../src/handlers/serviceAccounts.ts')
 const reply = () => ({ statusCode: 200, body: null as any, header() { return this }, status(value: number) { this.statusCode = value; return this }, send(value: any) { this.body = value; return this } })
 const body = { name: 'Health monitor', scopes: [{ method: 'GET', route: '/api/service-accounts/self' }] }
-beforeEach(() => { authenticated = true; administrator = true; writes = []; values = []; found = true; revokedUsers = []; auditFails = false })
+beforeEach(() => { authenticated = true; administrator = true; writes = []; values = []; identityTransactions = 0; found = true; revokedUsers = []; auditFails = false })
 test('creation rejects signed-out and non-administrative users without writes', async () => {
     for (const [auth, admin, status] of [[false, true, 401], [true, false, 403]]) {
         authenticated = Boolean(auth); administrator = Boolean(admin)
@@ -31,6 +34,7 @@ test('creation cannot accept a wildcard or arbitrary admin endpoint', async () =
 test('creation uses a separate service identity and returns the secret once', async () => {
     const res = reply(); await postServiceAccount({ body } as any, res as any)
     expect(res.statusCode).toBe(201); expect(res.body.apiKey.ownerId.startsWith('svc_')).toBe(true)
+    expect(identityTransactions).toBe(1)
     expect(writes[0]).toContain('\'service\''); expect(res.body.secret).toBe('once')
     expect(writes.some(sql => sql.includes('user_roles'))).toBe(false)
 })
@@ -57,6 +61,7 @@ test('key rotation requires an administrator and returns one replacement value',
 test('deletion revokes all credentials and retains audit identity', async () => {
     const res = reply(); await deleteServiceAccount({ params: { id: 'svc_fixture' } } as any, res as any)
     expect(res.statusCode).toBe(200)
+    expect(identityTransactions).toBe(1)
     expect(writes.some(sql => sql.includes('active = FALSE'))).toBe(true)
     expect(writes.some(sql => sql.includes('enabled = FALSE'))).toBe(true)
     expect(writes.some(sql => sql.includes('COALESCE(deletion_scheduled_at, NOW() + INTERVAL \'30 days\')')

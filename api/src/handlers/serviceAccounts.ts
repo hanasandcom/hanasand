@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'crypto'
 import bcrypt from 'bcrypt'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import run, { withTransaction } from '#db'
+import run, { identityQueryOnce, withIdentityTransaction, withTransaction } from '#db'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import hasHanasandInternalRouteAccess from '#utils/auth/organizationPageAccess.ts'
 import { createApiKey, listApiKeys, rotateServiceAccountApiKey } from '#utils/auth/apiKeys.ts'
@@ -71,7 +71,13 @@ export async function postServiceAccount(req: FastifyRequest, res: FastifyReply)
     const unusablePasswordHash = await bcrypt.hash(randomBytes(32).toString('base64url'), 12)
     let created: Awaited<ReturnType<typeof createApiKey>>
     try {
-        created = await withTransaction(async query => {
+        // Service accounts, API keys, and their scopes are Identity-owned data.
+        // Writing through the API database's read boundary (postgres_fdw views)
+        // can fail even though reads still work. Keep the whole account+key write
+        // in the Identity database so its foreign keys and one-time secret commit
+        // atomically.
+        const transaction = process.env.HANASAND_IDENTITY_DB_ENABLED === '0' ? withTransaction : withIdentityTransaction
+        created = await transaction(async query => {
             const id = `svc_${randomUUID()}`
             await query(
                 `INSERT INTO users (id, name, password, avatar, account_type, service_description)
@@ -137,7 +143,8 @@ export async function patchServiceAccount(req: FastifyRequest, res: FastifyReply
         return res.status(400).send({ error: 'Description must be text up to 2,000 characters.' })
     }
     const { id } = req.params as { id: string }
-    const result = await run('UPDATE users SET name = COALESCE($2, name), service_description = COALESCE($3, service_description) WHERE id = $1 AND account_type = \'service\' AND active = TRUE RETURNING id, name, service_description AS description', [id, typeof name === 'string' ? name.trim() : null, typeof description === 'string' ? description.trim() : null])
+    const query = process.env.HANASAND_IDENTITY_DB_ENABLED === '0' ? run : identityQueryOnce
+    const result = await query('UPDATE users SET name = COALESCE($2, name), service_description = COALESCE($3, service_description) WHERE id = $1 AND account_type = \'service\' AND active = TRUE RETURNING id, name, service_description AS description', [id, typeof name === 'string' ? name.trim() : null, typeof description === 'string' ? description.trim() : null])
     if (!result.rows.length) return res.status(404).send({ error: 'Service account not found.' })
     await recordSystemEvent(req, { actionType: 'service_account.updated', actorId, targetType: 'service_account', targetId: id })
     return res.send(result.rows[0])
@@ -147,7 +154,8 @@ export async function deleteServiceAccount(req: FastifyRequest, res: FastifyRepl
     const actorId = await authorize(req, res)
     if (!actorId) return
     const { id } = req.params as { id: string }
-    const deleted = await withTransaction(async query => {
+    const transaction = process.env.HANASAND_IDENTITY_DB_ENABLED === '0' ? withTransaction : withIdentityTransaction
+    const deleted = await transaction(async query => {
         const result = await query(`
             UPDATE users SET active = FALSE,
                 deactivated_at = COALESCE(deactivated_at, NOW()), deactivated_by = $2,

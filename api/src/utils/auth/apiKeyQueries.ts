@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import run, { withTransaction } from '#db'
+import run, { withIdentityTransaction, withTransaction } from '#db'
 import { normalizeApiKeyTier, normalizeScopeInputs } from './apiKeyPolicy.ts'
 import { buildApiKeySecret, extractApiKeyPrefix, hashApiKeySecret } from './apiKeyCredentials.ts'
 import { getApiKeyScopes, replaceApiKeyScopes } from './apiKeyScopeStore.ts'
@@ -84,7 +84,8 @@ export async function createApiKey(input: {
     }
 }
 
-export async function rotateServiceAccountApiKey(ownerId: string, apiKeyId: string, transaction: typeof withTransaction = withTransaction) {
+export async function rotateServiceAccountApiKey(ownerId: string, apiKeyId: string, transaction: typeof withTransaction =
+    process.env.HANASAND_IDENTITY_DB_ENABLED === '0' ? withTransaction : withIdentityTransaction) {
     return transaction(async query => {
         const result = await query(`
             SELECT k.name, k.tier, k.description, k.expires_at
