@@ -51,7 +51,7 @@ function TargetResultList({ targets, onSelectSuggestion }: {
             `${target.name} ${target.type} ${target.state || ''}`.toLowerCase().includes(normalized)
         )) : targets
     }, [query, targets])
-    return <section aria-label={repositories ? "Repositories" : "Infrastructure results"} className='space-y-2'>
+    return <section aria-label={repositories ? 'Repositories' : 'Infrastructure results'} className='space-y-2'>
         <div className='flex items-center justify-between gap-3'>
             <h3 className='text-sm font-semibold text-ui-text'>{repositories ? 'Repositories' : 'Results'}</h3>
             <span className='text-xs text-ui-muted'>{matchingTargets.length} {matchingTargets.length === 1 ? 'item' : 'items'}</span>
