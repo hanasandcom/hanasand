@@ -54,7 +54,8 @@ RUN --mount=type=cache,id=hanasand-frontend-lint,target=/workspace/frontend/node
 
 # Both branches must see exactly the same generated application sources.
 FROM source AS prepared
-RUN bun run build:prepare
+# The test and lint branches already enforce line caps and line length.
+RUN node scripts/generate-static-articles.mjs && node scripts/generate-site-search-routes.mjs
 
 FROM prepared AS typed
 RUN --mount=type=cache,id=hanasand-frontend-types,target=/workspace/frontend/node_modules/.cache,sharing=locked \
@@ -63,13 +64,6 @@ RUN --mount=type=cache,id=hanasand-frontend-types,target=/workspace/frontend/nod
 FROM prepared AS compiled
 RUN --mount=type=cache,id=hanasand-frontend-turbo,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
     HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && mv .next/standalone/frontend/node_modules /workspace/runtime-dependencies
-
-# Never release a bundle if the compiler checked a different set of route contracts.
-FROM compiled AS builder
-RUN --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/checked-types \
-    diff -ru /checked-types .next/types
-COPY --from=tests /tests-passed /tests-passed
-COPY --from=lint /lint-passed /lint-passed
 
 FROM oven/bun:1.5.0-alpine AS runner
 
@@ -87,9 +81,14 @@ COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
 COPY --from=source /workspace/frontend/public /app/public
 # Separate traced packages so a page edit need only export the changed application.
-COPY --from=builder /workspace/runtime-dependencies ./frontend/node_modules
-COPY --from=builder /workspace/frontend/.next/standalone ./
-COPY --from=builder /workspace/frontend/.next/static /app/frontend/.next/static
+COPY --from=compiled /workspace/runtime-dependencies ./frontend/node_modules
+# Materialize the application once and gate that same layer on all checks.
+RUN --mount=type=bind,from=compiled,source=/workspace/frontend/.next,target=/bundle \
+    --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/checked-types \
+    --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
+    --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
+    diff -ru /checked-types /bundle/types && \
+    cp -a /bundle/standalone/. ./ && cp -a /bundle/static ./frontend/.next/static
 
 EXPOSE 3000
 
