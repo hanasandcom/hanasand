@@ -22,7 +22,12 @@ export function CaseCard({ row, id, organizationId, selected, mergeSelectable, o
         : undefined
     const status = row.status.toLowerCase()
     const statusTone = status === 'open' ? 'warning' : status === 'in_progress' ? 'primary' : status === 'escalated' ? 'danger' : ['resolved', 'closed'].includes(status) ? 'success' : 'neutral'
-    const severityTone = ['critical', 'high'].includes((severity || '').toLowerCase()) ? 'danger' : (severity || '').toLowerCase() === 'medium' ? 'warning' : (severity || '').toLowerCase() === 'low' ? 'primary' : 'neutral'
+    const severityTone = {
+        critical: 'danger',
+        high: 'warning',
+        medium: 'success',
+        low: 'primary',
+    }[(severity || '').toLowerCase()] || 'neutral'
 
     return <article className='rounded-xl border border-ui-border bg-ui-raised/55 p-3 text-ui-text transition-colors hover:border-ui-primary/45'>
         <div className='flex min-w-0 items-start gap-2.5'>
