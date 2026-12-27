@@ -91,3 +91,24 @@ test('reports a provisioning wait while the VM has not appeared on its host', as
         expect(calls).toBeGreaterThan(0)
     } finally { session.close() }
 })
+
+test('reuses the same terminal key after a dropped guest channel', async () => {
+    const keys: Array<string | undefined> = []
+    const key = 'ab'.repeat(16)
+    let disconnect = () => {}
+    const session = startConsoleSession('cashflow', () => {}, {
+        state: async () => 'Running',
+        boot: async () => ({ close() {} }),
+        shell: async (_name, _output, onExit, terminalKey) => {
+            keys.push(terminalKey)
+            disconnect = onExit
+            return { username: 'cashflow', close() {}, write() {}, resize() {} }
+        },
+    }, 5, key)
+    try {
+        await waitFor(() => keys.length === 1)
+        disconnect()
+        await waitFor(() => keys.length === 2)
+        expect(keys).toEqual([key, key])
+    } finally { session.close() }
+})

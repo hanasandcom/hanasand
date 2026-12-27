@@ -19,11 +19,21 @@ while ! getent passwd "$name" >/dev/null; do
 done
 uid="$(id -u "$name")"
 test "$uid" -ge 1000 && test "$uid" -lt 65534 || exit 1
+# Only pass a fixed-format, server-derived socket label to the login shell.
+key="\${2:-}"
+if test -n "$key"; then
+    case "$key" in *[!a-f0-9]*) exit 1 ;; esac
+    test "\${#key}" = 32 || exit 1
+    if test -x /usr/bin/tmux; then
+        exec runuser --login "$name" -c "exec /usr/bin/tmux -L hs-$key -f /dev/null new-session -A -s console"
+    fi
+    echo "tmux is missing. This shell will end on disconnect." >&2
+fi
 exec runuser --login "$name"`
 
 type ExecOperation = { metadata: { fds: Record<string, string> }; id: string }
 
-export async function openLxdConsole(name: string, onOutput: (data: string) => void, onExit: () => void) {
+export async function openLxdConsole(name: string, onOutput: (data: string) => void, onExit: () => void, terminalKey?: string) {
     const state = await lxdRequest<{ status: string }>(`/1.0/instances/${encodeURIComponent(name)}/state`, { timeout: 10000 })
     if (state.metadata.status !== 'Running') throw new Error('Start this VM before opening its console.')
     const info = await lxdRequest<{ config?: Record<string, string> }>(`/1.0/instances/${encodeURIComponent(name)}`)
@@ -31,7 +41,7 @@ export async function openLxdConsole(name: string, onOutput: (data: string) => v
     const result = await lxdRequest<ExecOperation>(`/1.0/instances/${encodeURIComponent(name)}/exec`, {
         method: 'POST', timeout: 10000,
         body: {
-            command: ['/bin/sh', '-c', consoleLoginScript, 'hanasand-console', username],
+            command: ['/bin/sh', '-c', consoleLoginScript, 'hanasand-console', username, terminalKey || ''],
             interactive: true,
             'wait-for-websocket': true,
             environment: { TERM: 'xterm-256color', COLORTERM: 'truecolor' },

@@ -19,6 +19,7 @@ let deleted = false
 let revoked = false
 let remoteSocket: FakeSocket | undefined
 let remotePath = ''
+let remoteTerminal = ''
 
 class FakeSocket extends EventEmitter {
     readyState: number
@@ -47,7 +48,7 @@ mock.module('../../src/utils/vms/consoleWorkspaceTicket.ts', () => ({
 }))
 mock.module('../../src/utils/vms/hostTransport.ts', () => ({
     supportedHost: (host: string) => ['inspur', 'ovhcloud'].includes(host),
-    internalHostWebSocket: (host: string, path: string) => { remotePath = `${host}${path}`; return remoteSocket },
+    internalHostWebSocket: (host: string, path: string, key: string) => { remoteTerminal = key; remotePath = `${host}${path}`; return remoteSocket },
 }))
 const { consoleAccess, consoleHost, default: registerVmConsole } = await import('../../src/handlers/vms/console.ts')
 const { consoleUsername, consoleLoginScript } = await import('../../src/utils/vms/lxdConsole.ts')
@@ -71,6 +72,7 @@ test('routes remote browser input, resize, and output through the VM primary hos
     route?.(browser, { params: { name: 'cashflow' }, headers: { origin: 'https://hanasand.com' }, log: { info: () => {}, warn: () => {}, error: () => {} } })
     browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session', workspaceTicket: 'test-ticket' })))
     await Bun.sleep(5)
+    expect(remoteTerminal).toMatch(/^[a-f0-9]{32}$/)
     expect(remotePath).toBe('ovhcloud/vms/internal/cashflow/console')
     remoteSocket?.open()
     await Bun.sleep(5)

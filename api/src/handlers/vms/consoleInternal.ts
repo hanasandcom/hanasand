@@ -14,6 +14,8 @@ export default function registerInternalVmConsole(fastify: FastifyInstance) {
         let terminal: ReturnType<typeof startConsoleSession> | undefined
         let stopConsoleActivity: (() => void) | undefined
         const name = request.params.name
+        const key = request.headers['x-hanasand-terminal']
+        if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key))) { socket.close(1008); return }
         if (!hasInternalToken(request) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(name)) { socket.close(1008); return }
         const deadline = setTimeout(() => close(1013), 10000)
         const close = (code = 1008) => {
@@ -39,7 +41,7 @@ export default function registerInternalVmConsole(fastify: FastifyInstance) {
             terminal = startConsoleSession(name, value => {
                 if (socket.bufferedAmount > 1024 * 1024) return close(1013)
                 if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value))
-            })
+            }, undefined, 2000, key)
             stopConsoleActivity = startVmConsoleActivity(name)
         }).catch(error => {
             request.log.warn({ err: error, vmName: name }, 'Internal VM console authorization failed')

@@ -40,12 +40,12 @@ export function internalHostWebSocketTarget(host: string, path: string) {
     }
 }
 
-export function internalHostWebSocket(host: string, path: string) {
+export function internalHostWebSocket(host: string, path: string, terminalKey?: string) {
     const target = internalHostWebSocketTarget(host, path)
     const agent = new https.Agent({ lookup: pinnedHostLookup(target.address) })
     const socket = new WebSocket(target.url, {
         agent,
-        headers: internalHostRequestHeaders(undefined, target.authorization),
+        headers: internalHostRequestHeaders(terminalKey ? { 'x-hanasand-terminal': terminalKey } : undefined, target.authorization),
         handshakeTimeout: 10000,
     })
     socket.once('close', () => agent.destroy())

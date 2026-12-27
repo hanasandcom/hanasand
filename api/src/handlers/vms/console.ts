@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { hasVmAccess } from '#utils/vms/access.ts'
 import type { FastifyInstance } from 'fastify'
 import WebSocket from 'ws'
@@ -90,9 +91,13 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                     const host = await consoleHost(request.params.name, credentials.id, credentials.token, deviceProofFromWebSocket(request, message.dpop), false, { organizationId: workspaceTicket.organizationId })
                     if (!host) return fail('You do not have access to this VM.')
                     if (socket.readyState !== WebSocket.OPEN) return
+                    // Derive the terminal identity only after verifying the session and workspace.
+                    const terminalKey = createHash('sha256').update(JSON.stringify([
+                        credentials.id, workspaceTicket.organizationId, request.params.name,
+                    ])).digest('hex').slice(0, 32)
                     if (host.toLowerCase() !== String(config.vm_host_id).toLowerCase()) {
                         remoteHost = host
-                        upstream = internalHostWebSocket(host, `/vms/internal/${encodeURIComponent(request.params.name)}/console`)
+                        upstream = internalHostWebSocket(host, `/vms/internal/${encodeURIComponent(request.params.name)}/console`, terminalKey)
                         upstream.on('message', raw => {
                             try { send(JSON.parse(raw.toString())) } catch { fail('Invalid response from the VM host.') }
                         })
@@ -109,7 +114,7 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                             upstream?.once('close', () => reject(new Error('VM host closed the console before connecting.')))
                         })
                     } else {
-                        terminal = startConsoleSession(request.params.name, send)
+                        terminal = startConsoleSession(request.params.name, send, undefined, 2000, terminalKey)
                         stopConsoleActivity = startVmConsoleActivity(request.params.name)
                     }
                     clearTimeout(connectionDeadline)

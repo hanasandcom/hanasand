@@ -11,7 +11,7 @@ const defaults = {
 
 // Keep the browser session alive across guest shutdown and agent startup. All channels
 // belong to the already-authorized browser session and are closed on revocation.
-export function startConsoleSession(name: string, send: (message: object) => void, dependencies = defaults, retryMs = 2000) {
+export function startConsoleSession(name: string, send: (message: object) => void, dependencies = defaults, retryMs = 2000, terminalKey?: string) {
     let desktop: ReturnType<typeof desktopConsole> | undefined
     let closed = false
     let shell: Awaited<ReturnType<typeof openLxdConsole>> | undefined
@@ -93,7 +93,7 @@ export function startConsoleSession(name: string, send: (message: object) => voi
                     shell = undefined
                     report(restarting ? 'VM is restarting…' : 'Console disconnected. Checking VM…')
                     retry()
-                })
+                }, terminalKey)
                 if (closed || ended) { channel.close(); retry(); return }
                 shell = channel
                 connected = true
