@@ -5,13 +5,20 @@ mock.module('#db', () => ({
 }))
 const { hasHanasandInternalRouteAccess } = await import('../../src/utils/auth/organizationPageAccess.ts')
 const { matchApiKeyScope } = await import('../../src/utils/auth/apiKeys.ts')
-const { serviceAccountEndpoints, validateServiceAccountScopes, matchServiceAccountScope } = await import('../../src/utils/auth/serviceAccountScopes.ts')
+const { serviceAccountEndpoints, validateServiceAccountScopes, matchServiceAccountScope, withServiceAccountAuthenticationScope } = await import('../../src/utils/auth/serviceAccountScopes.ts')
 const scopes = [{ method: 'GET', route: '/api/logs', enabled: true, limits: {}, id: 'scope' }]
 const request = (method = 'GET', route = '/api/logs') => ({ method, url: route, routeOptions: { url: route }, headers: { id: 'administrator' }, apiKeyAuth: { serviceAccount: true, ownerId: 'svc_test', apiKey: { scopes } } })
 describe('service account permissions', () => {
     test('scopes require a supported exact method and endpoint', () => {
         expect(validateServiceAccountScopes(scopes)).toBe(true)
-        for (const invalid of [[], [{ method: 'GET', route: '/api/*' }], [{ method: 'POST', route: '/api/logs' }], [{ method: 'GET', route: '/api/users' }], [scopes[0], scopes[0]], null]) expect(validateServiceAccountScopes(invalid)).toBe(false)
+        expect(validateServiceAccountScopes([])).toBe(true)
+        for (const invalid of [[{ method: 'GET', route: '/api/*' }], [{ method: 'POST', route: '/api/logs' }], [{ method: 'GET', route: '/api/users' }], [scopes[0], scopes[0]], null]) expect(validateServiceAccountScopes(invalid)).toBe(false)
+    })
+    test('authentication check is always added once and remains independent of user choices', () => {
+        const withDefault = withServiceAccountAuthenticationScope(scopes as any)
+        expect(withDefault.map((scope: any) => scope.route)).toEqual(['/api/service-accounts/self', '/api/logs'])
+        expect(withServiceAccountAuthenticationScope(withDefault)).toHaveLength(2)
+        expect(serviceAccountEndpoints.some(endpoint => endpoint.route === '/api/service-accounts/self')).toBe(true)
     })
     test('Discord support actions have narrow service-account scopes', () => {
         expect(serviceAccountEndpoints).toContainEqual({ method: 'GET', route: '/api/support/discord/tickets', label: 'Read linked Discord support history' })

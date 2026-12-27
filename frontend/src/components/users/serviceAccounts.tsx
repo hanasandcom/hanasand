@@ -1,23 +1,24 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CalendarClock, Check, Copy, KeyRound, Plus, Search, Trash2, X } from 'lucide-react'
+import { AlertCircle, Check, Copy, KeyRound, Plus, Search, X } from 'lucide-react'
 import config from '@/config'
 import { backendRequestHeaders } from '@/utils/auth/backendRequestHeaders'
-import DeleteAccountButton from './deleteAccountButton'
-import AccountDate from './accountDate'
-import ServiceAccountDescription from './serviceAccountDescription'
-import EditServiceAccountButton from './editServiceAccountButton'
+import ServiceAccountTable from './serviceAccountTable'
+import RevokedServiceAccounts from './revokedServiceAccounts'
+import { type ServiceAccount as Account, type ServiceAccountEndpoint as Endpoint } from './serviceAccountTypes'
 import { useManagementSearchShortcut } from '@/hooks/useManagementSearchShortcut'
 import FormField from '@/components/forms/formField'
 
-type Endpoint = { method: string, route: string, label: string }
-type Account = { id: string, name: string, description?: string, active: boolean, created_at: string | null, deactivated_at?: string | null, deletion_scheduled_at?: string | null, keys: { lastUsedAt: string | null, scopes: Endpoint[] }[] }
-
 export async function requestServiceAccounts(path = '', options: RequestInit = {}) {
     const response = await fetch(`${config.url.api}/service-accounts${path}`, { ...options, cache: 'no-store', headers: backendRequestHeaders() })
-    const body = await response.json()
-    if (!response.ok) throw new Error(body.error || 'Unable to update service accounts.')
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) {
+        const message = typeof body.error === 'string' ? body.error : ''
+        throw new Error(response.status >= 500 && (!message || message === 'Internal Server Error')
+            ? 'The service could not complete this request. Try again shortly.'
+            : message || 'Unable to update service accounts.')
+    }
     return body
 }
 
@@ -36,6 +37,7 @@ export default function ServiceAccounts() {
     const [search, setSearch] = useState('')
     const [sort, setSort] = useState('asc')
     const [createError, setCreateError] = useState('')
+    const [secretName, setSecretName] = useState('New service account key')
     const searchInput = useRef<HTMLInputElement>(null)
     const nameInput = useRef<HTMLInputElement>(null)
     const dialog = useRef<HTMLDialogElement>(null)
@@ -81,25 +83,64 @@ export default function ServiceAccounts() {
                 </div>
                 <form className='grid gap-4' onSubmit={async event => {
                     event.preventDefault()
-                    if (pending || !name.trim() || !selected.length) return
+                    if (pending || !name.trim()) return
                     setPending(true); setCreateError('')
                     try {
-                        const result = await requestServiceAccounts('', { method: 'POST', body: JSON.stringify({ name: name.trim(), description: description.trim(), scopes: endpoints.filter(endpoint => selected.includes(`${endpoint.method} ${endpoint.route}`)).map(({ method, route }) => ({ method, route })) }) })
-                        setSecret(result.secret); setName(''); setDescription(''); setSelected([]); setCopied(false); setCopyError(''); setError('')
+                        const scopes = endpoints
+                            .filter(endpoint => selected.includes(`${endpoint.method} ${endpoint.route}`))
+                            .map(({ method, route }) => ({ method, route }))
+                        const result = await requestServiceAccounts('', {
+                            method: 'POST',
+                            body: JSON.stringify({ name: name.trim(), description: description.trim(), scopes }),
+                        })
+                        setSecret(result.secret)
+                        setSecretName(`New key for ${name.trim()}`)
+                        setName(''); setDescription(''); setSelected([])
+                        setCopied(false); setCopyError(''); setError('')
                         dialog.current?.close()
                         await load().catch(error => setError(error.message))
                     } catch (error) { setCreateError(error instanceof Error ? error.message : 'Unable to create service account.') }
                     finally { setPending(false) }
                 }}>
+                    {createError && <div
+                        role='alert'
+                        className='flex items-start gap-2.5 rounded-lg border border-ui-danger/30 bg-ui-danger/10 px-3 py-2.5 text-sm'
+                    >
+                        <AlertCircle className='mt-0.5 h-4 w-4 shrink-0 text-ui-danger' aria-hidden='true' />
+                        <p className='leading-5'>{createError}</p>
+                    </div>}
                     <FormField label='Name' className='grid gap-1 text-sm'><input ref={nameInput} disabled={pending} required maxLength={100} value={name} onChange={event => setName(event.target.value)} placeholder='Production health monitor' className='rounded-lg border border-ui-border bg-ui-raised px-3 py-2' /></FormField>
                     <FormField label='Description (optional)' className='grid gap-1 text-sm'><textarea disabled={pending} maxLength={2000} rows={3} value={description} onChange={event => setDescription(event.target.value)} placeholder='What does this account do?' className='resize-y rounded-lg border border-ui-border bg-ui-raised px-3 py-2' /></FormField>
-                    <fieldset disabled={pending} className='grid gap-1 rounded-lg border border-ui-border p-3'><legend className='px-1 text-sm font-semibold'>Allowed endpoints</legend>
-                        {endpoints.map(endpoint => { const id = `${endpoint.method} ${endpoint.route}`; return <label key={id} className='flex items-start gap-3 rounded-md px-2 py-2 text-sm transition hover:bg-ui-primary/5'><input className='mt-0.5 accent-ui-primary' type='checkbox' checked={selected.includes(id)} onChange={event => setSelected(current => event.target.checked ? [...current, id] : current.filter(value => value !== id))} /><span className='grid min-w-0 gap-0.5 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-2'>{endpoint.label} <code className='break-all text-xs text-ui-muted'>{endpoint.method} {endpoint.route}</code></span></label> })}
+                    <fieldset disabled={pending} className='grid grid-cols-1 gap-1 rounded-lg border border-ui-border p-3 sm:grid-cols-2'>
+                        <legend className='px-1 text-sm font-semibold'>Allowed endpoints</legend>
+                        {endpoints.filter(endpoint => endpoint.route !== '/api/service-accounts/self').map(endpoint => {
+                            const id = `${endpoint.method} ${endpoint.route}`
+                            return <label
+                                key={id}
+                                className='flex min-w-0 items-start gap-3 rounded-md px-2 py-2 text-sm transition hover:bg-ui-primary/5'
+                            >
+                                <input
+                                    className='mt-0.5 accent-ui-primary'
+                                    type='checkbox'
+                                    checked={selected.includes(id)}
+                                    onChange={event => setSelected(current => event.target.checked
+                                        ? [...current, id] : current.filter(value => value !== id))}
+                                />
+                                <span className='grid min-w-0 gap-0.5'>
+                                    {endpoint.label}
+                                    <code className='break-all text-xs text-ui-muted'>{endpoint.method} {endpoint.route}</code>
+                                </span>
+                            </label>
+                        })}
                     </fieldset>
-                    {createError && <p role='alert' className='text-sm text-ui-text'>{createError}</p>}
                     <div className='flex flex-wrap justify-end gap-2 border-t border-ui-border pt-4'>
                         <button type='button' disabled={pending} onClick={() => dialog.current?.close()} className='rounded-lg border border-ui-border px-4 py-2 text-sm hover:bg-ui-raised disabled:opacity-50'>Cancel</button>
-                        <button disabled={pending || !selected.length || !name.trim()} className='ui-button ui-button-primary px-4 py-2 text-sm disabled:opacity-50'>{pending ? 'Creating…' : 'Create service account'}</button>
+                        <button
+                            disabled={pending || !name.trim()}
+                            className='ui-button ui-button-primary px-4 py-2 text-sm disabled:opacity-50'
+                        >
+                            {pending ? 'Creating…' : 'Create service account'}
+                        </button>
                     </div>
                 </form>
             </dialog>
@@ -108,6 +149,7 @@ export default function ServiceAccounts() {
                     <span className='grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-ui-primary/15 text-ui-primary'><KeyRound className='h-5 w-5' aria-hidden='true' /></span>
                     <div className='grid gap-1'>
                         <h3 id='service-account-key-title' className='font-semibold text-ui-primary'>Save this key now</h3>
+                        <p className='text-sm font-medium'>{secretName}</p>
                         <p className='text-sm leading-6 text-ui-text'>This key is shown only once. Store it somewhere safe.</p>
                     </div>
                 </div>
@@ -124,27 +166,34 @@ export default function ServiceAccounts() {
                 </div>
                 {copyError && <p role='alert' className='text-sm text-ui-text'>{copyError}</p>}
             </section>}
-            <div className='overflow-x-auto'><table className='w-full text-left text-sm'><thead><tr><th className='p-2'>Name</th><th className='p-2'>Description</th><th className='p-2'>Endpoints</th><th className='p-2'>Created</th><th className='p-2'>Last used</th><th className='p-2'><span className='sr-only'>Actions</span></th></tr></thead><tbody>
-                {visibleAccounts.map(account => <tr key={account.id} className='border-t border-ui-border'><td className='p-2'>{account.name}</td><td className='p-2'><ServiceAccountDescription name={account.name} description={account.description || ''} /></td><td className='p-2'>{account.keys.flatMap(key => key.scopes).map(scope => <div key={`${scope.method} ${scope.route}`}><code className='text-xs'>{scope.method} {scope.route}</code></div>)}</td><td className='p-2 whitespace-nowrap'><AccountDate value={account.created_at} /></td><td className='p-2 whitespace-nowrap'><AccountDate value={account.keys.map(key => key.lastUsedAt).filter((value): value is string => Boolean(value)).sort().at(-1)} empty='Never' /></td><td className='p-2'><div className='flex items-center justify-end gap-1'><EditServiceAccountButton name={account.name} description={account.description || ''} onSave={async details => {
-                    const saved = await requestServiceAccounts(`/${encodeURIComponent(account.id)}`, { method: 'PATCH', body: JSON.stringify(details) })
-                    setAccounts(current => current.map(item => item.id === account.id ? { ...item, name: saved.name, description: saved.description } : item))
-                }} /><DeleteAccountButton alwaysConfirm name={account.name} onDelete={async () => { await requestServiceAccounts(`/${encodeURIComponent(account.id)}`, { method: 'DELETE' }); await load() }} /></div></td></tr>)}
-            </tbody></table></div>
+            <ServiceAccountTable
+                accounts={visibleAccounts}
+                onRotate={async (account, keyName, keyId) => {
+                    const result = await requestServiceAccounts(
+                        `/${encodeURIComponent(account.id)}/keys/${encodeURIComponent(keyId)}/rotate`,
+                        { method: 'POST' },
+                    )
+                    setSecret(result.secret)
+                    setSecretName(`Replacement key for ${keyName}`)
+                    setCopied(false)
+                    setCopyError('')
+                    await load()
+                }}
+                onSave={async (account, details) => {
+                    const saved = await requestServiceAccounts(`/${encodeURIComponent(account.id)}`, {
+                        method: 'PATCH', body: JSON.stringify(details),
+                    })
+                    setAccounts(current => current.map(item => item.id === account.id ? {
+                        ...item, name: saved.name, description: saved.description,
+                    } : item))
+                }}
+                onDelete={async account => {
+                    await requestServiceAccounts(`/${encodeURIComponent(account.id)}`, { method: 'DELETE' })
+                    await load()
+                }}
+            />
             {!visibleAccounts.length && <p className='text-sm text-ui-muted'>{activeAccounts.length ? 'No service accounts match your search.' : 'No service accounts yet.'}</p>}
-            {revokedAccounts.length > 0 && <section aria-labelledby='revoked-service-accounts-title' className='grid gap-3'>
-                <h2 id='revoked-service-accounts-title' className='text-base font-semibold'>Revoked accounts</h2>
-                <ul className='divide-y divide-ui-border rounded-xl border border-ui-border'>
-                    {revokedAccounts.map(account => <li key={account.id} className='flex flex-wrap items-center justify-between gap-3 px-3 py-3 text-sm'>
-                        <span className='font-medium'>{account.name}</span>
-                        <span className='inline-flex items-center gap-2 text-ui-muted'>
-                            <Trash2 className='h-4 w-4 text-ui-muted' aria-hidden='true' />
-                            {account.deletion_scheduled_at
-                                ? <>Deletion scheduled <CalendarClock className='ml-1 h-4 w-4' aria-hidden='true' /><AccountDate value={account.deletion_scheduled_at} /></>
-                                : <>Revoked <AccountDate value={account.deactivated_at} empty='Date unavailable' /></>}
-                        </span>
-                    </li>)}
-                </ul>
-            </section>}
+            <RevokedServiceAccounts accounts={revokedAccounts} />
         </>}
     </div>
 }

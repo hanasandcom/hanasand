@@ -5,17 +5,18 @@ let writes: string[] = []
 let values: unknown[][] = []
 let found = true
 let revokedUsers: string[] = []
+let auditFails = false
 const query = async (sql: string, params: unknown[] = []) => { writes.push(sql); values.push(params); return { rows: found ? [{ id: 'svc_fixture', name: params[1] ?? 'Existing monitor', description: params[2] ?? 'Existing description' }] : [] } }
 mock.module('#db', () => ({ default: query, withTransaction: async (work: any) => work(query) }))
 mock.module('#utils/auth/tokenWrapper.ts', () => ({ default: async () => ({ valid: authenticated, id: 'actor' }) }))
 mock.module('#utils/auth/organizationPageAccess.ts', () => ({ default: async () => ({ valid: administrator }) }))
-mock.module('#utils/auth/apiKeys.ts', () => ({ createApiKey: async (input: any) => ({ apiKey: { ownerId: input.ownerId, scopes: input.scopes }, secret: 'once' }), listApiKeys: async () => [] }))
+mock.module('#utils/auth/apiKeys.ts', () => ({ createApiKey: async (input: any) => ({ apiKey: { ownerId: input.ownerId, scopes: input.scopes }, secret: 'once' }), listApiKeys: async () => [], rotateServiceAccountApiKey: async (ownerId: string, id: string) => ownerId === 'svc_fixture' && id === 'key_fixture' ? { secret: 'replacement-once' } : null }))
 mock.module('#utils/auth/session.ts', () => ({ revokeAllTokens: async ({ userId }: { userId: string }) => { revokedUsers.push(userId); return 1 } }))
-mock.module('#utils/systemEvent.ts', () => ({ recordSystemEvent: async () => {} }))
-const { getServiceAccounts, postServiceAccount, patchServiceAccount, deleteServiceAccount } = await import('../../src/handlers/serviceAccounts.ts')
+mock.module('#utils/systemEvent.ts', () => ({ recordSystemEvent: async () => { if (auditFails) throw new Error('audit store unavailable') } }))
+const { getServiceAccounts, postServiceAccount, patchServiceAccount, deleteServiceAccount, rotateServiceAccountKey } = await import('../../src/handlers/serviceAccounts.ts')
 const reply = () => ({ statusCode: 200, body: null as any, header() { return this }, status(value: number) { this.statusCode = value; return this }, send(value: any) { this.body = value; return this } })
 const body = { name: 'Health monitor', scopes: [{ method: 'GET', route: '/api/service-accounts/self' }] }
-beforeEach(() => { authenticated = true; administrator = true; writes = []; values = []; found = true; revokedUsers = [] })
+beforeEach(() => { authenticated = true; administrator = true; writes = []; values = []; found = true; revokedUsers = []; auditFails = false })
 test('creation rejects signed-out and non-administrative users without writes', async () => {
     for (const [auth, admin, status] of [[false, true, 401], [true, false, 403]]) {
         authenticated = Boolean(auth); administrator = Boolean(admin)
@@ -32,6 +33,26 @@ test('creation uses a separate service identity and returns the secret once', as
     expect(res.statusCode).toBe(201); expect(res.body.apiKey.ownerId.startsWith('svc_')).toBe(true)
     expect(writes[0]).toContain('\'service\''); expect(res.body.secret).toBe('once')
     expect(writes.some(sql => sql.includes('user_roles'))).toBe(false)
+})
+test('creation hides authentication check from selected endpoints and adds it by default', async () => {
+    const res = reply(); await postServiceAccount({ body: { ...body, scopes: [{ method: 'GET', route: '/api/db' }] } } as any, res as any)
+    expect(res.statusCode).toBe(201)
+    expect(res.body.apiKey.scopes.map((scope: any) => scope.route)).toEqual(['/api/service-accounts/self', '/api/db'])
+})
+test('an audit-store outage does not report a committed account creation as failed', async () => {
+    auditFails = true
+    const res = reply(); await postServiceAccount({ body, log: { error() {} } } as any, res as any)
+    expect(res.statusCode).toBe(201)
+    expect(res.body.secret).toBe('once')
+})
+test('key rotation requires an administrator and returns one replacement value', async () => {
+    administrator = false
+    const denied = reply(); await rotateServiceAccountKey({ params: { id: 'svc_fixture', keyId: 'key_fixture' } } as any, denied as any)
+    expect(denied.statusCode).toBe(403)
+    administrator = true
+    const res = reply(); await rotateServiceAccountKey({ params: { id: 'svc_fixture', keyId: 'key_fixture' } } as any, res as any)
+    expect(res.statusCode).toBe(200)
+    expect(res.body.secret).toBe('replacement-once')
 })
 test('deletion revokes all credentials and retains audit identity', async () => {
     const res = reply(); await deleteServiceAccount({ params: { id: 'svc_fixture' } } as any, res as any)
@@ -57,6 +78,7 @@ test('listing includes saved descriptions', async () => {
     const res = reply(); await getServiceAccounts({} as any, res as any)
     expect(writes[0]).toContain('service_description AS description')
     expect(res.body.accounts[0].description).toBe('Existing description')
+    expect(res.body.endpoints.some((endpoint: any) => endpoint.route === '/api/service-accounts/self')).toBe(false)
 })
 test('name and description edits require a system administrator', async () => {
     for (const [auth, admin, status] of [[false, true, 401], [true, false, 403]]) {

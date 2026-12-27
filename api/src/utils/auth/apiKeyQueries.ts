@@ -4,6 +4,7 @@ import { normalizeApiKeyTier, normalizeScopeInputs } from './apiKeyPolicy.ts'
 import { buildApiKeySecret, extractApiKeyPrefix, hashApiKeySecret } from './apiKeyCredentials.ts'
 import { getApiKeyScopes, replaceApiKeyScopes } from './apiKeyScopeStore.ts'
 import { toApiKeyScopeRule, toApiKeySummary, type ApiKeyRow, type ApiKeyScopeRow } from './apiKeyRecords.ts'
+import { withServiceAccountAuthenticationScope } from './serviceAccountScopes.ts'
 
 export async function listApiKeys() {
     const keysResult = await run(`
@@ -81,6 +82,35 @@ export async function createApiKey(input: {
         await query('DELETE FROM api_keys WHERE id = $1', [id]).catch(() => undefined)
         throw error
     }
+}
+
+export async function rotateServiceAccountApiKey(ownerId: string, apiKeyId: string, transaction: typeof withTransaction = withTransaction) {
+    return transaction(async query => {
+        const result = await query(`
+            SELECT k.name, k.tier, k.description, k.expires_at
+            FROM api_keys k
+            JOIN users u ON u.id = k.owner_id
+            WHERE k.id = $1 AND k.owner_id = $2 AND k.enabled IS TRUE
+              AND u.account_type = 'service' AND u.active IS TRUE
+              AND u.deletion_scheduled_at IS NULL
+              AND (k.expires_at IS NULL OR k.expires_at > NOW())
+            FOR UPDATE OF k
+        `, [apiKeyId, ownerId])
+        const current = result.rows[0] as { name: string, tier: string, description: string | null, expires_at: string | null } | undefined
+        if (!current) return null
+
+        const scopes = await getApiKeyScopes(apiKeyId, query)
+        const replacement = await createApiKey({
+            ownerId,
+            name: current.name,
+            tier: current.tier,
+            description: current.description,
+            expiresAt: current.expires_at,
+            scopes: withServiceAccountAuthenticationScope(scopes),
+        }, query)
+        await query('UPDATE api_keys SET enabled = FALSE, updated_at = NOW() WHERE id = $1 AND enabled IS TRUE', [apiKeyId])
+        return replacement
+    })
 }
 
 export async function updateApiKey(id: string, input: {

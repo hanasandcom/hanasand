@@ -4,6 +4,7 @@ import {
     listOrganizationApiKeys,
     organizationPublicApiScopes,
     revokeOrganizationApiKey,
+    rotateServiceAccountApiKey,
     updateApiKey,
     validateApiKey,
 } from '../../src/utils/auth/apiKeys.ts'
@@ -105,6 +106,30 @@ describe('organization API key onboarding', () => {
         })
         expect(scopes).toEqual(originalScopes)
     })
+
+    test('rotates only an active service-account key while preserving its scopes', async () => {
+        const original = await createApiKey({ ownerId: 'svc-monitor', name: 'Database monitor', tier: 'custom', description: 'Read only', scopes: [
+            { id: 'self', method: 'GET', route: '/api/service-accounts/self', limits: { perSecond: 5, perMinute: 60, perHour: 1000, perDay: 10000 } },
+            { id: 'db', method: 'GET', route: '/api/db', limits: { perSecond: 2, perMinute: 20, perHour: 200, perDay: 2000 } },
+        ] }, fakeRun as any)
+        const rotated = await rotateServiceAccountApiKey('svc-monitor', original.apiKey.id, fakeTransaction as any)
+        expect(rotated?.secret).toMatch(/^hsk_[a-f0-9]{12}_[a-f0-9]{48}$/)
+        expect(await validateApiKey(original.secret, fakeRun as any)).toBeNull()
+        const active = await validateApiKey(rotated!.secret, fakeRun as any)
+        expect(active?.apiKey).toMatchObject({ ownerId: 'svc-monitor', name: 'Database monitor', description: 'Read only' })
+        expect(active?.apiKey.scopes.map(scope => [scope.method, scope.route])).toEqual([
+            ['GET', '/api/service-accounts/self'], ['GET', '/api/db'],
+        ])
+    })
+
+    test('existing service-account tokens receive the implicit authentication scope at validation time', async () => {
+        const created = await createApiKey({ ownerId: 'svc-existing', name: 'Existing integration', tier: 'custom', scopes: [
+            { id: 'db', method: 'GET', route: '/api/db', limits: { perSecond: 2, perMinute: 20, perHour: 200, perDay: 2000 } },
+        ] }, fakeRun as any)
+        const validated = await validateApiKey(created.secret, fakeRun as any)
+        expect(validated?.apiKey.scopes.map(scope => scope.route)).toEqual(['/api/service-accounts/self', '/api/db'])
+        expect(scopes.map(scope => scope.route)).toEqual(['/api/db'])
+    })
 })
 
 async function fakeTransaction<T>(work: (query: any) => Promise<T>) {
@@ -127,6 +152,7 @@ async function fakeRun(sql: string, params: unknown[] = []) {
             id: params[0], owner_id: params[1], organization_id: params[2], name: params[3], tier: params[4],
             description: params[5], enabled: params[6], key_prefix: params[7], secret_hash: params[8],
             expires_at: params[9], last_used_at: null, created_at: now, updated_at: now,
+            account_type: String(params[1]).startsWith('svc-') ? 'service' : 'user',
         }
         apiKeys.push(row)
         return { rows: [row], rowCount: 1 }
@@ -155,6 +181,16 @@ async function fakeRun(sql: string, params: unknown[] = []) {
             owner_id: params[1], name: params[2], tier: params[3], description: params[4],
             enabled: params[5], expires_at: params[6], updated_at: new Date().toISOString(),
         })
+        return { rows: [row], rowCount: 1 }
+    }
+    if (query.startsWith('SELECT k.name, k.tier, k.description, k.expires_at')) {
+        const row = apiKeys.find(item => item.id === params[0] && item.owner_id === params[1] && item.enabled)
+        return { rows: row && String(params[1]).startsWith('svc-') ? [{ name: row.name, tier: row.tier, description: row.description, expires_at: row.expires_at }] : [] }
+    }
+    if (query.startsWith('UPDATE api_keys SET enabled = FALSE') && query.includes('WHERE id = $1 AND enabled IS TRUE')) {
+        const row = apiKeys.find(item => item.id === params[0] && item.enabled)
+        if (!row) return { rows: [], rowCount: 0 }
+        row.enabled = false
         return { rows: [row], rowCount: 1 }
     }
     if (query.includes('FROM api_key_scopes') && query.includes('WHERE api_key_id = $1')) {

@@ -15,8 +15,22 @@ export const serviceAccountEndpoints = [
     { method: 'GET', route: '/api/ws/support', label: 'Receive live support updates' },
 ]
 
+const authenticationScope: ApiKeyScopeRule = {
+    id: 'service_account_authentication',
+    method: 'GET',
+    route: '/api/service-accounts/self',
+    enabled: true,
+    limits: { perSecond: 5, perMinute: 60, perHour: 1000, perDay: 10000 },
+}
+
+export function withServiceAccountAuthenticationScope(scopes: ApiKeyScopeRule[]) {
+    return scopes.some(scope => scope.method === authenticationScope.method && scope.route === authenticationScope.route)
+        ? scopes
+        : [authenticationScope, ...scopes]
+}
+
 export function validateServiceAccountScopes(value: unknown): value is { method: string, route: string }[] {
-    return Array.isArray(value) && value.length > 0 && value.length <= serviceAccountEndpoints.length
+    return Array.isArray(value) && value.length <= serviceAccountEndpoints.length
         && value.every(scope => scope && serviceAccountEndpoints.some(endpoint => endpoint.method === scope.method && endpoint.route === scope.route))
         && new Set(value.map(scope => `${scope.method} ${scope.route}`)).size === value.length
 }

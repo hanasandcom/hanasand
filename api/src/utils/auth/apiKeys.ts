@@ -5,6 +5,7 @@ export {
     listApiKeys,
     listOrganizationApiKeys,
     revokeOrganizationApiKey,
+    rotateServiceAccountApiKey,
     updateApiKey,
 } from './apiKeyQueries.ts'
 export {

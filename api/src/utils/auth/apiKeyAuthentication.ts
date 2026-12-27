@@ -2,6 +2,7 @@ import run from '#db'
 import { extractApiKeyPrefix, hashApiKeySecret } from './apiKeyCredentials.ts'
 import { getApiKeyScopes } from './apiKeyScopeStore.ts'
 import { toApiKeySummary, type ApiKeyRow } from './apiKeyRecords.ts'
+import { withServiceAccountAuthenticationScope } from './serviceAccountScopes.ts'
 
 export async function validateApiKey(secret: string, query: typeof run = run) {
     const prefix = extractApiKeyPrefix(secret)
@@ -37,7 +38,10 @@ export async function validateApiKey(secret: string, query: typeof run = run) {
     const apiKey = result.rows[0] as ApiKeyRow | undefined
     if (!apiKey || hashApiKeySecret(secret) !== apiKey.secret_hash) return null
 
-    const scopes = await getApiKeyScopes(apiKey.id, query)
+    const storedScopes = await getApiKeyScopes(apiKey.id, query)
+    const scopes = apiKey.account_type === 'service'
+        ? withServiceAccountAuthenticationScope(storedScopes)
+        : storedScopes
     await query(`
         UPDATE api_keys
         SET last_used_at = NOW(), updated_at = updated_at

@@ -3,6 +3,7 @@ import {
     postServiceAccount,
     patchServiceAccount,
     deleteServiceAccount,
+    rotateServiceAccountKey,
     serviceAccountSelf,
 } from '../handlers/serviceAccounts.ts'
 import {
@@ -88,6 +89,7 @@ export async function registerUserContentRoutes(fastify: FastifyInstance) {
     fastify.get('/service-accounts', getServiceAccounts)
     fastify.post('/service-accounts', postServiceAccount)
     fastify.patch('/service-accounts/:id', patchServiceAccount)
+    fastify.post('/service-accounts/:id/keys/:keyId/rotate', rotateServiceAccountKey)
     fastify.delete('/service-accounts/:id', deleteServiceAccount)
     fastify.get('/user/:id/profile-stats', getProfileStats)
     fastify.get('/user/:id', getUser)
