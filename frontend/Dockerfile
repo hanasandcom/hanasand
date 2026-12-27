@@ -71,7 +71,8 @@ RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
     tar --sort=name --mtime=@0 -cf /dependencies.tar -C .next/standalone/frontend node_modules && \
     mv .next/standalone/frontend/node_modules .next/traced-packages && \
     mv .next/static .next/standalone/frontend/.next/static && \
-    tar -cf /bundle.tar -C .next/standalone .
+    tar -cf .next/bundle.tar -C .next/standalone . && \
+    gzip -1c .next/bundle.tar > /bundle.tar.gz
 
 FROM oven/bun:1.5.0-alpine AS runner
 
@@ -80,14 +81,6 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 RUN apk add --no-cache varnish
 
-ARG HANASAND_STAGE_BUILD=0
-ARG HANASAND_RELEASE_COMMIT=unknown
-LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT
-ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
-
-COPY frontend/default.vcl /etc/varnish/default.vcl
-COPY frontend/entrypoint.sh /app/entrypoint.sh
-COPY --from=source /workspace/frontend/public /app/public
 # Checksum a deterministic tar stream instead of walking the traced dependency
 # tree on overlayfs. Only a dependency change invalidates this runtime layer.
 RUN --mount=type=bind,from=compiled,source=/dependencies.tar,target=/dependencies.tar \
@@ -97,8 +90,18 @@ RUN --mount=type=bind,from=compiled,source=/bundle-types,target=/bundle-types \
     --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/checked-types \
     --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
     --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
-    --mount=type=bind,from=compiled,source=/bundle.tar,target=/packed \
-    diff -ru /checked-types /bundle-types && tar -xf /packed
+    diff -ru /checked-types /bundle-types
+
+# Release metadata must not invalidate the dependency extraction layer.
+ARG HANASAND_STAGE_BUILD=0
+ARG HANASAND_RELEASE_COMMIT=unknown
+LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT
+ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
+
+COPY frontend/default.vcl /etc/varnish/default.vcl
+COPY frontend/entrypoint.sh /app/entrypoint.sh
+COPY --from=source /workspace/frontend/public /app/public
+COPY --from=compiled /bundle.tar.gz /bundle.tar.gz
 
 EXPOSE 3000
 

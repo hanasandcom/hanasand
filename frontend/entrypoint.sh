@@ -9,6 +9,13 @@ for asset_set in buildings characters enemy-structures villages; do
   fi
 done
 
+# Start Varnish in parallel with unpacking only the application files.
+varnishd -a :3000 -f /etc/varnish/default.vcl -s malloc,256m -p thread_pool_min=50 -p thread_pool_max=4000 &
+if [ ! -f /app/.bundle-ready ]; then
+  tar -xzf /bundle.tar.gz -C /app
+  touch /app/.bundle-ready
+fi
+
 for public_root in /app/public /app/frontend/public; do
   mkdir -p "$public_root"
   for asset_set in buildings characters enemy-structures villages; do
@@ -16,10 +23,6 @@ for public_root in /app/public /app/frontend/public; do
     ln -s "$game_art_root/$asset_set" "$public_root/$asset_set"
   done
 done
-
-# Starts varnish. Keep the cache modest so the Next.js server has headroom inside
-# the production container.
-varnishd -a :3000 -f /etc/varnish/default.vcl -s malloc,256m -p thread_pool_min=50 -p thread_pool_max=4000 &
 
 # Starts frontend
 cd /app/frontend
