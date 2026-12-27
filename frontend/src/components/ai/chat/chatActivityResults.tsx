@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Cpu, MemoryStick, Search } from 'lucide-react'
+import { ChevronDown, Cpu, MemoryStick, Search } from 'lucide-react'
 
 function PowerDot({ state = 'Unknown' }: { state?: string }) {
     const color = state.toLowerCase() === 'running' ? 'bg-ui-success'
@@ -25,6 +25,9 @@ export function ChatActivityResults({ activities, onSelectSuggestion }: {
                 const row = target as Record<string, unknown>
                 return typeof row.id === 'string' && typeof row.name === 'string'
                     && (row.type === 'vm' || row.type === 'host' || (row.type === 'repository' && /^[\w.-]+\/[\w.-]+$/.test(row.name) && !row.name.split('/').some(part => part === '.' || part === '..')))
+                    && [row.services, row.installed].every(list => list === undefined || list === null ||
+                        (Array.isArray(list) && list.every(value => typeof value === 'string')))
+                    && [row.cpu, row.memory].every(value => value == null || typeof value === 'string')
                     && (row.os === undefined || typeof row.os === 'string')
                     && (row.state === undefined || typeof row.state === 'string')
             })))
@@ -42,11 +45,12 @@ export function ChatActivityResults({ activities, onSelectSuggestion }: {
                 ? 'Tool failed' : activity.label}</span>
             {activity.state === 'error' ? <span className='ml-2 text-ui-warning'>Needs attention</span> : null}
         </div>)}
-        {targets.length ? <TargetResultList targets={targets} onSelectSuggestion={onSelectSuggestion} /> : null}
+        {targets.length ? <TargetResultList full={safe.some(item => item.id === 'inventory-units')} targets={targets} onSelectSuggestion={onSelectSuggestion} /> : null}
     </div>
 }
 
-function TargetResultList({ targets, onSelectSuggestion }: {
+function TargetResultList({ targets, onSelectSuggestion, full }: {
+    full: boolean
     targets: NonNullable<SafeToolActivity['targets']>
     onSelectSuggestion: (suggestion: string) => void
 }) {
@@ -112,16 +116,7 @@ function TargetResultList({ targets, onSelectSuggestion }: {
                         >Open</Link>
                     </div>
                 </div>
-                {target.type === 'vm' && (target.services?.length || target.installed?.length) ? <details className='pl-4 text-xs text-ui-muted'>
-                    <summary className='cursor-pointer truncate' title='Show services'>
-                        {[target.services?.length && target.services.length + ' running', target.installed?.length && target.installed.length + ' installed'].filter(Boolean).join(' · ')} services
-                    </summary>
-                    <div className='max-h-40 overflow-auto wrap-break-word py-1'>
-                        {target.services?.length ? <p><strong>Running</strong> {target.services.join(', ')}</p> : null}
-                        {target.installed?.length ? <p><strong>Installed units</strong> {target.installed.join(', ')}</p> : null}
-                    </div>
-                </details> : target.type === 'vm' && target.state?.toLowerCase() === 'running'
-                    ? <span className='pl-4 text-xs text-ui-muted'>Services unavailable</span> : null}
+                {target.type === 'vm' && <VmApps services={target.services} installed={target.installed} full={full} />}
             </div>)}
             {!matchingTargets.length ? <p className='py-4 text-center text-sm text-ui-muted'>No matching results.</p> : null}
         </div>
@@ -133,4 +128,36 @@ type SafeToolActivity = {
     label: string
     state: string
     targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
+}
+
+const apps: Record<string, string> = {
+    docker: 'Docker', mongodb: 'MongoDB', mongod: 'MongoDB', nextjs: 'Next.js', nginx: 'Nginx',
+    fastapi: 'FastAPI', redis: 'Redis', postgresql: 'PostgreSQL', postgres: 'PostgreSQL',
+    mysql: 'MySQL', mariadb: 'MariaDB', apache2: 'Apache', httpd: 'Apache', caddy: 'Caddy',
+    grafana: 'Grafana', prometheus: 'Prometheus', traefik: 'Traefik', rabbitmq: 'RabbitMQ',
+    forgejo: 'Forgejo', jellyfin: 'Jellyfin', portainer: 'Portainer', nodejs: 'Node.js',
+}
+
+function VmApps({ services, installed, full }: { services?: string[], installed?: string[], full: boolean }) {
+    const [open, setOpen] = useState(false)
+    const names = [...new Set((services || []).flatMap(value =>
+        full ? [value] : value.toLowerCase().split(/[-_.@]/).map(key => apps[key]).filter(name => typeof name === 'string')
+    ))].sort((a, b) => full ? a.localeCompare(b) : Object.values(apps).indexOf(a) - Object.values(apps).indexOf(b))
+    const inactive = full ? (installed || []).filter(name => !names.includes(name)) : []
+    if (!names.length && !inactive.length) return null
+    const preview = names.slice(0, 4).join(' · ')
+    return <div className='mt-1 min-w-0 pl-4 text-xs'>
+        <button type='button' aria-expanded={open} onClick={() => setOpen(!open)}
+            className='flex max-w-full items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-2 py-1 text-ui-muted transition-colors hover:bg-ui-border/50 hover:text-ui-text'>
+            <span className='truncate'>{full ? 'All services' : preview}</span>
+            {!full && names.length > 4 && <span>+{names.length - 4}</span>}
+            <ChevronDown aria-hidden size={14} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {open && <div className='mt-1 max-h-48 overflow-auto rounded-lg border border-ui-border px-2'>
+            {[...names, ...inactive].map(name => <div key={name} className='flex items-center justify-between gap-2 border-b border-ui-border py-1.5 last:border-0'>
+                <span className='truncate' title={name}>{name}</span>
+                {names.includes(name) ? <PowerDot state='Running' /> : <span className='text-ui-muted'>Installed</span>}
+            </div>)}
+        </div>}
+    </div>
 }
