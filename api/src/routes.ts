@@ -21,7 +21,8 @@ export default async function apiRoutes(fastify: FastifyInstance) {
         const auth = await tokenWrapper(req, res)
         if (!auth.valid && !res.sent) return res.status(401).send({ error: auth.error || 'Unauthorized.' })
     })
-    if (process.env.API_HTTP_ONLY !== '1') startLoadTestQueue()
+    if (process.env.API_PREPARE_RELEASE === '1') process.once('SIGUSR2', startLoadTestQueue)
+    else if (process.env.API_HTTP_ONLY !== '1') startLoadTestQueue()
 
     await registerCoreRoutes(fastify)
     await registerUserContentRoutes(fastify)

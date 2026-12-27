@@ -43,9 +43,14 @@ export default fp(async (fastify) => {
 
     // Do not hold Fastify startup on VM/host telemetry or cache queries. A
     // slow host snapshot must not keep the production API out of service.
-    void runTrackedBackgroundJob('api-hot-cache-refresh', refreshQueries).catch(error => {
-        fastify.log.warn({ error }, 'Initial cached query refresh failed; background refresh will retry')
-    })
-    const timer = setInterval(() => void runTrackedBackgroundJob('api-hot-cache-refresh', refreshQueries), config.CACHE_TTL_HOT)
+    let timer: ReturnType<typeof setInterval> | undefined
+    function startRefresh() {
+        void runTrackedBackgroundJob('api-hot-cache-refresh', refreshQueries).catch(error => {
+            fastify.log.warn({ error }, 'Initial cached query refresh failed; background refresh will retry')
+        })
+        timer = setInterval(() => void runTrackedBackgroundJob('api-hot-cache-refresh', refreshQueries), config.CACHE_TTL_HOT)
+    }
+    if (process.env.API_PREPARE_RELEASE === '1') process.once('SIGUSR2', startRefresh)
+    else startRefresh()
     fastify.addHook('onClose', async () => { clearInterval(timer) })
 })

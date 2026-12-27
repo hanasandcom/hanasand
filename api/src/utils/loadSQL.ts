@@ -9,6 +9,6 @@ import { join } from 'path'
  * @returns The file content as a `string`
  */
 export async function loadSQL(file: string) {
-    const filePath = join(process.cwd(), 'src/queries', file)
+    const filePath = join(import.meta.dir, '../queries', file)
     return readFile(filePath, 'utf-8')
 }

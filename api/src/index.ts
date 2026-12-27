@@ -121,13 +121,18 @@ async function start() {
         }
         if (!httpWorkerOnly) await warmDatabasePools()
         if (process.env.AUTH_SERVICE_ONLY !== '1') {
-            void warmDatabaseOverview().then(overview => {
-                if (overview?.status === 'unavailable') fastify.log.warn({ message: overview.health.message }, 'Database overview cache started without live metrics')
-            }).catch(error => {
-                fastify.log.warn({ error }, 'Failed to warm cached database overview')
-            })
-            const stopDatabaseOverviewRefresh = startDatabaseOverviewRefresh(error => fastify.log.warn({ error }, 'Failed to refresh cached database overview'))
-            fastify.addHook('onClose', async () => { stopDatabaseOverviewRefresh() })
+            let stopDatabaseOverviewRefresh: (() => void) | undefined
+            const startOverview = () => {
+                void warmDatabaseOverview().then(overview => {
+                    if (overview?.status === 'unavailable') fastify.log.warn({ message: overview.health.message }, 'Database overview cache started without live metrics')
+                }).catch(error => {
+                    fastify.log.warn({ error }, 'Failed to warm cached database overview')
+                })
+                stopDatabaseOverviewRefresh = startDatabaseOverviewRefresh(error => fastify.log.warn({ error }, 'Failed to refresh cached database overview'))
+            }
+            if (preparing) process.once('SIGUSR2', startOverview)
+            else startOverview()
+            fastify.addHook('onClose', async () => { stopDatabaseOverviewRefresh?.() })
         }
         if (!runLegacyLogProcessing && process.env.AUTH_SERVICE_ONLY !== '1') {
             fastify.log.info('Legacy Hanasand log processing is disabled; the Logs service owns log analysis and storage')
@@ -168,8 +173,13 @@ async function start() {
             fastify.addHook('onClose', async () => { await Promise.all([stopProcessing(), stopLiveProcessing(), stopReprocessing()]) })
         }
         if (!httpWorkerOnly) {
-            const stopAnalytics = await startBackgroundAnalytics(fastify.log, { includeLogAnalytics: runLegacyLogProcessing })
-            fastify.addHook('onClose', async () => { stopAnalytics() })
+            let stopAnalytics: (() => void) | undefined
+            const startAnalytics = async () => {
+                stopAnalytics = await startBackgroundAnalytics(fastify.log, { includeLogAnalytics: runLegacyLogProcessing })
+            }
+            if (preparing) process.once('SIGUSR2', () => void startAnalytics())
+            else await startAnalytics()
+            fastify.addHook('onClose', async () => { stopAnalytics?.() })
         }
         if (!httpWorkerOnly && runLegacyLogProcessing && process.env.AUTH_SERVICE_ONLY !== '1') {
             const stopLogTuningRefresh = startLogTuningSnapshotRefresh(fastify.log)
