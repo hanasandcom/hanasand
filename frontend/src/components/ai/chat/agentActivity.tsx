@@ -47,16 +47,20 @@ export function AgentActivity({ activities, pending }: { activities: unknown, pe
             {agents.map(a => <button key={a.number} type='button' aria-expanded={selected === a.number}
                 title={a.label} aria-label={`Agent ${a.number}, ${status(a)}, ${a.label}`}
                 onClick={() => select(selected === a.number ? undefined : a.number)}
-                className={`relative flex size-10 items-center justify-center rounded-full border border-white/15 hover:bg-white/10 aria-expanded:bg-white/15 ${colors[(a.number - 1) % colors.length]}`}>
+                className={`relative flex size-10 items-center justify-center rounded-full border border-white/15
+                    hover:bg-white/10 aria-expanded:bg-white/15 ${colors[(a.number - 1) % colors.length]}`}>
                 <Bot size={19} /><span className='absolute bottom-0 right-0 text-[10px]'>{a.number}</span>
-                <span className='absolute -top-0.5 left-0'>{a.failed ? <AlertCircle size={12} className='text-red-400' /> : a.end ? <Check size={12} /> : pending && a.start ? <LoaderCircle size={12} className='animate-spin' /> : null}</span>
+                <span className='absolute -top-0.5 left-0'>
+                    {a.failed ? <AlertCircle size={12} className='text-red-400' /> : a.end ? <Check size={12} />
+                        : pending && a.start ? <LoaderCircle size={12} className='animate-spin' /> : null}
+                </span>
             </button>)}
             <span className='ml-1 text-ui-muted'>{agents.length} {agents.length === 1 ? 'agent' : 'agents'}</span>
         </div>
         {agent && <div className='mt-2 rounded-2xl border border-white/15 p-4'>
             <div className='flex items-center justify-between'><strong>Agent {agent.number} · {status(agent)}</strong>
                 <button type='button' aria-label='Close agent details' onClick={() => select(undefined)}><X size={18} /></button></div>
-            <p className='my-2 break-words'>{agent.label}</p>
+            <p className='my-2 wrap-break-word'>{agent.label}</p>
             <div className='text-xs text-ui-muted'>
                 {agent.start && <>Started {new Date(agent.start).toLocaleTimeString()}</>}
                 {agent.end && <> · Stopped {new Date(agent.end).toLocaleTimeString()}</>}
