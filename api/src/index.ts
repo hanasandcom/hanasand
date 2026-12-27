@@ -163,8 +163,10 @@ async function start() {
             fastify.addHook('onClose', async () => { stopLogTuningRefresh() })
         }
         if (!httpWorkerOnly && !recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
-            await initializeTrafficSnapshots()
-            const stopErrorSummaries = await initializeErrorSummaries()
+            const [, stopErrorSummaries] = await Promise.all([
+                initializeTrafficSnapshots(),
+                initializeErrorSummaries(),
+            ])
             fastify.addHook('onClose', async () => stopErrorSummaries())
         }
         await fastify.listen({ port, host: process.env.LISTEN_HOST || '0.0.0.0' })
