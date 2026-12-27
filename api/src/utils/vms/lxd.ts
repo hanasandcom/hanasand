@@ -24,7 +24,7 @@ const cachedImageAliases: Partial<Record<NonNullable<VmProvisionOptions['os']>, 
     'centos-stream-10': 'centos-stream-10-vm',
 }
 
-function imageSource(os: NonNullable<VmProvisionOptions['os']>): { server: string; alias: string } | undefined {
+export function vmImageSource(os: NonNullable<VmProvisionOptions['os']>): { server: string; alias: string } | undefined {
     switch (os) {
         case 'ubuntu-22.04': return { server: config.lxd_image_server, alias: '22.04' }
         case 'ubuntu-24.04': return { server: config.lxd_image_server, alias: '24.04' }
@@ -78,7 +78,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
     const darwin = selectedOs === 'puredarwin'
     const nixos = selectedOs === 'nixos-26.05'
     if (darwin && (config.vm_host_id !== 'inspur' || config.lxd_project || transfer)) throw new Error('PureDarwin requires a new Inspur VM.')
-    const selectedImage = imageSource(selectedOs)
+    const selectedImage = vmImageSource(selectedOs)
     const selectedResources = options.resources || { cpu: '1', memory: '2GiB', disk: '10GiB' }
     const selectedServices = [...new Set(options.services || [])].sort()
     const selectedAptPackages = [...new Set(options.aptPackages || [])].sort()

@@ -8,6 +8,7 @@ import { normalizeDnfPackages, normalizeUbuntuAptPackages } from '#utils/vms/ubu
 import { isVmWebsitePlan } from '#utils/vms/website.ts'
 import { gameServerCatalog, isGameServerService } from '#utils/vms/gameServers.ts'
 import { nixosSupportsService } from '#utils/vms/nixosSetup.ts'
+import { supportedVmOperatingSystems } from '#utils/vms/provisionOnHost.ts'
 
 const servicePackageAliases: Partial<Record<typeof supportedSetupServices[number], ReadonlySet<string>>> = {
     nodejs: new Set(['node', 'nodejs', 'npm']),
@@ -199,7 +200,7 @@ export default async function postVmSetupPlan(req: FastifyRequest, res: FastifyR
         return res.status(400).send({ error: 'Describe what you want to build in 3 to 1,200 characters.' })
     }
     const operatingSystem = body?.os === undefined ? 'ubuntu-24.04' : body.os
-    if (typeof operatingSystem !== 'string' || !['ubuntu-22.04', 'ubuntu-24.04', 'ubuntu-26.04', 'ubuntu-24.04-desktop', 'debian-13', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10', 'nixos-26.05'].includes(operatingSystem)) {
+    if (typeof operatingSystem !== 'string' || !supportedVmOperatingSystems.some(supported => supported === operatingSystem) || operatingSystem === 'puredarwin') {
         return res.status(400).send({ error: 'Choose a supported operating system before generating a setup.' })
     }
 

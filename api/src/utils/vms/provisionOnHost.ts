@@ -1,11 +1,17 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { SupportedVmSetupService } from './supportedSetupServices.ts'
 
+export const supportedVmOperatingSystems = [
+    'puredarwin',
+    'ubuntu-24.04', 'ubuntu-24.04-desktop', 'ubuntu-26.04', 'ubuntu-22.04',
+    'debian-13', 'nixos-26.05', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10',
+] as const
+export type SupportedVmOperatingSystem = typeof supportedVmOperatingSystems[number]
+
 type HostFetch = (host: string, path: string, options?: RequestInit) => Promise<Response>
 type StatusResponse = { status?: unknown; error?: unknown; status_reason?: unknown }
 export type VmProvisionOptions = {
-    os?: 'puredarwin' | 'ubuntu-24.04' | 'ubuntu-26.04' | 'ubuntu-22.04' | 'ubuntu-24.04-desktop' | 'debian-13' | 'kali' | 'nixos-26.05'
-        | 'fedora-44' | 'almalinux-9' | 'rocky-9' | 'centos-stream-10'
+    os?: SupportedVmOperatingSystem
     resources?: { cpu: string; memory: string; disk: string }
     services?: SupportedVmSetupService[]
     aptPackages?: string[]

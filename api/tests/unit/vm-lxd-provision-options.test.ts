@@ -9,7 +9,8 @@ let cs2SnapshotAvailable = false
 mock.module('../../src/constants.ts', () => ({ default: { get vm_host_id() { return darwinHost }, lxd_image_server: 'https://images.example', lxd_image_alias: '24.04', lxd_socket_path: '/tmp/lxd.sock' } }))
 mock.module('../../src/utils/db.ts', () => ({ default: async () => ({ rows: [] }) }))
 
-const { refreshLocalLxdDetails, lxdProjectPath, provisionLocalLxdInstance, setLxdRequestForTest, setVmDetailsWriterForTest } = await import('../../src/utils/vms/lxd.ts')
+const { refreshLocalLxdDetails, lxdProjectPath, provisionLocalLxdInstance, setLxdRequestForTest, setVmDetailsWriterForTest, vmImageSource } = await import('../../src/utils/vms/lxd.ts')
+const { supportedVmOperatingSystems } = await import('../../src/utils/vms/provisionOnHost.ts')
 const { nixosSetupModule } = await import('../../src/utils/vms/nixosSetup.ts')
 const { waitForLxdOperation } = await import('../../src/utils/vms/lxdOperations.ts')
 const resetRequest = setLxdRequestForTest(async (path, options) => {
@@ -51,6 +52,14 @@ const resetRequest = setLxdRequestForTest(async (path, options) => {
     }
     if (path.includes('/1.0/operations/')) return { status_code: 200, status: 'Success', metadata: { status_code: 200, status: 'Success', metadata: { return: 0 } } }
     return { status_code: 200, status: 'Success', metadata: { pending: [], running: [] } }
+})
+
+test('every advertised operating system has an image path or an explicit cached-image path', () => {
+    const cachedOnly = new Set(['puredarwin', 'kali', 'nixos-26.05'])
+    expect(supportedVmOperatingSystems).toHaveLength(12)
+    for (const os of supportedVmOperatingSystems) {
+        expect(Boolean(vmImageSource(os)) || cachedOnly.has(os)).toBe(true)
+    }
 })
 const resetWriter = setVmDetailsWriterForTest(async () => {})
 beforeEach(() => { calls.length = 0; created = undefined; cachedAliases.clear(); cs2SnapshotAvailable = false })
