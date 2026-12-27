@@ -58,7 +58,7 @@ const flake = `{
   outputs = { nixpkgs, ... }: {
     nixosConfigurations.hanasand-nixos-vm = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
-      modules = [ ./configuration.nix ];
+      modules = [ ./configuration.nix ./hanasand-services.nix ];
     };
   };
 }\n`
@@ -94,9 +94,6 @@ export function nixosProvisionCommand(options: Pick<VmProvisionOptions, 'service
 printf '%s' '${encode(flake)}' | base64 -d > /etc/nixos/flake.nix
 printf '%s' '${encode(lock)}' | base64 -d > /etc/nixos/flake.lock
 printf '%s' '${module}' | base64 -d > /etc/nixos/hanasand-services.nix
-if ! grep -q 'hanasand-services.nix' /etc/nixos/configuration.nix; then
-  sed -i '/^{[[:space:]]*$/a\\  imports = [ ./hanasand-services.nix ];' /etc/nixos/configuration.nix
-fi
 nixos-rebuild switch --flake /etc/nixos#hanasand-nixos-vm --option experimental-features 'nix-command flakes'
 `
 }
