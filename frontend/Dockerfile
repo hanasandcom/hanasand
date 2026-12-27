@@ -62,8 +62,15 @@ RUN --mount=type=cache,id=hanasand-frontend-types,target=/workspace/frontend/nod
     bun run typecheck:build && test -s .next/types/validator.ts
 
 FROM prepared AS compiled
-RUN --mount=type=cache,id=hanasand-frontend-turbo,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
-    HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && mv .next/standalone/frontend/node_modules /workspace/runtime-dependencies
+# Keep Next's transient files off the overlay filesystem. Export the many
+# small standalone files as one archive, keeping traced packages cacheable.
+RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
+    --mount=type=cache,id=hanasand-frontend-turbo,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
+    HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
+    cp -a .next/types /bundle-types && \
+    mv .next/standalone/frontend/node_modules /workspace/runtime-dependencies && \
+    mv .next/static .next/standalone/frontend/.next/static && \
+    tar -cf /bundle.tar -C .next/standalone .
 
 FROM oven/bun:1.5.0-alpine AS runner
 
@@ -82,13 +89,13 @@ COPY frontend/entrypoint.sh /app/entrypoint.sh
 COPY --from=source /workspace/frontend/public /app/public
 # Separate traced packages so a page edit need only export the changed application.
 COPY --from=compiled /workspace/runtime-dependencies ./frontend/node_modules
-# Materialize the application once and gate that same layer on all checks.
-RUN --mount=type=bind,from=compiled,source=/workspace/frontend/.next,target=/bundle \
+# The image cannot be exported until all four parallel branches pass.
+RUN --mount=type=bind,from=compiled,source=/bundle-types,target=/bundle-types \
     --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/checked-types \
     --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
     --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
-    diff -ru /checked-types /bundle/types && \
-    cp -a /bundle/standalone/. ./ && cp -a /bundle/static ./frontend/.next/static
+    diff -ru /checked-types /bundle-types
+COPY --from=compiled /bundle.tar /bundle.tar
 
 EXPOSE 3000
 
