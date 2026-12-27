@@ -68,7 +68,8 @@ RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
     --mount=type=cache,id=hanasand-frontend-turbo,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
     HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
     cp -a .next/types /bundle-types && \
-    mv .next/standalone/frontend/node_modules /workspace/runtime-dependencies && \
+    tar --sort=name --mtime=@0 -cf /dependencies.tar -C .next/standalone/frontend node_modules && \
+    mv .next/standalone/frontend/node_modules .next/traced-packages && \
     mv .next/static .next/standalone/frontend/.next/static && \
     tar -cf /bundle.tar -C .next/standalone .
 
@@ -87,7 +88,10 @@ ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
 COPY --from=source /workspace/frontend/public /app/public
-COPY --from=compiled /workspace/runtime-dependencies ./frontend/node_modules
+# Checksum a deterministic tar stream instead of walking the traced dependency
+# tree on overlayfs. Only a dependency change invalidates this runtime layer.
+RUN --mount=type=bind,from=compiled,source=/dependencies.tar,target=/dependencies.tar \
+    mkdir -p frontend && tar -xf /dependencies.tar -C frontend
 # The image cannot be exported until all four parallel branches pass.
 RUN --mount=type=bind,from=compiled,source=/bundle-types,target=/bundle-types \
     --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/checked-types \
