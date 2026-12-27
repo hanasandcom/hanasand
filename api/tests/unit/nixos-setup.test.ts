@@ -3,7 +3,7 @@ import { nixosProvisionCommand, nixosSetupModule } from '../../src/utils/vms/nix
 
 test('NixOS setup generates pinned declarative package and service configuration', () => {
     const module = nixosSetupModule({ services: ['nodejs', 'nginx', 'postgresql'], aptPackages: ['ripgrep', 'neovim-unwrapped'] })
-    expect(module).toContain('pkgs."nodejs_22"')
+    expect(module).toContain('pkgs."nodejs_24"')
     expect(module).toContain('pkgs."ripgrep"')
     expect(module).toContain('pkgs."neovim-unwrapped"')
     expect(module).toContain('services.nginx.enable = true;')
