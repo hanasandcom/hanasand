@@ -121,9 +121,9 @@ export default function VMSudoPassword({ vmName, compact = false, desktop = fals
 
     const trigger = <button type='button' title={desktop ? 'Show desktop password' : undefined}
         aria-label={desktop ? 'Show desktop password' : undefined} onClick={event => {
-        event.currentTarget.closest('details')?.removeAttribute('open')
-        setError(''); setSudoPassword(null); setCurrentPassword(''); setCopied(false); setCopyFailed(false); setOpen(true)
-    }} className={triggerClassName || 'inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-ui-border px-3 text-sm font-medium text-ui-primary transition hover:bg-ui-canvas'}>
+            event.currentTarget.closest('details')?.removeAttribute('open')
+            setError(''); setSudoPassword(null); setCurrentPassword(''); setCopied(false); setCopyFailed(false); setOpen(true)
+        }} className={triggerClassName || 'inline-flex h-9 w-fit items-center gap-2 rounded-lg border border-ui-border px-3 text-sm font-medium text-ui-primary transition hover:bg-ui-canvas'}>
         <KeyRound aria-hidden className='h-4 w-4' />{!desktop && ' Show sudo password'}
     </button>
 
