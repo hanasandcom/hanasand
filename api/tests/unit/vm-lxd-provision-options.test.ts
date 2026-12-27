@@ -10,6 +10,7 @@ mock.module('../../src/constants.ts', () => ({ default: { get vm_host_id() { ret
 mock.module('../../src/utils/db.ts', () => ({ default: async () => ({ rows: [] }) }))
 
 const { refreshLocalLxdDetails, lxdProjectPath, provisionLocalLxdInstance, setLxdRequestForTest, setVmDetailsWriterForTest } = await import('../../src/utils/vms/lxd.ts')
+const { nixosSetupModule } = await import('../../src/utils/vms/nixosSetup.ts')
 const { waitForLxdOperation } = await import('../../src/utils/vms/lxdOperations.ts')
 const resetRequest = setLxdRequestForTest(async (path, options) => {
     calls.push({ path, options })
@@ -155,6 +156,11 @@ test.serial('NixOS uses the qualified image and applies selected services throug
         && JSON.stringify(call.options.body).includes('Running'))).toBe(true)
 })
 
+test('NixOS Node.js service follows the catalog LTS version', () => {
+    const module = nixosSetupModule({ services: ['nodejs'], aptPackages: [], websiteHtml: '' })
+    expect(module).toContain('pkgs."nodejs_24"')
+})
+
 test.serial('Rocky Linux uses its supported image alias and installs Docker and Nginx with DNF', async () => {
     await provisionLocalLxdInstance('rocky-vm', {
         os: 'rocky-9',
@@ -189,6 +195,17 @@ test.serial('Fedora Server and AlmaLinux use published cloud image aliases', asy
     await provisionLocalLxdInstance('alma-vm', { os: 'almalinux-9', services: ['postgresql'] })
     const alma = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as { source: { server: string; alias: string } }
     expect(alma.source).toMatchObject({ server: 'https://images.lxd.canonical.com', alias: 'almalinux/9/cloud' })
+})
+
+test.serial('CentOS Stream reuses its cached VM image alias', async () => {
+    cachedAliases.add('centos-stream-10-vm')
+    await provisionLocalLxdInstance('centos-vm', {
+        os: 'centos-stream-10', resources: { cpu: '2', memory: '4GiB', disk: '20GiB' }, services: [],
+    })
+    const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body as {
+        source: { type: string; alias: string }
+    }
+    expect(body.source).toEqual({ type: 'image', alias: 'centos-stream-10-vm' })
 })
 
 test.serial('LXD applies a valid custom CPU and memory allocation to the instance limits', async () => {

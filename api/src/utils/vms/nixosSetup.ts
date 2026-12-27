@@ -1,7 +1,7 @@
 import type { VmProvisionOptions } from './provisionOnHost.ts'
 
 const servicePackages: Partial<Record<NonNullable<VmProvisionOptions['services']>[number], string[]>> = {
-    nodejs: ['nodejs_22'],
+    nodejs: ['nodejs_24'],
     sqlite: ['sqlite'],
     python: ['python3', 'python3Packages.pip'],
     bun: ['bun'],

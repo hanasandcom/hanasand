@@ -18,6 +18,11 @@ import type { VmProvisionOptions } from './provisionOnHost.ts'
 // endpoint does not publish these aliases and LXD treats the alias as a
 // fingerprint when it cannot resolve it.
 const lxdImageServer = 'https://images.lxd.canonical.com'
+const cachedImageAliases: Partial<Record<NonNullable<VmProvisionOptions['os']>, string>> = {
+    kali: 'kali-vm',
+    'nixos-26.05': 'nixos-26.05-vm',
+    'centos-stream-10': 'centos-stream-10-vm',
+}
 
 function imageSource(os: NonNullable<VmProvisionOptions['os']>): { server: string; alias: string } | undefined {
     switch (os) {
@@ -99,7 +104,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
         const rootDiskPool = await localRootDiskPool()
         const cs2Cache = selectedOs === 'ubuntu-24.04' && selectedServices.includes('game-cs2')
             && await lxdRequest('/1.0/instances/original-cs2/snapshots/clean').then(() => true).catch(() => false)
-        const cachedAlias = selectedOs === 'kali' ? 'kali-vm' : nixos ? 'nixos-26.05-vm' : `hanasand-${selectedOs}-vm`
+        const cachedAlias = cachedImageAliases[selectedOs] || `hanasand-${selectedOs}-vm`
         const cachedImage = cs2Cache ? false : await lxdRequest(`/1.0/images/aliases/${encodeURIComponent(cachedAlias)}`).then(() => true).catch(() => false)
         const image = cs2Cache
             ? { type: 'copy', source: 'original-cs2/clean', instance_only: true }
