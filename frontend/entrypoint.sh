@@ -1,12 +1,6 @@
 #!/bin/sh
 set -e
 
-# Each new container expands its immutable bundle once, before serving.
-if [ ! -f /app/.bundle-ready ]; then
-  tar -xzf /bundle.tar.gz -C /app
-  touch /app/.bundle-ready
-fi
-
 game_art_root=/mnt/game-art/public
 for asset_set in buildings characters enemy-structures villages; do
   if [ ! -d "$game_art_root/$asset_set" ]; then
