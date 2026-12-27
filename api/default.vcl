@@ -1,4 +1,5 @@
 vcl 4.0;
+import std;
 
 backend default {
     .host = "127.0.0.1";
@@ -8,7 +9,18 @@ backend default {
     .between_bytes_timeout = 300s;
 }
 
+backend standby {
+    .host = "127.0.0.1";
+    .port = "18081";
+    .connect_timeout = 10s;
+    .first_byte_timeout = 300s;
+    .between_bytes_timeout = 300s;
+}
+
 sub vcl_recv {
+    # The supervisor marks default sick only after the other process is ready.
+    if (!std.healthy(default)) { set req.backend_hint = standby; }
+
     if (req.http.Upgrade ~ "(?i)websocket") {
         return (pipe);
     }

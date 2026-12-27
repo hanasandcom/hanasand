@@ -45,6 +45,7 @@ const fastify = Fastify({
 })
 const port = Number(process.env.PORT) || 8081
 const httpWorkerOnly = process.env.API_HTTP_ONLY === '1'
+const preparing = process.env.API_PREPARE_RELEASE === '1'
 const deploymentCandidateOnly = process.env.DEPLOYMENT_CANDIDATE_ONLY === '1'
 const runLegacyLogProcessing = shouldRunLegacyLogProcessing()
 fastify.addHook('onRequest', async (req, reply) => {
@@ -140,9 +141,14 @@ async function start() {
             const stopMostActiveRefresh = startMostActiveServicesRefresh()
             fastify.addHook('onClose', async () => { stopMostActiveRefresh() })
         }
+        if (preparing && runLegacyLogProcessing) throw new Error('Legacy processing requires an image deployment')
         if (shouldRunLogsServiceBackgroundTasks()) {
-            const stopLogsServiceBackgroundTasks = startLogsServiceBackgroundTasks(error => fastify.log.error({ error }, 'Logs service background work failed; it will retry'))
-            fastify.addHook('onClose', async () => { stopLogsServiceBackgroundTasks() })
+            const startLogs = () => startLogsServiceBackgroundTasks(error => fastify.log.error(
+                { error }, 'Logs service background work failed; it will retry',
+            ))
+            let stopLogs = preparing ? undefined : startLogs()
+            if (preparing) process.once('SIGUSR2', () => { stopLogs = startLogs() })
+            fastify.addHook('onClose', async () => { stopLogs?.() })
         }
         if (!httpWorkerOnly && runLegacyLogProcessing && process.env.AUTH_SERVICE_ONLY !== '1') {
             const stopProcessing = process.env.LOG_CATCHUP_WORKER_DISABLED === '1'
@@ -208,7 +214,11 @@ function describeUnknownError(error: unknown) {
 
 function main() {
     start()
-    if (!httpWorkerOnly) cron()
+    if (preparing) process.once('SIGUSR2', () => {
+        cron()
+        process.send?.('activated')
+    })
+    else if (!httpWorkerOnly) cron()
 }
 
 main()

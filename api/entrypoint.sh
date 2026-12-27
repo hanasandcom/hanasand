@@ -34,4 +34,7 @@ if [ "$BROWSER_SANDBOX_PROVIDER_DISPLAY" != "$DISPLAY" ]; then
     Xvfb "$BROWSER_SANDBOX_PROVIDER_DISPLAY" -screen 0 1920x1080x24 >/tmp/xvfb-provider.log 2>&1 &
 fi
 printf '%s\n' '{"level":"info","event":"api_process_starting"}'
+if [ "${API_HTTP_ONLY:-0}" != 1 ] && [ -d /releases ] && [ "${RECOVERY_ESSENTIAL_ONLY:-0}" != 1 ]; then
+    exec bun --no-env-file scripts/serve-release.ts
+fi
 exec bun --no-env-file src/index.ts
