@@ -20,7 +20,6 @@ WORKDIR /workspace/frontend
 COPY api /workspace/api
 COPY docker-compose.yml /workspace/docker-compose.yml
 COPY docker-compose.api.yml /workspace/docker-compose.api.yml
-COPY frontend ./
 
 ARG HANASAND_RELEASE_COMMIT=unknown
 ARG FRONTEND_INTERNAL_API=http://api:8080/api
@@ -44,63 +43,64 @@ ENV NEXT_PUBLIC_SCANNER_SERVICES_PAUSED=$NEXT_PUBLIC_SCANNER_SERVICES_PAUSED
 ENV HANASAND_REPO_ROOT=/workspace
 ENV NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT
 
-# BuildKit runs these branches concurrently. Each gets an isolated source tree.
+# Each branch sees the same source and its own generated files. Mount the
+# large trees in memory instead of snapshotting them into intermediate layers.
 FROM source AS tests
-RUN bun run test && touch /tests-passed
+RUN --mount=type=bind,source=frontend,target=/input \
+    --mount=type=tmpfs,target=/workspace/frontend/src \
+    cp -a /input/. ./ && bun run test && touch /tests-passed
 
 FROM source AS lint
-RUN --mount=type=cache,id=hanasand-frontend-lint,target=/workspace/frontend/node_modules/.cache,sharing=locked \
-    bun run lint:source && touch /lint-passed
+RUN --mount=type=bind,source=frontend,target=/input \
+    --mount=type=tmpfs,target=/workspace/frontend/src \
+    --mount=type=cache,id=hanasand-frontend-lint,target=/workspace/frontend/node_modules/.cache,sharing=locked \
+    cp -a /input/. ./ && bun run lint:source && touch /lint-passed
 
-# Both branches must see exactly the same generated application sources.
-FROM source AS prepared
-# The test and lint branches already enforce line caps and line length.
-RUN node scripts/generate-static-articles.mjs && node scripts/generate-site-search-routes.mjs
-
-FROM prepared AS typed
-RUN --mount=type=cache,id=hanasand-frontend-types,target=/workspace/frontend/node_modules/.cache,sharing=locked \
-    bun run typecheck:build && test -s .next/types/validator.ts
-
-FROM prepared AS compiled
-# Keep Next's transient files off the overlay filesystem. Export the many
-# small standalone files together and cache traced packages separately.
-RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
-    --mount=type=cache,id=hanasand-frontend-turbo,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
-    HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
-    cp -a .next/types /bundle-types && \
-    tar --sort=name --mtime=@0 -cf /dependencies.tar -C .next/standalone/frontend node_modules && \
-    mv .next/standalone/frontend/node_modules .next/traced-packages && \
-    mv .next/static .next/standalone/frontend/.next/static && \
-    tar -cf /bundle.tar -C .next/standalone .
+FROM source AS typed
+RUN --mount=type=bind,source=frontend,target=/input \
+    --mount=type=tmpfs,target=/workspace/frontend/src \
+    --mount=type=cache,id=hanasand-frontend-types,target=/workspace/frontend/node_modules/.cache,sharing=locked \
+    cp -a /input/. ./ && bun run build:generate && bun run typecheck:build && test -s .next/types/validator.ts
 
 FROM oven/bun:1.5.0-alpine AS runner
-
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 RUN apk add --no-cache varnish
-
-# Checksum a deterministic tar stream instead of walking the traced dependency
-# tree on overlayfs. Only a dependency change invalidates this runtime layer.
-RUN --mount=type=bind,from=compiled,source=/dependencies.tar,target=/dependencies.tar \
-    mkdir -p frontend && tar -xf /dependencies.tar -C frontend
-# The image cannot be exported until all four parallel branches pass.
-RUN --mount=type=bind,from=compiled,source=/bundle-types,target=/bundle-types \
-    --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/checked-types \
-    --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
-    --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
-    diff -ru /checked-types /bundle-types
-
-# Release metadata must not invalidate the dependency extraction layer.
+COPY frontend/default.vcl /etc/varnish/default.vcl
+COPY frontend/entrypoint.sh /app/entrypoint.sh
+COPY frontend/public /app/public
 ARG HANASAND_STAGE_BUILD=0
 ARG HANASAND_RELEASE_COMMIT=unknown
+ARG FRONTEND_INTERNAL_API=http://api:8080/api
+ARG NEXT_PUBLIC_API=
+ARG NEXT_PUBLIC_API_WS=
+ARG NEXT_PUBLIC_AI_API_WS=
+ARG NEXT_PUBLIC_BROWSER_API_URL=
+ARG NEXT_PUBLIC_BROWSER_WS=
+ARG NEXT_PUBLIC_SCANNER_API_URL=https://scanner.hanasand.com/api
+ARG NEXT_PUBLIC_SCANNER_SERVICES_PAUSED=true
 LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT
 ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 
-COPY frontend/default.vcl /etc/varnish/default.vcl
-COPY frontend/entrypoint.sh /app/entrypoint.sh
-COPY --from=source /workspace/frontend/public /app/public
-RUN --mount=type=bind,from=compiled,source=/bundle.tar,target=/packed tar -xf /packed
+# Build in a disposable mount. Only traced files are retained in the runtime.
+RUN --mount=type=tmpfs,target=/build \
+    --mount=type=cache,id=hanasand-musl-packages,target=/root/.bun/install/cache,sharing=locked \
+    --mount=type=cache,id=hanasand-musl-modules,target=/build/workspace/frontend/node_modules,sharing=locked \
+    --mount=type=bind,source=frontend,target=/input \
+    --mount=type=bind,source=api,target=/build/workspace/api \
+    --mount=type=cache,id=hanasand-frontend-musl-turbo,target=/build/workspace/frontend/.next/cache/turbopack,sharing=locked \
+    cd /build/workspace/frontend && cp -a /input/. ./ && \
+    NODE_ENV=development bun install --frozen-lockfile && \
+    export HANASAND_REPO_ROOT=/build/workspace NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT && \
+    bun scripts/generate-static-articles.mjs && bun scripts/generate-site-search-routes.mjs && \
+    HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
+    cp -a .next/types /bundle-types && cp -a .next/standalone/. /app/ && cp -a .next/static /app/frontend/.next/static
+
+RUN --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/typed \
+    --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
+    --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
+    diff -ru /typed /bundle-types && rm -r /bundle-types
 
 EXPOSE 3000
 

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node scripts/generate-site-search-routes.mjs && PORT=${PORT:-3000} bun --bun next dev --hostname 0.0.0.0 --port ${PORT:-3000}",
     "build": "bun run build:prepare && bun run typecheck:build && HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle",
-    "build:prepare": "bun run check:line-cap:all && bun run check:line-length && node scripts/generate-static-articles.mjs && node scripts/generate-site-search-routes.mjs",
+    "build:prepare": "bun run check:line-cap:all && bun run check:line-length && bun run build:generate",
+    "build:generate": "node scripts/generate-static-articles.mjs && node scripts/generate-site-search-routes.mjs",
     "build:bundle": "bun --bun next build --turbopack",
     "start": "PORT=${PORT:-3000} bun --bun next start --hostname 0.0.0.0 --port ${PORT:-3000}",
     "start:docker": "PORT=${PORT:-3001} bun --bun next start --hostname 0.0.0.0 --port ${PORT:-3001}",
