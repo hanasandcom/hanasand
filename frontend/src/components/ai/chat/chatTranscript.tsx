@@ -1,3 +1,4 @@
+import { AgentActivity } from './agentActivity'
 import { repeatsCardTitle } from './visualization'
 import { VisualizationCard } from './visualizationCard'
 import { BrowserPages } from './browserPages'
@@ -70,6 +71,7 @@ export function ChatTranscript({
                                         ? message.metadata.toolProgressLabel : undefined}
                                 />
                             </div> : null}
+                            <AgentActivity activities={message.metadata?.toolActivities} pending={message.pending} />
                             {!message.pending ? <ChatActivityResults
                                 activities={message.metadata?.toolActivities}
                                 onSelectSuggestion={onSelectSuggestion}

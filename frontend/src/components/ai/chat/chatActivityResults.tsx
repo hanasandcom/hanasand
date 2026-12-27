@@ -39,7 +39,7 @@ export function ChatActivityResults({ activities, onSelectSuggestion }: {
     const targets = Array.from(new Map(safe.flatMap((activity) => activity.targets || [])
         .map((target) => [`${target.type}-${target.id}`, target])).values())
     // Completed transcripts can contain a stale running event from an earlier client.
-    const labels = safe.filter(activity => activity.state === 'error' ||
+    const labels = safe.filter(activity => !activity.id.startsWith('agent-')).filter(activity => activity.state === 'error' ||
         (activity.state === 'completed' && !/^working on (?:your|the) request[.…]*$/i.test(activity.label.trim())))
     if (!labels.length && !targets.length) return null
     return <div className='mt-4 space-y-2'>
