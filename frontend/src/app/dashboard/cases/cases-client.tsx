@@ -1,10 +1,10 @@
 'use client'
 
 import Link from '@/components/organizations/workspaceLink'
-import { DashboardTable } from 'hanasand/dashboard'
 import { CreateCase } from './create-case'
-import { Filter, Loader2, RefreshCw } from 'lucide-react'
+import { CalendarClock, Filter, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { caseDetailHref } from './caseRoutes'
 import { fetchCaseSource } from './caseData'
 import { CaseMergeDialog } from './case-merge-dialog'
@@ -154,31 +154,50 @@ export default function CasesClient({ organizationId }: { organizationId?: strin
         {loading && rows.length > 0 && <p role='status' className='px-4 pb-3 text-sm text-ui-muted'>Updating cases…</p>}
         {loading && rows.length === 0 && <div role='status' aria-label='Loading cases' aria-busy='true' className='grid min-h-0 flex-1 place-items-center'><Loader2 className='site-loading-icon' aria-hidden='true' /></div>}
         {(!loading || rows.length > 0) && <div ref={scrollContainer} className='min-h-0 flex-1 overflow-auto overscroll-contain'>{!visible.length && !loading && !nextCursor && <p className='p-4 text-ui-muted'>{Object.values(warnings).some(Boolean) ? 'No cases could be displayed from the available sources.' : rows.length ? 'No cases match the current filters.' : 'No cases yet.'}</p>}
-            {visible.length > 0 && <DashboardTable
-                className='min-w-[48rem] w-full text-left text-sm'
-                headClassName='sticky top-0 z-10 border-y border-ui-border bg-ui-raised text-ui-muted'
-                bodyClassName='divide-y divide-ui-border'
-                columnHeaders={[<th key='select' scope='col' className='p-2'><span className='sr-only'>Select case</span></th>, ...['Case', 'Severity', 'Status', 'Owner', 'Updated'].map(label => <th key={label} scope='col' className='p-4'>{label}</th>)]}
-            >{visible.map(row => {
+            {visible.length > 0 && <div className='grid gap-2.5 p-3'>
+                {visible.map(row => {
                     const reviewLabel = humanReviewLabel(row.resolution)
                     const id = row.caseId || row.id
                     const selected = selectedIds.includes(id)
-                    return <tr key={row.caseId || row.id} className='text-ui-text'>
-                        <td className='p-2 text-center'><input type='checkbox' aria-label={`Select ${row.title || row.id} for merge`} checked={selected} disabled={!selected && !canSelectForMerge(row)} onChange={event => {
-                            setMergeError('')
-                            setSelectedIds(current => event.target.checked ? [...current, id].slice(-50) : current.filter(value => value !== id))
-                        }} /></td>
-                        <td className='p-4'><Link className='font-semibold text-ui-primary hover:underline' href={caseDetailHref(row.caseId || row.id, undefined, row.organizationId || organizationId)}>{row.title || row.id}</Link>{[row.actor, row.victimName || row.company].filter(Boolean).map(value => <p className='mt-1 text-xs text-ui-muted' key={value}>{value}</p>)}{row.summary && <p className='mt-1 max-w-xl wrap-break-word text-xs text-ui-muted'>{row.summary}</p>}</td>
-                        <td className='p-4'>{row.severity || row.priority || '—'}</td>
-                        <td className='p-4'>{row.status.replaceAll('_', ' ')}{row.resolution && <p className='mt-1 text-xs text-ui-muted'>{row.resolution.type === 'ai' ? 'AI resolved' : row.resolution.type === 'automation' ? 'Automatically recovered' : row.resolution.type === 'unknown' ? 'Resolver not recorded' : `Resolved by ${row.resolution.actor || 'human'}`}{reviewLabel && ` · ${reviewLabel}`}</p>}</td><td className='p-4'>{row.assignedOwner || 'Unassigned'}</td><td className='p-4'>{date(row.updatedAt || row.createdAt)}</td>
-                    </tr>
-                })}</DashboardTable>}
+                    const mergeSelectable = canSelectForMerge(row)
+                    const severityLabel = row.severity || row.priority
+                    const statusLabel = row.status.replaceAll('_', ' ')
+                    const sourceLabel = (row.source || 'intelligence').replaceAll('_', ' ')
+                    return <article key={id} className='rounded-xl border border-ui-border bg-ui-raised/55 p-3 text-ui-text transition-colors hover:border-ui-primary/45'>
+                        <div className='flex min-w-0 items-start gap-2.5'>
+                            {(mergeSelectable || selected) && <input type='checkbox' aria-label={`Select ${row.title || row.id} for merge`} checked={selected} className='mt-1 h-4 w-4 shrink-0 accent-ui-primary' onChange={event => {
+                                setMergeError('')
+                                setSelectedIds(current => event.target.checked ? [...current, id].slice(-50) : current.filter(value => value !== id))
+                            }} />}
+                            <div className='min-w-0 flex-1'>
+                                <div className='flex flex-wrap items-start justify-between gap-x-3 gap-y-1'>
+                                    <Link className='min-w-0 flex-1 font-semibold leading-snug text-ui-text hover:text-ui-primary' href={caseDetailHref(id, undefined, row.organizationId || organizationId)}>{row.title || row.id}</Link>
+                                    <span className='inline-flex shrink-0 items-center gap-1 text-[11px] text-ui-muted'><CalendarClock className='h-3 w-3' aria-hidden='true' />{date(row.updatedAt || row.createdAt)}</span>
+                                </div>
+                                {row.summary && <p className='mt-1.5 line-clamp-2 max-w-4xl wrap-break-word text-xs leading-relaxed text-ui-muted'>{row.summary}</p>}
+                                <div className='mt-2 flex flex-wrap items-center gap-1.5'>
+                                    {severityLabel && <CasePill>{severityLabel}</CasePill>}
+                                    <CasePill>{statusLabel}</CasePill>
+                                    <CasePill>{sourceLabel}</CasePill>
+                                    <CasePill>{row.assignedOwner || 'Unassigned'}</CasePill>
+                                    {row.resolution && <CasePill>{row.resolution.type === 'ai' ? 'AI resolved' : row.resolution.type === 'automation' ? 'Auto-resolved' : row.resolution.type === 'unknown' ? 'Resolver unknown' : `Resolved by ${row.resolution.actor || 'human'}`}{reviewLabel && ` · ${reviewLabel}`}</CasePill>}
+                                </div>
+                                {[row.actor, row.victimName || row.company].filter(Boolean).length > 0 && <p className='mt-1.5 truncate text-[11px] text-ui-muted'>{[row.actor, row.victimName || row.company].filter(Boolean).join(' · ')}</p>}
+                            </div>
+                        </div>
+                    </article>
+                })}
+            </div>}
             <div ref={loadMoreSentinel} aria-hidden='true' className='h-px' />
             {!loading && !nextCursor && rows.length > 0 && <p className='px-4 py-2 text-xs text-ui-muted/70'>No more cases</p>}
         </div>}
         <CaseMergeDialog open={mergeOpen} targetId={mergeTarget} rows={selectedRows} selectedCount={selectedIds.length}
             busy={mergeBusy} error={mergeError} onTargetChange={setMergeTarget} onClose={() => setMergeOpen(false)} onSubmit={() => void submitMerge()} />
     </section>
+}
+
+function CasePill({ children }: { children: ReactNode }) {
+    return <span className='inline-flex max-w-full items-center rounded-full border border-ui-border/80 bg-ui-panel px-2 py-0.5 text-[10px] font-medium capitalize leading-4 text-ui-muted'>{children}</span>
 }
 
 function CaseFilter({ label, value, onChange, options }: { label: string, value: string, onChange: (value: string) => void, options: string[] }) {
