@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "check": "node db-dashboard-monitor.mjs",
-    "self-test": "node db-dashboard-monitor.mjs --self-test && node --test service-account-auth.test.mjs && node db-dashboard-monitor.integration-test.mjs"
+    "self-test": "node db-dashboard-monitor.mjs --self-test && node --test service-account-auth.test.mjs playwright-runtime.test.mjs && node db-dashboard-monitor.integration-test.mjs"
   },
   "dependencies": {
-    "playwright": "^1.53.1"
+    "playwright": "1.59.1"
   }
 }

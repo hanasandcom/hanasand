@@ -1,7 +1,8 @@
 import { mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
+import { launchChromium } from './playwright-runtime.mjs'
 import { checkStatusFeed } from './status-feed.mjs'
 import { evaluateThreatIntelBackupStatus } from './backup-status.mjs'
 import { evaluateDashboardText } from './dashboard-signals.mjs'
@@ -17,11 +18,16 @@ import { runSelfTest } from './monitor-self-test.mjs'
 
 async function loadPlaywright() {
     try {
-        return await import('playwright')
+        const playwright = await import('playwright')
+        const requireFromMonitor = createRequire(import.meta.url)
+        return { playwright, entryPath: requireFromMonitor.resolve('playwright') }
     } catch {
         // Reuse the frontend's Playwright installation for this host-side check.
         const requireFromFrontend = createRequire(new URL('../../frontend/package.json', import.meta.url))
-        return requireFromFrontend('playwright')
+        return {
+            playwright: requireFromFrontend('playwright'),
+            entryPath: requireFromFrontend.resolve('playwright'),
+        }
     }
 }
 
@@ -74,8 +80,9 @@ async function monitorDashboard() {
     let browser
     let serviceAccountId = ''
     try {
-        const { chromium } = await loadPlaywright()
-        browser = await chromium.launch({ headless: true })
+        const { playwright, entryPath } = await loadPlaywright()
+        const { chromium } = playwright
+        browser = await launchChromium(chromium, resolve(dirname(entryPath), 'cli.js'), { headless: true })
         const context = await browser.newContext({ viewport: { width: 1280, height: 760 }, ignoreHTTPSErrors: false })
         const page = await context.newPage()
         page.setDefaultTimeout(timeoutMs)
