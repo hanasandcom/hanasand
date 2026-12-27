@@ -23,4 +23,4 @@ varnishd -a :3000 -f /etc/varnish/default.vcl -s malloc,256m -p thread_pool_min=
 
 # Starts frontend
 cd /app/frontend
-HOSTNAME=0.0.0.0 PORT="${PORT:-3001}" bun server.js
+HOSTNAME=0.0.0.0 PORT="${PORT:-3001}" exec bun server.js

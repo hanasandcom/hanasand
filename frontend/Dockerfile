@@ -93,4 +93,6 @@ COPY --from=builder /workspace/frontend/.next/static /app/frontend/.next/static
 
 EXPOSE 3000
 
-CMD chmod +x /app/entrypoint.sh; /app/entrypoint.sh
+# Probe frequently only during startup. Keep the steady-state cadence low.
+HEALTHCHECK --start-period=30s --start-interval=500ms --interval=5s --retries=5 CMD wget -qO- http://localhost:3000/api/health
+CMD ["sh", "/app/entrypoint.sh"]
