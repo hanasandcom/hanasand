@@ -16,3 +16,14 @@ api/node_modules
 api/node_modules/**
 api/articles
 api/articles/**
+
+# Frontend contract checks use API source, not host data or installed packages.
+api/geoip
+api/**/node_modules
+api/coverage
+api/dist
+frontend/coverage
+frontend/**/node_modules
+**/.env
+**/.env.*
+**/*.tsbuildinfo
