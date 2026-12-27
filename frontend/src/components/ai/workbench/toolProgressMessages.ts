@@ -19,6 +19,7 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
             id: target.id,
             name: target.name,
             type: target.type,
+            owner: target.owner, organization: target.organization,
             cpu: target.cpu, memory: target.memory, services: target.services, installed: target.installed,
             ...(target.os ? { os: target.os } : {}),
             ...(target.state ? { state: target.state } : {}),
@@ -58,7 +59,7 @@ function isSafeToolActivity(value: unknown): value is {
     id: string
     label: string
     state: 'running' | 'completed' | 'error'
-    targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
+    targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, owner?: string; organization?: string; os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
 } {
     if (!value || typeof value !== 'object') return false
     const row = value as Record<string, unknown>

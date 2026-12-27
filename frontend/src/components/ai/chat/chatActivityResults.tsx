@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, Cpu, MemoryStick, Search } from 'lucide-react'
+import RestartButtons from '../../vms/restartButtons'
+import VmResourcePills from '../../vms/vmResourcePills'
+import { vmActionStyle } from '../../vms/actionStyle'
+import { ChevronDown, Terminal, Search, UserRound } from 'lucide-react'
 
 function PowerDot({ state = 'Unknown' }: { state?: string }) {
     const color = state.toLowerCase() === 'running' ? 'bg-ui-success'
@@ -27,7 +30,7 @@ export function ChatActivityResults({ activities, onSelectSuggestion }: {
                     && (row.type === 'vm' || row.type === 'host' || (row.type === 'repository' && /^[\w.-]+\/[\w.-]+$/.test(row.name) && !row.name.split('/').some(part => part === '.' || part === '..')))
                     && [row.services, row.installed].every(list => list === undefined || list === null ||
                         (Array.isArray(list) && list.every(value => typeof value === 'string')))
-                    && [row.cpu, row.memory].every(value => value == null || typeof value === 'string')
+                    && [row.cpu, row.memory, row.owner, row.organization].every(value => value == null || typeof value === 'string')
                     && (row.os === undefined || typeof row.os === 'string')
                     && (row.state === undefined || typeof row.state === 'string')
             })))
@@ -49,7 +52,7 @@ export function ChatActivityResults({ activities, onSelectSuggestion }: {
     </div>
 }
 
-function TargetResultList({ targets, onSelectSuggestion, full }: {
+function TargetResultList({ targets, full }: {
     full: boolean
     targets: NonNullable<SafeToolActivity['targets']>
     onSelectSuggestion: (suggestion: string) => void
@@ -83,41 +86,19 @@ function TargetResultList({ targets, onSelectSuggestion, full }: {
             key={query}
             tabIndex={0}
             aria-label={repositories ? 'Repositories' : 'Virtual machines and hosts'}
-            className='max-h-[calc(5*3.125rem+2rem)] space-y-2 overflow-y-auto overscroll-contain pr-1'
+            className={`space-y-2 overflow-y-auto overscroll-contain pr-1 ${targets.some(t => t.type === 'vm') ? 'max-h-[min(24rem,55vh)]' : 'max-h-[17.625rem]'}`}
         >
-            {matchingTargets.map((target) => <div
-                role='listitem'
-                key={`${target.type}-${target.id}`}
-                className='flex min-h-[3.125rem] py-1 flex-col justify-center rounded-xl border border-ui-border bg-ui-raised px-3'
-            >
-                <div className='flex items-center gap-2 text-sm font-medium text-ui-text'>
-                    {target.type === 'vm' ? <PowerDot state={target.state} /> : null}
-                    <span title={target.name} className='truncate'>{target.name}</span>
-                </div>
-                <div className='mt-0.5 flex items-center justify-between gap-3 text-xs text-ui-muted'>
-                    {target.type === 'vm'
-                        ? <span className='flex min-w-0 flex-wrap items-center gap-x-2 pl-4'>
-                            {target.os}
-                            {target.cpu && <span className='inline-flex items-center gap-1' title={target.cpu}>
-                                <Cpu size={12} />{target.cpu.includes(',') && /^[0-9,]+$/.test(target.cpu) ? target.cpu.split(',').length : target.cpu} CPU
-                            </span>}
-                            {target.memory && <span className='inline-flex items-center gap-1'><MemoryStick size={12} />{target.memory} RAM</span>}
-                        </span>
-                        : <span>{target.type === 'repository' ? 'Forgejo' : 'Host'}{target.state ? ` · ${target.state}` : ''}</span>}
-                    <div className='flex shrink-0 items-center gap-3'>
-                        {target.type === 'vm' && target.canManage ? <button
-                            type='button'
-                            onClick={() => onSelectSuggestion(`Manage ${target.type} ${target.name}`)}
-                            className='font-medium text-ui-primary hover:underline'
-                        >Manage with AI</button> : null}
-                        <Link
-                            href={target.type === 'repository' ? 'https://git.hanasand.com/' + target.name : target.type === 'vm' ? `/vms/${encodeURIComponent(target.id)}` : '/system/hosts'}
-                            className='font-medium text-ui-primary hover:underline'
-                        >Open</Link>
+            {matchingTargets.map(target => target.type === 'vm'
+                ? <VmResult key={target.id} target={target} full={full} />
+                : <div role='listitem' key={target.type + target.id}
+                    className='flex min-h-[3.125rem] items-center justify-between gap-2 rounded-xl border border-ui-border bg-ui-raised px-3'>
+                    <div className='min-w-0'>
+                        <div className='truncate text-sm font-medium text-ui-text'>{target.name}</div>
+                        <div className='text-xs text-ui-muted'>{target.type === 'repository' ? 'Forgejo' : 'Host'}{target.state ? ' · ' + target.state : ''}</div>
                     </div>
-                </div>
-                {target.type === 'vm' && <VmApps services={target.services} installed={target.installed} full={full} />}
-            </div>)}
+                    <Link href={target.type === 'repository' ? 'https://git.hanasand.com/' + target.name : '/system/hosts'}
+                        className='text-xs font-medium text-ui-primary hover:underline'>Open</Link>
+                </div>)}
             {!matchingTargets.length ? <p className='py-4 text-center text-sm text-ui-muted'>No matching results.</p> : null}
         </div>
     </section>
@@ -127,7 +108,7 @@ type SafeToolActivity = {
     id: string
     label: string
     state: string
-    targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
+    targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, owner?: string; organization?: string; os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
 }
 
 const apps: Record<string, string> = {
@@ -159,5 +140,46 @@ function VmApps({ services, installed, full }: { services?: string[], installed?
                 {names.includes(name) ? <PowerDot state='Running' /> : <span className='text-ui-muted'>Installed</span>}
             </div>)}
         </div>}
+    </div>
+}
+
+function VmResult({ target, full }: {
+    target: NonNullable<SafeToolActivity['targets']>[number]
+    full: boolean
+}) {
+    const [status, setStatus] = useState(target.state || 'unknown')
+    const [error, setError] = useState('')
+    const path = '/vms/' + encodeURIComponent(target.id)
+    const action = `${vmActionStyle} w-9 rounded-full text-ui-muted hover:text-ui-text`
+    return <div role='listitem' className='rounded-3xl border border-ui-border bg-ui-raised px-3 py-2.5'>
+        <div className='flex items-center gap-2'>
+            <div className='min-w-0 flex-1'>
+                <div className='@container'>
+                    <div className='flex flex-col items-start gap-1.5 @min-[13rem]:flex-row @min-[13rem]:items-center'>
+                        <div className='flex min-w-0 max-w-full items-center gap-1.5 text-sm font-medium text-ui-text'>
+                            <PowerDot state={status} />
+                            <Link prefetch={false} href={path} title={target.name} className='truncate hover:underline'>{target.name}</Link>
+                        </div>
+                        {(target.cpu || target.memory) && <VmResourcePills cpu={target.cpu} memory={target.memory} />}
+                    </div>
+                </div>
+                <div className='mt-1 flex items-center gap-1.5 text-xs text-ui-muted'>
+                    {target.organization && <span className='truncate'>{target.organization}</span>}
+                    {target.owner && <span className='flex min-w-0 items-center gap-1 border-l border-ui-border pl-1.5'>
+                        <UserRound size={13} className='shrink-0' /><span className='truncate'>{target.owner}</span>
+                    </span>}
+                    {target.os && <span className='truncate'>{target.os}</span>}
+                </div>
+            </div>
+            <div className='flex shrink-0 items-center gap-1 [&_button]:rounded-full [&_button]:border-ui-border [&_button]:bg-transparent'>
+                <Link prefetch={false} href={path + '/console'} className={action} aria-label={`Open ${target.name} console`} title='Open console'>
+                    <Terminal className='size-4' />
+                </Link>
+                {target.canManage === true && <RestartButtons vm={{ name: target.id, status, can_manage: true }}
+                    onPowerChanged={setStatus} onFeedback={(message, tone) => setError(tone === 'error' ? message : '')} />}
+            </div>
+        </div>
+        {status.toLowerCase() === 'running' && <VmApps services={target.services} installed={target.installed} full={full} />}
+        {error && <p role='alert' className='text-xs text-ui-danger'>{error}</p>}
     </div>
 }

@@ -9,7 +9,8 @@ import deleteVM from '@/utils/vms/fetch/deleteVM'
 import VmTransferDialog, { TransferActions, type TransferMode } from './vmTransferDialog'
 import VmRenameDialog from './vmRenameDialog'
 import DeletionActions from './vmDeletionActions'
-import { Cpu, MemoryStick, UserRound, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
+import VmResourcePills from '../vms/vmResourcePills'
+import { UserRound, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
 import deletionCountdown from '@/utils/vms/deletionCountdown'
 import formatUtcDateTime from '@/utils/date/formatUtcDateTime'
 import formatDescription from '@/utils/vms/formatDescription'
@@ -54,8 +55,6 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
     const dot = status === 'Running' ? 'bg-ui-success'
         : deleted || ['Stopped', 'Offline', 'Shut off'].includes(status) ? 'bg-ui-danger' : 'bg-ui-warning'
     const owner = vm.owner || vm.created_by
-    const chip = 'bg-[color-mix(in_srgb,var(--ui-success)_12%,var(--ui-raised))] text-ui-success '
-        + 'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium tabular-nums'
     const icon = 'size-3 shrink-0'
     const action = `${vmActionStyle} w-9 border-transparent bg-ui-panel text-ui-muted hover:text-ui-text`
     const display = vm.display_name || name
@@ -122,14 +121,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                                 </h3>
                                 {vm.managed && <span className='text-xs font-medium text-ui-text/60'>Managed</span>}
                             </div>
-                            <span className='inline-flex max-w-full flex-wrap gap-1'>
-                                <span className={`${chip} border-ui-success/25`}>
-                                    <Cpu className={icon} />{vm.limits_cpu ? `${vm.limits_cpu} CPU` : 'CPU —'}
-                                </span>
-                                <span className={`${chip} border-ui-success/35`} title='Memory'>
-                                    <MemoryStick className={icon} />{vm.limits_memory || 'RAM —'}
-                                </span>
-                            </span>
+                            <VmResourcePills cpu={vm.limits_cpu} memory={vm.limits_memory} />
                         </div>
                         <div className='flex min-w-0 items-center gap-1.5 text-xs text-ui-text/60'>
                             <span className='truncate'>{vm.organization_name || vm.primary_host || 'Personal'}</span>

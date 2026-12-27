@@ -10,7 +10,7 @@ import type { NotifyVmAction } from './vmActionFeedback'
 const progress = { start: 'Starting', stop: 'Stopping', restart: 'Restarting' }
 
 type Props = {
-    vm: VM
+    vm: Pick<VM, 'name' | 'status' | 'can_manage' | 'instance_missing' | 'deleted_at' | 'delete_after'>
     onUpdated?: () => void
     onFeedback?: NotifyVmAction
     onPowerChanged?: (status: 'STOPPED' | 'RUNNING') => void

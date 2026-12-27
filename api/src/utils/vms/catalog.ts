@@ -13,6 +13,8 @@ export async function ensureVmCatalog() {
 export async function vmCatalog(actorId: string) {
     const result = await run(`
         SELECT v.name AS id, COALESCE(NULLIF(v.display_name,''),v.name) AS name,
+            COALESCE(v.owner,v.created_by) AS owner,
+            COALESCE((SELECT name FROM organizations WHERE id = v.organization_id),'Personal') AS organization,
             COALESCE(c.power,'unknown') AS status, c.observed_at AS "observedAt",
             COALESCE(c.desktop,false) OR COALESCE(d.config_image_os,'') ILIKE '%desktop%'
                 OR COALESCE(d.config_image_description,'') ILIKE '%desktop%'
