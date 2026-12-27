@@ -115,6 +115,7 @@ services:
         condition: service_healthy
 
   api-candidate:
+    image: ${HANASAND_API_BRIDGE_IMAGE:-hanasand_api}
     extends:
       service: api
     container_name: ${HANASAND_API_CANDIDATE_CONTAINER:-hanasand_api_candidate}
