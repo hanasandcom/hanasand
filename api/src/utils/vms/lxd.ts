@@ -4,12 +4,13 @@ import { demandPage } from './demandPaging.ts'
 import { checkpointPatch, canCheckpoint } from './diskCheckpoint.ts'
 import { physicalName, publicInstances, resolveInstancePath } from './nginxInstances.ts'
 import { ubuntuAptCacheDevice } from './ubuntuAptCache.ts'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import config from '#constants'
 import { requestLxdJson, type LxdRequestOptions, type LxdResponse } from './lxdTransport.ts'
 import { mapLxdDetails, type LxdInstance, type LxdState } from './lxdDetails.ts'
 import { waitForInstanceOperations, waitForLxdOperation as waitForOperation } from './lxdOperations.ts'
 import { writeVmDetails, type VmDetails } from './vmDetails.ts'
+import { validateVmLoginName } from './vmLoginUserData.ts'
 import { vmSetupUserData } from './vmSetupUserData.ts'
 import { nixosProvisionCommand } from './nixosSetup.ts'
 import type { VmProvisionOptions } from './provisionOnHost.ts'
@@ -95,6 +96,11 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
     if (existing && existing.type !== 'virtual-machine') {
         throw new Error(`The existing LXD instance is a ${existing.type || 'container'}, not a virtual machine. It was left untouched.`)
     }
+    if (darwin) validateVmLoginName(name)
+    const darwinPassword = darwin && !existing ? randomBytes(24).toString('hex') : undefined
+    const darwinBootstrapData = darwinPassword
+        ? `HANASAND-VM-BOOTSTRAP 1\n${name}\n${darwinPassword}\n`
+        : undefined
     if (!existing) {
         if (!transfer && !config.lxd_project && process.env.VM_NGINX_POOL_SIZE && selectedOs === 'ubuntu-24.04') {
             const { claimNginx } = await import('./nginxPool.ts')
@@ -124,6 +130,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                 devices: {
                     ...(selectedServices.length || selectedAptPackages.length ? ubuntuAptCacheDevice(selectedOs) : {}),
                     root: { type: 'disk', path: '/', pool: rootDiskPool, size: selectedResources.disk, ...(darwin ? { 'io.bus': 'virtio-blk' } : {}) },
+                    ...(darwinBootstrapData ? { config: { type: 'disk', source: 'cloud-init:config' } } : {}),
                 },
                 config: {
                     'limits.cpu': darwin ? await desktopCpus(name, Number(selectedResources.cpu)) : selectedResources.cpu,
@@ -139,6 +146,9 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                         'user.hanasand.desktop': 'argon',
                         'security.agent.metrics': 'true',
                         'user.hanasand.lxd-agent': 'initializing',
+                        'user.hanasand.disk_login': name,
+                        'user.hanasand.sudo_password': darwinPassword || '',
+                        'cloud-init.user-data': darwinBootstrapData || '',
                     } : nixos ? {
                         'user.hanasand.provisioning_state': JSON.stringify({ status: 'Provisioning', message: 'Applying the NixOS service configuration' }),
                     } : {
