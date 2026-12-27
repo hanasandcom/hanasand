@@ -55,7 +55,7 @@ export function HomepageActivityFeedView(props: FeedViewProps) {
             {items.length > 0 && feed.status !== 'live' && (
                 <p role='status' className='text-xs text-ui-muted'>Feed is stale. Showing saved reports while reconnecting.</p>
             )}
-            <div ref={viewportRef} className='max-h-180 min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto
+            <div ref={viewportRef} className='h-[clamp(19rem,56svh,33rem)] min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto
                 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                 {items.length ? (
                     <ul className='divide-y divide-ui-border/50'>
@@ -146,7 +146,7 @@ function latestActivityEmptyTitle(status: string) {
 
 function EmptyActivityState({ status, refreshing }: { status: string, refreshing: boolean }) {
     return (
-        <div className='grid min-h-56 place-items-center px-4 py-8 text-center text-sm' role='status' aria-live='polite'>
+        <div className='grid h-full place-items-center px-4 py-8 text-center text-sm' role='status' aria-live='polite'>
             <div className='grid max-w-md justify-items-center gap-2 rounded-xl border border-ui-border bg-ui-raised/40 px-6 py-7'>
                 <span className={`mb-1 h-2.5 w-2.5 rounded-full ${status === 'unavailable' ? 'bg-ui-warning' : 'animate-pulse bg-ui-primary'}`} aria-hidden='true' />
                 <p className='font-semibold text-ui-text'>{latestActivityEmptyTitle(status)}</p>

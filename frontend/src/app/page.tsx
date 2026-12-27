@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import './homepage.css'
-import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Search } from 'lucide-react'
 import LogoutClient from '@/components/logout/logoutClient'
@@ -37,43 +36,30 @@ export default function Page() {
         <main className='home-page min-h-full text-ui-text'>
             <LogoutClient logoutServer={false} />
 
-            <section className='home-hero relative isolate overflow-hidden'>
-                <div className='home-hero-art' aria-hidden='true'>
-                    <Image src='/lantern-hero.webp' alt='' fill priority unoptimized sizes='(max-width: 768px) 100vw, 68vw' className='object-cover object-center' />
-                </div>
-                <div className='home-hero-glow' aria-hidden='true' />
-                <div className='home-wrap relative grid min-h-170 content-center gap-10 px-5 py-20 md:min-h-190 md:px-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-0 lg:px-16'>
-                    <div className='home-hero-copy relative z-10 grid content-center justify-items-start gap-8'>
-                        <Link href='/organizations' className='home-monitor-link inline-flex min-h-14 items-center gap-3 rounded-full border px-5 py-3 text-sm font-semibold transition'>
-                            <span>Start monitoring</span>
-                            <ArrowRight className='h-4 w-4' />
-                        </Link>
-                        <div className='grid max-w-4xl gap-6'>
-                            <h1 className='max-w-4xl text-[clamp(1.625rem,5.4vw,5.4rem)] font-medium leading-[0.94] tracking-[-0.065em]'>
-                                <span className='block whitespace-nowrap'>Know what’s exposed</span>
-                                <span className='home-heading-muted block whitespace-nowrap'>before it’s too late.</span>
-                            </h1>
-                            <p className='max-w-xl text-base leading-7 text-ui-muted md:text-lg md:leading-8'>
-                                Company monitoring done right. Track company and vendor mentions with source links and context your team can act on.
-                            </p>
-                        </div>
-                        <form action='/ti' className='home-search flex w-full max-w-xl items-center gap-3 rounded-full border px-4 py-1.5'>
-                            <Search className='h-4 w-4 shrink-0 text-ui-muted' />
-                            <input name='q' aria-label='Search threat intelligence' placeholder='Search a company, vendor, or domain' className='h-11 min-w-0 flex-1 bg-transparent text-sm text-ui-text outline-none placeholder:text-ui-muted/70' />
-                            <button type='submit' className='home-search-button rounded-full px-4 py-2 text-sm font-semibold transition'>Search</button>
-                        </form>
+            <section className='home-wrap grid grid-cols-1 items-center gap-10 px-5 py-12 md:px-10 md:py-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12 lg:px-16 lg:py-20'>
+                <div className='home-hero-copy grid min-w-0 justify-items-start gap-8'>
+                    <Link href='/organizations' className='home-monitor-link inline-flex min-h-14 items-center gap-3 rounded-full border px-5 py-3 text-sm font-semibold transition'>
+                        <span>Start monitoring</span>
+                        <ArrowRight className='h-4 w-4' />
+                    </Link>
+                    <div className='grid max-w-4xl gap-6'>
+                        <h1 className='max-w-4xl text-[clamp(1.625rem,11cqi,5.4rem)] font-medium leading-[0.94] tracking-[-0.065em]'>
+                            <span className='block'>Know what’s exposed</span>
+                            <span className='home-heading-muted block'>before it’s too late.</span>
+                        </h1>
+                        <p className='max-w-xl text-base leading-7 text-ui-muted md:text-lg md:leading-8'>
+                            Company monitoring done right. Track company and vendor mentions with source links and context your team can act on.
+                        </p>
                     </div>
-                    <div className='hidden lg:block' aria-hidden='true' />
+                    <form action='/ti' className='home-search flex w-full max-w-xl items-center gap-3 rounded-full border px-4 py-1.5'>
+                        <Search className='h-4 w-4 shrink-0 text-ui-muted' />
+                        <input name='q' aria-label='Search threat intelligence' placeholder='Search a company, vendor, or domain' className='h-11 min-w-0 flex-1 bg-transparent text-sm text-ui-text outline-none placeholder:text-ui-muted/70' />
+                        <button type='submit' className='home-search-button rounded-full px-4 py-2 text-sm font-semibold transition'>Search</button>
+                    </form>
                 </div>
-                <div className='home-hero-caption home-wrap relative px-5 pb-6 text-xs tracking-[0.14em] text-ui-muted md:px-10 lg:px-16'>
-                    CONTINUOUSLY MONITORED
-                </div>
-            </section>
-
-            <section className='home-section home-activity' aria-labelledby='latest-activity-title'>
-                <div className='home-wrap grid gap-8 px-5 py-20 md:px-10 md:py-28 lg:px-16'>
+                <section className='min-w-0' aria-labelledby='latest-activity-title'>
                     <HomepageActivityFeed initialFeed={incidentFeed} />
-                </div>
+                </section>
             </section>
 
             <section className='home-section home-console' aria-labelledby='console-title'>
