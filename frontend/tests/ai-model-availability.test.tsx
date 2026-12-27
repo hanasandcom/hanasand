@@ -9,9 +9,9 @@ test('model startup explains the usual wait and preserves the draft', () => {
         availability: { state: 'starting', since: new Date().toISOString(), expectedWaitSeconds: 60 },
     }))
     expect(html).toContain('role="status"')
-    expect(html).toContain('Warming up your AI')
+    expect(html).toContain('Restarting...')
     expect(html).toContain('Usually ready in about a minute')
-    expect(html).toContain('Your draft stays here')
+    expect(html).not.toContain('Your draft stays here')
 })
 
 test('a long outage gets a reconnecting message', () => {

@@ -50,6 +50,7 @@ type GptSocketMessage = {
         id: string
         name: string
         type: 'vm' | 'host' | 'repository'
+        os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[]
         state?: string
         canManage?: boolean
     }>

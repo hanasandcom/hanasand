@@ -7,6 +7,7 @@ export async function ensureVmCatalog() {
         power TEXT NOT NULL, desktop BOOLEAN NOT NULL, services JSONB,
         observed_at TIMESTAMPTZ NOT NULL
     )`)
+    await run('ALTER TABLE vm_catalog ADD COLUMN IF NOT EXISTS installed JSONB')
 }
 
 export async function vmCatalog(actorId: string) {
@@ -16,7 +17,8 @@ export async function vmCatalog(actorId: string) {
             COALESCE(c.desktop,false) OR COALESCE(d.config_image_os,'') ILIKE '%desktop%'
                 OR COALESCE(d.config_image_description,'') ILIKE '%desktop%'
                 OR COALESCE(c.services ?| array['gdm','gdm3','lightdm','sddm','xrdp'],false) AS desktop,
-            c.services, vm_user_can_manage(v.name,$1) AS "canManage"
+            concat_ws(' ', nullif(d.config_image_os,''), nullif(d.config_image_version,'')) AS os,
+            d.limits_cpu AS cpu, d.limits_memory AS memory, c.installed, c.services, vm_user_can_manage(v.name,$1) AS "canManage"
         FROM vms v
         LEFT JOIN vm_catalog c ON c.name=v.name AND v.primary_host='inspur'
             AND c.vm_created_at=v.created_at AND c.observed_at>now()-interval '3 minutes'

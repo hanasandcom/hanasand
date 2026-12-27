@@ -2,7 +2,13 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Search } from 'lucide-react'
+import { Cpu, MemoryStick, Search } from 'lucide-react'
+
+function PowerDot({ state = 'Unknown' }: { state?: string }) {
+    const color = state.toLowerCase() === 'running' ? 'bg-ui-success'
+        : ['stopped', 'offline', 'shut off'].includes(state.toLowerCase()) ? 'bg-ui-danger' : 'bg-ui-warning'
+    return <span role='img' aria-label={state} title={state} className={`inline-block h-2 w-2 shrink-0 rounded-full ${color}`} />
+}
 
 export function ChatActivityResults({ activities, onSelectSuggestion }: {
     activities: unknown
@@ -19,6 +25,7 @@ export function ChatActivityResults({ activities, onSelectSuggestion }: {
                 const row = target as Record<string, unknown>
                 return typeof row.id === 'string' && typeof row.name === 'string'
                     && (row.type === 'vm' || row.type === 'host' || (row.type === 'repository' && /^[\w.-]+\/[\w.-]+$/.test(row.name) && !row.name.split('/').some(part => part === '.' || part === '..')))
+                    && (row.os === undefined || typeof row.os === 'string')
                     && (row.state === undefined || typeof row.state === 'string')
             })))
     })
@@ -48,7 +55,7 @@ function TargetResultList({ targets, onSelectSuggestion }: {
     const matchingTargets = useMemo(() => {
         const normalized = query.trim().toLowerCase()
         return normalized ? targets.filter((target) => (
-            `${target.name} ${target.type} ${target.state || ''}`.toLowerCase().includes(normalized)
+            `${target.name} ${target.type} ${target.os || ''} ${target.services || ''} ${target.installed || ''} ${target.state || ''}`.toLowerCase().includes(normalized)
         )) : targets
     }, [query, targets])
     return <section aria-label={repositories ? 'Repositories' : 'Infrastructure results'} className='space-y-2'>
@@ -72,16 +79,27 @@ function TargetResultList({ targets, onSelectSuggestion }: {
             key={query}
             tabIndex={0}
             aria-label={repositories ? 'Repositories' : 'Virtual machines and hosts'}
-            className='max-h-[17.625rem] space-y-2 overflow-y-auto overscroll-contain pr-1'
+            className='max-h-[calc(5*3.125rem+2rem)] space-y-2 overflow-y-auto overscroll-contain pr-1'
         >
             {matchingTargets.map((target) => <div
                 role='listitem'
                 key={`${target.type}-${target.id}`}
-                className='flex h-[3.125rem] flex-col justify-center rounded-xl border border-ui-border bg-ui-raised px-3'
+                className='flex min-h-[3.125rem] py-1 flex-col justify-center rounded-xl border border-ui-border bg-ui-raised px-3'
             >
-                <div title={target.name} className='truncate text-sm font-medium text-ui-text'>{target.name}</div>
+                <div className='flex items-center gap-2 text-sm font-medium text-ui-text'>
+                    {target.type === 'vm' ? <PowerDot state={target.state} /> : null}
+                    <span title={target.name} className='truncate'>{target.name}</span>
+                </div>
                 <div className='mt-0.5 flex items-center justify-between gap-3 text-xs text-ui-muted'>
-                    <span>{target.type === 'vm' ? 'Virtual machine' : target.type === 'repository' ? 'Forgejo' : 'Host'}{target.state ? ` · ${target.state}` : ''}</span>
+                    {target.type === 'vm'
+                        ? <span className='flex min-w-0 flex-wrap items-center gap-x-2 pl-4'>
+                            {target.os}
+                            {target.cpu && <span className='inline-flex items-center gap-1' title={target.cpu}>
+                                <Cpu size={12} />{target.cpu.includes(',') && /^[0-9,]+$/.test(target.cpu) ? target.cpu.split(',').length : target.cpu} CPU
+                            </span>}
+                            {target.memory && <span className='inline-flex items-center gap-1'><MemoryStick size={12} />{target.memory} RAM</span>}
+                        </span>
+                        : <span>{target.type === 'repository' ? 'Forgejo' : 'Host'}{target.state ? ` · ${target.state}` : ''}</span>}
                     <div className='flex shrink-0 items-center gap-3'>
                         {target.type === 'vm' && target.canManage ? <button
                             type='button'
@@ -94,6 +112,15 @@ function TargetResultList({ targets, onSelectSuggestion }: {
                         >Open</Link>
                     </div>
                 </div>
+                {target.type === 'vm' && (target.services?.length || target.installed?.length) ? <details className='pl-4 text-xs text-ui-muted'>
+                    <summary className='cursor-pointer truncate' title='Show services'>
+                        {[target.services?.length && target.services.length + ' running', target.installed?.length && target.installed.length + ' installed'].filter(Boolean).join(' · ')} services
+                    </summary>
+                    <div className='max-h-40 overflow-auto break-words py-1'>
+                        {target.services?.length ? <p><strong>Running</strong> {target.services.join(', ')}</p> : null}
+                        {target.installed?.length ? <p><strong>Installed units</strong> {target.installed.join(', ')}</p> : null}
+                    </div>
+                </details> : null}
             </div>)}
             {!matchingTargets.length ? <p className='py-4 text-center text-sm text-ui-muted'>No matching results.</p> : null}
         </div>
@@ -104,5 +131,5 @@ type SafeToolActivity = {
     id: string
     label: string
     state: string
-    targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, canManage?: boolean }>
+    targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
 }

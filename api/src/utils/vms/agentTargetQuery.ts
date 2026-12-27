@@ -12,6 +12,7 @@ export type AgentTargetVmRow = {
     architecture: string
     created: string
     last_used: string
+    os?: string
     config_image_description: string
     limits_cpu: string
     limits_memory: string
@@ -22,6 +23,7 @@ export type AgentTargetVmRow = {
 export const agentTargetSelect = `
     SELECT
         v.name,
+        concat_ws(' ', nullif(d.config_image_os,''), nullif(d.config_image_version,'')) AS os,
         v.display_name,
         v.owner,
         v.created_by,

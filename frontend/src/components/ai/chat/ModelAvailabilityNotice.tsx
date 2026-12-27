@@ -24,12 +24,12 @@ export function ModelAvailabilityNotice({ availability }: { availability: AIMode
             </span>
             <span className='min-w-0 pt-0.5'>
                 <span className='block font-medium text-ui-text'>
-                    {takingLonger ? 'The model is taking longer than usual' : 'Warming up your AI'}
+                    {takingLonger ? 'The model is taking longer than usual' : 'Restarting...'}
                 </span>
                 <span className='mt-0.5 block text-xs leading-5'>
                     {takingLonger
-                        ? 'We’re reconnecting now. Your draft stays here.'
-                        : 'Usually ready in about a minute. Your draft stays here.'}
+                        ? 'We’re reconnecting now.'
+                        : 'Usually ready in about a minute.'}
                 </span>
             </span>
         </div>

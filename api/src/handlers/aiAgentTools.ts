@@ -141,6 +141,7 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
                     status: target.status,
                     type: target.type,
                     architecture: target.architecture,
+                    os: vm.os,
                     imageDescription: target.imageDescription,
                     ipv4: target.network.ipv4,
                     cpu: target.resources.cpu,

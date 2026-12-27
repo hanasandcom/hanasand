@@ -13,7 +13,11 @@ def epoch(value):
     return int(datetime.datetime.fromisoformat(value[:19]+'+00:00').timestamp())
 name = ${JSON.stringify(name.toLowerCase())}
 instances = json.loads(read('lxc','list','--format','json'))
-matches = [v for v in instances if (v['config'].get('user.hanasand.claimed_name') or v['name']).lower() == name]
+def public_name(v):
+    if re.fullmatch('warmv-[a-z0-9]{6}',v['name'],re.I) and v['config'].get('user.hanasand.nginx_pool'):
+        return v['config'].get('user.hanasand.claimed_name','') if v['config']['user.hanasand.nginx_pool']=='assigned' else ''
+    return v['name']
+matches = [v for v in instances if public_name(v).lower() == name]
 if len(matches) != 1: raise ValueError('Ambiguous VM')
 vm = matches[0]
 instance = vm['name']
