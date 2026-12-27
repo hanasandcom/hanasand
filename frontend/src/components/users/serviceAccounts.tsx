@@ -37,6 +37,7 @@ export default function ServiceAccounts() {
     const [search, setSearch] = useState('')
     const [sort, setSort] = useState('asc')
     const [createError, setCreateError] = useState('')
+    const [now, setNow] = useState(() => Date.now())
     const [secretName, setSecretName] = useState('New service account key')
     const searchInput = useRef<HTMLInputElement>(null)
     const nameInput = useRef<HTMLInputElement>(null)
@@ -48,15 +49,23 @@ export default function ServiceAccounts() {
         setReady(true)
     }, [])
     useEffect(() => { void load().catch(error => setError(error.message)) }, [load])
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+        return () => window.clearInterval(timer)
+    }, [])
     useManagementSearchShortcut(() => {
         searchInput.current?.focus()
         searchInput.current?.select()
     }, () => !document.querySelector('dialog[open]'))
 
     const activeAccounts = accounts.filter(account => account.active)
-    const revokedAccounts = accounts.filter(account => !account.active)
+    const revokedAccounts = accounts.filter(account => {
+        if (account.active || !account.deactivated_at) return false
+        const revokedAt = new Date(account.deactivated_at).getTime()
+        return Number.isFinite(revokedAt) && now >= revokedAt && now - revokedAt < 24 * 60 * 60 * 1000
+    })
     const query = search.trim().toLowerCase()
-    const visibleAccounts = activeAccounts.filter(account => [account.name, account.id, account.description || '', ...account.keys.flatMap(key => key.scopes.map(scope => `${scope.method} ${scope.route} ${scope.label || ''}`))].some(value => value.toLowerCase().includes(query)))
+    const visibleAccounts = activeAccounts.filter(account => [account.name, account.id, account.description || '', ...account.keys.filter(key => key.enabled).flatMap(key => key.scopes.map(scope => `${scope.method} ${scope.route} ${scope.label || ''}`))].some(value => value.toLowerCase().includes(query)))
         .sort((a, b) => (sort === 'asc' ? 1 : -1) * (a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }) || a.id.localeCompare(b.id)))
 
     return <div className='grid gap-5'>

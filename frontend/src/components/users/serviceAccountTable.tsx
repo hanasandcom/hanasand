@@ -26,12 +26,16 @@ export default function ServiceAccountTable({ accounts, onRotate, onSave, onDele
                 <th className='p-2'><span className='sr-only'>Actions</span></th>
             </tr></thead>
             <tbody>{accounts.map(account => {
+                // Rotated/revoked keys remain in storage for audit and usage history.
+                // They are not current credentials, so don't repeat their endpoint
+                // scopes in the active service-account list.
+                const activeKeys = account.keys.filter(key => key.enabled)
                 const lastUsed = account.keys.map(key => key.lastUsedAt)
                     .filter((value): value is string => Boolean(value)).sort().at(-1)
                 return <tr key={account.id} className='border-t border-ui-border'>
                     <td className='p-2'>{account.name}</td>
                     <td className='p-2'><ServiceAccountDescription name={account.name} description={account.description || ''} /></td>
-                    <td className='p-2'>{account.keys.map(key => <div key={key.id} className='mb-2 last:mb-0'>
+                    <td className='p-2'>{activeKeys.map(key => <div key={key.id} className='mb-2 last:mb-0'>
                         <div className='flex items-center gap-1'>
                             <span className='min-w-0 truncate font-medium'>{key.name}</span>
                             {key.enabled && <RotateServiceAccountKeyButton

@@ -160,7 +160,7 @@ export async function deleteServiceAccount(req: FastifyRequest, res: FastifyRepl
             UPDATE users SET active = FALSE,
                 deactivated_at = COALESCE(deactivated_at, NOW()), deactivated_by = $2,
                 deletion_requested_at = COALESCE(deletion_requested_at, NOW()),
-                deletion_scheduled_at = COALESCE(deletion_scheduled_at, NOW() + INTERVAL '30 days')
+                deletion_scheduled_at = COALESCE(deletion_scheduled_at, NOW() + INTERVAL '1 day')
             WHERE id = $1 AND account_type = 'service' RETURNING id
         `, [id, actorId])
         if (!result.rows.length) return false
