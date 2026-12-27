@@ -59,7 +59,12 @@ fastify.get('/health', async (_req, reply) => {
     } catch { return reply.code(503).send({ ok: false }) }
 })
 if (httpWorkerOnly) {
-    process.once('SIGTERM', () => { void fastify.close().then(closeDatabase) })
+    process.once('SIGTERM', async () => {
+        await fastify.close()
+        await closeDatabase()
+        // Background timers must not hold a drained deployment bridge open.
+        process.exit(0)
+    })
 }
 
 

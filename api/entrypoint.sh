@@ -4,7 +4,10 @@
 
 mkdir -p /root/.ssh
 chmod 700 /root/.ssh
-ssh-keyscan github.com >> /root/.ssh/known_hosts 2>/dev/null
+# HTTP-only deployment bridges do not run the repository sync worker.
+if [ "${API_HTTP_ONLY:-0}" != 1 ]; then
+    ssh-keyscan github.com >> /root/.ssh/known_hosts 2>/dev/null &
+fi
 
 if [ -n "${API_SSH_KEY:-}" ]; then
     echo "$API_SSH_KEY" | tr -d '\r' | sed 's/\\n/\n/g' > /root/.ssh/id_ed25519

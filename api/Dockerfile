@@ -13,8 +13,6 @@ RUN bun install
 
 FROM oven/bun:1.5.0-alpine AS app-runtime-base
 
-ARG HANASAND_RELEASE_COMMIT=unknown
-LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT
 RUN apk add --no-cache varnish git openssh-client docker-cli curl tar postgresql-client
 
 COPY --from=k6builder /usr/bin/k6 /usr/bin/k6
@@ -28,7 +26,9 @@ RUN su -s /bin/sh varnish -c 'test -r /etc/varnish/default.vcl' && varnishd -C -
 COPY --from=deps /app/node_modules /app/node_modules
 COPY api/ .
 
-RUN chmod +x /app/entrypoint.sh
+COPY --chmod=0755 api/entrypoint.sh /app/entrypoint.sh
+ARG HANASAND_RELEASE_COMMIT=unknown
+LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT
 
 FROM app-runtime-base AS app-review
 # The full API test/lint gate is an explicit review target so production image
@@ -45,4 +45,5 @@ EXPOSE 8080
 
 FROM app-runtime
 
-CMD chmod +x /app/entrypoint.sh; /app/entrypoint.sh
+HEALTHCHECK --start-period=60s --start-interval=250ms --interval=5s CMD wget -qO- http://localhost:8080/health
+CMD ["/app/entrypoint.sh"]
