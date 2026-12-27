@@ -77,8 +77,10 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                         title={`Agent ${a.number} · ${status(a)}`} aria-label={`Agent ${a.number}, ${status(a)}`}
                         onClick={() => select(active ? undefined : a.number)}
                         className={`relative -ml-2.5 flex size-10 shrink-0 items-center justify-center rounded-full
-                            border-2 border-ui-panel bg-ui-raised first:ml-0 hover:z-10 hover:ring-1
-                            focus-visible:z-20 aria-expanded:z-10 aria-expanded:ring-2 ${colors[(a.number - 1) % colors.length]}`}>
+                            border border-ui-border bg-ui-raised shadow-[-3px_1px_5px_rgba(0,0,0,0.72)]
+                            ring-1 ring-inset ring-white/10 first:ml-0 hover:z-10 hover:ring-current
+                            focus-visible:z-20 aria-expanded:z-10 aria-expanded:ring-2 aria-expanded:ring-current
+                            ${colors[(a.number - 1) % colors.length]}`}>
                         <Icon size={19} />
                         {a.failed ? <span className='absolute top-0 left-0 size-2 rounded-full bg-ui-danger' />
                             : pending && a.start && !a.end ? <LoaderCircle size={12} className='absolute top-0 left-0 animate-spin' />
