@@ -9,6 +9,10 @@ const menuClassName = 'absolute left-0 right-0 top-full z-30 mt-2 grid max-h-[mi
     'overflow-hidden rounded-2xl border border-ui-border bg-ui-panel p-2 shadow-2xl shadow-black/35 ring-1 ring-white/10'
 const searchClassName = 'h-10 w-full rounded-xl border border-ui-border bg-ui-raised pl-9 pr-3 text-sm ' +
     'text-ui-text outline-none placeholder:text-ui-muted focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15'
+const triggerClassName = 'flex h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border ' +
+    'border-ui-border bg-ui-raised pl-3 pr-4 text-left text-sm text-ui-text outline-none transition ' +
+    'hover:border-ui-primary/40 focus-visible:border-ui-primary focus-visible:ring-2 ' +
+    'focus-visible:ring-ui-primary/15 disabled:opacity-50'
 const optionClassName = (showDetails: boolean, selected: boolean) => [
     'group flex', showDetails ? 'min-h-14' : 'min-h-11',
     'items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors',
@@ -77,9 +81,9 @@ export default function VmOptionPicker({
         <button ref={trigger} type='button' role='combobox' aria-label={label} aria-haspopup='listbox'
             aria-expanded={open} aria-controls={listboxId} disabled={disabled}
             onClick={() => { if (!open) setQuery(''); setOpen(current => !current) }} onKeyDown={event => {
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setQuery(''); setOpen(true) }
-            else if (event.key === 'Escape') { setOpen(false); setQuery('') }
-        }} className='flex h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-ui-border bg-ui-raised pl-3 pr-4 text-left text-sm text-ui-text outline-none transition hover:border-ui-primary/40 focus-visible:border-ui-primary focus-visible:ring-2 focus-visible:ring-ui-primary/15 disabled:opacity-50'>
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setQuery(''); setOpen(true) }
+                else if (event.key === 'Escape') { setOpen(false); setQuery('') }
+            }} className={triggerClassName}>
             <span className={toggleDescriptions ? 'truncate pr-7' : 'truncate'}>{selected?.label || label}</span>
             <ChevronDown aria-hidden='true' className={`h-4 w-4 shrink-0 text-ui-muted transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
@@ -123,7 +127,7 @@ export default function VmOptionPicker({
                         {value === option.id && <Check className='h-3.5 w-3.5' />}
                     </span>
                 </button>)}
-            {visibleOptions.length === 0 && <p className='px-3 py-4 text-sm text-ui-muted'>No matching operating systems.</p>}
+                {visibleOptions.length === 0 && <p className='px-3 py-4 text-sm text-ui-muted'>No matching operating systems.</p>}
             </div>
         </div>}
     </div>
