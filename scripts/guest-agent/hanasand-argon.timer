@@ -1,0 +1,8 @@
+[Unit]
+Description=Poll local PureDarwin guest reports
+[Timer]
+OnBootSec=5
+OnUnitInactiveSec=10
+AccuracySec=1
+[Install]
+WantedBy=timers.target

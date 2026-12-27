@@ -16,9 +16,9 @@ if vm is not None:
     def matches(row):
         name=row["name"]
         claim=row["config"].get("user.hanasand.claimed_name")
-        if re.fullmatch("warmv-[a-z0-9]{6}",name):
+        if re.fullmatch("warmv-[a-z0-9]{6}",name,re.I) and row["config"].get("user.hanasand.nginx_pool"):
             return row["config"].get("user.hanasand.nginx_pool")=="assigned" and claim and claim.lower()==vm.lower()
-        return not claim and name.lower()==vm.lower()
+        return name.lower()==vm.lower()
     found=[row for row in rows if matches(row)]
     if len(found)!=1 or found[0]["status"]!="Running":
         print(json.dumps({"unavailable":True}))

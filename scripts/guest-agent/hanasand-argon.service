@@ -1,0 +1,14 @@
+[Unit]
+Description=Read PureDarwin guest inventory
+
+[Service]
+Type=oneshot
+Group=hanasand
+RuntimeDirectory=hanasand-argon
+RuntimeDirectoryPreserve=yes
+RuntimeDirectoryMode=0750
+UMask=0027
+Environment=PATH=/usr/sbin:/usr/bin:/snap/bin
+ExecStart=/usr/bin/python3 -I /usr/local/lib/hanasand/read-argon.py
+TimeoutStartSec=45
+MemoryMax=256M

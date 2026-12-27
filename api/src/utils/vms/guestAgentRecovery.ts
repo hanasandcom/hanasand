@@ -49,7 +49,7 @@ export const installAgentRecovery = [
     'set -eu',
     'command -v systemctl >/dev/null || exit 0',
     'systemctl cat lxd-agent.service >/dev/null 2>&1 || exit 0',
-    'systemctl is-enabled --quiet hanasand-agent-check.timer && exit 0',
+    'systemctl is-enabled --quiet hanasand-agent-check.timer && systemctl is-active --quiet hanasand-agent-check.timer && exit 0',
     ...agentRecoveryFiles.map(file => `if [ ! -e ${file.path} ]; then
 install -D -m ${file.permissions} /dev/null ${file.path}
 cat > ${file.path} <<'END_OF_UNIT'

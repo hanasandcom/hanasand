@@ -8,6 +8,7 @@ import { recordSystemEvent } from '#utils/systemEvent.ts'
 import { vmLifecycleLock } from './lifecycleLock.ts'
 import { resolveAgentVmName } from './agentRename.ts'
 import { sessionCommand } from './agentShell.ts'
+import { lookupExecutable, wakeForGuest } from './guestReadiness.ts'
 import { machineScript } from './machineScript.ts'
 
 function supported(value: unknown): value is HostConsoleName {
@@ -72,12 +73,30 @@ export async function runAgentCommand(req: FastifyRequest, res: FastifyReply, ac
     return vmLifecycleLock(name, async () => {
         const result = await run(`
             SELECT name, primary_host, vm_user_can_manage(name, $2) AS manage FROM vms
-            WHERE name = $1 AND deleted_at IS NULL AND (LOWER(name) = LOWER($3) OR LOWER(display_name) = LOWER($3))
+            WHERE name = $1 AND deleted_at IS NULL AND delete_after IS NULL AND (LOWER(name) = LOWER($3) OR LOWER(display_name) = LOWER($3))
         `, [name, actorId, vmName])
         const vm = result.rows[0]
         if (result.rows.length !== 1 || !(vm.manage === true || await hasHanasandInternalPageAccess(actorId))) return denied()
         const machine = vm.primary_host === 'ovhcloud' ? 'ovh' : vm.primary_host
         if (!supported(machine)) return denied()
+        if (machine === 'inspur' && !body.poll) {
+            const executable = /^(?:which|command -v|type -p) ([a-z0-9][a-z0-9._+-]{0,95})$/i.exec(command.trim())?.[1]
+            if (executable) {
+                const report = await lookupExecutable(vm.name, executable)
+                if (report) return res.send(report)
+            }
+            if (vm.manage === true && (body.startSession || !body.sessionId)) {
+                const readiness = await wakeForGuest(vm.name, executable)
+                if (typeof readiness === 'string') return res.status(409).send({ error: readiness })
+                if (readiness) return res.send({ ok: true, output: JSON.stringify({
+                    executable, foundInSystemPaths: readiness.found,
+                }), exitCode: 0, timedOut: false, truncated: false })
+                if (executable) {
+                    const report = await lookupExecutable(vm.name, executable)
+                    if (report) return res.send(report)
+                }
+            }
+        }
         return execute(machine, vm.name)
     })
 }

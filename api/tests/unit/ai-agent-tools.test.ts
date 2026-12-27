@@ -63,6 +63,7 @@ mock.module('#utils/vms/status.ts', () => ({ invalidateLiveVmStatus: () => {}, w
 mock.module('#utils/hostSshTransport.ts', () => ({
     openMachineStream: async () => spawn('sh', ['-s']),
     hostConsoleNames: ['inspur', 'ovh'],
+    hostLabels: { inspur: 'Inspur', ovh: 'OVH' },
     inspectHost: async (id: string) => ({
         id, name: id === 'inspur' ? 'Inspur' : 'OVH', status: 'online',
         hostname: 'worker', operatingSystem: 'Linux', address: 'hidden', username: 'hidden',

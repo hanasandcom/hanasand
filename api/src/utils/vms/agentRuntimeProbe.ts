@@ -54,6 +54,18 @@ try:
         print('idle',grace,age,since,max(created+age,since+grace) if since else 0)
 except Exception:
     pass
+if vm['config'].get('user.hanasand.desktop')=='argon':
+    uid=vm['config'].get('volatile.uuid','')
+    if not re.fullmatch('[a-f0-9-]{36}',uid): raise ValueError('Missing instance identity')
+    print('guest')
+    try:
+        with open('/run/hanasand-argon/'+uid) as file: report=json.load(file)
+        if abs(time.time()-report['timestamp'])>120: raise ValueError('Stale agent')
+        for key in report['run'][:256]:
+            if re.fullmatch('[a-zA-Z0-9_.@-]{1,96}',key): print('unit',key)
+        print('complete')
+    except (ValueError, OSError, KeyError): print('partial')
+    exit()
 process = subprocess.Popen(['timeout','10','lxc','exec','--mode','non-interactive',instance,'--','sh','-s','--','${manage ? 'diagnostics' : 'inventory'}'],
     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 with process:
