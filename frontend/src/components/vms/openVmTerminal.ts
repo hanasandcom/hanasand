@@ -28,3 +28,70 @@ export async function openVmTerminal(element: () => HTMLDivElement | null) {
     })
     return { terminal, fit, selection }
 }
+
+export function bindVmTerminal(
+    opened: NonNullable<Awaited<ReturnType<typeof openVmTerminal>>>,
+    element: HTMLDivElement,
+    connected: () => WebSocket | undefined,
+    alive: () => boolean,
+    setStatus: (value: string) => void,
+) {
+    const { terminal, fit, selection } = opened
+    terminal.attachCustomKeyEventHandler(event => {
+        const copy = event.key.toLowerCase() === 'c' && !event.altKey
+            && (event.metaKey || (event.ctrlKey && event.shiftKey))
+        if (!copy || !terminal.hasSelection()) return true
+        if (event.type === 'keydown') {
+            event.preventDefault()
+            if (!document.execCommand('copy')) {
+                setStatus('Could not copy. Use the terminal’s right-click menu to try again.')
+            }
+        }
+        return false
+    })
+    let followOutput = true
+    let pendingWrites = 0
+    const scroll = terminal.onScroll(position => {
+        if (!pendingWrites) followOutput = position >= terminal.buffer.active.baseY
+    })
+    const stopFollowing = (event: WheelEvent) => {
+        if (event.deltaY < 0) followOutput = false
+    }
+    const terminalElement = element
+    terminalElement.addEventListener('wheel', stopFollowing, { passive: true })
+    const sendSize = () => {
+        if (!alive()) return
+        const following = followOutput
+        fit.fit()
+        if (following) terminal.scrollToBottom()
+        const socket = connected()
+        if (socket?.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'resize', cols: terminal.cols, rows: terminal.rows }))
+        }
+    }
+    const observer = new ResizeObserver(sendSize)
+    observer.observe(element)
+    const input = terminal.onData(data => {
+        followOutput = true
+        const socket = connected()
+        if (socket?.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'input', data }))
+        }
+    })
+    const dispose = () => {
+        observer.disconnect()
+        terminalElement.removeEventListener('wheel', stopFollowing)
+        input.dispose()
+        selection.dispose()
+        scroll.dispose()
+        terminal.dispose()
+    }
+    const write = (data: string) => {
+        pendingWrites++
+        terminal.write(data, () => {
+            if (alive() && followOutput) terminal.scrollToBottom()
+            pendingWrites--
+        })
+    }
+    return { terminal, sendSize, write, dispose }
+}

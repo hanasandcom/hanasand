@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { openVmTerminal } from './openVmTerminal'
+import { bindVmTerminal, openVmTerminal } from './openVmTerminal'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
 import { prepareVmConsoleSession } from '@/utils/vms/consolePreflight'
@@ -41,56 +41,12 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
             if (!prepared || disposed) return
             const opened = await openVmTerminal(() => disposed ? null : container.current)
             if (!opened || !container.current || disposed) { opened?.terminal.dispose(); return }
-            const { terminal, fit, selection } = opened
-            terminal.attachCustomKeyEventHandler(event => {
-                const copy = event.key.toLowerCase() === 'c' && !event.altKey
-                    && (event.metaKey || (event.ctrlKey && event.shiftKey))
-                if (!copy || !terminal.hasSelection()) return true
-                if (event.type === 'keydown') {
-                    event.preventDefault()
-                    if (!document.execCommand('copy')) {
-                        setStatus('Could not copy. Use the terminal’s right-click menu to try again.')
-                    }
-                }
-                return false
-            })
-            let followOutput = true
-            let pendingWrites = 0
-            const scroll = terminal.onScroll(position => {
-                if (!pendingWrites) followOutput = position >= terminal.buffer.active.baseY
-            })
-            const stopFollowing = (event: WheelEvent) => {
-                if (event.deltaY < 0) followOutput = false
-            }
-            const terminalElement = container.current
-            terminalElement.addEventListener('wheel', stopFollowing, { passive: true })
             let ready = false
             let failed = false
-            const sendSize = () => {
-                if (disposed) return
-                const following = followOutput
-                fit.fit()
-                if (following) terminal.scrollToBottom()
-                if (ready && socket?.readyState === WebSocket.OPEN) {
-                    socket.send(JSON.stringify({ type: 'resize', cols: terminal.cols, rows: terminal.rows }))
-                }
-            }
-            const observer = new ResizeObserver(sendSize)
-            observer.observe(container.current)
-            const input = terminal.onData(data => {
-                followOutput = true
-                if (ready && socket?.readyState === WebSocket.OPEN) {
-                    socket.send(JSON.stringify({ type: 'input', data }))
-                }
-            })
-            disposeTerminal = () => {
-                observer.disconnect()
-                terminalElement.removeEventListener('wheel', stopFollowing)
-                input.dispose()
-                selection.dispose()
-                scroll.dispose()
-                terminal.dispose()
-            }
+            const { terminal, sendSize, write, dispose } = bindVmTerminal(
+                opened, container.current, () => ready ? socket : undefined, () => !disposed, setStatus,
+            )
+            disposeTerminal = dispose
             const idle = watchConsoleIdle(controller.signal, () => {
                 connectionAttempt++
                 clearTimeout(retry)
@@ -161,11 +117,7 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                         } else if (message.type === 'display') {
                             display?.receive(message.channel, message.data)
                         } else if (message.type === 'output') {
-                            pendingWrites++
-                            terminal.write(message.data, () => {
-                                if (!disposed && followOutput) terminal.scrollToBottom()
-                                pendingWrites--
-                            })
+                            write(message.data)
                         } else if (message.type === 'ready') {
                             ready = true
                             setUsername(message.username)
