@@ -64,8 +64,6 @@ services:
       HANASAND_RELEASE_COMMIT: ${HANASAND_RELEASE_COMMIT:-unknown}
     ports:
       - "3000:3000"
-      # Keep the stable host-side frontend port used by the production proxy.
-      - "127.0.0.1:3100:3000"
     volumes:
       - type: bind
         source: ${HANASAND_REVIEW_DIR:-../ops/code-review/published}
@@ -101,7 +99,7 @@ services:
     environment:
       FRONTEND_INTERNAL_API: ${HANASAND_FRONTEND_INTERNAL_API:-http://${HANASAND_API_CANDIDATE_CONTAINER:-hanasand_api_candidate}:8080/api}
     ports: !override
-      - "127.0.0.1:${HANASAND_FRONTEND_CANDIDATE_PORT:-3101}:3000"
+      - "127.0.0.1:${HANASAND_FRONTEND_CANDIDATE_PORT:-3099}:3000"
     profiles: [deployment-candidates]
 
   postgres:
