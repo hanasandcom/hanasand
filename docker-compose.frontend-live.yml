@@ -8,7 +8,7 @@ services:
     pull_policy: never
     build: !reset null
     ports: !override
-      - "127.0.0.1:23813:3000"
+      - "127.0.0.1:3098:3000"
     environment:
       FRONTEND_INTERNAL_API: http://hanasand_api:8080/api
       BROWSER_SANDBOX_WORKER_IMAGE: ${BROWSER_SANDBOX_WORKER_IMAGE:-hanasand_browsers:latest}
