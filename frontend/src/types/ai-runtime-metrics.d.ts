@@ -49,7 +49,7 @@ type GptSocketMessage = {
     toolTargets?: Array<{
         id: string
         name: string
-        type: 'vm' | 'host'
+        type: 'vm' | 'host' | 'repository'
         state?: string
         canManage?: boolean
     }>

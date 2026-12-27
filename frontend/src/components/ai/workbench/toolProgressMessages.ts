@@ -10,9 +10,10 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
     const activities = Array.isArray(assistant.metadata?.toolActivities)
         ? assistant.metadata.toolActivities.filter(isSafeToolActivity)
         : []
+    const activityIndex = activities.findIndex((entry) => entry.id === toolId)
     const activity = {
         id: toolId,
-        label: sanitizeProgressLabel(message.toolProgressLabel) || 'Working on your request',
+        label: sanitizeProgressLabel(message.toolProgressLabel) || activities[activityIndex]?.label || 'Working on your request',
         state: message.toolState || 'running',
         ...(message.toolTargets?.length ? { targets: message.toolTargets.map((target) => ({
             id: target.id,
@@ -22,7 +23,6 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
             ...(typeof target.canManage === 'boolean' ? { canManage: target.canManage } : {}),
         })) } : {}),
     }
-    const activityIndex = activities.findIndex((entry) => entry.id === toolId)
     if (activityIndex >= 0) activities[activityIndex] = { ...activities[activityIndex], ...activity }
     else activities.push(activity)
     const nextMetadata = {
@@ -56,7 +56,7 @@ function isSafeToolActivity(value: unknown): value is {
     id: string
     label: string
     state: 'running' | 'completed' | 'error'
-    targets?: Array<{ id: string, name: string, type: 'vm' | 'host', state?: string, canManage?: boolean }>
+    targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, canManage?: boolean }>
 } {
     if (!value || typeof value !== 'object') return false
     const row = value as Record<string, unknown>
@@ -66,7 +66,7 @@ function isSafeToolActivity(value: unknown): value is {
         if (!Array.isArray(row.targets) || row.targets.some((target) => {
             if (!target || typeof target !== 'object') return true
             const item = target as Record<string, unknown>
-            return typeof item.id !== 'string' || typeof item.name !== 'string' || (item.type !== 'vm' && item.type !== 'host')
+            return typeof item.id !== 'string' || typeof item.name !== 'string' || (item.type !== 'vm' && item.type !== 'host' && item.type !== 'repository')
         })) return false
     }
     return true
