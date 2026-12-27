@@ -14,7 +14,8 @@ const nextConfig = {
     deploymentId: process.env.NEXT_PUBLIC_HANASAND_RELEASE_COMMIT || process.env.NEXT_DEPLOYMENT_ID,
     allowedDevOrigins: ['127.0.0.1'],
     experimental: {
-        cpus: 2,
+        cpus: 4,
+        staticGenerationMaxConcurrency: 16,
         turbopackFileSystemCacheForBuild: true,
     },
     output: 'standalone',
