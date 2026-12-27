@@ -71,8 +71,7 @@ RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
     tar --sort=name --mtime=@0 -cf /dependencies.tar -C .next/standalone/frontend node_modules && \
     mv .next/standalone/frontend/node_modules .next/traced-packages && \
     mv .next/static .next/standalone/frontend/.next/static && \
-    tar -cf .next/bundle.tar -C .next/standalone . && \
-    gzip -1c .next/bundle.tar > /bundle.tar.gz
+    tar -cf /bundle.tar -C .next/standalone .
 
 FROM oven/bun:1.5.0-alpine AS runner
 
@@ -101,7 +100,7 @@ ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
 COPY --from=source /workspace/frontend/public /app/public
-COPY --from=compiled /bundle.tar.gz /bundle.tar.gz
+RUN --mount=type=bind,from=compiled,source=/bundle.tar,target=/packed tar -xf /packed
 
 EXPOSE 3000
 
