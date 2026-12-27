@@ -20,6 +20,9 @@ export function CaseCard({ row, id, organizationId, selected, mergeSelectable, o
     const resolution = row.resolution
         ? row.resolution.type === 'ai' ? 'AI resolved' : row.resolution.type === 'automation' ? 'Auto-resolved' : row.resolution.type === 'unknown' ? 'Resolver unknown' : `Resolved by ${row.resolution.actor || 'human'}`
         : undefined
+    const status = row.status.toLowerCase()
+    const statusTone = status === 'open' ? 'warning' : status === 'in_progress' ? 'primary' : status === 'escalated' ? 'danger' : ['resolved', 'closed'].includes(status) ? 'success' : 'neutral'
+    const severityTone = ['critical', 'high'].includes((severity || '').toLowerCase()) ? 'danger' : (severity || '').toLowerCase() === 'medium' ? 'warning' : (severity || '').toLowerCase() === 'low' ? 'primary' : 'neutral'
 
     return <article className='rounded-xl border border-ui-border bg-ui-raised/55 p-3 text-ui-text transition-colors hover:border-ui-primary/45'>
         <div className='flex min-w-0 items-start gap-2.5'>
@@ -31,11 +34,11 @@ export function CaseCard({ row, id, organizationId, selected, mergeSelectable, o
                 </div>
                 {row.summary && <p className='mt-1.5 line-clamp-2 max-w-4xl wrap-break-word text-xs leading-relaxed text-ui-muted'>{row.summary}</p>}
                 <div className='mt-2 flex flex-wrap items-center gap-1.5'>
-                    {severity && <CasePill>{severity}</CasePill>}
-                    <CasePill>{row.status.replaceAll('_', ' ')}</CasePill>
-                    <CasePill>{(row.source || 'intelligence').replaceAll('_', ' ')}</CasePill>
+                    {severity && <CasePill tone={severityTone}>{severity}</CasePill>}
+                    <CasePill tone={statusTone}>{status.replaceAll('_', ' ')}</CasePill>
+                    <CasePill tone='primary'>{(row.source || 'intelligence').replaceAll('_', ' ')}</CasePill>
                     <CasePill>{row.assignedOwner || 'Unassigned'}</CasePill>
-                    {resolution && <CasePill>{resolution}{reviewLabel && ` · ${reviewLabel}`}</CasePill>}
+                    {resolution && <CasePill tone='success'>{resolution}{reviewLabel && ` · ${reviewLabel}`}</CasePill>}
                 </div>
                 {subjects.length > 0 && <p className='mt-1.5 truncate text-[11px] text-ui-muted'>{subjects.join(' · ')}</p>}
             </div>
@@ -43,6 +46,13 @@ export function CaseCard({ row, id, organizationId, selected, mergeSelectable, o
     </article>
 }
 
-function CasePill({ children }: { children: ReactNode }) {
-    return <span className='inline-flex max-w-full items-center rounded-full border border-ui-border/80 bg-ui-panel px-2 py-0.5 text-[10px] font-medium capitalize leading-4 text-ui-muted'>{children}</span>
+function CasePill({ children, tone = 'neutral' }: { children: ReactNode, tone?: 'neutral' | 'danger' | 'warning' | 'success' | 'primary' }) {
+    const classes = {
+        neutral: 'border-ui-border/80 bg-ui-panel text-ui-muted',
+        danger: 'border-ui-danger/30 bg-ui-danger/10 text-ui-danger',
+        warning: 'border-ui-warning/30 bg-ui-warning/10 text-ui-warning',
+        success: 'border-ui-success/30 bg-ui-success/10 text-ui-success',
+        primary: 'border-ui-primary/30 bg-ui-primary/10 text-ui-primary',
+    }[tone]
+    return <span className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize leading-4 ${classes}`}>{children}</span>
 }
