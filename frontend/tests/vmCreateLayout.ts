@@ -24,6 +24,7 @@ export async function checkVmCreateLayout(page: Page, mount: (page: Page) => Pro
     await expect(list.getByRole('option')).toHaveCount(12)
     await expect(list.getByRole('option', { name: /NixOS 26\.05/ })).toBeVisible()
     await expect(list.getByRole('option', { name: /CentOS Stream 10/ })).toBeVisible()
+    await expect(list.getByRole('option', { name: /CentOS Stream 10/ })).toBeInViewport()
     await expect(list).not.toContainText('Choose an image')
     await expect(list).not.toContainText('Graphical desktop')
     await info.click()

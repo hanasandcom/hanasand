@@ -27,7 +27,8 @@ const indicatorClassName = (selected: boolean) => [
 ].join(' ')
 
 export default function VmOptionPicker({
-    value, onChange, disabled, label, menuLabel, toggleDescriptions = false, searchable = false, columns = 1, options, description,
+    value, onChange, disabled, label, menuLabel, toggleDescriptions = false,
+    searchable = false, columns = 1, wide = false, options, description,
 }: {
     value: string
     onChange: (value: string) => void
@@ -37,6 +38,7 @@ export default function VmOptionPicker({
     toggleDescriptions?: boolean
     searchable?: boolean
     columns?: 1 | 2
+    wide?: boolean
     options: ReadonlyArray<VmPickerOption>
     description?: (option: VmPickerOption) => string
 }) {
@@ -77,10 +79,11 @@ export default function VmOptionPicker({
             const opensAbove = below < 360 && above > below
             const available = opensAbove ? above : below
             const maxHeight = Math.max(180, Math.min(window.innerHeight * 0.9, 704, available))
+            const width = wide ? Math.min(400, window.innerWidth - 16) : rect.width
             setMenuStyle({
-                left: rect.left,
+                left: wide ? Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) : rect.left,
                 top: opensAbove ? rect.top - gap - maxHeight : rect.bottom + gap,
-                width: rect.width,
+                width,
                 maxHeight,
             })
         }
@@ -143,7 +146,7 @@ export default function VmOptionPicker({
                     className={searchClassName} />
             </label>}
             <div id={listboxId} role='listbox' aria-label={menuLabel}
-                className={`grid min-h-0 gap-0.5 overflow-y-auto overscroll-contain ${columns === 2 ? 'sm:grid-cols-2' : ''}`}>
+                className={`grid min-h-0 gap-0.5 overflow-y-auto overscroll-contain ${columns === 2 ? 'grid-cols-2' : ''}`}>
                 {visibleOptions.map((option, index) => <button key={option.id}
                     ref={element => { optionRefs.current[index] = element }} type='button' role='option'
                     aria-selected={value === option.id} tabIndex={-1}
