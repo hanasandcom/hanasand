@@ -55,6 +55,7 @@ fastify.addHook('onRequest', async (req, reply) => {
 })
 fastify.get('/health', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store')
+    reply.header('X-API-Release', process.env.HANASAND_RELEASE_COMMIT || 'unknown')
     try {
         await queryOnce('SELECT 1')
         return { ok: true, service: 'api', release: process.env.HANASAND_RELEASE_COMMIT || 'unknown' }
