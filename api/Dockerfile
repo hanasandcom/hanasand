@@ -24,7 +24,11 @@ ENV NODE_ENV=production
 COPY --chown=root:varnish --chmod=0640 api/default.vcl /etc/varnish/default.vcl
 RUN su -s /bin/sh varnish -c 'test -r /etc/varnish/default.vcl' && varnishd -C -f /etc/varnish/default.vcl >/dev/null 2>&1
 COPY --from=deps /app/node_modules /app/node_modules
-COPY api/ .
+# Keep optional local GeoIP databases in a stable layer on source edits.
+COPY --exclude=src --exclude=tests --exclude=scripts api/ .
+COPY api/scripts ./scripts
+COPY api/tests ./tests
+COPY api/src ./src
 
 COPY --chmod=0755 api/entrypoint.sh /app/entrypoint.sh
 ARG HANASAND_RELEASE_COMMIT=unknown
