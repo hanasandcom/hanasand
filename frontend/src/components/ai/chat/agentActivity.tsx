@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Bot, X, Flower2, Orbit, Atom, Hexagon, LoaderCircle } from 'lucide-react'
+import { Clock, Bot, X, Flower2, Orbit, Atom, Hexagon, LoaderCircle } from 'lucide-react'
 
 import { MarkdownBlock } from './chatMarkdown'
-import { elapsedText } from './ThinkingIndicator'
+const time = (ms: number) => new Date(ms).toTimeString().slice(0,8)
 
 const portraits = [Bot, Flower2, Orbit, Atom, Hexagon]
 
@@ -50,6 +50,7 @@ const colors = ['text-pink-400','text-teal-400','text-amber-400','text-sky-400',
 
 export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: boolean }) {
     const dialog = useRef<HTMLDialogElement>(null)
+    const [times, showTimes] = useState(false)
     const [selected, select] = useState<number>()
     const [now, tick] = useState(Date.now)
     const agent = agents.find(a => a.number === selected)
@@ -65,7 +66,7 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
     }, [selected])
     if (!agents.length) return null
     const status = (a: Agent) => a.failed ? 'Failed' : a.end ? 'Finished' : !pending ? 'Interrupted' : a.start ? 'Running' : 'Queued'
-    const elapsed = agent?.start && (agent.end || running) ? elapsedText((agent.end || now) - agent.start) : undefined
+    const elapsed = agent?.start && (agent.end || running) ? (((agent.end || now) - agent.start) / 1000).toFixed(2) : undefined
     return <section aria-label='Agents' className='my-3 text-sm'>
         <div className='flex min-w-0 items-center gap-2'>
             <div role='group' aria-label='Agent profiles' className='isolate flex min-w-0 overflow-x-auto p-1'>
@@ -88,7 +89,7 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
             <span className='shrink-0 text-ui-muted'>{agents.length} {agents.length === 1 ? 'agent' : 'agents'}</span>
         </div>
         {agent && <dialog ref={dialog} aria-label={`Agent ${agent.number} history`}
-            onClose={() => select(undefined)}
+            onClose={() => { showTimes(false); select(undefined) }}
             onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
             className='m-auto max-h-[80dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-3xl border
                 border-ui-border bg-ui-panel text-ui-text shadow-xl backdrop:bg-ui-backdrop'>
@@ -99,11 +100,11 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                         className='rounded-full p-2 hover:bg-ui-raised'><X size={18} /></button>
                 </header>
                 {agent.reply && <MarkdownBlock content={agent.reply} assistant />}
-                <div className='mt-3 text-xs text-ui-muted'>
-                    {agent.start && <>Started {new Date(agent.start).toLocaleTimeString()}</>}
-                    {agent.end && <> · Stopped {new Date(agent.end).toLocaleTimeString()}</>}
-                    {elapsed && <> · {elapsed}</>}
-                </div>
+                {elapsed && <button type='button' onClick={() => showTimes(!times)} aria-expanded={times}
+                    className='mt-3 flex items-center gap-1.5 text-xs text-ui-muted tabular-nums hover:text-ui-text'>
+                    <Clock size={14} /> {elapsed}s
+                    {times && agent.start && <span>{time(agent.start)} → {agent.end ? time(agent.end) : 'Now'}</span>}
+                </button>}
                 <div className='mt-4 border-t border-ui-border pt-3'>
                     <div className='mb-1 text-xs text-ui-muted'>Assignment</div>
                     <p className='wrap-break-word'>{agent.label}</p>

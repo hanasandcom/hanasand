@@ -37,8 +37,9 @@ export function ChatTranscript({
             ) : conversation.messages
                 .filter(message => !(message.role === 'tool' && message.metadata?.memoryAction === true)
                     && !(message.role === 'tool' && message.metadata?.tool !== 'browser_task'))
-                .map(message => {
-                    const { content, agents } = agentTranscript(message.content, message.metadata?.toolActivities)
+                .map(original => {
+                    const { content, agents } = agentTranscript(original.content, original.metadata?.toolActivities)
+                    const message = content === original.content ? original : { ...original, content }
                     const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
                     const titleOnly = message.role === 'assistant' && !message.pending && !message.error
                         && repeatsCardTitle(message.content, artifacts)
@@ -62,7 +63,7 @@ export function ChatTranscript({
                             <ChatMessageAttachments files={message.metadata?.files} />
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
                         </> : message.role === 'tool' ? <ToolMessage message={message} /> : <>
-                            {content && !titleOnly ? <MarkdownBlock content={content} assistant /> : null}
+                            {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant /> : null}
                             {browser && <BrowserPages browser={browser} conversationId={conversation.id} messageId={message.id} />}
                             {message.pending ? <div className={message.content ? 'mt-3' : undefined}>
                                 <ThinkingIndicator
