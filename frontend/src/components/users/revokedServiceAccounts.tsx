@@ -15,9 +15,9 @@ export default function RevokedServiceAccounts({ accounts }: { accounts: Service
                         ? <>
                             Deletion scheduled
                             <CalendarClock className='ml-1 h-4 w-4' aria-hidden='true' />
-                            <AccountDate value={account.deletion_scheduled_at} />
+                            <AccountDate value={account.deletion_scheduled_at} compact />
                         </>
-                        : <>Revoked <AccountDate value={account.deactivated_at} empty='Date unavailable' /></>}
+                        : <>Revoked <AccountDate value={account.deactivated_at} empty='Date unavailable' compact /></>}
                 </span>
             </li>)}
         </ul>

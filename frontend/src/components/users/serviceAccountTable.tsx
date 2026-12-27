@@ -49,8 +49,8 @@ export default function ServiceAccountTable({ accounts, onRotate, onSave, onDele
                             <code className='text-xs'>{scope.method} {scope.route}</code>
                         </div>)}
                     </div>)}</td>
-                    <td className='whitespace-nowrap p-2'><AccountDate value={account.created_at} /></td>
-                    <td className='whitespace-nowrap p-2'><AccountDate value={lastUsed} empty='Never' /></td>
+                    <td className='whitespace-nowrap p-2'><AccountDate value={account.created_at} compact /></td>
+                    <td className='whitespace-nowrap p-2'><AccountDate value={lastUsed} empty='Never' compact /></td>
                     <td className='p-2'><div className='flex items-center justify-end gap-1'>
                         <EditServiceAccountButton
                             name={account.name}
