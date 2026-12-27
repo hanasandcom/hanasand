@@ -26,8 +26,9 @@ export default function VmCreateDialog({ open, busy, close, children }: {
         if (!busy) close()
     }} onClick={event => {
         if (!busy && event.target === event.currentTarget) close()
-    }} className='m-auto max-h-[90dvh] w-[min(62rem,94vw)] max-w-none overflow-y-auto overscroll-contain rounded-2xl border border-ui-border bg-ui-panel p-0 text-ui-text shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-sm'>
-        <div className='p-4 sm:p-6'>
+    }} className={'m-auto max-h-[90dvh] w-[min(62rem,94vw)] max-w-none overflow-visible rounded-2xl ' +
+        'border border-ui-border bg-ui-panel p-0 text-ui-text shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-sm'}>
+        <div className='max-h-[90dvh] overflow-y-auto overscroll-contain p-4 sm:p-6'>
             <header className='mb-4 flex items-center justify-between'>
                 <h2 className='text-lg font-semibold'>Create VM</h2>
                 <button type='button' disabled={busy} aria-label='Close VM creation controls' onClick={close}

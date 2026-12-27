@@ -1,12 +1,13 @@
 'use client'
 
 import { Check, ChevronDown, Info, Search } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 export type VmPickerOption = { id: string; label: string; description?: string }
 
-const menuClassName = 'absolute left-0 right-0 top-full z-30 mt-2 grid max-h-[min(70dvh,40rem)] ' +
-    'overflow-hidden rounded-2xl border border-ui-border bg-ui-panel p-2 shadow-2xl shadow-black/35 ring-1 ring-white/10'
+const menuClassName = 'fixed z-[100] grid overflow-hidden rounded-2xl border border-ui-border bg-ui-panel p-2 ' +
+    'shadow-2xl shadow-black/35 ring-1 ring-white/10'
 const searchClassName = 'h-10 w-full rounded-xl border border-ui-border bg-ui-raised pl-9 pr-3 text-sm ' +
     'text-ui-text outline-none placeholder:text-ui-muted focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15'
 const triggerClassName = 'flex h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border ' +
@@ -26,7 +27,7 @@ const indicatorClassName = (selected: boolean) => [
 ].join(' ')
 
 export default function VmOptionPicker({
-    value, onChange, disabled, label, menuLabel, toggleDescriptions = false, searchable = false, options, description,
+    value, onChange, disabled, label, menuLabel, toggleDescriptions = false, searchable = false, columns = 1, options, description,
 }: {
     value: string
     onChange: (value: string) => void
@@ -35,17 +36,20 @@ export default function VmOptionPicker({
     menuLabel: string
     toggleDescriptions?: boolean
     searchable?: boolean
+    columns?: 1 | 2
     options: ReadonlyArray<VmPickerOption>
     description?: (option: VmPickerOption) => string
 }) {
     const root = useRef<HTMLDivElement>(null)
     const trigger = useRef<HTMLButtonElement>(null)
+    const menu = useRef<HTMLDivElement>(null)
     const searchInput = useRef<HTMLInputElement>(null)
     const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
     const listboxId = useId()
     const [open, setOpen] = useState(false)
     const [details, setDetails] = useState(false)
     const [query, setQuery] = useState('')
+    const [menuStyle, setMenuStyle] = useState<React.CSSProperties>()
     const showDetails = !toggleDescriptions || details
     const selected = value ? options.find(option => option.id === value) || options[0] : undefined
     const visibleOptions = searchable && query.trim()
@@ -55,10 +59,38 @@ export default function VmOptionPicker({
     useEffect(() => {
         if (!open) return
         const closeOutside = (event: PointerEvent) => {
-            if (!root.current?.contains(event.target as Node)) { setOpen(false); setQuery('') }
+            const target = event.target as Node
+            if (!root.current?.contains(target) && !menu.current?.contains(target)) { setOpen(false); setQuery('') }
         }
         document.addEventListener('pointerdown', closeOutside)
         return () => document.removeEventListener('pointerdown', closeOutside)
+    }, [open])
+
+    useLayoutEffect(() => {
+        if (!open) { setMenuStyle(undefined); return }
+        const positionMenu = () => {
+            const rect = trigger.current?.getBoundingClientRect()
+            if (!rect) return
+            const gap = 8
+            const above = Math.max(0, rect.top - gap)
+            const below = Math.max(0, window.innerHeight - rect.bottom - gap)
+            const opensAbove = below < 360 && above > below
+            const available = opensAbove ? above : below
+            const maxHeight = Math.max(180, Math.min(window.innerHeight * 0.9, 704, available))
+            setMenuStyle({
+                left: rect.left,
+                top: opensAbove ? rect.top - gap - maxHeight : rect.bottom + gap,
+                width: rect.width,
+                maxHeight,
+            })
+        }
+        positionMenu()
+        window.addEventListener('resize', positionMenu)
+        document.addEventListener('scroll', positionMenu, true)
+        return () => {
+            window.removeEventListener('resize', positionMenu)
+            document.removeEventListener('scroll', positionMenu, true)
+        }
     }, [open])
 
     useEffect(() => {
@@ -93,7 +125,7 @@ export default function VmOptionPicker({
             className='absolute bottom-1 right-9 grid size-9 place-items-center rounded-lg text-ui-muted hover:text-ui-text aria-pressed:text-ui-primary disabled:opacity-50'>
             <Info aria-hidden='true' className='size-4' />
         </button>}
-        {open && <div className={menuClassName}>
+        {open && menuStyle && createPortal(<div ref={menu} style={menuStyle} className={menuClassName}>
             {!toggleDescriptions && <p className='px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ui-muted'>{`Choose ${menuLabel.toLowerCase()}`}</p>}
             {searchable && <label className='relative mb-2 block'>
                 <Search aria-hidden='true' className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ui-muted' />
@@ -110,7 +142,8 @@ export default function VmOptionPicker({
                     }}
                     className={searchClassName} />
             </label>}
-            <div id={listboxId} role='listbox' aria-label={menuLabel} className='grid min-h-0 gap-0.5 overflow-y-auto overscroll-contain'>
+            <div id={listboxId} role='listbox' aria-label={menuLabel}
+                className={`grid min-h-0 gap-0.5 overflow-y-auto overscroll-contain ${columns === 2 ? 'sm:grid-cols-2' : ''}`}>
                 {visibleOptions.map((option, index) => <button key={option.id}
                     ref={element => { optionRefs.current[index] = element }} type='button' role='option'
                     aria-selected={value === option.id} tabIndex={-1}
@@ -129,6 +162,6 @@ export default function VmOptionPicker({
                 </button>)}
                 {visibleOptions.length === 0 && <p className='px-3 py-4 text-sm text-ui-muted'>No matching operating systems.</p>}
             </div>
-        </div>}
+        </div>, root.current?.closest('dialog') || document.body)}
     </div>
 }
