@@ -11,7 +11,7 @@ import { recoveryReadOnly } from '#utils/recovery.ts'
 import { buildAgentTarget } from '#utils/vms/buildAgentTarget.ts'
 import { agentTargetSelect, type AgentTargetVmRow } from '#utils/vms/agentTargetQuery.ts'
 import { withLiveVmStatuses } from '#utils/vms/status.ts'
-import { hostConsoleNames, inspectHost, runSshCommand, targetFor } from '#utils/hostSshTransport.ts'
+import { hostConsoleNames, hostLabels, inspectHost, runSshCommand, targetFor } from '#utils/hostSshTransport.ts'
 import { hasVmAccess } from '#utils/vms/access.ts'
 import { confirmedPowerState } from '#utils/vms/powerReceipt.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
@@ -37,6 +37,7 @@ type AgentToolBody = {
     startSession?: unknown
     newName?: unknown
     command?: unknown
+    inventoryOnly?: boolean
     actorId?: unknown
     action?: unknown
     host?: unknown
@@ -215,6 +216,9 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
     }
 
     if (action === 'list_hosts') {
+        if (body.inventoryOnly === true) {
+            return res.send({ hosts: hostConsoleNames.map(id => ({ id, name: hostLabels[id] })) })
+        }
         const hosts = await Promise.all(hostConsoleNames.map(inspectHost))
         return res.send({
             hosts: hosts.map(({ id, name, status, hostname, operatingSystem }) => ({

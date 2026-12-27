@@ -6,7 +6,7 @@ export type HostConsoleName = typeof hostConsoleNames[number]
 
 export type HostTarget = { name: HostConsoleName, host: string, port: number, username: string }
 
-const hostLabels: Record<HostConsoleName, string> = { inspur: 'Inspur', ovh: 'OVH' }
+export const hostLabels: Record<HostConsoleName, string> = { inspur: 'Inspur', ovh: 'OVH' }
 
 export function targetFor(name: HostConsoleName): HostTarget {
     const prefix = name.toUpperCase()
