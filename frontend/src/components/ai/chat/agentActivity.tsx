@@ -1,7 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bot, X, Flower2, Orbit, Atom, Hexagon, LoaderCircle } from 'lucide-react'
+
+import { MarkdownBlock } from './chatMarkdown'
+import { elapsedText } from './ThinkingIndicator'
 
 const portraits = [Bot, Flower2, Orbit, Atom, Hexagon]
 
@@ -28,10 +31,25 @@ export function groupAgents(rows: unknown) {
     return Array.from(agents.values())
 }
 
+// Older turns stored each worker's answer in the assistant Markdown.
+export function agentTranscript(content: string, activities: unknown) {
+    const agents = groupAgents(activities)
+    if (!agents.length) return { content, agents }
+    const sections = [...content.matchAll(/^(?:\d+\.\s*)?\*\*Agent (\d+):?\*\*:?[ \t]*(?:\r?\n)?/gm)]
+    if (sections.length !== agents.length || sections.some((m,i) => +m[1] !== i + 1 || !agents.some(a => a.number === i + 1))) {
+        return { content, agents }
+    }
+    for (const [i, section] of sections.entries()) {
+        const agent = agents.find(a => a.number === i + 1)!
+        agent.reply ||= content.slice(section.index! + section[0].length, sections[i + 1]?.index).trim()
+    }
+    return { content: content.slice(0, sections[0].index).trim(), agents }
+}
+
 const colors = ['text-pink-400','text-teal-400','text-amber-400','text-sky-400','text-violet-400']
 
-export function AgentActivity({ activities, pending }: { activities: unknown, pending?: boolean }) {
-    const agents = groupAgents(activities)
+export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: boolean }) {
+    const dialog = useRef<HTMLDialogElement>(null)
     const [selected, select] = useState<number>()
     const [now, tick] = useState(Date.now)
     const agent = agents.find(a => a.number === selected)
@@ -42,17 +60,20 @@ export function AgentActivity({ activities, pending }: { activities: unknown, pe
         const timer = setInterval(() => tick(Date.now()), 1000)
         return () => clearInterval(timer)
     }, [running])
+    useEffect(() => {
+        if (selected !== undefined) dialog.current?.showModal()
+    }, [selected])
     if (!agents.length) return null
     const status = (a: Agent) => a.failed ? 'Failed' : a.end ? 'Finished' : !pending ? 'Interrupted' : a.start ? 'Running' : 'Queued'
-    const elapsed = agent?.start && (agent.end || running) ? Math.max(0, Math.floor(((agent.end || now) - agent.start) / 1000)) : undefined
+    const elapsed = agent?.start && (agent.end || running) ? elapsedText((agent.end || now) - agent.start) : undefined
     return <section aria-label='Agents' className='my-3 text-sm'>
         <div className='flex min-w-0 items-center gap-2'>
             <div role='group' aria-label='Agent profiles' className='isolate flex min-w-0 overflow-x-auto p-1'>
                 {agents.map(a => {
                     const Icon = portraits[(a.number - 1) % portraits.length]
                     const active = selected === a.number
-                    return <button key={a.number} type='button' aria-expanded={active}
-                        title={`Agent ${a.number} · ${status(a)}`} aria-label={`Agent ${a.number}, ${status(a)}, ${a.label}`}
+                    return <button key={a.number} type='button' aria-haspopup='dialog' aria-expanded={active}
+                        title={`Agent ${a.number} · ${status(a)}`} aria-label={`Agent ${a.number}, ${status(a)}`}
                         onClick={() => select(active ? undefined : a.number)}
                         className={`relative -ml-2.5 flex size-10 shrink-0 items-center justify-center rounded-full
                             border-2 border-ui-panel bg-ui-raised first:ml-0 hover:z-10 hover:ring-1
@@ -66,21 +87,31 @@ export function AgentActivity({ activities, pending }: { activities: unknown, pe
             </div>
             <span className='shrink-0 text-ui-muted'>{agents.length} {agents.length === 1 ? 'agent' : 'agents'}</span>
         </div>
-        {agent && <div className='mt-2 rounded-2xl border border-white/15 p-4'>
-            <div className='flex items-center justify-between'><strong>Agent {agent.number} · {status(agent)}</strong>
-                <button type='button' aria-label='Close agent details' onClick={() => select(undefined)}><X size={18} /></button></div>
-            <p className='my-2 wrap-break-word'>{agent.label}</p>
-            <div className='text-xs text-ui-muted'>
-                {agent.start && <>Started {new Date(agent.start).toLocaleTimeString()}</>}
-                {agent.end && <> · Stopped {new Date(agent.end).toLocaleTimeString()}</>}
-                {elapsed !== undefined && <> · {Math.floor(elapsed / 60)}m {elapsed % 60}s</>}
+        {agent && <dialog ref={dialog} aria-label={`Agent ${agent.number} history`}
+            onClose={() => select(undefined)}
+            onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
+            className='m-auto max-h-[80dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-3xl border
+                border-ui-border bg-ui-panel text-ui-text shadow-xl backdrop:bg-ui-backdrop'>
+            <div className='p-5'>
+                <header className='flex items-center justify-between'>
+                    <strong>Agent {agent.number} · {status(agent)}</strong>
+                    <button type='button' aria-label='Close agent details' onClick={() => dialog.current?.close()}
+                        className='rounded-full p-2 hover:bg-ui-raised'><X size={18} /></button>
+                </header>
+                {agent.reply && <MarkdownBlock content={agent.reply} assistant />}
+                <div className='mt-3 text-xs text-ui-muted'>
+                    {agent.start && <>Started {new Date(agent.start).toLocaleTimeString()}</>}
+                    {agent.end && <> · Stopped {new Date(agent.end).toLocaleTimeString()}</>}
+                    {elapsed && <> · {elapsed}</>}
+                </div>
+                <div className='mt-4 border-t border-ui-border pt-3'>
+                    <div className='mb-1 text-xs text-ui-muted'>Assignment</div>
+                    <p className='wrap-break-word'>{agent.label}</p>
+                </div>
+                {agent.tools.map((tool,i) => <div key={i} className='mt-3 flex justify-between gap-3 border-t border-ui-border pt-2'>
+                    <span>{tool.label}</span><span className='text-ui-muted'>{tool.state}</span>
+                </div>)}
             </div>
-            {agent.reply && <div className='mt-3 border-t border-ui-border pt-3 wrap-break-word whitespace-pre-wrap'>
-                {agent.reply}
-            </div>}
-            {agent.tools.map((tool,i) => <div key={i} className='mt-3 flex justify-between gap-3 border-t border-white/10 pt-2'>
-                <span>{tool.label}</span><span className='text-ui-muted'>{tool.state}</span>
-            </div>)}
-        </div>}
+        </dialog>}
     </section>
 }
