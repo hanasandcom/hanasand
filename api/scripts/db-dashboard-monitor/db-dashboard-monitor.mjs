@@ -23,7 +23,7 @@ async function loadPlaywright() {
         return { playwright, entryPath: requireFromMonitor.resolve('playwright') }
     } catch {
         // Reuse the frontend's Playwright installation for this host-side check.
-        const requireFromFrontend = createRequire(new URL('../../frontend/package.json', import.meta.url))
+        const requireFromFrontend = createRequire(new URL('../../../frontend/package.json', import.meta.url))
         return {
             playwright: requireFromFrontend('playwright'),
             entryPath: requireFromFrontend.resolve('playwright'),

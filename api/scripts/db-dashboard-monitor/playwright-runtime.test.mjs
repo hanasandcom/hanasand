@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
+import { access } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { launchChromium } from './playwright-runtime.mjs'
+
+test('resolves the host Playwright fallback and CLI from the frontend checkout', async() => {
+    const requireFromFrontend = createRequire(new URL('../../../frontend/package.json', import.meta.url))
+    const playwrightEntry = requireFromFrontend.resolve('playwright')
+    assert.match(playwrightEntry, /frontend[\\/]node_modules[\\/]playwright[\\/]index\.js$/)
+    await access(resolve(dirname(playwrightEntry), 'cli.js'))
+})
 
 test('uses the installed Playwright browser without reinstalling it', async () => {
     let installCalls = 0
