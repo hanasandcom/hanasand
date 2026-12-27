@@ -89,7 +89,8 @@ ARG NEXT_PUBLIC_SCANNER_SERVICES_PAUSED=true
 LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT
 ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 
-# Build in a disposable mount. Only traced files are retained in the runtime.
+# Build in a disposable mount. Next traces both glibc and musl Sharp libraries.
+# Omit the glibc pair only when both native Alpine packages are present.
 RUN --mount=type=tmpfs,target=/build \
     --mount=type=cache,id=hanasand-musl-packages,target=/root/.bun/install/cache,sharing=locked \
     --mount=type=cache,id=hanasand-musl-modules,target=/build/workspace/frontend/node_modules,sharing=locked \
@@ -101,6 +102,10 @@ RUN --mount=type=tmpfs,target=/build \
     export HANASAND_REPO_ROOT=/build/workspace NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT && \
     bun --bun run build:generate && \
     HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
+    arch=$(bun -p 'process.arch') && img=".next/standalone/frontend/node_modules/@img" && \
+    if test -d "$img/sharp-linuxmusl-$arch" && test -d "$img/sharp-libvips-linuxmusl-$arch"; then \
+        rm -rf "$img/sharp-linux-$arch" "$img/sharp-libvips-linux-$arch"; \
+    fi && \
     cp -a .next/types /bundle-types && cp -a .next/standalone/. /app/ && cp -a .next/static /app/frontend/.next/static
 
 RUN --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/typed \
