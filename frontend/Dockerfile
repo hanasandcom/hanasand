@@ -63,14 +63,14 @@ RUN --mount=type=cache,id=hanasand-frontend-types,target=/workspace/frontend/nod
 
 FROM prepared AS compiled
 # Keep Next's transient files off the overlay filesystem. Export the many
-# small standalone files as one archive, keeping traced packages cacheable.
+# small standalone files as one compressed layer including traced packages.
 RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
     --mount=type=cache,id=hanasand-frontend-turbo,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
     HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
     cp -a .next/types /bundle-types && \
-    mv .next/standalone/frontend/node_modules /workspace/runtime-dependencies && \
     mv .next/static .next/standalone/frontend/.next/static && \
-    tar -cf /bundle.tar -C .next/standalone .
+    tar -cf .next/bundle.tar -C .next/standalone . && \
+    gzip -1c .next/bundle.tar > /bundle.tar.gz
 
 FROM oven/bun:1.5.0-alpine AS runner
 
@@ -87,15 +87,13 @@ ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
 COPY --from=source /workspace/frontend/public /app/public
-# Separate traced packages so a page edit need only export the changed application.
-COPY --from=compiled /workspace/runtime-dependencies ./frontend/node_modules
 # The image cannot be exported until all four parallel branches pass.
 RUN --mount=type=bind,from=compiled,source=/bundle-types,target=/bundle-types \
     --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/checked-types \
     --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
     --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
-    diff -ru /checked-types /bundle-types
-COPY --from=compiled /bundle.tar /bundle.tar
+    --mount=type=bind,from=compiled,source=/bundle.tar.gz,target=/packed \
+    diff -ru /checked-types /bundle-types && cp /packed /bundle.tar.gz
 
 EXPOSE 3000
 

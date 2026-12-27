@@ -3,7 +3,7 @@ set -e
 
 # Each new container expands its immutable bundle once, before serving.
 if [ ! -f /app/.bundle-ready ]; then
-  tar -xf /bundle.tar -C /app
+  tar -xzf /bundle.tar.gz -C /app
   touch /app/.bundle-ready
 fi
 
