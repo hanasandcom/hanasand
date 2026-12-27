@@ -5,7 +5,7 @@ import VmSetupPrompt from './vmSetupPrompt'
 import { usePromptFlow, VmProgress } from './vmPromptFlow'
 import { type VmWebsitePlan } from '@/utils/vms/fetch/suggestVmSetup'
 import { useEffect, useRef, useState } from 'react'
-import { isVmGameServer, vmGameServers, vmMinecraftServerTypes, vmOperatingSystems, vmResourceOptions, vmServices } from '@/utils/vms/createOptions'
+import { isVmGameServer, isVmServiceAvailableOnOs, vmGameServers, vmMinecraftServerTypes, vmOperatingSystems, vmResourceOptions, vmServices } from '@/utils/vms/createOptions'
 import { VmNameField, type VmCreateProps } from './vmCreateFields'
 import VmOperatingSystemPicker from './vmOperatingSystemPicker'
 import VmResourcePicker from './vmResourcePicker'
@@ -126,6 +126,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                     setSelectedServices(current => current.filter(service => !service.startsWith('game-')))
                     setSetupSuggestion('Dedicated game servers currently require Ubuntu 24.04. Choose the game again after switching back.')
                 }
+                setSelectedServices(current => current.filter(service => isVmServiceAvailableOnOs(service, value)))
                 if (setupPrompt.trim()) {
                     setSelectedServices([])
                     setMinecraftServerType('PAPER')
@@ -152,9 +153,9 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
             <div className='min-w-0'>
                 <fieldset disabled={creating} className='min-w-0'>
                     <legend className='sr-only'>Install services</legend>
-                    <VmServiceTabs selected={selectedServices} key={String(visible)}>{group =>
+                    <VmServiceTabs selected={selectedServices} os={operatingSystem} key={String(visible)}>{group =>
                         <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-4'>
-                            {vmServices.filter(service => service.group === group).map(service => <label key={service.id} className='flex cursor-pointer items-start gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5'>
+                            {vmServices.filter(service => service.group === group && isVmServiceAvailableOnOs(service.id, operatingSystem)).map(service => <label key={service.id} className='flex cursor-pointer items-start gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5'>
                                 <input type='checkbox' checked={selectedServices.includes(service.id)} disabled={(projectFiles.length > 0 && ['nodejs', 'website', 'minecraft-java'].includes(service.id)) || (projectFiles.length > 0 && isVmGameServer(service.id))} onChange={event => {
                                     setSelectedServices(current => event.target.checked
                                         ? [...current.filter(id => !isVmGameServer(service.id) || !isVmGameServer(id)), service.id]

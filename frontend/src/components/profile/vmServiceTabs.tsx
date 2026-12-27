@@ -1,21 +1,23 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Code2, Database, Globe, Gamepad2 } from 'lucide-react'
-import { vmServiceTabs, vmServices } from '@/utils/vms/createOptions'
+import { isVmServiceAvailableOnOs, vmServiceTabs, vmServices } from '@/utils/vms/createOptions'
 
-const groups = vmServiceTabs.flatMap(tab => tab.groups)
-const icons = [Code2, Database, Globe, Gamepad2]
+const icons = { Development: Code2, Data: Database, Web: Globe, 'Game servers': Gamepad2 }
 
-export default function VmServiceTabs({ selected, children }: {
+export default function VmServiceTabs({ selected, os, children }: {
     selected: string[]
+    os: string
     children: (group: string) => ReactNode
 }) {
+    const groups = vmServiceTabs.flatMap(tab => tab.groups).filter(group =>
+        vmServices.some(service => service.group === group && isVmServiceAvailableOnOs(service.id, os)))
     const prefix = useId()
     const [active, setActive] = useState(-1)
     return <div className={active < 0 ? 'min-w-0' : 'grid min-w-0 gap-3'}>
         <div role='tablist' aria-label='Service categories'
             className='flex min-w-0 overflow-x-auto rounded-full bg-ui-raised p-1'>
             {groups.map((group, index) => {
-                const Icon = icons[index]
+                const Icon = icons[group as keyof typeof icons]
                 const count = vmServices.filter(service => service.group === group && selected.includes(service.id)).length
                 const current = active === index
                 return <button type='button' role='tab' key={group} id={`${prefix}-tab-${index}`}

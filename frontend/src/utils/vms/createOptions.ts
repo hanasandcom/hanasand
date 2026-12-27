@@ -59,6 +59,21 @@ export const vmServices = [
     ...vmGameServers.map(game => ({ id: game.id, group: 'Game servers' as const, label: game.label, description: game.description })),
 ] as const
 
+const nixosServiceIds = new Set([
+    'nodejs', 'postgresql', 'mysql', 'sqlite', 'redis', 'python', 'bun', 'rust', 'ruby', 'cpp',
+    'docker', 'java', 'go', 'php', 'nginx', 'website',
+])
+
+export function isVmServiceAvailableOnOs(service: string, os: string) {
+    if (os === 'puredarwin') return false
+    if (service === 'codex-cli') return os.startsWith('ubuntu-')
+    if (service === 'codex-desktop') return os === 'ubuntu-24.04-desktop'
+    if (service === 'minecraft-java') return os !== 'nixos-26.05'
+    if (service.startsWith('game-')) return os === 'ubuntu-24.04'
+    if (os === 'nixos-26.05') return nixosServiceIds.has(service)
+    return true
+}
+
 export const vmServiceTabs = [
     { id: 'development', label: 'Development', groups: ['Development'] },
     { id: 'data', label: 'Data', groups: ['Data'] },

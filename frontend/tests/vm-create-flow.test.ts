@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
-import { isVmGameServer, vmGameServers, vmMinecraftServerTypes, vmOperatingSystems, vmResourceOptions, vmServiceTabs, vmServices } from '../src/utils/vms/createOptions'
+import { isVmGameServer, isVmServiceAvailableOnOs, vmGameServers, vmMinecraftServerTypes, vmOperatingSystems, vmResourceOptions, vmServiceTabs, vmServices } from '../src/utils/vms/createOptions'
 import { fitVmGameResources } from '../src/utils/vms/gameResourceSelection'
 import { getVmProvisioningFeedback, getVmProvisioningUnavailableFeedback } from '../src/components/vms/useVmProvisioningStatus'
 import getVM from '../src/utils/vms/fetch/getVM'
@@ -97,6 +97,19 @@ test('the VM create form offers locally bundled operating systems and installabl
     expect(gameDetails).toContain('Xbox and Game Pass crossplay is not enabled.')
     expect(fitVmGameResources(vmGameServers[0], 'small', '4', '40')).toEqual({ plan: 'custom', memory: '8', disk: '100' })
     expect(fitVmGameResources(vmGameServers[1], 'small', '4', '40')).toEqual({ plan: 'standard', memory: '4', disk: '40' })
+})
+
+test('the VM create form only offers services with an installer for the selected OS', () => {
+    expect(vmOperatingSystems.map(os => os.id)).toContain('nixos-26.05')
+    expect(isVmServiceAvailableOnOs('nginx', 'nixos-26.05')).toBe(true)
+    expect(isVmServiceAvailableOnOs('codex-cli', 'nixos-26.05')).toBe(false)
+    expect(isVmServiceAvailableOnOs('minecraft-java', 'nixos-26.05')).toBe(false)
+    expect(isVmServiceAvailableOnOs('codex-cli', 'ubuntu-24.04')).toBe(true)
+    expect(isVmServiceAvailableOnOs('codex-desktop', 'ubuntu-24.04-desktop')).toBe(true)
+    expect(isVmServiceAvailableOnOs('codex-desktop', 'debian-13')).toBe(false)
+    expect(isVmServiceAvailableOnOs('minecraft-java', 'rocky-9')).toBe(true)
+    expect(isVmServiceAvailableOnOs('game-terraria', 'ubuntu-24.04')).toBe(true)
+    expect(isVmServiceAvailableOnOs('game-terraria', 'fedora-44')).toBe(false)
 })
 
 test('successful creation opens the terminal without waiting for a VM status fetch', async () => {
