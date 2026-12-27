@@ -22,7 +22,7 @@ export function CaseCard({ row, id, organizationId, selected, mergeSelectable, o
         : undefined
     const status = row.status.toLowerCase()
     const statusTone = status === 'open' ? 'warning' : status === 'in_progress' ? 'primary' : status === 'escalated' ? 'danger' : ['resolved', 'closed'].includes(status) ? 'success' : 'neutral'
-    const severityTone = {
+    const severityTone: 'danger' | 'warning' | 'success' | 'primary' | 'neutral' = {
         critical: 'danger',
         high: 'warning',
         medium: 'success',
