@@ -62,8 +62,13 @@ fastify.get('/health', async (_req, reply) => {
     } catch { return reply.code(503).send({ ok: false }) }
 })
 process.once('SIGTERM', async () => {
-    await fastify.close()
+    const began = performance.now()
+    const closing = fastify.close()
+    fastify.server.closeIdleConnections?.()
+    await closing
+    const drained = performance.now()
     await closeDatabase()
+    fastify.log.info({ httpMs: drained - began, dbMs: performance.now() - drained }, 'API worker drained')
     // Periodic timers must not keep a drained worker alive.
     process.exit(0)
 })
@@ -96,6 +101,7 @@ process.on('unhandledRejection', reason => {
 })
 
 async function start() {
+    const began = performance.now()
     try {
         assertRemoteLogsConfiguration()
         // A cutover candidate must prepare the release schema before it can
@@ -176,7 +182,9 @@ async function start() {
             ])
             fastify.addHook('onClose', async () => stopErrorSummaries())
         }
+        const initialized = performance.now()
         await fastify.listen({ port, host: process.env.LISTEN_HOST || '0.0.0.0' })
+        fastify.log.info({ initMs: initialized - began, listenMs: performance.now() - initialized }, 'API worker ready')
         if (httpWorkerOnly) return
         if (!recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
             loadErrorSummary(false)
