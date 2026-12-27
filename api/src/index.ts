@@ -58,15 +58,12 @@ fastify.get('/health', async (_req, reply) => {
         return { ok: true, service: 'api', release: process.env.HANASAND_RELEASE_COMMIT || 'unknown' }
     } catch { return reply.code(503).send({ ok: false }) }
 })
-if (httpWorkerOnly) {
-    process.once('SIGTERM', async () => {
-        await fastify.close()
-        await closeDatabase()
-        // Background timers must not hold a drained deployment bridge open.
-        process.exit(0)
-    })
-}
-
+process.once('SIGTERM', async () => {
+    await fastify.close()
+    await closeDatabase()
+    // Periodic timers must not keep a drained worker alive.
+    process.exit(0)
+})
 
 fastify.decorate('cachedIPMetrics', { status: 200, data: Buffer.from(JSON.stringify([])) })
 fastify.removeContentTypeParser('application/json')
