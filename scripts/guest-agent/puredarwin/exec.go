@@ -48,6 +48,9 @@ func reply(w http.ResponseWriter, meta object) {
 }
 func routes() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /1.0/sftp", files)
+	mux.HandleFunc("GET /1.0/state", guest)
+	mux.HandleFunc("GET /1.0/metrics", guest)
 	var jobs, events sync.Map
 	upgrade := websocket.Upgrader{}
 	mux.HandleFunc("GET /1.0/{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -197,6 +200,9 @@ func (op *operation) run() int {
 	s := op.sockets
 	cmd := exec.Command(r.Command[0], r.Command[1:]...)
 	cmd.Dir = r.Cwd
+	if cmd.Dir == "" {
+		cmd.Dir = "/"
+	}
 	cmd.Env = []string{"PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"}
 	for k, v := range r.Environment {
 		cmd.Env = append(cmd.Env, k+"="+v)

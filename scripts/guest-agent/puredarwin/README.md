@@ -36,10 +36,12 @@ Build kc-tools revision 05e5ed6a42533cfc4330559484e74b6dedeae51e with CMake. Ins
 
 The guest needs /usr/local/bin/pd-vsock-agent and the launchd plist in /System/Library/LaunchDaemons. Provision /etc/hanasand-lxd with mode 0700 owned by root. Use only this instance's agent.crt, agent.key and agent-client.crt (as server.crt), owned by root with mode 0400. Never distribute credentials in an image. Never copy the host's agent-client.key into the guest.
 
-Verify noninteractive stdin, stdout, stderr and exit codes, interactive terminal resizing, restart and refusal of an unrelated certificate. This agent implements exec only. It does not implement the Linux agent's file transfer or state endpoints.
+Verify noninteractive stdin, stdout, stderr and exit codes, interactive terminal resizing, restart and refusal of an unrelated certificate. Verify a binary round trip with `lxc file push` and `lxc file pull`. SFTP uses the same certificate-pinned vsock connection as exec. The state and metrics endpoints read Mach CPU ticks, VM pages, process counts, root filesystem capacity and interface counters. Available memory includes inactive pages. Interface counters are 32-bit and can wrap. Disk I/O and swap counters are not collected.
 
 ## First boot
 
+Build `xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -O2 native/snapshot.c -o /tmp/pd-snapshot` on macOS. Install the helper as `pd-snapshot` and the Go agent as `pd-metrics-agent` in /usr/local/lib/hanasand on the LXD host, root-owned and mode 0755. Provisioning verifies both files against the guest disk before boot.
+
 Build `integration/cert.go` in an isolated directory in the LXD 5.21.11 checkout with `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags lxdhost -o pd-lxd-cert .`. Install that executable and `provision.sh` as root under /usr/local/lib/hanasand. Place the approved image fingerprint in the root-owned file `puredarwin-image` there. Install the service and timer in /etc/systemd/system and enable the timer.
 
-The website marks a new guest pending after LXD has finished copying its disk. The host provisions credentials only for the matching never-booted image in the data pool. The website waits for ready before starting it. Host metrics stay enabled through LXD’s fallback with security.agent.metrics=false. Website commands use UID 501 and GID 20. Host administrators can use `lxc exec NAME -- /bin/sh`.
+The website marks a new guest pending after LXD has finished copying its disk. The host provisions credentials only for the matching never-booted image in the data pool. The website waits for ready before starting it. Enable guest metrics with `security.agent.metrics=true`. Website commands use UID 501 and GID 20. Host administrators can use `lxc exec NAME -- /bin/sh`.

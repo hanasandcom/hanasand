@@ -137,7 +137,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                         'raw.qemu': '-device usb-kbd -device usb-tablet -cpu host',
                         'raw.qemu.conf': '[device "qemu_gpu"]\ndriver = "VGA"',
                         'user.hanasand.desktop': 'argon',
-                        'security.agent.metrics': 'false',
+                        'security.agent.metrics': 'true',
                         'user.hanasand.lxd-agent': 'initializing',
                     } : nixos ? {
                         'user.hanasand.provisioning_state': JSON.stringify({ status: 'Provisioning', message: 'Applying the NixOS service configuration' }),

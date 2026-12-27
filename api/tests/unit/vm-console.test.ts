@@ -169,6 +169,17 @@ test('closes a remote console after periodic access revalidation detects revocat
         await Bun.sleep(5)
         remoteSocket?.open()
         await Bun.sleep(5)
+        const now = Date.now
+        const start = now()
+        try {
+            Date.now = () => start + 40000
+            await recheck?.()
+            expect(browser.sent.map(value => JSON.parse(value))).toContainEqual({ type: 'renew-workspace' })
+            browser.emit('message', Buffer.from(JSON.stringify({ type: 'workspace-auth', ticket: 'test-ticket' })))
+            Date.now = () => start + 65000
+            await recheck?.()
+            expect(browser.readyState).toBe(WebSocket.OPEN)
+        } finally { Date.now = now }
         revoked = true
         await recheck?.()
         expect(browser.readyState).toBe(WebSocket.CLOSED)

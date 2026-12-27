@@ -50,15 +50,15 @@ export default function registerVmConsole(fastify: FastifyInstance) {
             if (upstream?.readyState === WebSocket.CONNECTING) upstream.terminate()
             else upstream?.close()
         }
-        const fail = (message: string) => {
+        const fail = (message: string, retryable = false) => {
             clearTimeout(authenticationDeadline)
             clearTimeout(connectionDeadline)
-            send({ type: 'error', message })
-            socket.close(1008)
+            send({ type: 'error', message, ...(retryable ? { retryable } : {}) })
+            socket.close(retryable ? 1013 : 1008)
             close()
         }
         const sendToUpstream = (message: object) => {
-            if (upstream?.readyState !== WebSocket.OPEN) return fail('The VM host closed the console.')
+            if (upstream?.readyState !== WebSocket.OPEN) return fail('The VM host closed the console.', true)
             if (upstream.bufferedAmount > 1024 * 1024) return fail('The VM host is not accepting console input.')
             upstream.send(JSON.stringify(message))
         }
@@ -85,7 +85,7 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                     }
                     clearTimeout(authenticationDeadline)
                     authenticationDeadline = undefined
-                    connectionDeadline = setTimeout(() => fail('Unable to open the console. Check that the VM and its host are running.'), 30000)
+                    connectionDeadline = setTimeout(() => fail('Unable to open the console. Check that the VM and its host are running.', true), 30000)
                     if (recoveryReadOnly()) return fail('Console access is paused during recovery.')
                     const host = await consoleHost(request.params.name, credentials.id, credentials.token, deviceProofFromWebSocket(request, message.dpop), false, { organizationId: workspaceTicket.organizationId })
                     if (!host) return fail('You do not have access to this VM.')
@@ -98,10 +98,10 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                         })
                         upstream.on('error', error => {
                             request.log.warn({ err: error, vmName: request.params.name, host }, 'Remote VM console connection failed')
-                            if (authenticated) fail('Unable to open the console. Check that the VM and its host are running.')
+                            if (authenticated) fail('Unable to open the console. Check that the VM and its host are running.', true)
                         })
                         upstream.on('close', () => {
-                            if (authenticated && socket.readyState === WebSocket.OPEN) fail('The VM host closed the console.')
+                            if (authenticated && socket.readyState === WebSocket.OPEN) fail('The VM host closed the console.', true)
                         })
                         await new Promise<void>((resolve, reject) => {
                             upstream?.once('open', resolve)
@@ -125,10 +125,12 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                         if (checking || !credentials) return
                         checking = true
                         try {
-                            if (!workspaceTicket || workspaceTicket.expiresAt <= Math.floor(Date.now() / 1000)) return fail('Your console access has ended. Sign in again or check your VM access.')
+                            const now = Math.floor(Date.now() / 1000)
+                            if (!workspaceTicket || workspaceTicket.expiresAt <= now) return fail('Renewing console access…', true)
+                            if (workspaceTicket.expiresAt - now <= 25) send({ type: 'renew-workspace' })
                             const currentHost = await consoleHost(request.params.name, credentials.id, credentials.token, undefined, true, { organizationId: workspaceTicket.organizationId })
                             if (recoveryReadOnly() || !currentHost || currentHost !== (remoteHost || String(config.vm_host_id).toLowerCase())) fail('Your console access has ended. Sign in again or check your VM access.')
-                        } catch { fail('Unable to verify console access.') } finally { checking = false }
+                        } catch { fail('Unable to verify console access.', true) } finally { checking = false }
                     }, 10000)
                     return
                 }
@@ -151,7 +153,7 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                 else fail('Invalid console input.')
             } catch (error) {
                 request.log.error({ err: error, vmName: request.params.name }, 'VM console failed')
-                fail('Unable to open the console. Check that the VM and its host are running.')
+                fail('Unable to open the console. Check that the VM and its host are running.', true)
             }
         })
     })

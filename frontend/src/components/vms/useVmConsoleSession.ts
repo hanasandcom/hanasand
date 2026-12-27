@@ -3,7 +3,8 @@ import { openVmTerminal } from './openVmTerminal'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
 import { prepareVmConsoleSession } from '@/utils/vms/consolePreflight'
-import { openWorkspaceConsoleSocket, refreshWorkspaceConsoleTicket } from '@/utils/vms/workspaceConsoleSocket'
+import { watchConsoleIdle } from '@/utils/vms/consoleIdle'
+import { ConsoleAccessDenied, openWorkspaceConsoleSocket, refreshWorkspaceConsoleTicket } from '@/utils/vms/workspaceConsoleSocket'
 import { useVmConsoleBootLog } from './useVmConsoleBootLog'
 import { useVmProvisioningStatus } from './useVmProvisioningStatus'
 export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enabled = true, organizationId?: string) {
@@ -22,7 +23,6 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
         let disposed = false
         const controller = new AbortController()
         let socket: WebSocket | undefined, retry: ReturnType<typeof setTimeout> | undefined
-        let ticketRefresh: ReturnType<typeof setInterval> | undefined
         let connectionAttempt = 0
         let disposeTerminal: (() => void) | undefined
         setStatus(host ? 'Connecting…' : 'Checking container…')
@@ -91,34 +91,54 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                 scroll.dispose()
                 terminal.dispose()
             }
+            const idle = watchConsoleIdle(controller.signal, () => {
+                connectionAttempt++
+                clearTimeout(retry)
+                ready = false
+                socket?.close(4000, 'Idle timeout')
+                display?.close()
+                display = undefined
+                setOpening(false)
+                setStatus('Disconnected due to inactivity. Reconnect to continue.')
+            })
+            let delay = 1000
+            const schedule = () => {
+                clearTimeout(retry)
+                setStatus('Connection lost. Reconnecting automatically…')
+                retry = setTimeout(() => { void connect() }, delay)
+                delay = Math.min(15000, delay * 2)
+            }
             const connect = async () => {
-                if (disposed) return
+                if (disposed || !idle.check()) return
+                let refresh: (() => Promise<void>) | undefined
+                let retryable = false
                 display?.close()
                 display = undefined
                 const attempt = ++connectionAttempt
                 clearTimeout(retry)
-                clearInterval(ticketRefresh)
                 if (socket) { socket.onclose = null; socket.close() }
                 ready = false
                 failed = false
                 try {
-                    const nextSocket = await openWorkspaceConsoleSocket(config.url.api_wss, host, name, getCookie('id') || '', decodeURIComponent(getCookie('access_token') || ''), controller.signal, () => setStatus('Opening console…'))
+                    const nextSocket = await openWorkspaceConsoleSocket(config.url.api_wss, host, name, getCookie('id') || '', decodeURIComponent(getCookie('access_token') || ''), controller.signal, () => { if (!disposed && attempt === connectionAttempt) setStatus('Opening console…') })
                     if (disposed || attempt !== connectionAttempt) { nextSocket.close(); return }
                     socket = nextSocket
                     // Boot and service installation can outlast the initial workspace ticket.
                     if (!host) {
-                        ticketRefresh = refreshWorkspaceConsoleTicket(nextSocket, name || '', statusCode => {
+                        refresh = refreshWorkspaceConsoleTicket(nextSocket, name || '', () => {
                             if (disposed || attempt !== connectionAttempt || nextSocket.readyState !== WebSocket.OPEN) return
-                            if (statusCode === 403 || statusCode === 404) {
-                                failed = true
-                                setOpening(false)
-                                setStatus('Console access is no longer available in this workspace.')
-                                nextSocket.close(1008)
-                            } else nextSocket.close(4001, 'Refresh console authorization')
+                            failed = true
+                            setOpening(false)
+                            setStatus('Console access is no longer available in this workspace.')
+                            nextSocket.close(4003)
                         })
                     }
                 } catch (error) {
-                    if (!disposed) { failed = true; setOpening(false); setStatus(error instanceof Error ? error.message : 'VM console authorization is unavailable.') }
+                    if (disposed || attempt !== connectionAttempt) return
+                    if (!(error instanceof ConsoleAccessDenied)) return schedule()
+                    failed = true
+                    setOpening(false)
+                    setStatus(error.message)
                     return
                 }
                 const active = socket
@@ -126,12 +146,15 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                     if (disposed || attempt !== connectionAttempt) return
                     try {
                         const message = JSON.parse(event.data)
-                        if (message.type === 'desktop') {
+                        if (message.type === 'renew-workspace') {
+                            if (idle.check()) void refresh?.()
+                        } else if (message.type === 'desktop') {
                             setDesktop(true)
                             setStatus('Opening desktop…')
                             const { desktopSession } = await import('./desktopSession')
                             if (disposed || attempt !== connectionAttempt || !screen.current || active.readyState !== WebSocket.OPEN) return
                             display = desktopSession(screen.current, active, () => {
+                                delay = 1000
                                 setStatus('Connected to PureDarwin')
                                 setOpening(false)
                             })
@@ -146,12 +169,14 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                         } else if (message.type === 'ready') {
                             ready = true
                             setUsername(message.username)
+                            delay = 1000
                             setStatus('Connected')
                             setOpening(false)
                             sendSize()
                             terminal.focus()
                         } else if (message.type === 'error') {
-                            failed = true
+                            retryable = message.retryable === true
+                            failed = !retryable
                             setOpening(false)
                             setStatus(message.message)
                         } else if (message.type === 'status') {
@@ -168,26 +193,24 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                     }
                 }
                 socket.onerror = () => {
-                    if (!disposed && !failed) setStatus('Connection lost. Reconnecting automatically…')
+                    if (!disposed && attempt === connectionAttempt && !failed) setStatus('Connection lost. Reconnecting automatically…')
                 }
                 socket.onclose = event => {
+                    if (disposed || attempt !== connectionAttempt) return
                     display?.close()
                     display = undefined
                     ready = false
-                    clearInterval(ticketRefresh)
-                    if (disposed || failed || event.code === 1008) return
-                    setStatus('Connection lost. Reconnecting automatically…')
-                    retry = setTimeout(() => { void connect() }, 2000)
+                    if (failed || (event.code === 1008 && !retryable)) return
+                    schedule()
                 }
             }
-            reconnect.current = () => { void connect() }
+            reconnect.current = () => { idle.reset(); delay = 1000; void connect() }
             void connect()
         })().catch(() => { if (!disposed) setStatus('Unable to load the console. Try again.') })
         return () => {
             disposed = true
             controller.abort()
             clearTimeout(retry)
-            clearInterval(ticketRefresh)
             reconnect.current = () => {}
             socket?.close()
             display?.close()

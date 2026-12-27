@@ -305,7 +305,7 @@ test.serial('PureDarwin needs the cached Inspur image and never injects Linux cl
         const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body
         expect(body).toMatchObject({ source: { alias: 'hanasand-puredarwin-vm' },
             devices: { root: { 'io.bus': 'virtio-blk', size: '25GiB' } },
-            config: { 'user.hanasand.desktop': 'argon', 'user.hanasand.lxd-agent': 'initializing', 'security.agent.metrics': 'false', 'security.secureboot': 'false', 'limits.cpu': '0,1,2', 'limits.memory': '5GiB' } })
+            config: { 'user.hanasand.desktop': 'argon', 'user.hanasand.lxd-agent': 'initializing', 'security.agent.metrics': 'true', 'security.secureboot': 'false', 'limits.cpu': '0,1,2', 'limits.memory': '5GiB' } })
         expect(JSON.stringify(body)).not.toContain('cloud-init')
     } finally { darwinHost = undefined }
 })

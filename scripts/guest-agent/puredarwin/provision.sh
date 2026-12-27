@@ -44,6 +44,19 @@ prepare() (
         debugfs -w -R "set_inode_field $dir/$2 mode 0100400" "$dev"
         debugfs -R "cat $dir/$2" "$dev" 2>/dev/null | cmp "$1" -
     }
+    install_binary() {
+        src=/usr/local/lib/hanasand/$1
+        target=/usr/local/bin/$2
+        test -s "$src"
+        if ! debugfs -R "cat $target" "$dev" 2>/dev/null | cmp -s "$src" -; then
+            debugfs -w -R "rm $target" "$dev"
+            debugfs -w -R "write $src $target" "$dev"
+        fi
+        debugfs -w -R "set_inode_field $target mode 0100755" "$dev"
+        debugfs -R "cat $target" "$dev" 2>/dev/null | cmp "$src" -
+    }
+    install_binary pd-snapshot pd-snapshot
+    install_binary pd-metrics-agent pd-vsock-agent
     put agent-client.crt server.crt
     put agent.crt agent.crt
     put agent.key agent.key
