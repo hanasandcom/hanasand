@@ -89,7 +89,7 @@ cd frontend
 bun run dev
 ```
 
-The local API defaults to port 8080 and the frontend to 3000. A host process reaches the Compose database on port 8503; containers use `postgres:5432`. Use a separate development database. API startup applies schema updates and starts scheduled jobs, so do not point a development server at production.
+Compose publishes the frontend on 3000 and API on 3001. The API listens on 8080 inside Docker and when started directly with Bun. A host process reaches the Compose database on port 3002; containers use `postgres:5432`. Use a separate development database. API startup applies schema updates and starts scheduled jobs, so do not point a development server at production.
 
 ## AI
 
@@ -178,11 +178,11 @@ cd /home/hanasand/hanasand
 sh ../ops/scripts/hanasand/deploy-all.sh
 ```
 
-The release command builds and validates both candidates before cutover. Their reserved ports are `3099` for frontend and `8083` for API; if a reserved port is occupied, deployment stops instead of choosing an arbitrary port. Do not deploy production with plain `docker compose up --build`, which recreates the live API directly and can interrupt requests. The database data stays on `/data/datasets/hanasand-postgres`. Keep `.env`, the sibling `../game/art` asset directory, host-console key files, and external Compose networks in place. The game assets are mounted at runtime, so the website renders the directory contents without pinning them to a website release. This build uses the checked-in static article snapshot; a separate Articles checkout is not needed.
+The release command builds and validates both candidates before cutover. Their reserved ports are `3099` for frontend and `3097` for API; if a reserved port is occupied, deployment stops instead of choosing an arbitrary port. Do not deploy production with plain `docker compose up --build`, which recreates the live API directly and can interrupt requests. The database data stays on `/data/datasets/hanasand-postgres`. Keep `.env`, the sibling `../game/art` asset directory, host-console key files, and external Compose networks in place. The game assets are mounted at runtime, so the website renders the directory contents without pinning them to a website release. This build uses the checked-in static article snapshot; a separate Articles checkout is not needed.
 
-Check `docker compose ps`, `curl -fsS http://127.0.0.1:3000/api/health`, and `curl -fsS http://127.0.0.1:8082/health` after the update. Review `docker compose logs --tail=100 frontend api` if either health check fails. Do not use the old component-specific deployment scripts for a normal website release.
+Check `docker compose ps`, `curl -fsS http://127.0.0.1:3000/api/health`, and `curl -fsS http://127.0.0.1:3001/health` after the update. Review `docker compose logs --tail=100 frontend api` if either health check fails. Do not use the old component-specific deployment scripts for a normal website release.
 
-OpenResty uses port 3000 for the main frontend, 3001–3098 for frontend-only releases and 3099 for a full release candidate. Production Compose defaults `FRONTEND_LOGS_API_URL` to `https://logs.hanasand.com/api`; use another value only for a matching Logs deployment. This routes search, realtime, services, service summaries, throughput metrics, tuning, error, rule-hit and rule-storage-estimate reads directly to Logs for normal sessions. Impersonation requests still use the Hanasand API. Logs migration and collector operations belong to the independently deployed Logs and TI services, not the website release path.
+OpenResty uses port 3000 for the main frontend, 3003–3095 for frontend-only releases and 3099 for a full release candidate. Production Compose defaults `FRONTEND_LOGS_API_URL` to `https://logs.hanasand.com/api`; use another value only for a matching Logs deployment. This routes search, realtime, services, service summaries, throughput metrics, tuning, error, rule-hit and rule-storage-estimate reads directly to Logs for normal sessions. Impersonation requests still use the Hanasand API. Logs migration and collector operations belong to the independently deployed Logs and TI services, not the website release path.
 
 ### Hanasand app staging
 

@@ -28,7 +28,7 @@ export function printSummary(destinationId: string) {
         integrationChecklist: [
             'Command: cd api && /Users/eirikhanasand/.bun/bin/bun scripts/smoke-dwm-webhooks.ts',
             'Postgres reachable at DB_HOST/DB_PORT and migrations can run ensureSchema().',
-            'Local default used by this repo: DB_HOST=127.0.0.1 DB_PORT=8503 when integration Postgres is exposed there.',
+            'Local default used by this repo: DB_HOST=127.0.0.1 DB_PORT=3002 when integration Postgres is exposed there.',
             'DWM_WEBHOOK_LIVE_DELIVERY is unset or false for dry-run verification.',
             'Set DWM_WEBHOOK_LIVE_DELIVERY=true only for deliberate live-send Discord tests.',
             'No external network is required for this smoke while live delivery is disabled.',

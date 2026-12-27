@@ -35,7 +35,7 @@ function printChecklist() {
         '- RUN_ADMIN_SUPPORT_LIVE_SMOKE=1 is set to allow live mutations',
         '',
         'One-command live check:',
-        'RUN_ADMIN_SUPPORT_LIVE_SMOKE=1 API_BASE=${API_BASE:-http://127.0.0.1:8080/api} DB_HOST=${DB_HOST:-127.0.0.1} DB_PORT=${DB_PORT:-8503} DB_PASSWORD=... bun scripts/smoke-admin-access-recovery-live.mjs',
+        'RUN_ADMIN_SUPPORT_LIVE_SMOKE=1 API_BASE=${API_BASE:-http://127.0.0.1:8080/api} DB_HOST=${DB_HOST:-127.0.0.1} DB_PORT=${DB_PORT:-3002} DB_PASSWORD=... bun scripts/smoke-admin-access-recovery-live.mjs',
         '',
         'The live check creates two temporary admins and one temporary org, verifies support inspection by org/email/request, pending recovery revokes the invite, approval re-enables it, invite revoke/resend support actions keep membership untouched, denial keeps it revoked, approval/search/timeline filters work by request/status/outcome/requester/approver/entity/action, and audit ids are returned.',
         'Set KEEP_ADMIN_SUPPORT_SMOKE_DATA=1 to keep the seeded records for manual inspection.',

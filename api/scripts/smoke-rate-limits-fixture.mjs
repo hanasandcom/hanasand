@@ -14,7 +14,7 @@ export function createRateLimitSmokeContext() {
     const password = `Aa11!!${crypto.randomUUID().replaceAll('-', '').slice(0, 20)}Bb22!!`
     const pool = new Pool({
         host: process.env.DB_HOST || (insideDocker ? 'hanasand_database' : '127.0.0.1'),
-        port: Number(process.env.DB_PORT || (insideDocker ? 5432 : 8503)),
+        port: Number(process.env.DB_PORT || (insideDocker ? 5432 : 3002)),
         database: process.env.DB || 'hanasand',
         user: process.env.DB_USER || 'hanasand',
         password: process.env.DB_PASSWORD,

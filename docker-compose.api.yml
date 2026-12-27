@@ -13,9 +13,7 @@ services:
       args:
         HANASAND_RELEASE_COMMIT: ${HANASAND_RELEASE_COMMIT:-unknown}
     ports:
-      - "127.0.0.1:${API_PORT:-8080}:8080"
-      # Keep the stable host-side API port used by the production proxy.
-      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:3001:8080"
     env_file:
       - ${HANASAND_DEPLOY_ENV_FILE:-.env}
     volumes:
@@ -127,5 +125,5 @@ services:
       LOGS_OUTBOX_REMOTE_ONLY: ${LOGS_OUTBOX_REMOTE_ONLY:-1}
       DB_POOL_HOST: hanasand_pgbouncer_candidate
     ports: !override
-      - "127.0.0.1:${HANASAND_API_CANDIDATE_PORT:-8083}:8080"
+      - "127.0.0.1:${HANASAND_API_CANDIDATE_PORT:-3097}:8080"
     profiles: [deployment-candidates]

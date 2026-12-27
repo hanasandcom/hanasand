@@ -12,7 +12,7 @@ const apiPort = new URL(apiBaseUrl).port || (new URL(apiBaseUrl).protocol === 'h
 const sharedEnv = {
     ...process.env,
     DB_HOST: process.env.PLAYWRIGHT_DB_HOST || '127.0.0.1',
-    DB_PORT: process.env.PLAYWRIGHT_DB_PORT || '8503',
+    DB_PORT: process.env.PLAYWRIGHT_DB_PORT || '3002',
     SKIP_MAIL_PROVISIONING: '1',
     SKIP_REPOSITORY_SYNC: '1',
     VULNERABILITY_SCAN_STATE_PATH: process.env.VULNERABILITY_SCAN_STATE_PATH || '/tmp/hanasand-vulnerability-scan-playwright.json',
