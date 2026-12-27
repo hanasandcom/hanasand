@@ -137,6 +137,8 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                         'raw.qemu': '-device usb-kbd -device usb-tablet -cpu host',
                         'raw.qemu.conf': '[device "qemu_gpu"]\ndriver = "VGA"',
                         'user.hanasand.desktop': 'argon',
+                        'security.agent.metrics': 'false',
+                        'user.hanasand.lxd-agent': 'initializing',
                     } : nixos ? {
                         'user.hanasand.provisioning_state': JSON.stringify({ status: 'Provisioning', message: 'Applying the NixOS service configuration' }),
                     } : {
@@ -163,6 +165,19 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
         if (state?.status === 'Error') throw new Error(state.message)
     }
 
+    if (darwin) {
+        const state = existing?.config?.['user.hanasand.lxd-agent']
+        if (!existing || state === 'initializing') {
+            await updateLocalLxdConfig(name, { 'user.hanasand.lxd-agent': 'pending' })
+        }
+        if (!existing || state === 'pending' || state === 'initializing') {
+            const deadline = Date.now() + 60000
+            while ((await getLocalLxdInstance(name)).config?.['user.hanasand.lxd-agent'] !== 'ready') {
+                if (Date.now() >= deadline) throw new Error('PureDarwin agent credentials were not provisioned. The VM remains stopped.')
+                await sleep(1000)
+            }
+        }
+    }
     await setLocalLxdInstanceState(name, 'start', { tolerateAlready: true })
     if (nixos) {
         if (selectedServices.length || selectedAptPackages.length || options.websiteHtml) {
@@ -257,6 +272,8 @@ function scheduleAgentRecovery(name: string, instance: LxdInstance) {
 export async function startExistingVm(name: string, instance: LxdInstance) {
     if (instance.config?.['user.hanasand.delete_after']) throw new Error('Restore this VM before starting.')
     if (instance.status?.toLowerCase() === 'running') return
+    const agent = instance.config?.['user.hanasand.lxd-agent']
+    if (agent === 'pending' || agent === 'initializing') throw new Error('PureDarwin agent credentials are still being provisioned.')
     if (config.vm_host_id === 'inspur' && !config.lxd_project) {
         if (instance.expanded_devices?.eth0?.network === 'lxdbr0' && !instance.expanded_devices.eth0['ipv4.address']) {
             const { reserveIpv4 } = await import('./persistentIpv4.ts')

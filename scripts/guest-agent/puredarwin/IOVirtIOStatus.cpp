@@ -22,7 +22,7 @@ class IOVirtIOStatus : public IOService {
     unsigned age = 100;
     bool published = false, online = false;
 
-    bool enqueue(unsigned q, const void *data, uint32_t size) {
+    bool postBuffer(unsigned q, const void *data, uint32_t size) {
         auto queue = &queues[q];
         uint16_t id;
         if (data) {
@@ -41,7 +41,7 @@ class IOVirtIOStatus : public IOService {
     }
     void control(uint32_t port, uint16_t event) {
         Control c{port,event,1};
-        enqueue(3,&c,sizeof(c));
+        postBuffer(3,&c,sizeof(c));
     }
     void handle(Control *c, unsigned size) {
         if (size < sizeof(Control) || size > Size || c->id >= ports) return;
@@ -73,19 +73,19 @@ class IOVirtIOStatus : public IOService {
             auto data = static_cast<uint8_t *>(pages[2]->getBytesNoCopy())+id*Size;
             handle(reinterpret_cast<Control *>(data),len);
             transport.freeDescChain(q,id);
-            enqueue(2,nullptr,Size);
+            postBuffer(2,nullptr,Size);
             transport.notify(q);
         }
         if (selected >= ports) return;
         unsigned tx = selected ? 3 + 2*selected : 1;
         int current = __atomic_load_n(&heartbeat,__ATOMIC_RELAXED);
         if (current != previous) {
-            if (enqueue(tx,"STARTED\n",8)) {
+            if (postBuffer(tx,"STARTED\n",8)) {
                 previous=current;
                 age=0;
                 online=true;
             }
-        } else if (online && ++age >= 100 && enqueue(tx,"STOPPED\n",8)) online=false;
+        } else if (online && ++age >= 100 && postBuffer(tx,"STOPPED\n",8)) online=false;
     }
     bool setup() {
         if (!transport.attach(pci) || !(transport.deviceFeaturesLow() & 2) ||
@@ -100,7 +100,7 @@ class IOVirtIOStatus : public IOService {
                 kIODirectionInOut|kIOMemoryPhysicallyContiguous,Size*Depth,0xffffffffULL);
             if (!pages[i]) return false;
         }
-        for (unsigned i=0;i<queues[2].queueSize;++i) enqueue(2,nullptr,Size);
+        for (unsigned i=0;i<queues[2].queueSize;++i) postBuffer(2,nullptr,Size);
         timer=IOTimerEventSource::timerEventSource(this,tick);
         if (!timer || !getWorkLoop() || getWorkLoop()->addEventSource(timer)) return false;
         transport.setDriverOk();

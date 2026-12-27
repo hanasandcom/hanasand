@@ -23,5 +23,7 @@ for item in plistlib.loads(plist)['_PrelinkInfoDictionary']:
     else:
         command.extend(['-kext', args.base / 'Extensions' / name])
 if args.driver:
-    command.extend(['-kext', args.driver])
+    # kc-tools emits fileset entries for only the first 64 extensions.
+    index = command.index(args.base / 'Extensions' / 'IOVirtIOFamily.kext') + 1
+    command[index:index] = ['-kext', args.driver]
 subprocess.run(command + ['-o', args.output], check=True)

@@ -25,15 +25,14 @@ export async function wakeForGuest(name: string, executable?: string) {
     const { getLocalLxdInstance, startExistingVm } = await import('./lxd.ts')
     const { physicalName } = await import('./nginxInstances.ts')
     const instance = await getLocalLxdInstance(name)
-    const argon = instance.config?.['user.hanasand.desktop'] === 'argon'
-    if (argon && !executable) return 'PureDarwin supports inventory checks and the graphical console. A Linux shell is unavailable.'
+    const inventoryOnly = instance.config?.['user.hanasand.desktop'] === 'argon' && !!executable
     const stopped = instance.status?.toLowerCase() === 'stopped'
-    if (!stopped && !argon) return
+    if (!stopped && !inventoryOnly) return
     const physical = await physicalName(name)
     const uid = instance.config?.['volatile.uuid']
     if (!uid || !/^[a-f0-9-]{36}$/.test(uid) || !/^[a-z0-9][a-z0-9.-]{0,62}$/i.test(physical)) return 'Guest identity could not be verified.'
     if (stopped) await startExistingVm(name, instance)
-    const probe = argon
+    const probe = inventoryOnly
         ? `python3 -c 'import time,json; r=json.load(open("/run/hanasand-argon/${uid}")); print("present" if "${executable}" in r["exe"] else "missing") if abs(time.time()-r["timestamp"])<120 else exit(1)'`
         : `lxc exec --mode non-interactive ${physical} -- true`
     try {
@@ -41,6 +40,6 @@ export async function wakeForGuest(name: string, executable?: string) {
             'timeout 40 sh -s', `until ${probe} 2>/dev/null; do sleep 1; done; echo ready\n`,
             { timeoutMs: 43000, maxOutputBytes: 256 })
         if (!answer.includes('ready')) return 'The guest agent is still starting.'
-        if (argon) return { found: answer.startsWith('present') }
+        if (inventoryOnly) return { found: answer.startsWith('present') }
     } catch { return 'The guest agent is still starting.' }
 }

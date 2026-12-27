@@ -43,6 +43,9 @@ const resetRequest = setLxdRequestForTest(async (path, options) => {
     }
     if (path.startsWith('/1.0/instances/')) {
         if (!created) throw new Error('LXD returned 404')
+        if (options?.method === 'PATCH' && (options.body as { config: Record<string,string> }).config['user.hanasand.lxd-agent'] === 'pending') {
+            created.config = { ...(created.config as object), 'user.hanasand.lxd-agent': 'ready' }
+        }
         return { status_code: 200, status: 'Success', metadata: created }
     }
     if (path === '/1.0/instances' && options?.method === 'POST') {
@@ -302,7 +305,7 @@ test.serial('PureDarwin needs the cached Inspur image and never injects Linux cl
         const body = calls.find(call => call.path === '/1.0/instances' && call.options?.method === 'POST')?.options?.body
         expect(body).toMatchObject({ source: { alias: 'hanasand-puredarwin-vm' },
             devices: { root: { 'io.bus': 'virtio-blk', size: '25GiB' } },
-            config: { 'user.hanasand.desktop': 'argon', 'security.secureboot': 'false', 'limits.cpu': '0,1,2', 'limits.memory': '5GiB' } })
+            config: { 'user.hanasand.desktop': 'argon', 'user.hanasand.lxd-agent': 'initializing', 'security.agent.metrics': 'false', 'security.secureboot': 'false', 'limits.cpu': '0,1,2', 'limits.memory': '5GiB' } })
         expect(JSON.stringify(body)).not.toContain('cloud-init')
     } finally { darwinHost = undefined }
 })

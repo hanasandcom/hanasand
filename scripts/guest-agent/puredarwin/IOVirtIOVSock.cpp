@@ -24,6 +24,13 @@ class IOVirtIOVSock : public IOService {
         *out = static_cast<IOVirtIOVSock *>(p)->cid;
         return 0;
     }
+    // The PCI device can receive host traffic before XNU initializes its
+    // protocol locks. The first socket attach runs after common_vsock_init.
+    bool protocolReady = false;
+    static int attached(void *p) {
+        __atomic_store_n(&static_cast<IOVirtIOVSock *>(p)->protocolReady, true, __ATOMIC_RELEASE);
+        return 0;
+    }
     static int socketChange(void *) { return 0; }
 
     static int send(void *p, vsock_address src, vsock_address dst,
@@ -63,6 +70,7 @@ class IOVirtIOVSock : public IOService {
     }
 
     void receive(Wire *h, uint32_t bytes) {
+        if (!__atomic_load_n(&protocolReady, __ATOMIC_ACQUIRE)) return;
         vsock_operation op;
         if (!h->decode(bytes, cid, op)) return;
         mbuf_t m = nullptr;
@@ -103,7 +111,7 @@ class IOVirtIOVSock : public IOService {
             if (index == RX) receive(static_cast<Wire *>(data), bytes);
             else if (bytes == 4 && !*static_cast<uint32_t *>(data)) {
                 cid = *reinterpret_cast<volatile uint32_t *>(device.deviceConfig());
-                vsock_reset_transport(&transport);
+                if (__atomic_load_n(&protocolReady, __ATOMIC_ACQUIRE)) vsock_reset_transport(&transport);
             }
             device.freeDescChain(&q, id);
             post(index);
@@ -135,7 +143,7 @@ class IOVirtIOVSock : public IOService {
         device.setDriverOk();
         device.notify(&queues[RX]);
         device.notify(&queues[EVENT]);
-        transport = {VSOCK_PROTO_STANDARD, this, getCID, socketChange, socketChange, send};
+        transport = {VSOCK_PROTO_STANDARD, this, getCID, attached, socketChange, send};
         if (vsock_add_transport(&transport)) return false;
         registered = true;
         timer->setTimeoutMS(5);
@@ -150,7 +158,7 @@ class IOVirtIOVSock : public IOService {
             timer = nullptr;
         }
         if (registered) {
-            vsock_reset_transport(&transport);
+            if (__atomic_load_n(&protocolReady, __ATOMIC_ACQUIRE)) vsock_reset_transport(&transport);
             vsock_remove_transport(&transport);
             registered = false;
         }

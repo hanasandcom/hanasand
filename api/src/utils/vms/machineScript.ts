@@ -29,6 +29,12 @@ if vm is not None:
     import shlex
     check='set -eu; uid=$(id -u "$1"); test "$uid" -ge 1000; test "$uid" -lt 65534; exec su -l "$1" -c ' + shlex.quote(shlex.join(shell))
     args=["lxc","exec","--mode","non-interactive",name,"--"]+limit+["sh","-c",check,"console",login]
+    config=found[0]["config"]
+    if config.get("image.os")=="PureDarwin" and config.get("user.hanasand.desktop")=="argon":
+        # Argon has a single desktop account. Drop privileges before starting the interpreter.
+        args=["lxc","exec","--mode","non-interactive","--user","501","--group","20","--cwd","/Users/user",
+              "--env","HOME=/Users/user","--env","USER=user","--env","LOGNAME=user",name,"--"]+limit+[
+              "/bin/sh","-c",'test "$(id -un)" = user && test "$(id -u)" = 501 && exec "$@"',"console"]+shell
 `
 }
 

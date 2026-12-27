@@ -1,0 +1,7 @@
+[Unit]
+Description=Initialize new PureDarwin LXD agent certificates
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/hanasand/provision.sh
+TimeoutStartSec=90
+UMask=0077

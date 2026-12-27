@@ -98,3 +98,14 @@ func main() {
 	}()
 	log.Fatal(server.Serve(tls.NewListener(vsock(fd), config)))
 }
+
+// net/http interrupts the pending TLS read during a WebSocket upgrade.
+// os.File wraps the temporary deadline in a PathError, which TLS otherwise
+// remembers as a permanent error on all subsequent WebSocket reads.
+func (s stream) Read(b []byte) (int, error) {
+	n, err := s.File.Read(b)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return n, &net.OpError{Op: "read", Net: "vsock", Err: os.ErrDeadlineExceeded}
+	}
+	return n, err
+}
