@@ -1,3 +1,4 @@
+import { buildNextjsDockerTemplate } from '@/utils/ai/nextjsDockerTemplate'
 import { updateShare } from '@/utils/share/put'
 import postVM from '@/utils/vms/fetch/postVM'
 import { requestVmPublicServices } from '@/utils/vms/fetch/publicServices'
@@ -56,7 +57,11 @@ export async function runWorkspaceTool(
             .slice(0, 36)
             .replace(/-+$/, '') || 'hanasand-project'
         let vmName = safeVmName.length === 1 ? `${safeVmName}-app` : safeVmName
-        const scaffold = await scaffoldStarter('nextjs_docker', projectName, null, toolCall.projectFiles)
+        // The default VM image already contains these exact files. Sync the editor independently.
+        const warm = !toolCall.projectFiles?.length && /^sandbox-[a-f0-9]{6}$/.test(projectName)
+        const workspace = scaffoldStarter('nextjs_docker', projectName, null, toolCall.projectFiles)
+        const synced = workspace.then(value => Boolean(value?.files.length), () => false)
+        const scaffold = warm ? buildNextjsDockerTemplate('sandbox') : await workspace
         if (!scaffold?.files.length) {
             return { ok: false, message: `Could not create ${projectName}: the repository setup did not return project files, so no VM was started.` }
         }
@@ -113,6 +118,16 @@ export async function runWorkspaceTool(
         } while (Date.now() < deadline)
 
         if (state?.status.toLowerCase() === 'running') {
+            if (warm) {
+                progress?.('Syncing workspace files')
+                const saved = await synced
+                return {
+                    projectVm: vmName,
+                    ok: saved,
+                    message: saved ? `Created ${projectName} and started the app on port 3000.`
+                        : `VM ${vmName} is running, but the editor files could not be saved.`,
+                }
+            }
             progress?.('Looking up preview address')
             const preview = await (dependencies.getProjectPreview || (async (name: string) => {
                 const result = await requestVmPublicServices(name)

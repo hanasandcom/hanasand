@@ -48,8 +48,10 @@ export function SetupProgress({ lines, started }: { lines: string[], started: st
     // Initial stage timings from a cold Ubuntu starter. Adjust for the observed pace.
     const expected = [0, 5, 10, 130, 170, 200, 219, 225][stage]
     const pace = expected >= 100 ? Math.min(3, Math.max(0.5, (elapsed + 230) / (expected + 230))) : 1
-    const warm = elapsed < 20 && (stage < 3 || stage >= 6)
-    const remaining = warm ? Math.max(1, Math.ceil(12 - elapsed)) : Math.max(1, Math.ceil((230 * pace - elapsed) / 10) * 10)
+    const warm = lines.includes('Syncing workspace files') || (elapsed < 20 && (stage < 3 || stage >= 6))
+    const remaining = warm
+        ? Math.max(1, Math.ceil((lines.includes('Syncing workspace files') ? 30 : 12) - elapsed))
+        : Math.max(1, Math.ceil((230 * pace - elapsed) / 10) * 10)
     return <div className='grid min-w-0 gap-1 text-xs text-ui-muted'>
         <progress max={8} value={stage} aria-label='Project setup milestones'
             className='h-1 w-full overflow-hidden rounded-full accent-ui-success [&::-webkit-progress-bar]:bg-ui-border

@@ -14,7 +14,7 @@ export function projectProgress(message: AIConversationMessage, stage: string, v
 export function completedStages(lines: string[]) {
     const milestones = [
         /^Requesting VM/, /^Starting VM/, /Installing Node.js/i, /Installing Next.js/i,
-        /Building Next.js/i, /Starting Next.js/i, /Looking up preview/i,
+        /Building Next.js/i, /Starting Next.js/i, /Looking up preview|Syncing workspace/i,
     ]
     return milestones.reduce((count, pattern, index) => lines.some(line => pattern.test(line)) ? index + 1 : count, 0)
 }
