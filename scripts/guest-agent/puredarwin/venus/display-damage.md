@@ -17,3 +17,17 @@ The median stayed near 559 ms until switching Chrome to persistent scrollbars
 
 Apply persistent scrollbars only when the Venus presentation probe succeeds.
 The software renderer failed to repaint reliably in two isolated tests.
+
+## Combined presentation path
+
+In a disposable six-vCPU QEMU guest with the VirtIO kernel, WindowServer
+damage tracking and the direct tile QuartzCore build, Chrome with Venus
+and persistent scrollbars measured 129.38 ms median, 299.06 ms worst over
+ten local SPICE scrolls. The fastest was 91.93 ms. The first QEMU flush
+arrived after 63 to 261 ms. This is a synthetic page test, not a production
+latency guarantee or validation of arbitrary layer trees.
+
+The launcher only enables PD_TILES for the exact tested framework pair
+after the Venus presentation probe succeeds. A successful guest boot
+on virtio-gpu-pci alone does not provide Venus. The 2D trial did not
+repaint after the first wheel input. Do not select it as a GL substitute.

@@ -13,15 +13,29 @@ DRIVERS = {
     "/System/Library/Frameworks/Metal.framework/Versions/A/Metal":
         "f00f165d72caec13f3059cea666e62961122aea8640aa3c6b9c09840672aee59",
 }
+TILE_LIBRARIES = {
+    "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore":
+        "ff7ab4854f84827e3500eec12cea8517db3db117a943397c91ae2d4778cd19d8",
+    "/usr/lib/libWindowServer.dylib": "37ea4e9a2a35b36840d183f1de340dff6a7aa46a5abbfe34a45293d5976fc4d3",
+}
 VENUS = dict(VK_DRIVER_FILES="/usr/share/vulkan/icd.d/virtio_icd.x86_64.json", PDMTL_PACE="0")
 
 
-def available():
+def matches(libraries):
     try:
-        for path, expected in DRIVERS.items():
+        for path, expected in libraries.items():
             with open(path, "rb") as f:
                 if hashlib.file_digest(f, "sha256").hexdigest() != expected:
                     return False
+        return True
+    except OSError:
+        return False
+
+
+def available():
+    if not matches(DRIVERS):
+        return False
+    try:
         return subprocess.run([PROBE], env={**os.environ, **VENUS}, timeout=5,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
@@ -31,7 +45,10 @@ def available():
 if __name__ == "__main__":
     import sys
     args = [CHROME, "--no-first-run", "--disable-smooth-scrolling"]
+    os.environ.pop("PD_TILES", None)
     if available():
+        if matches(TILE_LIBRARIES):
+            os.environ["PD_TILES"] = "1"
         # Avoid overlay animation frames delaying page movement on PureDarwin.
         os.environ.setdefault("PD_SCROLLER_STYLE", "legacy")
         os.environ.update(VENUS)
