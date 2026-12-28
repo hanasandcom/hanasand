@@ -35,10 +35,15 @@ class ChromeLauncher(unittest.TestCase):
             return args
 
     def test_present(self):
-        self.assertIn("--use-angle=metal", self.launch(0))
+        args = self.launch(0)
+        self.assertIn("--use-angle=metal", args)
+        self.assertIn("--enable-gpu-rasterization", args)
+        self.assertNotIn("--disable-gpu-rasterization", args)
 
     def test_stock_compositor(self):
-        self.assertIn("--use-angle=metal", self.launch(0, tiles=False))
+        args = self.launch(0, tiles=False)
+        self.assertIn("--use-angle=metal", args)
+        self.assertIn("--enable-gpu-rasterization", args)
 
     def test_software(self):
         for code in [1, 2, FileNotFoundError(), subprocess.TimeoutExpired("probe", 5)]:

@@ -56,7 +56,7 @@ if __name__ == "__main__":
         os.environ.setdefault("PD_SCROLLER_STYLE", "legacy")
         os.environ.update(VENUS)
         args.extend(["--disable-mac-overlays", "--disable-gpu-vsync", "--disable-frame-rate-limit",
-                     "--disable-gpu-rasterization", "--enable-gpu", "--use-angle=metal"])
+                     "--enable-gpu", "--enable-gpu-rasterization", "--use-angle=metal"])
     else:
         args.extend(["--disable-gpu", "--disable-gpu-compositing"])
     if (Path.home() / "Library/Caches/.hanasand-restore-chrome").exists():

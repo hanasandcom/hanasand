@@ -58,7 +58,7 @@ Build from the pinned PureDarwin checkout above. Copy src/Frameworks/VideoToolbo
 
 On Inspur install chrome.py and the x86_64 CoreText from the same PureDarwin revision (SHA256 0a1c0e7fd0a1495dd6b88537199c9c954d149d1a7699c601d111793ab5fb41c7) beside provision.sh. Place the private, profile-free Google Chrome 159.0.8154.113 application archive there as chrome.tgz (root, 0600). Check the digest in chrome.py before upgrading. The archive contains Google Chrome.app at the root. Keep binaries out of Git.
 
-Provisioning stages the archive on the unbooted disk. First boot verifies and unpacks it, updates the two compatible frameworks, pins the software-rendering Chrome launcher and verifies both web protocols. Check user.hanasand.browser for ready. Browser setup retries independently of password initialization.
+Provisioning stages the archive on the unbooted disk. First boot verifies and unpacks it, updates the two compatible frameworks, installs the Chrome launcher and verifies both web protocols. Check user.hanasand.browser for ready. Browser setup retries independently of password initialization.
 
 Build the translucent Dock using sh build-dock.sh in the Argon guest with the headers listed in that script. Install the resulting Dock executable alongside dock-icons.py on the host. The installer verifies the stock revision before replacing it.
 
@@ -79,6 +79,7 @@ For Chrome provisioning, install chrome-launch.py beside chrome.py and
 configure-desktop.sh. Install the compiled venus/test-metal-device.c as
 hanasand-venus-check there for Venus guests. Keep these files root-owned.
 The launcher verifies all three tested libraries and requires the V100 probe
-to return zero. Missing drivers, failed presentation and probe timeouts select
+to return zero. With that tested path it enables GPU rasterization and Metal
+compositing. Missing drivers, failed presentation and probe timeouts select
 software rendering. A new driver release requires revalidating the guest and
 updating the hashes. This launcher does not attach GPUs or replace QEMU.
