@@ -7,11 +7,12 @@ import { incidentFeedFallback } from './incidentFeed'
 import { buildRouteMetadata } from './seo'
 import { homepageFaqs } from './faqData'
 import HomepageActivityFeed from './homepageActivityFeed'
+import HomepageAI from './homepageAI'
 
 export const revalidate = 300
 
 export const metadata: Metadata = buildRouteMetadata({
-    title: 'Hanasand Threat Intelligence',
+    title: 'Hanasand AI and Threat Intelligence',
     description: 'Know what is exposed before it is too late. Monitor companies and vendors with source links and context your team can act on.',
     path: '/',
     keywords: ['hanasand', 'threat intelligence', 'ransomware monitoring', 'dark web monitoring', 'company exposure alerts'],
@@ -30,6 +31,7 @@ export default function Page() {
     return (
         <main className='home-page min-h-full text-ui-text'>
             <LogoutClient logoutServer={false} />
+            <HomepageAI />
 
             <section className='home-wrap grid grid-cols-1 items-center gap-10 px-5 py-12 md:px-10 md:py-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12 lg:px-16 lg:py-20'>
                 <div className='home-hero-copy grid min-w-0 justify-items-start gap-8'>
@@ -38,10 +40,10 @@ export default function Page() {
                         <ArrowRight className='h-4 w-4' />
                     </Link>
                     <div className='grid max-w-4xl gap-6'>
-                        <h1 className='max-w-4xl text-[clamp(1.625rem,11cqi,5.4rem)] font-medium leading-[0.94] tracking-[-0.065em]'>
+                        <h2 className='max-w-4xl text-[clamp(1.625rem,11cqi,5.4rem)] font-medium leading-[0.94] tracking-[-0.065em]'>
                             <span className='block'>Know what’s exposed</span>
                             <span className='home-heading-muted block'>before it’s too late.</span>
-                        </h1>
+                        </h2>
                         <p className='max-w-xl text-base leading-7 text-ui-muted md:text-lg md:leading-8'>
                             Company monitoring done right. Track company and vendor mentions with source links and context your team can act on.
                         </p>
