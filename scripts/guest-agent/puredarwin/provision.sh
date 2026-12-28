@@ -74,5 +74,6 @@ done
 # Only initialize guests explicitly marked by prepare on this approved image.
 for guest in $(lxc list status=running user.hanasand.desktop_password=pending -fcsv -c n); do
     test "$(lxc config get "$guest" volatile.base_image)" = "$fingerprint" || continue
+    bash /usr/local/lib/hanasand/configure-desktop.sh "$guest" || echo "Desktop customization failed for $guest" >&2
     python3 /usr/local/lib/hanasand/desktop-password.py "$guest" || continue
 done
