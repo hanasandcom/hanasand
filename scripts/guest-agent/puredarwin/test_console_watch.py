@@ -21,3 +21,22 @@ class ConsoleWatch(unittest.TestCase):
     def test_reconnect_after_lost_ack(self):
         self.assertEqual(self.simulate([{"vm"}, set(), {"vm"}]), [
             call("vm", "open"), call("vm", "close"), call("vm", "open")])
+
+    def test_lost_open_ack_still_closes(self):
+        watch = runpy.run_path(str(Path(__file__).with_name("console-watch.py")))["watch"]
+        reconcile = Mock(side_effect=[RuntimeError("lost"), None])
+        with patch.dict(watch.__globals__, connected=Mock(side_effect=[{"vm"}, set()]),
+                        reconcile=reconcile, time=Mock(monotonic=Mock(side_effect=[0, 4]))):
+            with self.assertRaises(StopIteration):
+                watch()
+        self.assertEqual(reconcile.call_args_list, [call("vm", "open"), call("vm", "close")])
+
+    def test_close_retries_beyond_four_failures(self):
+        watch = runpy.run_path(str(Path(__file__).with_name("console-watch.py")))["watch"]
+        reconcile = Mock(side_effect=[None] + [RuntimeError("lost")] * 4 + [None])
+        clock = Mock(monotonic=Mock(side_effect=range(0, 1000, 70)))
+        with patch.dict(watch.__globals__, connected=Mock(side_effect=[{"vm"}] + [set()] * 5),
+                        reconcile=reconcile, time=clock):
+            with self.assertRaises(StopIteration):
+                watch()
+        self.assertEqual(reconcile.call_args_list, [call("vm", "open")] + [call("vm", "close")] * 5)

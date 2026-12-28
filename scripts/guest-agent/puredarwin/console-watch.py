@@ -7,7 +7,7 @@ from pathlib import Path
 
 SOCKET = re.compile(r'/var/snap/lxd/common/lxd/logs/([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})/qemu\.spice')
 SCRIPT = Path(__file__).with_name('chrome-session.py')
-GRACE = 12
+GRACE = 3
 
 
 def viewers(rows):
@@ -26,17 +26,27 @@ def connected():
 
 
 def lxd(path, body=None):
-    args = ['curl', '-q', '-fsS', '--max-time', '20', '--unix-socket',
+    args = ['curl', '-q', '-sS', '--max-time', '20', '--unix-socket',
             '/var/snap/lxd/common/lxd/unix.socket', 'http://localhost' + path]
     if body is not None:
         args.extend(['--json', json.dumps(body)])
-    return json.loads(subprocess.check_output(args, timeout=22))
+    response = json.loads(subprocess.check_output(args, timeout=22))
+    if response.get('type') == 'error':
+        if response.get('error_code') == 404 and body is None and path.count('/') == 3:
+            return None  # Instance deleted before disconnect.
+        raise RuntimeError('LXD request failed')
+    return response
 
 
 def reconcile(name, action):
     path = '/1.0/instances/' + name
-    config = lxd(path)['metadata']['config']
+    instance = lxd(path)
+    if instance is None:
+        return
+    config = instance['metadata']['config']
     if config.get('user.hanasand.desktop') != 'argon' or config.get('user.hanasand.chrome-session') != 'enabled':
+        return
+    if action == 'close' and instance['metadata'].get('status') == 'Stopped':
         return
     if (name in connected()) != (action == 'open'):
         return
@@ -52,6 +62,7 @@ def reconcile(name, action):
 def watch():
     seen = {}
     retries = {}
+    retry_at = {}
     while True:
         active = connected()
         for name in active | set(seen):
@@ -59,25 +70,23 @@ def watch():
                 if name in active:
                     if name not in seen or name in retries:
                         reconcile(name, 'open')
+                    retry_at.pop(name, None)
                     retries.pop(name, None)
                     seen[name] = time.monotonic()
-                elif time.monotonic() - seen[name] >= GRACE:
+                elif time.monotonic() >= retry_at.get(name, seen[name] + GRACE):
                     reconcile(name, 'close')
                     del seen[name]
+                    retry_at.pop(name, None)
                     retries.pop(name, None)
-            except (subprocess.SubprocessError, RuntimeError, OSError, ValueError) as error:
+            except (subprocess.SubprocessError, RuntimeError, OSError, ValueError, KeyError) as error:
                 print(name, error, flush=True)
-                if name not in active:
-                    # A lost exec acknowledgement can mean Chrome already closed.
-                    # Retry idempotently and restore tabs if the viewer returns.
-                    attempts = retries.get(name, 0) + 1
-                    if attempts >= 4:
-                        retries.pop(name, None)
-                        del seen[name]
-                    else:
-                        retries[name] = attempts
-                        seen[name] = time.monotonic()
-        time.sleep(2)
+                # The agent may have acted even if the response was lost.
+                # Remember failed opens so a disconnect still triggers cleanup.
+                now = time.monotonic()
+                seen[name] = now
+                retries[name] = min(6, retries.get(name, 0) + 1)
+                retry_at[name] = now + min(60, 2 ** retries[name])
+        time.sleep(1)
 
 
 if __name__ == '__main__':
