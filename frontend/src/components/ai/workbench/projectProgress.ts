@@ -3,10 +3,11 @@ export function projectStages(message: AIConversationMessage): string[] {
     return Array.isArray(stages) ? stages.filter((line): line is string => typeof line === 'string') : []
 }
 
-export function projectProgress(message: AIConversationMessage, stage: string) {
+export function projectProgress(message: AIConversationMessage, stage: string, vm?: unknown) {
     const lines = projectStages(message)
     if (lines.at(-1) === stage) return message
-    return { ...message, metadata: { ...message.metadata, projectStages: [...lines.slice(-39), stage] } }
+    const projectStages = [...lines.slice(-39), stage]
+    return { ...message, metadata: { ...message.metadata, projectStages, ...(typeof vm === 'string' ? { projectVm: vm } : {}) } }
 }
 
 // Count observed milestones, never simulate progress from elapsed time.

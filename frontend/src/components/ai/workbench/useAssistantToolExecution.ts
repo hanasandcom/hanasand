@@ -32,6 +32,8 @@ export function useAssistantToolExecution(
                 const browserHost = toolCall.action === 'browser_task' && toolCall.url
                     ? (() => { try { return new URL(toolCall.url).hostname } catch { return toolCall.url } })()
                     : null
+                const request = conversation.messages.findLast(item => item.role === 'user')?.content ?? ''
+                const openTerminal = /\b(open|show|launch)\b.{0,40}\b(terminal|console|shell)\b/i.test(request)
                 let runningMessage: AIConversationMessage = {
                     id: toolMessageId,
                     role: 'tool',
@@ -42,7 +44,7 @@ export function useAssistantToolExecution(
                     metadata: {
                         tool: toolCall.action,
                         toolState: 'running',
-                        ...(toolCall.action === 'create_project' ? { projectName: toolCall.projectName } : {}),
+                        ...(toolCall.action === 'create_project' ? { projectName: toolCall.projectName, openTerminal } : {}),
                         ...(toolCall.action === 'browser_task' ? { browserUrl: toolCall.url } : {}),
                     },
                 }
@@ -57,7 +59,7 @@ export function useAssistantToolExecution(
                 try {
                     result = await runToolCallRef.current(latestConversation, toolCall, (event) => {
                         if (toolCall.action === 'create_project' && typeof event.stage === 'string') {
-                            const next = projectProgress(runningMessage, event.stage)
+                            const next = projectProgress(runningMessage, event.stage, event.vm)
                             if (next === runningMessage) return
                             runningMessage = next
                             updateConversationState(conversationsRef, setConversations, xs => xs.map(entry => entry.id !== conversation.id
@@ -142,8 +144,6 @@ export function useAssistantToolExecution(
                         message: error instanceof Error ? `Tool ${toolCall.action} failed: ${error.message}` : `Tool ${toolCall.action} failed.`,
                     }
                 }
-                const request = conversation.messages.findLast(item => item.role === 'user')?.content ?? ''
-                const openTerminal = /\b(open|show|launch)\b.{0,40}\b(terminal|console|shell)\b/i.test(request)
                 const toolMessage: AIConversationMessage = {
                     id: toolMessageId,
                     role: 'tool',

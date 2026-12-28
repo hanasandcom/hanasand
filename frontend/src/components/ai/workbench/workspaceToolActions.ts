@@ -18,7 +18,7 @@ export async function runWorkspaceTool(
         runTerminalCommand: (shareId: string, command: string, timeoutMs?: number) => Promise<{ ok: boolean, output: string }>
         createVm: typeof postVM
         setStatusNotice: (message: string) => void
-        progress?: (stage: string) => void
+        progress?: (stage: string, vm?: string) => void
         getProjectStatus?: (vmName: string) => Promise<{ status: string, reason?: string } | null>
         getProjectPreview?: (vmName: string) => Promise<string | null>
     }
@@ -96,7 +96,7 @@ export async function runWorkspaceTool(
             const vm = vms?.[0]
             return vm?.status ? { status: String(vm.status).toLowerCase(), reason: vm.status_reason } : null
         })
-        progress?.('Starting VM')
+        progress?.('Starting VM', vmName)
         const deadline = Date.now() + 15 * 60_000
         let state: { status: string, reason?: string } | null
         do {

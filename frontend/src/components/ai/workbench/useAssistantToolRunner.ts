@@ -1,3 +1,4 @@
+import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { useEffect } from 'react'
 import { runNetworkTool } from './networkToolActions'
 import { runWorkspaceTool } from './workspaceToolActions'
@@ -11,6 +12,7 @@ export function useAssistantToolRunner(
     scaffoldStarter: (template: 'nextjs_docker', projectName?: string | null, targetShareId?: string | null, projectFiles?: Array<{ path: string, content: string }>) => Promise<{ files: Array<{ path: string, content: string }> } | void>,
     runTerminalCommand: (shareId: string, command: string, timeoutMs?: number) => Promise<{ ok: boolean, output: string }>
 ) {
+    const { organizationId } = useWorkspace()
     const { runToolCallRef, hydrateShareRef, setShareContents, setStatusNotice, isAuthenticated } = state
     useEffect(() => {
         runToolCallRef.current = async (conversation, toolCall, onProgress) => {
@@ -25,11 +27,12 @@ export function useAssistantToolRunner(
                 setShareContents,
                 scaffoldStarter,
                 runTerminalCommand,
-                createVm: postVM,
-                progress: stage => onProgress?.({ stage }),
+                createVm: request => postVM({ ...request, organization_id: organizationId || null }),
+                progress: (stage, vm) => onProgress?.({ stage, vm }),
                 setStatusNotice,
             })
             return workspaceResult || { ok: false, message: `Tool failed: unsupported action ${toolCall.action}.` }
         }
-    }, [hydrateShareRef, isAuthenticated, runToolCallRef, scaffoldStarter, setShareContents, runTerminalCommand, setStatusNotice])
+    }, [organizationId,
+        hydrateShareRef, isAuthenticated, runToolCallRef, scaffoldStarter, setShareContents, runTerminalCommand, setStatusNotice])
 }
