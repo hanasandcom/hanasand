@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { visionFile } from '../workbench/fileContext'
-import { Download } from 'lucide-react'
+import { AttachmentCard } from './AttachmentCard'
 import { validPreview } from '../workbench/imagePreview'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
@@ -16,7 +16,7 @@ export function ChatMessageAttachments({ files }: { files: unknown }) {
             const id = typeof file?.id === 'string' ? file.id : ''
             const name = typeof file?.name === 'string' ? file.name : `Image ${index + 1}`
             if (typeof file.type === 'string' && !visionFile({ type: file.type })) {
-                return <DownloadFile key={id || index} id={id} name={name} />
+                return <AttachmentCard mime={file.type} key={id || index} id={id} name={name} />
             }
             const preview = validPreview(file?.preview) ? file.preview : undefined
             return <div key={`${index}-${id}`} className={[
@@ -85,28 +85,4 @@ function Thumbnail({ id, name, preview }: { id: string, name: string, preview?: 
             : url === null || preview ? <Preview name={name} preview={preview} />
                 : <span className='px-2 text-center text-xs text-ui-muted'>{name}</span>}
     </div>
-}
-
-function DownloadFile({ id, name }: { id: string, name: string }) {
-    const [status, set] = useState('')
-    async function download() {
-        set('Downloading…')
-        try {
-            const response = await fetch(config.url.cdn + '/files/' + encodeURIComponent(id), {
-                headers: { Authorization: 'Bearer ' + getCookie('access_token'), id: String(getCookie('id')) },
-                credentials: 'include', cache: 'no-store',
-            })
-            if (!response.ok) throw Error()
-            const link = document.createElement('a')
-            link.href = URL.createObjectURL(new Blob([await response.blob()], { type: 'application/octet-stream' }))
-            link.download = name
-            link.click()
-            setTimeout(() => URL.revokeObjectURL(link.href), 60000)
-            set('')
-        } catch { set('Download failed') }
-    }
-    return <button type='button' disabled={!id || status === 'Downloading…'} onClick={download} title={name}
-        className='flex max-w-full items-center gap-2 rounded-xl border border-ui-border px-3 py-2 text-xs'>
-        <Download size={14} /><span className='truncate'>{name}</span>{status}
-    </button>
 }
