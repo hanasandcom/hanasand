@@ -1,4 +1,14 @@
-{"version":"0.1.33","assets":{"hanasand-darwin-arm64":{"sha256":"787685920ebe7067dd4304904a5ddd78d936bf07ae2c226006a6e063a5a3dbf2","size":6011696},"hanasand-darwin-amd64":{"sha256":"59933ef2b450e80bab6f0b584ae9993979611cfcaead945083494cb3394c9c14","size":5897352},"hanasand-linux-arm64":{"sha256":"540db1e81867ce79cdf07a7b2c80c5bb3a8a89e6a78f5939999d15f4728786e3","size":5697648},"hanasand-linux-amd64":{"sha256":"4b309243f030eb2431967517f61840e6888da9a1dd95fe1e7f22b7290e37bbfa","size":6407728},"hanasand-windows-arm64.exe":{"sha256":"d393ce14567dab0eb0dd08dbf8bb4c3c9b6ad0dfcf369dff30111d5e200e1fb1","size":5054464},"hanasand-windows-amd64.exe":{"sha256":"5bf5f1447de7229e5a9809263fb3ba6f48f69576ed3d0621a04ac2ae3c937444","size":5469696}},"history":[
+{"version":"0.1.43","assets":{"hanasand-darwin-arm64":{"sha256":"8ae185a98a150b92b6ebf88996ab34dacf9d978b320c6262a59402ff95cabfdc","size":6211600},"hanasand-darwin-amd64":{"sha256":"3fc16d0c374d82f5c2663f65095c6996c1a99277f83272473548cdfe70a049e2","size":6112248},"hanasand-linux-arm64":{"sha256":"90b4cb938f77e5a9a4ad53ab1460f2b34f30ce0a5a131c151f3fa880ef27d945","size":5880456},"hanasand-linux-amd64":{"sha256":"0027a6d16e05c416215095e92b3371e14f2d201b7b1e52f0d379b8c1d0a07b03","size":6613616},"hanasand-windows-arm64.exe":{"sha256":"08584875d0d54fa71d8ec2e9f3de7e7bd1985482b38b97d7fff5e926e539775f","size":5243392},"hanasand-windows-amd64.exe":{"sha256":"f1e87aa0206eeab58568fc489c8ba729cfaf0170ed3fc319b4a28b848c76edba","size":5682688}},"history":[
+  ["0.1.43", "Check runtime compatibility and benchmark local CLI operations."],
+  ["0.1.42", "Track token usage and costs and select supported models."],
+  ["0.1.41", "Navigate chat and history in a full-screen split view."],
+  ["0.1.40", "Hand off work through synced chats with a workspace snapshot."],
+  ["0.1.39", "Schedule one-time and recurring work and receive completion notices."],
+  ["0.1.38", "Attach multiple files, inspect screenshots and read PDF documents."],
+  ["0.1.37", "Inspect diagnostics, definitions and references and rename symbols with a language server."],
+  ["0.1.36", "Delegate parallel tasks with shared context and prevent conflicting file changes."],
+  ["0.1.35", "Steer work in progress, view plans and edit queued prompts."],
+  ["0.1.34", "Run persistent named shells and attach to background processes."],
   ["0.1.33", "Defer indexing, cache project matches and reduce streaming overhead."],
   ["0.1.32", "Connect local MCP servers, custom tools and reusable skills."],
   ["0.1.31", "Interact with browser pages, inspect console errors and test responsive layouts."],
