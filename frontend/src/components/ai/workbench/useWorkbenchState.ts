@@ -5,7 +5,7 @@ import { clearPendingConversationDraft, readComposerDraft, readPendingConversati
 import type { AiToolCall } from './aiToolTypes'
 import type { AiMemoryChange } from './aiToolTypes'
 import type { AIWorkbenchInitialData } from './initialData'
-import type { QueuedPrompt } from './promptQueue'
+import { useStoredQueue } from './useStoredQueue'
 
 export function useWorkbenchState({
     initialConversations,
@@ -57,7 +57,6 @@ export function useWorkbenchState({
     const [workspaceLoaded, setWorkspaceLoaded] = useState(initialWorkspaceLoaded)
     const [activeConversationId, setActiveConversationIdState] = useState<string | null>(initialConversationId || initialConversations[0]?.id || null)
     const [composer, setComposer] = useState('')
-    const [queuedPromptsByConversation, setQueuedPromptsByConversation] = useState<Record<string, QueuedPrompt[]>>({})
     const activeConversationIdRef = useRef(activeConversationId)
     const composerRef = useRef(composer)
     const interruptRef = useRef<{ conversationId: string, id: string } | null>(null)
@@ -124,6 +123,7 @@ export function useWorkbenchState({
         workspaceId: string | null
     } | null>(null)
     const currentUserId = typeof document !== 'undefined' ? getCookie('id') || null : null
+    const queue = useStoredQueue(activeConversationId, isAuthenticated ? currentUserId && 'user:' + currentUserId : 'guest', setStatusNotice)
     const shareState = useShareWorkspaceState({ initialShares })
 
     return {
@@ -136,7 +136,7 @@ export function useWorkbenchState({
         runtimeSnapshot, setRuntimeSnapshot, aiApiAvailable, setAiApiAvailable, conversations,
         setConversations, activeConversationId, setActiveConversationId, composer, setComposer: setComposerText,
         workspaceLoaded, setWorkspaceLoaded,
-        queuedPromptsByConversation, setQueuedPromptsByConversation,
+        ...queue, activeConversationIdRef,
         interruptRef, pendingConversationDraft, pendingConversationDraftRef, setPendingConversationDraft,
         conversationDraftRestored, setConversationDraftRestored,
         search, setSearch, importInput, setImportInput, githubToken, setGitHubToken, importError,

@@ -16,7 +16,6 @@ import { appendPromptTurn, buildPromptSocketRequest, createPromptTurnMessages } 
 import { enqueuePrompt, hasPendingWork, usePromptQueueActions } from './usePromptQueueActions'
 import { usePromptModelActions } from './usePromptModelActions'
 import type { QueuedPrompt } from './promptQueue'
-
 export function usePromptActions(
     state: WorkbenchState,
     activeConversation: AIConversation | null,
@@ -61,7 +60,7 @@ export function usePromptActions(
             setStatusNotice('No live model client is connected. Your draft is still here.')
             return
         }
-        const messageId = recovery?.userMessage.id || crypto.randomUUID()
+        const messageId = recovery?.userMessage.id || queuedSubmission?.id || crypto.randomUUID()
         const transfer = promptImageTransfer(socket, activeConversation.id, messageId)
         sendingRef.current = true
         try {
@@ -85,6 +84,7 @@ export function usePromptActions(
                 activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
                 hasAuthenticatedSession: state.isAuthenticated && hasCurrentSession,
                 accountContext, coreMemory, deviceContext, imageDataUrls })
+            if (queuedSubmission && state.activeConversationIdRef.current !== conversation.id) return
             if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
             const optimisticConversation = {

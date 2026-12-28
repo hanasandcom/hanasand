@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react'
+import { resolveModelName } from './helpers'
 import type { WorkbenchState } from './useWorkbenchState'
 import type { QueuedPrompt } from './promptQueue'
 import type { RecoverableStaleTurn } from './staleTurnRecovery'
@@ -55,16 +56,23 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
         setTimeout(() => drainQueuedPromptsRef.current(conversationId), 0)
     }, [activeConversation?.id, interruptRef, drainQueuedPromptsRef, setQueuedPromptsByConversation])
     const drainQueuedPrompts = useCallback((conversationId: string) => {
-        if (!activeConversation || activeConversation.id !== conversationId) return
+        if (!state.queueReady || !state.conversationDraftRestored || state.isSessionRecoveryPending ||
+            state.socketRef.current?.readyState !== WebSocket.OPEN || !activeConversation ||
+            activeConversation.id !== conversationId || !resolveModelName(activeConversation, state.clients)) return
         const conversation = conversationsRef.current.find((entry) => entry.id === conversationId) ?? activeConversation
         if (!conversation || hasPendingWork(conversation)) return
         const next = queuedPromptsByConversation[conversationId]?.[0]
+        if (next && conversation.messages.some(message => message.id === next.id)) {
+            deleteQueuedPrompt(next.id)
+            return
+        }
         if (next) void sendPrompt(conversation.messages, null, undefined, undefined, next)
-    }, [activeConversation, conversationsRef, queuedPromptsByConversation, sendPrompt])
+    }, [activeConversation, conversationsRef, queuedPromptsByConversation, sendPrompt, state, deleteQueuedPrompt])
     drainQueuedPromptsRef.current = drainQueuedPrompts
     useEffect(() => {
         if (activeConversation) drainQueuedPromptsRef.current(activeConversation.id)
-    }, [activeConversation, queuedPromptsByConversation])
+    }, [activeConversation, queuedPromptsByConversation, state.queueReady, state.clients, state.isConnected,
+        state.conversationDraftRestored, state.isSessionRecoveryPending, drainQueuedPromptsRef])
     return { queuedPrompts, moveQueuedPrompt, editQueuedPrompt, deleteQueuedPrompt, sendQueuedPromptNext }
 }
 
@@ -80,10 +88,12 @@ export function enqueuePrompt(state: WorkbenchState, conversation: AIConversatio
         state.setStatusNotice('The message queue is full. Send or remove a queued message first.')
         return
     }
+    const id = crypto.randomUUID()
+    const attachments = Array.from(files || [])
     state.setQueuedPromptsByConversation((previous) => ({
         ...previous,
         [conversation.id]: [...(previous[conversation.id] || []), {
-            id: crypto.randomUUID(), prompt, files: Array.from(files || []),
+            id, prompt, files: attachments,
         }],
     }))
     state.setComposer('')
