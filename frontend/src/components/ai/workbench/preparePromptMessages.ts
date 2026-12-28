@@ -41,11 +41,13 @@ export async function preparePromptMessages(input: {
     const currentPage = typeof window === 'undefined' ? null : {
         hostname: window.location.hostname, url: `${window.location.origin}${window.location.pathname}`,
     }
-    const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession && !navigation && !agentThread, prompt)
-    const deviceContext = agentThread ? null : await getAiDeviceContext()
     const model = clients.find(client => client.name === resolvedModel)
-    const attachment = navigation ? { images: [], text: '', timings: { retrievalMs: 0, extractionMs: 0 } }
-        : await buildAttachmentContext(conversation.messages, agentThread, files, imageDataUrls, prompt, uploadedFiles)
+    const [[accountContext, coreMemory], deviceContext, attachment] = await Promise.all([
+        fetchPromptUserContext(hasCurrentSession && !navigation && !agentThread, prompt),
+        agentThread ? null : getAiDeviceContext(),
+        navigation ? { images: [], text: '', timings: { retrievalMs: 0, extractionMs: 0 } }
+            : buildAttachmentContext(conversation.messages, agentThread, files, imageDataUrls, prompt, uploadedFiles),
+    ])
     const messages = navigation ? [
         { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
     ] : buildPromptMessages({

@@ -1,5 +1,5 @@
 export type InferenceTiming = {
-    submittedAt?: number, startedAt?: number, queueMs?: number, firstTokenMs?: number,
+    requestedAt?: number, submittedAt?: number, startedAt?: number, queueMs?: number, firstTokenMs?: number,
     modelMs?: number, completedMs?: number, attachmentRetrievalMs?: number, attachmentExtractionMs?: number,
 }
 
@@ -9,7 +9,7 @@ export function markInferenceStarted(timing: InferenceTiming | undefined, now: n
 }
 
 export function markInferenceProgress(timing: InferenceTiming | undefined, now: number, complete: boolean): InferenceTiming {
-    const submittedAt = timing?.submittedAt
+    const submittedAt = timing?.requestedAt ?? timing?.submittedAt
     const startedAt = timing?.startedAt
     return {
         ...timing,

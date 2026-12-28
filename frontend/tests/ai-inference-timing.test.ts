@@ -13,3 +13,12 @@ test('inference timing separates attachment retrieval, queue delay, first token,
     expect(complete.completedMs).toBe(5100)
     expect(complete.modelMs).toBe(4600)
 })
+
+test('total and first token include preparation without counting it as queue time', () => {
+    const started = markInferenceStarted({ requestedAt: 200, submittedAt: 15000 }, 15100)
+    const complete = markInferenceProgress(started, 16300, true)
+    expect(complete.queueMs).toBe(100)
+    expect(complete.firstTokenMs).toBe(16100)
+    expect(complete.completedMs).toBe(16100)
+    expect(complete.modelMs).toBe(1200)
+})

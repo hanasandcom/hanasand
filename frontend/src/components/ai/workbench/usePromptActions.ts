@@ -15,8 +15,7 @@ import { enqueuePrompt, hasPendingWork, usePromptQueueActions } from './usePromp
 import { usePromptModelActions } from './usePromptModelActions'
 import type { QueuedPrompt } from './promptQueue'
 export function usePromptActions(
-    state: WorkbenchState,
-    activeConversation: AIConversation | null,
+    state: WorkbenchState, activeConversation: AIConversation | null,
     patchConversation: (id: string, patch: Partial<AIConversation>) => Promise<void>,
     persistMessage: (conversationId: string, message: AIConversationMessage) => Promise<void>
 ) {
@@ -56,6 +55,7 @@ export function usePromptActions(
         if (offline || sendingRef.current || !socket || socket.readyState !== WebSocket.OPEN || !resolvedModel) return
         if (hasPendingWork(activeConversation, state.currentUserId) && !recovery) return
         const messageId = recovery?.userMessage.id || queuedSubmission?.id || crypto.randomUUID()
+        const requestedAt = Date.now()
         const transfer = promptImageTransfer(socket, activeConversation.id, messageId)
         sendingRef.current = true
         try {
@@ -81,7 +81,7 @@ export function usePromptActions(
             const prepared = await preparePromptMessages({ conversation, contextMessages, isDraft, prompt, files: promptFiles,
                 imageDataUrls, uploadedFiles, agentThread, simple, importedRepos, isAuthenticated: state.isAuthenticated, hasCurrentSession,
                 resolvedModel, clients, conversations: conversationsRef.current })
-            if (queuedSubmission && state.activeConversationIdRef.current !== conversation.id) return
+            if (uploadController.signal.aborted || (queuedSubmission && state.activeConversationIdRef.current !== conversation.id)) return
             if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return
             const optimisticTitle = conversation.isGroup || conversation.messages.length ? conversation.title : prompt.slice(0, 72)
             const optimistic = {
@@ -90,7 +90,7 @@ export function usePromptActions(
             }
             const publishPrompt = () => {
                 assistantMessage.metadata = { ...assistantMessage.metadata, inferenceTiming: {
-                    submittedAt: Date.now(), attachmentRetrievalMs: prepared.attachmentTimings.retrievalMs,
+                    requestedAt, submittedAt: Date.now(), attachmentRetrievalMs: prepared.attachmentTimings.retrievalMs,
                     attachmentExtractionMs: prepared.attachmentTimings.extractionMs,
                 } }
                 originatingTurnIdsRef.current.add(assistantMessage.id)
