@@ -38,9 +38,9 @@ async function load(file: File, worker: Worker) {
     return group
 }
 
-type Props = { file: File, compact?: boolean, fullscreen?: boolean }
+type Props = { onFrame?: (result: string) => void, file: File, compact?: boolean, fullscreen?: boolean }
 
-export default function ModelPreview({ file, compact = false, fullscreen = false }: Props) {
+export default function ModelPreview({ file, onFrame, compact = false, fullscreen = false }: Props) {
     const host = useRef<HTMLDivElement>(null)
     const sceneRef = useRef<T.Object3D | null>(null)
     const renderRef = useRef<(() => void) | null>(null)
@@ -96,9 +96,14 @@ export default function ModelPreview({ file, compact = false, fullscreen = false
                 draw()
             })
             observer.observe(el)
+            draw()
+            onFrame?.('Rendered in the interactive viewer. Triangles drawn: ' + view.info.render.triangles)
             setReady(true)
             set('')
-        }).catch(() => { if (!disposed) set('Unable to render this model or file version.') })
+        }).catch(() => { if (!disposed) {
+                set('Unable to render this model or file version.')
+                onFrame?.('The viewer could not render the uploaded model.')
+            } })
             .finally(() => { clearTimeout(timer); worker.terminate() })
         return () => {
             disposed = true
@@ -121,7 +126,7 @@ export default function ModelPreview({ file, compact = false, fullscreen = false
             renderer?.domElement.remove()
             renderer?.dispose()
         }
-    }, [compact, file])
+    }, [compact, file, onFrame])
     useEffect(() => {
         const root = ready ? sceneRef.current : null
         if (!root) return

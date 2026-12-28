@@ -1,0 +1,29 @@
+import { createRoot } from 'react-dom/client'
+import { AttachmentViewer } from './AttachmentViewer'
+import { attachmentKind } from './attachmentTypes'
+
+export function previewTarget(prompt: string, files: FileList | File[] | null) {
+    if (!files || !/^(?:please\s+)?(?:preview|open|display|show|render|view)\b/i.test(prompt.trim())) return
+    const models = Array.from(files).filter(file => attachmentKind(file.name, file.type) === '3D')
+    if (models.length === 1) return models[0]
+}
+
+export function openModelPreview(file: File) {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    return new Promise<string>(resolve => {
+        const timer = window.setTimeout(() => finish('Still loading. Rendering is unconfirmed.'), 31000)
+        function finish(result: string) {
+            window.clearTimeout(timer)
+            resolve(result)
+        }
+        function close() {
+            finish('Closed before the first frame.')
+            root.unmount()
+            host.remove()
+        }
+        root.render(<AttachmentViewer file={file} name={file.name} storageKey={crypto.randomUUID()}
+            failed={false} close={close} onFrame={finish}/>)
+    })
+}

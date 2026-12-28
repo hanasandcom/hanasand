@@ -1,3 +1,4 @@
+import { previewTarget, openModelPreview } from '../chat/openModelPreview'
 import { buildPromptMessages } from './promptMessageBuilder'
 import { browserRequest, navigationContext } from './browserRequest'
 import { buildWorkspaceContext } from './helpers'
@@ -14,7 +15,9 @@ export async function preparePromptMessages(input: {
 }) {
     const { conversation, contextMessages, isDraft, prompt, files, imageDataUrls, agentThread,
         simple, importedRepos, isAuthenticated, hasCurrentSession, resolvedModel, clients, conversations } = input
-    const navigation = simple && browserRequest(prompt, importedRepos)
+    const target = previewTarget(prompt, files)
+    const preview = target && openModelPreview(target)
+    const navigation = !target && simple && browserRequest(prompt, importedRepos)
     const workspaceContext = buildWorkspaceContext(conversation, isAuthenticated && hasCurrentSession ? importedRepos : [])
     const currentPage = typeof window === 'undefined' ? null : {
         hostname: window.location.hostname, url: `${window.location.origin}${window.location.pathname}`,
@@ -32,6 +35,12 @@ export async function preparePromptMessages(input: {
         hasAuthenticatedSession: isAuthenticated && hasCurrentSession,
         accountContext, coreMemory, deviceContext, imageDataUrls: attachment.images,
     })
+    if (preview) {
+        const result = await preview
+        messages.unshift({ role: 'system', content: 'The client already handled the uploaded 3D preview. '
+            + 'Report this viewer result briefly and answer any additional questions. Do not generate a chart or scene. ' + result })
+        messages.push({ role: 'user', content: 'Report the existing file viewer result and address any remaining questions in my request.' })
+    }
     if (simple && starterRequest(prompt)) messages.unshift({ role: 'system', content:
         'Use <hanasand-tool>{"action":"create_project"}</hanasand-tool> with no files for the prebuilt starter.' })
     return messages
