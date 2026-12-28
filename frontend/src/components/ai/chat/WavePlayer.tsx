@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { Pause, Play, Volume2 } from 'lucide-react'
 
 function clock(seconds: number) {
     return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
@@ -28,6 +28,8 @@ export function WavePlayer({ file, compact, onPlaying }: Props) {
     const [duration, setDuration] = useState(0)
     const [time, setTime] = useState(0)
     const [playing, setPlaying] = useState(false)
+    const [rate, setRate] = useState(1)
+    const [volume, setVolume] = useState(1)
     const [error, fail] = useState(false)
     useEffect(() => {
         const player = ref.current!
@@ -61,6 +63,21 @@ export function WavePlayer({ file, compact, onPlaying }: Props) {
                 {playing ? <Pause size={13} fill='currentColor'/> : <Play size={13} fill='currentColor'/>}
             </button>
             <span className='text-[10px] tabular-nums text-ui-muted'>{clock(time || duration)}</span>
+            {!compact && <>
+                <button type='button' className='rounded-full px-2 py-1 text-[10px] text-ui-muted hover:bg-ui-muted/10'
+                    aria-label='Playback speed' onClick={() => {
+                        const next = rate >= 2 ? .75 : rate + .25
+                        setRate(next)
+                        if (ref.current) ref.current.playbackRate = next
+                    }}>{rate}×</button>
+                <Volume2 aria-hidden size={14} className='text-ui-muted'/>
+                <input aria-label='Volume' type='range' min={0} max={1} step='.05' value={volume}
+                    className='w-16 accent-violet-400' onChange={e => {
+                        const next = Number(e.target.value)
+                        setVolume(next)
+                        if (ref.current) ref.current.volume = next
+                    }}/>
+            </>}
         </div>
         <div className={`relative flex items-center gap-px ${compact ? 'h-7' : 'mt-3 h-16'}`}>
             {bars.length ? bars.map((value, i) => <span key={i} aria-hidden
