@@ -10,7 +10,11 @@ test('site shortcuts and public URLs open directly', () => {
 test('unfamiliar public names go to web search', () => {
     const route = browserRequest('open Example News')
     expect(route).toEqual({ query: 'Example News' })
-    expect(navigationContext(route!)).toMatch(/search_web.*Example News.*browser_task/)
+    const context = navigationContext(route!)
+    expect(context).toContain('search_web')
+    expect(context).toContain('Example News')
+    expect(context).toContain('browser_task')
+    expect(context).not.toContain('http_request')
 })
 
 test('local requests stay out of public searches', () => {

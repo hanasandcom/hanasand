@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { RotateCcw } from 'lucide-react'
 import { renderSoftware } from './renderSoftware'
 import type { Solid } from './visualization'
 
@@ -169,7 +170,9 @@ export default function OrbitScene({ objects, title }: { objects: Solid[], title
             style={{ backgroundImage: 'radial-gradient(ellipse at 50% 32%, #94a3b833, transparent 78%)' }} />
         <figcaption className='mt-2 flex justify-between text-xs text-ui-muted'>
             Drag to rotate
-            <button type='button' className='underline' onClick={() => reset.current?.()}>Reset view</button>
+            <button type='button' aria-label='Reset view' title='Reset view' className='rounded-lg p-1.5 hover:bg-ui-raised hover:text-ui-text' onClick={() => reset.current?.()}>
+                <RotateCcw size={14} aria-hidden='true' />
+            </button>
         </figcaption>
     </figure>
 }

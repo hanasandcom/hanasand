@@ -65,6 +65,17 @@ test('interleaved agent deltas appear immediately in the right conversation', ()
     expect(agentTranscript('',chat.messages[0].metadata?.toolActivities).agents.map(a=>a.reply)).toEqual(['First sentence.', 'Second'])
 })
 
+test('failed tool activities use their tool name instead of generic working status', () => {
+    const chat = applyToolProgress({ messages: [{ id:'a', role:'assistant', content:'', pending:true }] } as AIConversation,
+        { type:'prompt_tool', assistantMessageId:'a', toolId:'search-1', toolState:'error',
+            toolLabel:'Searched the web for "Stavanger weather"' } as GptSocketMessage)
+    const html = renderToStaticMarkup(createElement(ChatActivityResults, {
+        activities: chat.messages[0].metadata?.toolActivities, onSelectSuggestion: () => {},
+    }))
+    expect(html).toContain('Searched the web for')
+    expect(html).not.toContain('Working on your request')
+})
+
 import { ChatActivityResults } from '../src/components/ai/chat/chatActivityResults'
 
 test('tool details keep distinct progress updates through completion without exposing agent replies', () => {

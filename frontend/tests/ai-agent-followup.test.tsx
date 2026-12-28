@@ -11,7 +11,7 @@ test('follow-ups retain only the selected agent and original turn', () => {
     const context = agentHistory(agent, 'a', messages)
     expect(context.history.map(m => m.content)).toEqual(['Say hi', 'Hi', 'Next 0'])
     const html = renderToStaticMarkup(<Followup context={context} send={async () => {}} busy={false} number={3} />)
-    for (const label of ['Message Agent 3', 'Dictate message', 'image/', 'Send follow-up']) expect(html).toContain(label)
+    for (const label of ['Message Agent 3', 'Dictate message', 'type="file" multiple=""', 'Send follow-up']) expect(html).toContain(label)
 })
 
 test('dictation encodes signed 16-bit little endian audio', () => {
