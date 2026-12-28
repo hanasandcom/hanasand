@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { createDeviceProof } from '@/utils/auth/deviceProof'
+import ClaimEvidence, { type EvidenceSnapshot } from './claimEvidence'
 import RelatedReports, { type GroupSnapshot } from './relatedReports'
 import { healthTarget } from '@/utils/tiAdmin/healthTarget'
 
@@ -57,7 +58,7 @@ export function TraceReport({ trace }: { trace: Trace }) {
 
 export default function SourceTrace({ source, dismiss }: { source: { id: string, name: string }, dismiss: () => void }) {
     const dialog = useRef<HTMLDialogElement>(null)
-    const [trace, setTrace] = useState<Trace | GroupSnapshot>()
+    const [trace, setTrace] = useState<Trace | GroupSnapshot | EvidenceSnapshot>()
     const [error, setError] = useState('')
     useEffect(() => {
         dialog.current?.showModal()
@@ -71,9 +72,13 @@ export default function SourceTrace({ source, dismiss }: { source: { id: string,
             if ([401, 403].includes(response.status)) return setError('Access denied')
             if (!response.ok) throw Error()
             const result = await response.json()
-            if (source.id === '__groups__' ? !Array.isArray(result.groups) : result.sourceId !== source.id) throw Error()
+            if (source.id === '__evidence__') {
+                if (!Array.isArray(result.claims)) throw Error()
+            } else if (source.id === '__groups__') {
+                if (!Array.isArray(result.groups)) throw Error()
+            } else if (result.sourceId !== source.id) throw Error()
             if (!signal.aborted) setTrace(result)
-        }).catch(() => { if (!signal.aborted) setError(source.id === '__groups__' ? 'Reports unavailable' : 'Trace unavailable') })
+        }).catch(() => { if (!signal.aborted) setError('Data unavailable') })
         return () => controller.abort()
     }, [source.id])
     return <dialog ref={dialog} onClose={dismiss} aria-labelledby='trace-title'
@@ -83,6 +88,8 @@ export default function SourceTrace({ source, dismiss }: { source: { id: string,
             <button onClick={() => dialog.current?.close()} className='rounded-md border border-ui-border px-3 py-1'>Close</button>
         </div>
         {!trace && <p role='status'>{error || 'Loading…'}</p>}
-        {trace && ('groups' in trace ? <RelatedReports snapshot={trace} /> : <TraceReport trace={trace} />)}
+        {trace && 'claims' in trace && <ClaimEvidence snapshot={trace} />}
+        {trace && 'groups' in trace && <RelatedReports snapshot={trace} />}
+        {trace && 'runs' in trace && <TraceReport trace={trace} />}
     </dialog>
 }
