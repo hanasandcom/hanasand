@@ -51,24 +51,33 @@ export async function runWorkspaceTool(
     }
     if (toolCall.action === 'create_project') {
         const projectName = toolCall.projectName || conversation.title || 'hanasand-project'
-        const generatedVmName = `${slugify(projectName).slice(0, 28).replace(/-+$/, '') || 'project'}-${randomId(5).toLowerCase()}`
-        const safeVmName = slugify(toolCall.vmName || generatedVmName)
+        const safeVmName = slugify(toolCall.vmName || projectName)
             .replace(/^[^a-z]+/, '')
             .slice(0, 36)
             .replace(/-+$/, '') || 'hanasand-project'
-        const vmName = safeVmName.length === 1 ? `${safeVmName}-app` : safeVmName
+        let vmName = safeVmName.length === 1 ? `${safeVmName}-app` : safeVmName
         const scaffold = await scaffoldStarter('nextjs_docker', projectName, null, toolCall.projectFiles)
         if (!scaffold?.files.length) {
             return { ok: false, message: `Could not create ${projectName}: the repository setup did not return project files, so no VM was started.` }
         }
         setStatusNotice(`Creating ${vmName}, installing dependencies, building the app, and starting the preview...`)
-        const result = await createVm({
+        let result = await createVm({
             name: vmName,
             os: 'ubuntu-24.04',
             resources: { cpu: '2', memory: '4GiB', disk: '20GiB' },
             services: ['nodejs'],
             project_files: scaffold.files,
         })
+        if (result.status === 409 && !toolCall.vmName) {
+            vmName = `${safeVmName.slice(0, 30).replace(/-+$/, '') || 'project'}-${randomId(5).toLowerCase()}`
+            result = await createVm({
+                name: vmName,
+                os: 'ubuntu-24.04',
+                resources: { cpu: '2', memory: '4GiB', disk: '20GiB' },
+                services: ['nodejs'],
+                project_files: scaffold.files,
+            })
+        }
         if (result.status === 409) {
             return {
                 ok: false,
