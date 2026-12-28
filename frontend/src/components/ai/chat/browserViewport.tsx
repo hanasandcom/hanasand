@@ -77,7 +77,7 @@ export function ResearchProgress({ pages, pending }: { pages: BrowserPage[], pen
                     {page.host.replace(/^www\./, '')}
                 </h4>
                 <ol className='ml-1.5 mt-1 space-y-1 border-l border-ui-border pl-4 leading-5'>
-                    {page.timeline.map((event, i) => <li key={i} className='break-words'>
+                    {page.timeline.map((event, i) => <li key={i} className='wrap-break-word'>
                         {event.replace(page.host + ' · ', '').replace('Reading ' + page.host + ' headlines…', 'Reading headlines')}
                     </li>)}
                 </ol>
