@@ -74,6 +74,7 @@ function Step({ item }: { item: Call }) {
 }
 
 export function ToolHistory({ labels, children }: { labels: Call[], children?: ReactNode }) {
+    const shellOnly = labels.every(item => item.execution)
     const failed = labels.filter(item => item.state === 'error').length
     const groups: Call[][] = []
     for (const item of labels) {
@@ -83,12 +84,12 @@ export function ToolHistory({ labels, children }: { labels: Call[], children?: R
     }
     return <div className='text-xs text-ui-muted'>
         <Disclosure title={<>
-            {children || <><Wrench size={14} />{labels.length} tool {labels.length === 1 ? 'call' : 'calls'}</>}
+            {children || (shellOnly ? <><Terminal size={14} />Ran {labels.length} {labels.length === 1 ? 'command' : 'commands'}</> : <><Wrench size={14} />{labels.length} tool {labels.length === 1 ? 'call' : 'calls'}</>)}
             {failed > 0 && <span className='shrink-0 text-ui-warning'>{failed} failed</span>}
             {!children && <Duration calls={labels} />}
         </>}>
             <div className='ml-1.5 mt-2 space-y-1 border-l border-ui-border pl-3'>
-                {groups.map(group => group[0].execution ?
+                {shellOnly ? labels.map(item => <Step key={item.id} item={item} />) : groups.map(group => group[0].execution ?
                     <Disclosure key={group[0].id} title={<>
                         <Terminal size={14} />{group.some(c => c.state === 'running') ? 'Running' : 'Ran'} {group.length} {group.length === 1 ? 'command' : 'commands'}
                         <Duration calls={group} />

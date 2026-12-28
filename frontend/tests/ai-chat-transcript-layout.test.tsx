@@ -108,7 +108,9 @@ test('persisted command snapshots group and show exit status and wall time', () 
         }
     }
     const html = renderToStaticMarkup(createElement(ChatActivityResults, {
-        activities: JSON.parse(JSON.stringify(chat.messages[0].metadata?.toolActivities)), onSelectSuggestion: () => {},
+        activities: [{ id:'generic', label:'Running host command', state:'completed' },
+            ...JSON.parse(JSON.stringify(chat.messages[0].metadata?.toolActivities))], onSelectSuggestion: () => {},
     }))
+    expect(html).not.toContain('Running host command')
     for (const text of ['Ran 3 commands','line-3','Exit 2','Copy command','500 ms','2.5s']) expect(html).toContain(text)
 })

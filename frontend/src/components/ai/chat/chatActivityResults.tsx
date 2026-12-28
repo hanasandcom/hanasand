@@ -42,7 +42,9 @@ export function ChatActivityResults({ activities, onSelectSuggestion, pending, c
     const targets = Array.from(new Map(safe.flatMap((activity) => activity.targets || [])
         .map((target) => [`${target.type}-${target.id}`, target])).values())
     // Completed transcripts can contain a stale running event from an earlier client.
-    const labels = safe.filter(item => !item.id.startsWith('agent-') && item.id !== 'team-plan'
+    // The broker emits a generic start just before the shell issues its receipt.
+    const labels = safe.filter((item, index) => !(safe[index + 1]?.execution && !item.execution &&
+        item.state !== 'error' && /^Running (host|VM) command$/i.test(item.label)) && !item.id.startsWith('agent-') && item.id !== 'team-plan'
         && (item.state === 'error' || ((pending || item.state === 'completed')
             && !/^(?:working on (?:your|the) request|using browser)[.…]*$/i.test(item.label.trim()))))
     if (!labels.length && (pending || !targets.length)) return children ?? null
