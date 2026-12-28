@@ -60,16 +60,15 @@ export function ChatTranscript({
                     const articleLabel = message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'
                     const isBrowserTask = message.role === 'tool'
                         && (message.metadata?.tool === 'browser_task' || message.content.includes('Tool browser_task executed'))
-                    const withFiles = Array.isArray(message.metadata?.files) && message.metadata.files.length > 0
                     const articleClass = message.role === 'user'
-                        ? (withFiles ? 'mr-auto' : 'ml-auto') + ' text-left text-ui-text'
+                        ? 'ml-auto text-left text-ui-text'
                         : message.role === 'tool'
                             ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted'
                             : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : 'text-ui-text'
                     return <article key={message.id} aria-label={articleLabel} className={`max-w-3xl ${articleClass}`}>
                         {message.role === 'user' ? <>
                             <ChatMessageAttachments files={message.metadata?.files} />
-                            {message.content ? <div className={`w-fit max-w-full rounded-3xl bg-ui-raised px-4 py-3 ${withFiles ? '' : 'ml-auto'}`}>
+                            {message.content ? <div className='ml-auto w-fit max-w-full rounded-3xl bg-ui-raised px-4 py-3'>
                                 <MarkdownBlock content={message.content} />
                             </div> : null}
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}

@@ -11,7 +11,7 @@ type ChatAttachment = { type?: unknown, id?: unknown, name?: unknown, uploading?
 
 export function ChatMessageAttachments({ files }: { files: unknown }) {
     if (!Array.isArray(files) || !files.length) return null
-    return <div className='flex flex-wrap items-start justify-start gap-2 [&:not(:last-child)]:mb-2' aria-label='Attached files'>
+    return <div className='flex flex-wrap items-start justify-end gap-2 [&:not(:last-child)]:mb-2' aria-label='Attached files'>
         {files.map((file: ChatAttachment, index) => {
             const id = typeof file?.id === 'string' ? file.id : ''
             const name = typeof file?.name === 'string' ? file.name : `Image ${index + 1}`

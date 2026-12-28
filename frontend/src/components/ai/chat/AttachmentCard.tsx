@@ -1,3 +1,4 @@
+import { WavePlayer } from './WavePlayer'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Box, Download, FileArchive, FileText, Headphones, X } from 'lucide-react'
 import config from '@/config'
@@ -33,7 +34,6 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
         observer.observe(card.current)
         return () => observer.disconnect()
     }, [type])
-    const player = useRef<HTMLAudioElement>(null)
     const [playing, setPlaying] = useState(false)
     const needed = visible || open || playing
     useEffect(() => {
@@ -50,34 +50,25 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
         }).catch(() => { if (!controller.signal.aborted) fail(true) })
         return () => controller.abort()
     }, [needed, id, name, mime])
-    useEffect(() => {
-        if (!file || type !== 'Audio' || !player.current) return
-        const url = URL.createObjectURL(file)
-        player.current.src = url
-        return () => URL.revokeObjectURL(url)
-    }, [file, type])
     const pdf = type === 'PDF'
     const audio = type === 'Audio'
     return <>
-        <div ref={card} style={{ borderRadius: 16 }} className={`max-w-full overflow-hidden border border-ui-border bg-ui-canvas
-            ${pdf ? 'size-24' : audio ? 'w-72 p-2' : 'w-fit'}`}>
-            <button type='button' disabled={!id} title={name} aria-label={'Preview ' + name}
-                onClick={() => { player.current?.pause(); show(true) }}
-                className={`flex items-center gap-2.5 text-left transition hover:bg-ui-muted/10
-                    ${pdf ? 'size-full' : audio ? 'w-full px-2 py-1' : 'max-w-full p-3'}`}>
+        <div ref={card} style={{ borderRadius: 16 }} title={name}
+            className='flex size-24 shrink-0 flex-col overflow-hidden border border-ui-border bg-ui-canvas'>
+            {audio && file && !open && <div className='px-2 pt-1.5'>
+                <WavePlayer file={file} compact onPlaying={setPlaying}/>
+            </div>}
+            <button type='button' disabled={!id} aria-label={'Preview ' + name}
+                onClick={() => { setPlaying(false); show(true) }}
+                className='flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 hover:bg-ui-muted/10'>
                 {pdf && file ? <PdfPages file={file} small/> : <>
-                    <Icon size={18} strokeWidth={1.7} className={type === 'ZIP' ? 'shrink-0 text-amber-400'
-                        : audio ? 'shrink-0 text-violet-400' : 'shrink-0 text-teal-400'}/>
-                    <span className='min-w-0 whitespace-normal text-xs [overflow-wrap:anywhere]'>
-                        {name}
-                        {type === 'ZIP' && <span className='mt-0.5 block text-[11px] text-ui-muted'>Browse archive</span>}
+                    {(!audio || !file) && <Icon size={22} strokeWidth={1.7}
+                        className={type === 'ZIP' ? 'text-amber-400' : 'text-teal-400'}/>}
+                    <span className='w-full overflow-y-auto px-1 text-center text-[10px] leading-3 [overflow-wrap:anywhere]'>
+                        {failed ? 'File unavailable' : name}
                     </span>
                 </>}
             </button>
-            {audio && (failed ? <span className='text-xs'>Audio unavailable</span> :
-                <audio ref={player} aria-label={'Play ' + name} controls preload='metadata'
-                    onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-                    className='mt-1 h-10 w-full [color-scheme:dark]'/>)}
         </div>
         {open && <Viewer file={file} name={name} failed={failed} close={() => show(false)}/>}
     </>
@@ -132,7 +123,7 @@ function Content({ file, depth, select }: { file: File, depth: number, select: (
                 inspected.current = true
                 read(value)
             })
-        } else if (['Audio', 'Video', 'Image'].includes(mode)) {
+        } else if (['Video', 'Image'].includes(mode)) {
             const formats: Record<string, string> = {
                 mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg',
                 mp4: 'video/mp4', webm: 'video/webm', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
@@ -160,7 +151,7 @@ function Content({ file, depth, select }: { file: File, depth: number, select: (
                 <FileText size={16}/><span className='flex-1 truncate'>{entry.name}</span>
                 <span className='text-xs text-ui-muted'>{entry.size < 1024 ? entry.size + ' B' : (entry.size / 1024).toFixed(1) + ' KB'}</span>
             </button>) : 'Archive empty, unsupported or over the preview limit')}
-        {mode === 'Audio' && url && <audio controls src={url} className='w-full'/>}
+        {mode === 'Audio' && <WavePlayer file={file}/>}
         {mode === 'Video' && url && <video controls src={url} className='max-h-[65vh] w-full'/>}
         {mode === 'Image' && url && <img src={url} alt={file.name} className='mx-auto max-h-[65vh]'/>}
         {mode === '3D' && <Suspense fallback='Loading model…'><Model file={file}/></Suspense>}
