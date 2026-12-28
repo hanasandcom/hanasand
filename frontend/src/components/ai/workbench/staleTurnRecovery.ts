@@ -27,3 +27,9 @@ export function findRecoverableStaleTurn(
         requestId: `resume-${assistantMessage.id}`,
     }
 }
+
+export function stillSilent(state: import('./useWorkbenchState').WorkbenchState, id: string, turn: string) {
+    const row = state.conversationsRef.current.find(item => item.id === id) ?? state.pendingConversationDraftRef.current
+    const last = row?.id === id ? row.messages.at(-1) : undefined
+    return last?.pending && last.id === turn && !last.content && !last.metadata?.toolActivities
+}

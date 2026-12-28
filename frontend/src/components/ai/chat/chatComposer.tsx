@@ -138,8 +138,7 @@ export function ChatComposer({
                             className='mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ui-text text-ui-canvas'>
                             <Pause className='size-4 fill-current' />
                         </button> : <button
-                            type='button'
-                            aria-label={search.checking ? 'Checking search' : awaitingResponse ? 'Queue message' : 'Send'}
+                            type='button' aria-label={search.checking ? 'Checking search' : awaitingResponse ? 'Queue message' : 'Send'}
                             aria-describedby={showModelStarting
                                 ? 'ai-model-availability'
                                 : blockedReason ? 'ai-composer-blocked-reason' : undefined}

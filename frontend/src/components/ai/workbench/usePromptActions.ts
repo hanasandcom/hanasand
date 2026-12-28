@@ -11,7 +11,7 @@ import { promoteDraftOnce } from './conversationDraftStorage'
 import { toConversationPayload, updateConversationState } from './conversationModel'
 import { useToolResultContinuation } from './useToolResultContinuation'
 import type { WorkbenchState } from './useWorkbenchState'
-import type { RecoverableStaleTurn } from './staleTurnRecovery'
+import { stillSilent, type RecoverableStaleTurn } from './staleTurnRecovery'
 import { appendPromptTurn, buildPromptSocketRequest, createPromptTurnMessages } from './promptTurnMessages'
 import { enqueuePrompt, hasPendingWork, usePromptQueueActions } from './usePromptQueueActions'
 import { usePromptModelActions } from './usePromptModelActions'
@@ -85,19 +85,10 @@ export function usePromptActions(
                 activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
                 hasAuthenticatedSession: state.isAuthenticated && hasCurrentSession,
                 accountContext, coreMemory, deviceContext, imageDataUrls })
-            if (recovery) {
-                const current = conversationsRef.current.find(row => row.id === conversation.id)
-                    ?? state.pendingConversationDraftRef.current
-                const latest = current?.id === conversation.id ? current.messages.at(-1) : undefined
-                if (!latest?.pending || latest.id !== assistantMessage.id || latest.content || latest.metadata?.toolActivities) return
-            }
-            const optimisticUpdatedAt = new Date().toISOString()
+            if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
-            const optimisticConversation: AIConversation = {
-                ...conversation,
-                activeModel: resolvedModel,
-                title: optimisticTitle,
-                updatedAt: optimisticUpdatedAt,
+            const optimisticConversation = {
+                ...conversation, activeModel: resolvedModel, title: optimisticTitle, updatedAt: new Date().toISOString(),
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {

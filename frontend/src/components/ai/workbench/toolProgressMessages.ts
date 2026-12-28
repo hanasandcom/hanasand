@@ -75,3 +75,25 @@ function isSafeToolActivity(value: unknown): value is {
     }
     return true
 }
+
+export function sanitizeRemoteUserMessage(value: GptSocketMessage['userMessage']): AIConversationMessage | null {
+    if (!value || typeof value.id !== 'string' || !value.id || value.id.length > 160
+        || typeof value.content !== 'string') return null
+    const files = Array.isArray(value.files) ? value.files.slice(0, 25).flatMap((file) => {
+        if (!file || typeof file.name !== 'string' || typeof file.type !== 'string') return []
+        return [{
+            ...(typeof file.id === 'string' && file.id.length <= 160 ? { id: file.id } : {}),
+            name: file.name.slice(0, 180),
+            type: file.type.slice(0, 120),
+        }]
+    }) : []
+    const timestamp = typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
+        ? value.createdAt : new Date().toISOString()
+    return {
+        id: value.id,
+        role: 'user',
+        content: value.content.slice(0, 20000),
+        createdAt: timestamp,
+        ...(files.length ? { metadata: { files } } : {}),
+    }
+}
