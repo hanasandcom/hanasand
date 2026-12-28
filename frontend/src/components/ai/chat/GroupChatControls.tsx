@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { LockKeyhole, MessageSquarePlus, Share2, UsersRound, X } from 'lucide-react'
+import { LockKeyhole, UserRoundPlus, Share2, UsersRound, X } from 'lucide-react'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { aiClientRequest } from '@/utils/ai/client'
 
@@ -41,17 +41,17 @@ export function GroupChatControls({ active }: { active?: AIConversation }) {
         }
     }
 
-    return <div className='mb-3 flex items-center justify-between text-sm text-ui-muted'>
-        <button aria-label='New group' title='New group' className='flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-ui-raised' onClick={() => open()}>
-            <MessageSquarePlus className='size-4' />
+    return <div className='mr-auto flex items-center text-sm text-ui-muted'>
+        <button aria-label='New group' title='New group' className='grid size-7 place-items-center rounded-lg hover:bg-ui-raised @[238px]:size-8' onClick={() => open()}>
+            <UserRoundPlus className='size-4' />
         </button>
-        {active?.collaboration?.canInvite && <button aria-label='Share conversation' title='Share conversation' className='rounded-lg p-2 hover:bg-ui-raised' onClick={() => open(active)}><Share2 className='size-4' /></button>}
+        {active?.collaboration?.canInvite && (current || active.isGroup) && <button aria-label='Share conversation' title='Share conversation' className='grid size-7 place-items-center rounded-lg hover:bg-ui-raised @[238px]:size-8' onClick={() => open(active)}><Share2 className='size-4' /></button>}
         {active?.collaboration?.canInvite && <button disabled={busy} aria-label={toggleLabel} title={toggleLabel}
-            className='flex min-w-0 items-center gap-1 rounded-lg p-2 hover:bg-ui-raised'
+            className='grid size-7 place-items-center rounded-lg hover:bg-ui-raised @[238px]:size-8'
             onClick={() => active.isGroup ? save('', active, [], true) : current ? save('', active, [current.id]) : open(active)}>
-            {active.isGroup ? <LockKeyhole className='size-4' /> : <><UsersRound className='size-4 shrink-0' /><span className='max-w-24 truncate text-xs'>{current?.name}</span></>}
+            {active.isGroup ? <LockKeyhole className='size-4' /> : <UsersRound className='size-4' />}
         </button>}
-        {error && !dialog.current?.open && <span role='alert'>{error}</span>}
+        {error && !dialog.current?.open && <span role='alert' className='fixed bottom-4 left-4 z-50 max-w-60 rounded-xl bg-ui-panel p-3'>{error}</span>}
         <dialog ref={dialog} aria-label='Group access' className='m-auto w-[min(25rem,92vw)] rounded-3xl border border-ui-border bg-ui-panel p-5 text-ui-text backdrop:bg-black/60'>
             <form className='grid gap-4' onSubmit={event => {
                 event.preventDefault()

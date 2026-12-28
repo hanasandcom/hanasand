@@ -49,16 +49,17 @@ export default function ChatSidebar(props: ChatSidebarProps) {
     const [searchOpen, setSearchOpen] = useState(false)
     return (
         <aside className='flex h-full min-h-0 flex-col border-r border-ui-border bg-ui-panel p-4 text-ui-text'>
-            <div className='flex items-center justify-between gap-2 pb-4'>
-                <button type='button' onClick={onNewConversation} className='inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-transparent px-3 text-sm font-semibold text-ui-text transition-colors hover:bg-ui-raised'>
+            <div className='@container flex items-center justify-between gap-0.5 pb-3'>
+                <button type='button' onClick={onNewConversation} aria-label='New chat' title='New chat' className='inline-flex h-8 min-w-7 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-transparent px-1 text-sm font-semibold text-ui-text transition-colors hover:bg-ui-raised'>
                     <MessageSquarePlus className='h-4 w-4' />
-                    New chat
+                    <span className='hidden @[272px]:inline'>New chat</span>
                 </button>
-                <div className='flex items-center gap-1'>
-                    <button type='button' aria-label='Search sessions' aria-pressed={searchOpen} onClick={() => setSearchOpen((prev) => !prev)} className={`grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-ui-raised hover:text-ui-text ${searchOpen ? 'bg-ui-primary/10 text-ui-primary' : 'text-ui-muted'}`}>
+                {props.authenticated && <GroupChatControls active={allConversations.find(chat => chat.id === activeConversationId)} />}
+                <div className='flex items-center'>
+                    <button type='button' aria-label='Search sessions' aria-pressed={searchOpen} onClick={() => setSearchOpen((prev) => !prev)} className={`grid size-7 place-items-center @[238px]:size-8 rounded-lg transition-colors hover:bg-ui-raised hover:text-ui-text ${searchOpen ? 'bg-ui-primary/10 text-ui-primary' : 'text-ui-muted'}`}>
                         <Search className='h-4 w-4' />
                     </button>
-                    <Link href='/s' aria-label='Open context' className='grid h-9 w-9 place-items-center rounded-lg text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text'>
+                    <Link href='/s' aria-label='Open context' className='grid size-7 place-items-center @[238px]:size-8 rounded-lg text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text'>
                         <SquareArrowOutUpRight className='h-4 w-4' />
                     </Link>
                     {onClose ? <button
@@ -67,14 +68,13 @@ export default function ChatSidebar(props: ChatSidebarProps) {
                         title='Close sidebar'
                         onClick={onClose}
                         className={[
-                            'grid h-9 w-9 place-items-center rounded-lg',
+                            'grid size-7 place-items-center @[238px]:size-8 rounded-lg',
                             'text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text',
                         ].join(' ')}
                     ><PanelLeftClose className='h-4 w-4' /></button> : null}
                 </div>
             </div>
 
-            {props.authenticated && <GroupChatControls active={allConversations.find(chat => chat.id === activeConversationId)} />}
             {searchOpen ? (
                 <label className='relative mb-3 block'>
                     <Search className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ui-muted' />

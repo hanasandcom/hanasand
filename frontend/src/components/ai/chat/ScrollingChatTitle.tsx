@@ -9,22 +9,34 @@ export function ScrollingChatTitle({ title }: { title: string }) {
         const reduced = matchMedia('(prefers-reduced-motion: reduce)')
         let motion: Animation | undefined
         let fade: Animation | undefined
+        const phase = Math.random() * 32000
+        const mask = 'linear-gradient(to right, transparent, black 36px, black calc(100% - 36px), transparent)'
         function measure() {
             motion?.cancel()
             fade?.cancel()
             const distance = label.offsetWidth - box.clientWidth
-            box.style.maskImage = distance > 0 ? 'linear-gradient(to right, black calc(100% - 38px), transparent)' : ''
-            if (distance <= 0 || reduced.matches || !box.clientWidth) return
+            box.style.maskImage = distance > 0 ? mask : ''
+            box.style.maskRepeat = 'no-repeat'
+            box.style.maskPosition = '-36px 0'
+            if (distance <= 0 || !box.clientWidth) return
+            box.style.maskSize = 'calc(100% + 36px) 100%'
+            if (reduced.matches) return
             const home = { transform: 'translateX(0)' }
             const end = { transform: 'translateX(-' + distance + 'px)' }
             motion = label.animate([
-                home, { ...home, offset: .55, easing: 'ease-in-out' },
-                { ...end, offset: .75 }, { ...end, offset: .84, easing: 'ease-in-out' }, home,
-            ], { duration: 22000, iterations: Infinity })
-            const right = { maskImage: box.style.maskImage }
-            const left = { maskImage: 'linear-gradient(to right, transparent, black 38px)' }
-            fade = box.animate([right, { ...right, offset: .62 }, { ...left, offset: .73 },
-                { ...left, offset: .85 }, { ...right, offset: .95 }, right], { duration: 22000, iterations: Infinity })
+                home, { ...home, offset: .70, easing: 'ease-in-out' },
+                { ...end, offset: .84 }, { ...end, offset: .9, easing: 'ease-in-out' }, home,
+            ], { duration: 32000, delay: -phase, iterations: Infinity })
+            fade = box.animate([
+                { maskPosition: '-36px 0', maskSize: 'calc(100% + 36px) 100%', offset: .70 },
+                { maskPosition: '0px 0', maskSize: '100% 100%', offset: .74 },
+                { maskPosition: '0px 0', maskSize: '100% 100%', offset: .8 },
+                { maskPosition: '0px 0', maskSize: 'calc(100% + 36px) 100%', offset: .84 },
+                { maskPosition: '0px 0', maskSize: 'calc(100% + 36px) 100%', offset: .9 },
+                { maskPosition: '0px 0', maskSize: '100% 100%', offset: .93 },
+                { maskPosition: '0px 0', maskSize: '100% 100%', offset: .97 },
+                { maskPosition: '-36px 0', maskSize: 'calc(100% + 36px) 100%' },
+            ], { duration: 32000, delay: -phase, iterations: Infinity })
             motion.startTime = fade.startTime = 0
         }
         const observer = new ResizeObserver(measure)

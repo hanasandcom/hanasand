@@ -78,7 +78,7 @@ export default function ChatComposerAttachments(props: Props) {
             />
             {previews.length
                 ? (
-                    <div className='flex w-full flex-wrap justify-end gap-2 py-1'>
+                    <div className='flex w-full flex-wrap justify-start gap-2 py-1'>
                         {previews.map(({ file, url }, index) => (
                             <div
                                 key={`${file.name}-${file.lastModified}`}
