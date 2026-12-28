@@ -1,25 +1,33 @@
 # Generated with scripts/package.sh before publication.
 & {
     $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
     $architecture = $env:PROCESSOR_ARCHITEW6432
     if (!$architecture) { $architecture = $env:PROCESSOR_ARCHITECTURE }
     switch ($architecture) {
-        'ARM64' { $arch = 'arm64'; $expected = '7f5d5ef5bfd2b7cb8ff1aed12d2791c88356b153b545619910e998fb680ff5e0' }
-        'AMD64' { $arch = 'amd64'; $expected = '8358230d32946e1ea1021f3ef5c8b2992a92c29ccdedd8345dc54c025a5bdd5a' }
+        'ARM64' { $arch = 'arm64'; $expected = 'bb9405d0541ffb56f2c131d430821f652e62438b302061e0757c7c081e10e0b2' }
+        'AMD64' { $arch = 'amd64'; $expected = '7681ba8b2979efb8c7599694a4f3761780c9321bd3b9c1f0a2210b9154b3395f' }
         default { throw 'Hanasand CLI requires ARM64 or x86-64 Windows.' }
     }
     $dir = Join-Path $env:LOCALAPPDATA 'Hanasand\bin'
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $binary = Join-Path $dir 'hanasand.exe'
     $firstInstall = !(Test-Path -LiteralPath $binary)
-    $tmp = Join-Path $dir ([IO.Path]::GetRandomFileName())
+    $tmp = Join-Path $dir ([IO.Path]::GetRandomFileName() + '.exe')
     try {
-        $url = "https://hanasand.com/cli-releases/0.1.83/hanasand-windows-$arch.exe"
+        $url = "https://hanasand.com/cli-releases/0.1.84/hanasand-windows-$arch.exe"
         Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tmp
         if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $expected) {
             throw 'Hanasand CLI checksum failed. Installation stopped.'
         }
-        Move-Item -LiteralPath $tmp -Destination $binary -Force
+        if ((& $tmp --version) -ne '0.1.84') { throw 'Hanasand CLI failed its startup check.' }
+        if ($firstInstall) {
+            [IO.File]::Move($tmp, $binary)
+        } else {
+            $backup = "$tmp.previous"
+            [IO.File]::Replace($tmp, $binary, $backup)
+            Remove-Item -LiteralPath $backup -ErrorAction SilentlyContinue
+        }
     } finally {
         Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
     }
@@ -31,6 +39,7 @@
     if (($userPath -split ';') -notcontains $dir) {
         [Environment]::SetEnvironmentVariable('Path', "$dir;$userPath", 'User')
     }
-    $env:Path = "$dir;$env:Path"
+    if (($env:Path -split ';') -notcontains $dir) { $env:Path = "$dir;$env:Path" }
+    if ($env:HANASAND_NO_START -eq '1') { return }
     if ($firstInstall) { & $binary setup } else { & $binary }
 }
