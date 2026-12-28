@@ -23,11 +23,11 @@ export function validatePromptImages(files: FileList | File[]) {
 }
 
 export async function uploadChatImage(file: File, destination: 'private' | 'library',
-    onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal) {
+    onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal, uploadKey?: string) {
     for (let attempt = 0; ; attempt++) {
         if (signal?.aborted) return null
         const result = await postFile({ name: file.name, file, type: file.type || 'application/octet-stream',
-            restorePrivate: destination === 'private', onProgress, signal })
+            restorePrivate: destination === 'private', onProgress, signal, uploadKey })
         if (result !== 429 || attempt >= 2) return result
         await new Promise<void>(resolve => {
             const timer = setTimeout(resolve, 1000 * (attempt + 1) + Math.random() * 250)
@@ -55,7 +55,7 @@ export async function uploadPrivatePromptImages(
         }
         let job = completedUploads.get(file)
         if (!job) {
-            job = uploadChatImage(file, 'private', report, signal).then(result => {
+            job = uploadChatImage(file, 'private', report, signal, uploadKeyFor(file)).then(result => {
                 if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
                     throw new Error(`Could not upload ${file.name} to this chat.`)
                 }
@@ -77,6 +77,13 @@ export async function uploadPrivatePromptImages(
 }
 
 const cachedUploads = new WeakMap<File, Promise<{ id: string, name: string, type: string, size: number }>>()
+const uploadKeys = new WeakMap<File, string>()
+
+function uploadKeyFor(file: File) {
+    let key = uploadKeys.get(file)
+    if (!key) { key = crypto.randomUUID(); uploadKeys.set(file, key) }
+    return key
+}
 
 function readAsDataUrl(file: File) {
     return file.arrayBuffer().then((buffer) => {

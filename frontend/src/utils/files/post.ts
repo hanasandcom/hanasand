@@ -11,9 +11,11 @@ type PostFileProps = {
     restorePrivate?: boolean
     onProgress?: (loaded: number, total: number) => void
     signal?: AbortSignal
+    uploadKey?: string
 }
 
-export async function postFile({ name, file, description, path, type, restorePrivate = false, onProgress, signal }: PostFileProps) {
+export async function postFile({ name, file, description, path, type, restorePrivate = false,
+    onProgress, signal, uploadKey }: PostFileProps) {
     try {
         const formData = new FormData()
         formData.append('name', name)
@@ -35,11 +37,14 @@ export async function postFile({ name, file, description, path, type, restorePri
             Authorization: `Bearer ${token}`,
             id: userId
         } : undefined
-        if (onProgress || signal) return await uploadWithProgress(formData, headers, file.size, signal, onProgress)
+        const requestHeaders = { ...headers, ...(uploadKey ? { 'x-cdn-upload-key': uploadKey } : {}) }
+        if (onProgress || signal) return await uploadWithProgress(formData, requestHeaders, file.size, signal, onProgress)
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(), uploadTimeoutForFileSize(file.size, config.abortTimeout * 10))
         try {
-            const response = await fetch(`${config.url.cdn}/files`, { method: 'POST', body: formData, headers, signal: controller.signal })
+            const response = await fetch(`${config.url.cdn}/files`, {
+                method: 'POST', body: formData, headers: requestHeaders, signal: controller.signal,
+            })
             if (response.status === 409) return 409
             if (!response.ok) return response.status
             return await response.json()

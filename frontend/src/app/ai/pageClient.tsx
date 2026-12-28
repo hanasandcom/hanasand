@@ -104,8 +104,7 @@ export default function AIPageClient({
                         provider={provider} canUseChatGPT={canUseChatGPT}
                         promptFiles={portal.files} promptBusy={usingChatGPT && portal.busy}
                         attachmentProgress={usingChatGPT ? null : ai.attachmentProgress} promptError={portal.error}
-                        onCancelUpload={usingChatGPT ? undefined : ai.cancelUpload}
-                        requestControls={requestControls}
+                        onCancelUpload={usingChatGPT ? undefined : ai.cancelUpload} requestControls={requestControls}
                         showWorkspaceDetails={showWorkspaceRail}
                         workspaceDetailsOpen={detailsOpen}
                         onToggleWorkspaceDetails={() => setDetailsOpen(previous => !previous)}
