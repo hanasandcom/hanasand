@@ -22,7 +22,16 @@ for (const width of [375, 1440]) {
         await section.getByRole('button', { name: /Lars/ }).click()
         await expect(section.getByText(/rose from 18%/)).toBeVisible()
         const rail = section.getByRole('group', { name: 'Browse examples' })
-        expect(await rail.evaluate(el => Math.abs(el.scrollWidth - 2 * el.clientWidth))).toBeLessThanOrEqual(2)
+        const visibleExamples = () => rail.evaluate(el => {
+            const bounds = el.getBoundingClientRect()
+            return Array.from(el.querySelectorAll('button')).filter(button => {
+                const rect = button.getBoundingClientRect()
+                return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1
+            }).length
+        })
+        await expect.poll(visibleExamples).toBe(3)
+        for (let i = 0; i < 6; i++) await section.getByRole('button', { name: 'Next examples' }).click()
+        await expect(section.getByRole('button', { name: 'Next examples' })).toHaveAttribute('title', 'Tests')
         await section.getByRole('button', { name: 'Next examples' }).click()
         await expect(rail.getByRole('button', { name: 'Tests' })).toBeInViewport()
         await section.getByRole('button', { name: 'Previous examples' }).click()
@@ -85,4 +94,16 @@ test('terminal types, pauses, runs two agents and loops', async ({ page }) => {
     await expect(terminal.getByText('All three pickup tests passed.')).toBeVisible({ timeout: 28000 })
     await expect(terminal.getByText(/Change the link to/)).toBeVisible({ timeout: 20000 })
     await expect(terminal.getByRole('table', { name: 'VMs' })).toBeVisible({ timeout: 12000 })
+})
+
+test('opening an agent only holds autoplay temporarily', async ({ page }) => {
+    test.setTimeout(90000)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    const terminal = page.getByRole('group', { name: 'Hanasand AI terminal examples' })
+    await expect(terminal.getByRole('button', { name: 'Pause animation' })).toBeVisible()
+    await terminal.getByRole('button', { name: 'Subagents', exact: true }).click()
+    await terminal.getByRole('button', { name: /Ingrid/ }).click()
+    await expect(terminal.getByText(/Build #482/)).toBeVisible()
+    await expect(terminal.getByRole('progressbar', { name: 'Bakery progress' })).toBeAttached({ timeout: 20000 })
 })

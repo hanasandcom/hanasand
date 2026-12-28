@@ -3,6 +3,7 @@ import Link from 'next/link'
 import config from '@/config'
 import { buildRouteMetadata } from '../seo'
 import Command from './command'
+import InstallerSource from './installerSource'
 
 export const metadata = buildRouteMetadata({
     title: 'Download Hanasand',
@@ -60,7 +61,7 @@ export default async function DownloadPage({
     return (
         <main className='min-h-app-viewport bg-ui-canvas text-ui-text'>
             <div className='mx-auto max-w-4xl px-4 py-10 md:px-8 md:py-16'>
-                <h1 className='text-4xl font-semibold md:text-5xl'>Download Hanasand</h1>
+                <h1 className='text-3xl font-semibold md:text-4xl'>Downloads</h1>
                 <nav aria-label='Operating system' className='mt-8 flex gap-5 border-b border-ui-border sm:gap-8'>
                     {Object.entries(systems).map(([key, label]) => (
                         <Link key={key} href={`/download?platform=${key}`} scroll={false}
@@ -72,7 +73,7 @@ export default async function DownloadPage({
                         </Link>
                     ))}
                 </nav>
-                <section className='mt-6 rounded-xl border border-ui-border bg-ui-panel p-5 md:p-7'>
+                <section className='mt-6 rounded-xl border border-ui-border bg-ui-panel p-5 md:p-5'>
                     <div className='flex flex-wrap items-center justify-between gap-5'>
                         <div>
                             <h2 className='flex items-center gap-3 text-xl font-semibold'>
@@ -80,7 +81,7 @@ export default async function DownloadPage({
                             </h2>
                             {latest && (
                                 <div className='mt-2 flex flex-wrap items-center gap-4 text-sm'>
-                                    <strong>Latest · v{latest.latest_version}</strong>
+                                    <strong>v{latest.latest_version}</strong>
                                     <ReleaseDate date={latest.released_at} />
                                     {latest.package_size && <span className='text-ui-muted'>{(latest.package_size / 1e6).toFixed(1)} MB</span>}
                                 </div>
@@ -92,7 +93,12 @@ export default async function DownloadPage({
                             </a>
                         ) : <p className='text-sm text-ui-muted'>The {systems[platform]} download is unavailable.</p>}
                     </div>
-                    {latest?.notes && <p className='mt-5 leading-7 whitespace-pre-line text-ui-muted'>{latest.notes}</p>}
+                    {latest?.notes && (
+                        <details className='mt-4 text-sm text-ui-muted'>
+                            <summary className='cursor-pointer'>Release notes</summary>
+                            <p className='mt-2 whitespace-pre-line'>{latest.notes}</p>
+                        </details>
+                    )}
                     {latest?.sha256 && (
                         <details className='mt-4 text-sm text-ui-muted'>
                             <summary className='cursor-pointer'>SHA-256 checksum</summary>
@@ -100,18 +106,18 @@ export default async function DownloadPage({
                         </details>
                     )}
                 </section>
-                <section className='mt-5 rounded-xl border border-ui-border bg-ui-panel p-5 md:p-7'>
+                <section className='mt-5 rounded-xl border border-ui-border bg-ui-panel p-5 md:p-5'>
                     <h2 className='flex items-center gap-3 text-xl font-semibold'><Terminal aria-hidden size={22} /> Hanasand CLI</h2>
-                    <p className='mt-3 text-ui-muted'>Run this in {windows ? 'PowerShell' : 'your terminal'} to install the CLI and sign in. You can also install Desktop during setup.</p>
+                    <p className='mt-2 text-sm text-ui-muted'>{windows ? 'PowerShell' : 'Terminal'}</p>
                     <Command key={command} command={command} />
                     {platform === 'linux' && (
                         <details className='mt-4 text-sm'>
                             <summary className='cursor-pointer'>Minimal NixOS installation</summary>
-                            <p className='mt-3 text-ui-muted'>The CLI runs as a single static executable on x86-64 and ARM64. With Nix and coreutils you can skip curl and wget. Desktop requires x86-64 Debian or Ubuntu.</p>
+                            <p className='mt-3 text-ui-muted'>CLI for x86-64 and ARM64. Desktop requires x86-64 Debian or Ubuntu.</p>
                             <Command command={'sh "$(nix-prefetch-url --print-path https://hanasand.com/install.sh | tail -n 1)"'} />
                         </details>
                     )}
-                    <a href={script} className='mt-3 inline-block text-sm text-ui-primary hover:underline'>Review the installer</a>
+                    <InstallerSource key={script} windows={windows} />
                 </section>
                 <section className='mt-10'>
                     <h2 className='mb-4 flex items-center gap-3 text-xl font-semibold'><History aria-hidden size={22} /> {systems[platform]} release history</h2>

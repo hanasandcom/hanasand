@@ -49,8 +49,13 @@ export default function HomepageBakery({ pause, showLog }: { pause: () => void; 
                             className='inline-flex items-center gap-2 rounded-full bg-[#813414] px-4 py-2.5 text-xs font-semibold text-[#fff8ed]'>
                             View menu <ArrowRight size={14} aria-hidden />
                         </button>
+                        {/* Petr Kratochvil, CC0. https://commons.wikimedia.org/wiki/File:Croissant-Petr_Kratochvil.jpg */}
                         <div role='img' aria-label='Golden butter croissant'
-                            className='pointer-events-none absolute -right-[4%] top-[7%] h-[86%] w-[54%] bg-[url(/bakery-croissant.svg)] bg-contain bg-center bg-no-repeat' />
+                            className='pointer-events-none absolute -right-[4%] top-[7%] h-[86%] w-[54%] bg-[url(/bakery-croissant.jpg)] bg-contain bg-center bg-no-repeat mix-blend-multiply' />
+                        <a href='https://www.publicdomainpictures.net/view-image.php?image=12541&amp;picture=croissant'
+                            target='_blank' rel='noopener noreferrer' className='absolute bottom-1 right-0 text-[10px] text-[#76472e] hover:underline'>
+                            Photo by Petr Kratochvil
+                        </a>
                     </div>
                 )}
             </div>

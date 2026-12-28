@@ -11,6 +11,8 @@ import { durations, scenes, sequences } from './homepageScenes'
 export default function HomepageTerminal() {
     const [agent, setAgent] = useState<number | null>(null)
     const [playing, setPlaying] = useState(false)
+    const [interaction, setInteraction] = useState(0)
+    const hold = () => setInteraction(value => value + 1)
     const [log, setLog] = useState(false)
     const [position, setPosition] = useState({ scene: 0, elapsed: durations[0] })
     const { scene, elapsed } = position
@@ -26,6 +28,8 @@ export default function HomepageTerminal() {
         const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
         function start() {
             setAgent(null)
+            setInteraction(0)
+            setLog(false)
             setPlaying(!motion.matches)
             setPosition({ scene: 0, elapsed: motion.matches ? durations[0] : 0 })
         }
@@ -35,7 +39,17 @@ export default function HomepageTerminal() {
     }, [])
 
     useEffect(() => {
-        if (!playing) return
+        if (!playing || !interaction) return
+        const timer = window.setTimeout(() => {
+            setAgent(null)
+            setLog(false)
+            setInteraction(0)
+        }, 10000)
+        return () => window.clearTimeout(timer)
+    }, [interaction, playing])
+
+    useEffect(() => {
+        if (!playing || interaction) return
         let previous = performance.now()
         const timer = window.setInterval(() => {
             const now = performance.now()
@@ -47,21 +61,22 @@ export default function HomepageTerminal() {
                 : { scene: (scene + 1) % scenes.length, elapsed: 0 })
         }, 32)
         return () => window.clearInterval(timer)
-    }, [playing])
+    }, [playing, interaction])
 
     return (
         <div role='group' aria-label='Hanasand AI terminal examples'
             className='min-w-0 overflow-hidden rounded-2xl border border-ui-border bg-[#101312] font-mono text-[13px] text-zinc-100 sm:text-sm'>
+            {current.label === 'Bakery' && <link rel='preload' as='image' href='/bakery-croissant.jpg' />}
             <div className='flex min-h-16 items-center gap-2 border-b border-white/10 bg-white/[0.035] pl-4 pr-2 sm:pl-6'>
                 <Terminal size={17} aria-hidden className='shrink-0 text-emerald-300' />
                 <span className='flex-1'>{frame.prompt}{!frame.command && cursor}</span>
                 <button type='button' aria-label={playing ? 'Pause animation' : 'Play animation'}
-                    onClick={() => { setAgent(null); setLog(false); setPlaying(!playing) }} className='grid size-10 shrink-0 place-items-center rounded-lg text-zinc-300 hover:bg-white/10'>
+                    onClick={() => { setAgent(null); setLog(false); setInteraction(0); setPlaying(!playing) }} className='grid size-10 shrink-0 place-items-center rounded-lg text-zinc-300 hover:bg-white/10'>
                     {playing ? <Pause size={16} /> : <Play size={16} />}
                 </button>
             </div>
             {frame.preview && !log ? (
-                <HomepageBakery pause={() => setPlaying(false)} showLog={() => setLog(true)} />
+                <HomepageBakery pause={hold} showLog={() => setLog(true)} />
             ) : (
                 <div className='min-h-72 p-4 leading-6 sm:min-h-80 sm:p-6'>
                     <div className='flex flex-wrap items-center gap-2'>
@@ -75,7 +90,7 @@ export default function HomepageTerminal() {
                         <HomepageAgents count={frame.rows} done={frame.done} selected={agent} playing={playing}
                             onSelect={index => {
                                 setAgent(index)
-                                setPlaying(false)
+                                hold()
                                 setPosition({ scene, elapsed: durations[scene] })
                             }} />
                     ) : !current.columns ? (
@@ -108,10 +123,11 @@ export default function HomepageTerminal() {
                         </table>
                     )}
                     {agent === null && frame.answer && <p className='mt-4 text-zinc-200'>{frame.answer}{cursor}</p>}
-                    {log && frame.preview && <button className='mt-2 text-emerald-300 underline' onClick={() => setLog(false)}>Show preview</button>}
+                    {log && frame.preview && <button className='mt-2 text-emerald-300 underline' onClick={() => { setLog(false); hold() }}>Show preview</button>}
                 </div>
             )}
             <HomepageExamples scene={scene} progress={elapsed / durations[scene]} onSelect={index => {
+                setInteraction(0)
                 setLog(false)
                 setAgent(null)
                 setPosition({ scene: index, elapsed: playing ? 0 : durations[index] })
