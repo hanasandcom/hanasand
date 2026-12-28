@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { LoaderCircle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
 export function ScrollingChatTitle({ title }: { title: string }) {
     const viewport = useRef<HTMLSpanElement>(null)
@@ -40,4 +41,20 @@ export function ScrollingChatTitle({ title }: { title: string }) {
     return <span ref={viewport} className='block min-w-0 flex-1 overflow-hidden whitespace-nowrap'>
         <span className='block w-max'>{title}</span>
     </span>
+}
+
+export function ChatSpinner({ messages }: { messages: AIConversationMessage[] }) {
+    const [, refresh] = useState(0)
+    const last = messages?.reduce((latest, message) => {
+        if (!(message.pending || message.role === 'tool' && message.metadata?.toolState === 'running')) return latest
+        return Math.max(latest, Number(message.metadata?.lastProgressAt) || 0, Date.parse(message.createdAt) || 0)
+    }, 0)
+    const expires = last + 120000
+    useEffect(() => {
+        const remaining = expires - Date.now()
+        if (remaining <= 0) return
+        const timer = setTimeout(() => refresh(value => value + 1), remaining + 1)
+        return () => clearTimeout(timer)
+    }, [expires])
+    return expires > Date.now() ? <LoaderCircle aria-label='Working' className='ml-2 size-3.5 shrink-0 motion-safe:animate-spin' /> : null
 }

@@ -1,9 +1,9 @@
 'use client'
 
-import { ScrollingChatTitle } from './ScrollingChatTitle'
+import { ChatSpinner, ScrollingChatTitle } from './ScrollingChatTitle'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LoaderCircle, UsersRound, Archive, ArchiveRestore, Copy, ExternalLink, Eye, EyeOff, FolderOpen, GitBranch, List, Pencil, Pin, PinOff, Share2, Trash2 } from 'lucide-react'
+import { UsersRound, Archive, ArchiveRestore, Copy, ExternalLink, Eye, EyeOff, FolderOpen, GitBranch, List, Pencil, Pin, PinOff, Share2, Trash2 } from 'lucide-react'
 import { ChatContextMenu, type ChatContextMenuItem } from './chatContextMenu'
 import { ChatConversationInlineRename, ChatConversationMiniButton } from './chatConversationInlineRename'
 import conversationTitle from '@/utils/ai/conversationTitle'
@@ -171,8 +171,7 @@ export function ChatConversationRow({
                 >
                     {conversation.isGroup || conversation.collaboration?.seatCount ? <UsersRound aria-label='Group chat' className='mr-2 inline size-4' /> : null}
                     <ScrollingChatTitle title={title} />
-                    {conversation.messages?.some(m => m.pending || m.metadata?.toolState === 'running') &&
-                        <LoaderCircle aria-label='Working' className='ml-2 size-3.5 shrink-0 motion-safe:animate-spin' />}
+                    <ChatSpinner messages={conversation.messages} />
                 </button>}
                 {isUnread ? <span aria-label='Unread' title='Unread' className='h-2 w-2 shrink-0 rounded-full bg-ui-primary' /> : null}
             </div>
