@@ -62,7 +62,7 @@ export const scenes: Scene[] = [
 ]
 
 function timeline(scene: Scene) {
-    const frames: Array<{ prompt: string; command: string; rows: number; done: number; answer: string; delay: number; line?: string }> = []
+    const frames: Array<{ prompt: string; command: string; rows: number; done: number; answer: string; delay: number; line?: string; preview?: boolean }> = []
     const agents = scene.label === 'Subagents'
     for (let i = 0; i <= scene.prompt.length; i++) {
         frames.push({ prompt: scene.prompt.slice(0, i), command: '', rows: 0, done: 0, answer: '', delay: i === scene.prompt.length ? 350 : 42 })
@@ -91,7 +91,17 @@ function timeline(scene: Scene) {
     for (let i = 1; i <= answer.length; i++) {
         frames.push({ prompt, command, rows: rows.length, done: rows.length, answer: answer.slice(0, i), delay: i === answer.length ? 3200 : 24 })
     }
-    return frames
+    if (scene.label === 'Bakery') {
+        const last = frames[frames.length - 1]
+        last.delay = 1100
+        frames.push({ ...last, preview: true, delay: 7200 })
+    }
+    let end = 0
+    return frames.map(frame => {
+        end += frame.delay
+        return { ...frame, end }
+    })
 }
 
 export const sequences = scenes.map(timeline)
+export const durations = sequences.map(frames => frames[frames.length - 1].end)
