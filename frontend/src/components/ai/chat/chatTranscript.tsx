@@ -18,10 +18,11 @@ import { NavigationArtifacts } from './navigationArtifacts'
 import type { AttachmentReference } from './attachmentCitation'
 import { InferenceTimingDetails } from './InferenceTimingDetails'
 import type { InferenceTiming } from '../workbench/inferenceTiming'
+import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
 
 export function ChatTranscript({
     browser, agentSend, stopAgent, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
-    onEditPrompt, onDeletePrompt, onMovePrompt, onPreview,
+    onEditPrompt, onDeletePrompt, onMovePrompt, onPreview, onProjectStartupTiming,
 }: {
     stopAgent?: () => void
     agentSend?: import('./agentFollowup').AgentSend
@@ -35,6 +36,7 @@ export function ChatTranscript({
     onDeletePrompt: (id: string) => void
     onMovePrompt: (id: string, direction: 'up' | 'down') => void
     onPreview: (artifact: AIArtifact | null) => void
+    onProjectStartupTiming?: (messageId: string, timing: ProjectStartupTiming) => void
 }) {
     const [attachmentReference, setAttachmentReference] = useState<AttachmentReference>()
     const hasPendingAssistant = Boolean(conversation?.messages.some(message => message.role === 'assistant' && message.pending))
@@ -77,7 +79,7 @@ export function ChatTranscript({
                             </div> : null}
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
                         </> : message.role === 'tool' && message.metadata?.tool === 'create_project'
-                            ? <ProjectActivity message={message} />
+                            ? <ProjectActivity message={message} onStartupTiming={onProjectStartupTiming} />
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                                 {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
                                     onAttachmentReference={setAttachmentReference}/> : null}

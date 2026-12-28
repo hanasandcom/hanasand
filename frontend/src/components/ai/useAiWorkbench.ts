@@ -96,6 +96,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData, star
 
     return {
         imageBatches, browser, stopTurn,
+        updateLocalConversation, persistMessage,
         draftReady: state.conversationDraftRestored && activeConversation?.id === state.pendingConversationDraft?.id,
         activeConversation,
         hydrateWorkspace,

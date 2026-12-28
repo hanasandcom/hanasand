@@ -51,6 +51,7 @@ type ChatPaneProps = {
     workspaceDetailsOpen: boolean
     onToggleWorkspaceDetails: () => void
     onToggleMobileChats: () => void
+    onProjectStartupTiming?: (messageId: string, timing: import('@/components/vms/consoleStartupTiming').ProjectStartupTiming) => void
 }
 
 export default function ChatPane({
@@ -59,7 +60,7 @@ export default function ChatPane({
     promptError, attachmentProgress, onCancelUpload, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
     onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
     onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend, agentSend,
-    onMoveQueuedPrompt, onEditQueuedPrompt, onDeleteQueuedPrompt, onSendQueuedPromptNext,
+    onMoveQueuedPrompt, onEditQueuedPrompt, onDeleteQueuedPrompt, onSendQueuedPromptNext, onProjectStartupTiming,
 }: ChatPaneProps) {
     const scrollRef = useRef<HTMLDivElement | null>(null)
     const [showArtifacts, setShowArtifacts] = useState(false)
@@ -94,6 +95,7 @@ export default function ChatPane({
                         onDeletePrompt={onDeletePrompt}
                         onMovePrompt={onMovePrompt}
                         onPreview={setPreviewArtifact}
+                        onProjectStartupTiming={onProjectStartupTiming}
                     />
                     <JumpToLatest container={scrollRef} conversationId={activeConversation?.id} />
                 </div>

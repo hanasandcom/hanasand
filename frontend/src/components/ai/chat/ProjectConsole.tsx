@@ -2,9 +2,12 @@ import { RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { useVmConsoleSession } from '@/components/vms/useVmConsoleSession'
+import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
 import { completedStages } from '../workbench/projectProgress'
 
-type ConsoleProps = { vm: string, running: boolean, owner?: string }
+type ConsoleProps = { vm: string, running: boolean, owner?: string, createStartedAt?: string,
+    hasConsoleReady?: boolean, priorReadyCount?: number, priorReconnectCount?: number,
+    verifyPwd?: boolean, onTiming?: (timing: ProjectStartupTiming) => void }
 
 export function ProjectConsole(props: ConsoleProps) {
     const { organizationId, loading, switching, switchOrganization } = useWorkspace()
@@ -13,12 +16,15 @@ export function ProjectConsole(props: ConsoleProps) {
     const owner = props.owner
     if (owner !== undefined && owner !== organizationId) return <button type='button' className='text-sm text-ui-muted'
         onClick={() => void switchOrganization(owner)}>Open in {owner ? 'project workspace' : 'Personal workspace'}</button>
-    return <Session key={organizationId + ':' + attempt} {...props} retry={() => retry(n => n + 1)} />
+    return <Session key={organizationId + ':' + attempt} {...props} reconnectAttempt={attempt} retry={() => retry(n => n + 1)} />
 }
 
-function Session({ vm, running, retry }: ConsoleProps & { retry: () => void }) {
+function Session(props: ConsoleProps & { retry: () => void, reconnectAttempt: number }) {
+    const { vm, running, retry, createStartedAt, hasConsoleReady, priorReadyCount, priorReconnectCount,
+        verifyPwd, onTiming, reconnectAttempt } = props
     const { organizationId, loading, switching } = useWorkspace()
-    const session = useVmConsoleSession(vm, undefined, !loading && !switching, organizationId)
+    const session = useVmConsoleSession(vm, undefined, !loading && !switching, organizationId,
+        { createStartedAt, hasConsoleReady, priorReadyCount, priorReconnectCount, verifyPwd, reconnectAttempt, onTiming })
     const log = session.boot.output.replace(/\r/g, '').trimEnd()
     return <section className='grid min-w-0 gap-2 text-xs text-ui-muted'>
         <div className='flex items-center justify-between'>

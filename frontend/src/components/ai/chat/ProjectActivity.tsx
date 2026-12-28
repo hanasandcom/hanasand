@@ -4,8 +4,11 @@ import { projectStages } from '../workbench/projectProgress'
 import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, FolderCheck, SquareTerminal, X } from 'lucide-react'
 import { ThinkingIndicator } from './ThinkingIndicator'
+import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
+import { startupPathFromStages } from '@/components/vms/consoleStartupTiming'
 
-export function ProjectActivity({ message }: { message: AIConversationMessage }) {
+export function ProjectActivity({ message, onStartupTiming }: { message: AIConversationMessage,
+    onStartupTiming?: (messageId: string, timing: ProjectStartupTiming) => void }) {
     const dialog = useRef<HTMLDialogElement>(null)
     const [opened, setOpened] = useState(false)
     const running = message.metadata?.toolState === 'running'
@@ -39,6 +42,16 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
         if (opened) dialog.current?.showModal()
     }, [opened])
     const lines = projectStages(message)
+    const savedTiming = (message.metadata?.projectStartupTiming || {}) as ProjectStartupTiming
+    const setupPath = startupPathFromStages(lines)
+    const verifyPwd = typeof window !== 'undefined'
+        && new URLSearchParams(window.location.search).get('measureConsoleStartup') === '1'
+        && !savedTiming.pwdProbeSentAt
+    useEffect(() => {
+        if (setupPath !== 'unknown' && savedTiming.setupPath !== setupPath) {
+            onStartupTiming?.(message.id, { setupPath })
+        }
+    }, [message.id, onStartupTiming, savedTiming.setupPath, setupPath])
     const elapsed = typeof message.metadata?.toolDurationMs === 'number' && Number.isFinite(message.metadata.toolDurationMs)
         ? message.metadata.toolDurationMs < 1000 ? `${Math.round(message.metadata.toolDurationMs)}ms`
             : `${(message.metadata.toolDurationMs / 1000).toFixed(1)}s` : null
@@ -63,6 +76,14 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
             </button>}
         </div>
         {running && <SetupProgress lines={lines} started={message.createdAt} />}
+        {savedTiming.consoleReadyAt && <div className='text-xs text-ui-muted'>
+            Console ready in {formatDuration(savedTiming.createToConsoleReadyMs)}
+            {savedTiming.setupPath && savedTiming.setupPath !== 'unknown' ? ` · ${savedTiming.setupPath} start` : ''}
+            {savedTiming.reconnectCount ? ` · ${savedTiming.reconnectCount} reconnect${savedTiming.reconnectCount === 1 ? '' : 's'}` : ''}
+            {typeof savedTiming.lastReconnectMs === 'number' ? ` (${formatDuration(savedTiming.lastReconnectMs)})` : ''}
+            {savedTiming.pwdVerified ? ` · pwd verified in ${formatDuration(savedTiming.createToPwdMs)}`
+                : savedTiming.pwdProbeSentAt ? ' · checking shell' : ''}
+        </div>}
         {opened && targetVm && <dialog ref={dialog} onClose={() => setOpened(false)} aria-label='Project terminal'
             onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
             className='fixed inset-0 m-auto max-h-[92dvh] w-[min(94vw,64rem)] rounded-2xl border border-ui-border
@@ -74,8 +95,18 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
                         onClick={() => dialog.current?.close()}><X size={17} /></button>
                 </header>
                 {running && <SetupProgress lines={lines} started={message.createdAt} />}
-                <ProjectConsole owner={owner} key={targetVm} vm={targetVm} running={running} />
+                <ProjectConsole owner={owner} key={targetVm} vm={targetVm} running={running}
+                    createStartedAt={message.createdAt} hasConsoleReady={Boolean(savedTiming.consoleReadyAt)}
+                    priorReadyCount={savedTiming.readyCount} priorReconnectCount={savedTiming.reconnectCount}
+                    verifyPwd={verifyPwd}
+                    onTiming={timing => onStartupTiming?.(message.id, { ...timing,
+                        ...(timing.setupPath ? {} : setupPath !== 'unknown' ? { setupPath } : {}) })} />
             </div>
         </dialog>}
     </div>
+}
+
+function formatDuration(value: unknown) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+    return value < 1000 ? `${Math.round(value)}ms` : `${(value / 1000).toFixed(1)}s`
 }

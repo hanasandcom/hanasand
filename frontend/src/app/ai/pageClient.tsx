@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { withImageSlots } from '@/components/ai/workbench/imageSlots'
 import ChatPane from '@/components/ai/chatPane'
+import { persistProjectStartupTiming } from '@/components/ai/projectStartupTimingPersistence'
 import { ChatGPTQueueControls } from '@/components/ai/chat/chatGPTQueueControls'
 import { resolveChatRequestAdapterStateForRuntime } from '@/components/ai/chatRequestAdapterState'
 import WorkspacePane from '@/components/ai/workspacePane'
@@ -95,18 +96,17 @@ export default function AIPageClient({
                     </div>
                     <ChatPane browser={usingChatGPT ? undefined : ai.browser}
                         activeConversation={withImageSlots(visibleConversation, ai.imageBatches)}
-                        importedRepos={ai.importedRepos}
-                        composer={ai.composer}
+                        onProjectStartupTiming={(messageId, timing) => persistProjectStartupTiming(
+                            ai.activeConversation, messageId, timing, ai.updateLocalConversation, ai.persistMessage)}
+                        importedRepos={ai.importedRepos} composer={ai.composer}
                         queuedPrompts={queuedPrompts}
                         isAuthenticated={ai.isAuthenticated}
                         {...adapterState}
-                        participants={ai.participants}
-                        provider={provider} canUseChatGPT={canUseChatGPT}
+                        participants={ai.participants} provider={provider} canUseChatGPT={canUseChatGPT}
                         promptFiles={portal.files} promptBusy={usingChatGPT && portal.busy}
                         attachmentProgress={usingChatGPT ? null : ai.attachmentProgress} promptError={portal.error}
                         onCancelUpload={usingChatGPT ? undefined : ai.cancelUpload} requestControls={requestControls}
-                        showWorkspaceDetails={showWorkspaceRail}
-                        workspaceDetailsOpen={detailsOpen}
+                        showWorkspaceDetails={showWorkspaceRail} workspaceDetailsOpen={detailsOpen}
                         onToggleWorkspaceDetails={() => setDetailsOpen(previous => !previous)}
                         onToggleMobileChats={() => setMobileChatsOpen(previous => !previous)}
                         onProviderChange={changeProvider}

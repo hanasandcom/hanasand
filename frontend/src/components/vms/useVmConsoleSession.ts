@@ -7,7 +7,10 @@ import { watchConsoleIdle } from '@/utils/vms/consoleIdle'
 import { ConsoleAccessDenied, openWorkspaceConsoleSocket, refreshWorkspaceConsoleTicket } from '@/utils/vms/workspaceConsoleSocket'
 import { useVmConsoleBootLog } from './useVmConsoleBootLog'
 import { useVmProvisioningStatus } from './useVmProvisioningStatus'
-export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enabled = true, organizationId?: string) {
+import { ConsoleStartupProbe } from './consoleStartupTiming'
+import type { StartupMeasurementOptions } from './consoleStartupTiming'
+export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enabled = true, organizationId?: string,
+    startup?: StartupMeasurementOptions) {
     const container = useRef<HTMLDivElement>(null)
     const screen = useRef<HTMLDivElement>(null)
     const [desktop, setDesktop] = useState(false)
@@ -17,6 +20,8 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
     const [username, setUsername] = useState('')
     const [opening, setOpening] = useState(true)
     const provisioning = useVmProvisioningStatus(name, enabled, organizationId)
+    const startupRef = useRef(startup)
+    startupRef.current = startup
     useEffect(() => {
         let display: ReturnType<typeof import('./desktopSession').desktopSession> | undefined
         setDesktop(false)
@@ -24,6 +29,9 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
         const controller = new AbortController()
         let socket: WebSocket | undefined, retry: ReturnType<typeof setTimeout> | undefined
         let connectionAttempt = 0
+        let connectionCount = 0
+        let readyCount = 0
+        const startupProbe = new ConsoleStartupProbe()
         let disposeTerminal: (() => void) | undefined
         setStatus(host ? 'Connecting…' : 'Checking container…')
         setOpening(true)
@@ -66,6 +74,8 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
             }
             const connect = async () => {
                 if (disposed || !idle.check()) return
+                const connectStartedAt = Date.now()
+                const connectNumber = ++connectionCount
                 let refresh: (() => Promise<void>) | undefined
                 let retryable = false
                 display?.close()
@@ -123,8 +133,11 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                         } else if (message.type === 'display') {
                             display?.receive(message.channel, message.data)
                         } else if (message.type === 'output') {
+                            startupProbe.output(message.data, startupRef.current)
                             write(message.data)
                         } else if (message.type === 'ready') {
+                            const readyAt = Date.now()
+                            readyCount++
                             ready = true
                             setUsername(message.username)
                             delay = 1000
@@ -132,6 +145,7 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                             setOpening(false)
                             sendSize()
                             terminal.focus()
+                            startupProbe.ready(startupRef.current, readyAt, connectStartedAt, connectNumber, readyCount, socket)
                         } else if (message.type === 'error') {
                             retryable = message.retryable === true
                             failed = !retryable
@@ -169,6 +183,7 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
             disposed = true
             controller.abort()
             clearTimeout(retry)
+            startupProbe.dispose()
             reconnect.current = () => {}
             socket?.close()
             display?.close()
