@@ -12,9 +12,12 @@ icd=/usr/share/vulkan/icd.d/nvidia_icd.json
 test -s "$icd"
 exec docker run --rm --network none --cpus=3 --memory=5g --pids-limit=192 \
     --gpus "device=$gpu" --device /dev/kvm --device /dev/udmabuf --device "$node" \
-    -e NVIDIA_DRIVER_CAPABILITIES=graphics,compute,utility -e VK_DRIVER_FILES="$icd" \
+    -e LP_NUM_THREADS=1 -e __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+    -e NVIDIA_DRIVER_CAPABILITIES=graphics,compute,utility -e VK_DRIVER_FILES=/tmp/venus-nvidia.json \
     -v "$icd:$icd:ro" -v "$disk:/argon.raw:ro" pd-venus:local sh -ec '
         test -x /usr/libexec/virgl_render_server
+        # Use NVIDIA Vulkan directly without forcing the display onto NVIDIA EGL.
+        sed "s/libGLX_nvidia.so.0/libEGL_nvidia.so.0/g" /usr/share/vulkan/icd.d/nvidia_icd.json > "$VK_DRIVER_FILES"
         cp /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/vars
         exec timeout -k 5 120 qemu-system-x86_64 \
             -object memory-backend-memfd,id=mem,size=4096M,share=on \

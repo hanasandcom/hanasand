@@ -1,0 +1,11 @@
+--- a/src/venus/vkr_allocator.c
++++ b/src/venus/vkr_allocator.c
+@@ -369,6 +369,8 @@
+    mem_info->vk->UnmapMemory(mem_info->device, mem_info->device_memory);
+
+    vkr_allocator_free_memory(mem_info);
++   if (list_is_empty(&vkr_allocator.memories))
++      vkr_allocator_fini();
+
+    return 0;
+ }

@@ -1,5 +1,5 @@
 """Measure local wheel-to-pixel latency on an isolated QEMU Unix VNC socket."""
-import socket, struct, time, sys, statistics
+import socket, struct, time, sys, statistics, subprocess
 s = socket.socket(socket.AF_UNIX)
 s.settimeout(6)
 s.connect(sys.argv[1])
@@ -75,8 +75,15 @@ print('WebGL pixels', pixels, flush=True)
 for btn in [0, 1, 0]:
     s.sendall(struct.pack('>BBHH', 5, btn, w // 2, h // 2))
     time.sleep(0.1)
-time.sleep(1)
-time.sleep(14)
+time.sleep(15)
+if len(sys.argv) == 4:
+    gpu, baseline = sys.argv[2:]
+    free = int(subprocess.check_output([
+        'nvidia-smi', '-i', gpu, '--query-gpu=memory.free', '--format=csv,noheader,nounits'
+    ]))
+    print('GPU memory in use above baseline (MiB)', int(baseline) - free, flush=True)
+    if free >= int(baseline):
+        raise SystemExit('No GPU allocation observed while connected')
 t = time.monotonic()
 for _ in range(30):
     frame(True)

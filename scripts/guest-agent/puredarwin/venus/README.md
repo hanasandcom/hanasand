@@ -84,3 +84,17 @@ Capture time is included. A slow VNC sampler cannot establish sub-20 ms
 guest performance. The memory check requires QEMU to remain alive and
 assumes stable unrelated GPU allocations. Verify per-process ownership
 separately on shared hardware.
+
+## GPU lifetime
+
+The standalone runtime keeps Mesa EGL for QEMU display output and loads
+NVIDIA Vulkan via the NVIDIA EGL ICD. Forcing Mesa EGL while using NVIDIA's
+GLX ICD caused vkCreateInstance to fail with VK_ERROR_INCOMPATIBLE_DRIVER.
+virgl-idle.patch destroys the host Vulkan allocator after its final mapping
+is released. The next map initializes it again. Build against virglrenderer
+1.2.0 with the distro prefix so the renderer can find its worker executable.
+
+On the isolated Argon desktop, closing the viewer alone left Chrome's
+mappings live. Quitting the test browser then returned GPU 7 to 8428 MiB
+free with QEMU still running. This runtime does not quit applications
+when a viewer disconnects. Do not treat viewer closure as guest teardown.
