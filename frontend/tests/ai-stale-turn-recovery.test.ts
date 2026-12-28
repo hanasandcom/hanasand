@@ -63,3 +63,9 @@ test('confirmed lost turns recover from the old timeout message and partial outp
     reply.metadata = { stopped: true }
     expect(findRecoverableStaleTurn(conversation, Date.now(), 10000, true)).toBeNull()
 })
+
+test('a missing connection never replays a delegated prompt as a new solo turn', () => {
+    const conversation = oldTurn()
+    conversation.messages[1].metadata = {toolActivities: [{id:'agent-1-start-123', state:'running', reply:'Chapter one'}]}
+    expect(findRecoverableStaleTurn(conversation, Date.now(), 10000, true)).toBeNull()
+})
