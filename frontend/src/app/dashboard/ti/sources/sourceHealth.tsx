@@ -12,7 +12,8 @@ type Day = { date: string, attempts: number, successes: number }
 type Source = {
     id: string, name: string, status: string, lastAttemptAt: string | null,
     lastSuccessAt: string | null, nextAttemptAt: string | null,
-    failureReason: string | null, history: Day[]
+    failureReason: string | null, paginationAuditAt: string | null, paginationIssueAt: string | null,
+    paginationStopReason: string | null, paginationPagesFetched: number | null, history: Day[]
 }
 type Score = {
     metric: string, baseline: number | null, current: number | null,
@@ -79,7 +80,7 @@ export function HealthReport({ data }: { data: Snapshot }) {
     const [page, jump] = useState(0)
     const needle = query.toLowerCase().trim()
     const rows = data.sources.filter(s => (!status || s.status === status)
-        && [s.name, s.id, s.failureReason].some(v => v?.toLowerCase().includes(needle)))
+        && [s.name, s.id, s.failureReason, s.paginationStopReason].some(v => v?.toLowerCase().includes(needle)))
     const first = page * size
     return <>
         {selected && <SourceTrace source={selected} dismiss={() => select(undefined)} />}
@@ -98,7 +99,7 @@ export function HealthReport({ data }: { data: Snapshot }) {
             </div>
             <div className='mt-3 overflow-x-auto'>
                 <table className={table + ' min-w-[68rem]'}>
-                    <thead><tr>{['Source', 'Status', 'Last attempt', 'Last success', 'Next attempt', 'Last failure', '7d OK / total'].map(k => <th key={k}>{k}</th>)}</tr></thead>
+                    <thead><tr>{['Source', 'Status', 'Last attempt', 'Last success', 'Next attempt', 'Last failure', 'Feed history', '7d OK / total'].map(k => <th key={k}>{k}</th>)}</tr></thead>
                     <tbody>{rows.slice(first, first + size).map((s, i) => <tr key={s.id + ':' + i}>
                         <td className='max-w-60 [overflow-wrap:anywhere]'>
                             <button className='text-left font-medium underline underline-offset-4' aria-haspopup='dialog'
@@ -108,6 +109,13 @@ export function HealthReport({ data }: { data: Snapshot }) {
                         <td>{s.status}</td>
                         {[s.lastAttemptAt, s.lastSuccessAt, s.nextAttemptAt].map((at, j) => <td key={j} className='whitespace-nowrap'>{date(at)}</td>)}
                         <td className='max-w-48 [overflow-wrap:anywhere]'>{s.failureReason || '—'}</td>
+                        <td className='max-w-48 [overflow-wrap:anywhere]' title={s.paginationIssueAt ? date(s.paginationIssueAt) : undefined}>
+                            {s.paginationStopReason ? ({
+                                response_byte_limit: 'Response too large', cross_origin_next: 'Next page on another host',
+                                repeated_page: 'Pagination loop', page_limit: 'Page limit reached',
+                            } as Record<string, string>)[s.paginationStopReason] ?? s.paginationStopReason : s.paginationAuditAt ? 'OK' : 'Not checked'}
+                            {s.paginationStopReason && s.paginationPagesFetched != null ? ` · ${s.paginationPagesFetched} pages` : ''}
+                        </td>
                         <td><History days={s.history} /></td>
                     </tr>)}</tbody>
                 </table>

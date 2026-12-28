@@ -1,6 +1,6 @@
 {
   "name": "hanasand",
-  "version": "1.6.7",
+  "version": "1.6.8",
   "private": true,
   "scripts": {
     "dev": "node scripts/pdf-worker.mjs && node scripts/generate-site-search-routes.mjs && PORT=${PORT:-3000} bun --bun next dev --hostname 0.0.0.0 --port ${PORT:-3000}",
