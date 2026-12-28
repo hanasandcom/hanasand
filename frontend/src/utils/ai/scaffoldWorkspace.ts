@@ -42,7 +42,7 @@ export async function scaffoldNextjsDockerWorkspace({
         token,
         userId,
     })
-    await syncTemplateFiles({ rootId, files: template.files, token, userId })
+    await syncTemplateFiles({ fresh: !shareId, rootId, files: template.files, token, userId })
 
     return {
         rootId,

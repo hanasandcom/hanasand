@@ -1,6 +1,5 @@
 import { updateShare } from '@/utils/share/put'
 import postVM from '@/utils/vms/fetch/postVM'
-import getVM from '@/utils/vms/fetch/getVM'
 import { requestVmPublicServices } from '@/utils/vms/fetch/publicServices'
 import randomId from '@/utils/random/randomId'
 import { slugify } from './toolTags'
@@ -92,8 +91,13 @@ export async function runWorkspaceTool(
             }
         }
         const getProjectStatus = dependencies.getProjectStatus || (async (name: string) => {
-            const vms = await getVM(name)
-            const vm = vms?.[0]
+            // Use the same authenticated workspace proxy as the console, including session renewal.
+            const response = await fetch('/api/backend/vm/' + encodeURIComponent(name), {
+                cache: 'no-store', signal: AbortSignal.timeout(8000),
+            })
+            if (!response.ok) return null
+            const rows = await response.json()
+            const vm = Array.isArray(rows) ? rows[0] : rows
             return vm?.status ? { status: String(vm.status).toLowerCase(), reason: vm.status_reason } : null
         })
         progress?.('Starting VM', vmName)

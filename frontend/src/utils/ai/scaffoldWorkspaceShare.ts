@@ -32,16 +32,18 @@ export async function ensureWorkspaceRoot({
 
 export async function syncTemplateFiles({
     rootId,
+    fresh = false,
     files,
     token,
     userId,
-}: ShareAccess & { files: WorkspaceTemplateFile[] }) {
-    const initialTree = await getTree({ id: rootId, token, userId })
+}: ShareAccess & { fresh?: boolean, files: WorkspaceTemplateFile[] }) {
+    const initialTree = fresh ? null : await getTree({ id: rootId, token, userId })
     const folderIds = new Map<string, string>([['', rootId]])
     if (initialTree) registerRepositoryFolders(initialTree, '', folderIds)
 
+    // Resolve shared parents serially so siblings cannot create duplicate folders.
+    const writes: Array<() => Promise<void>> = []
     for (const file of files) {
-        const latestTree = await getTree({ id: rootId, token, userId })
         const parentId = await ensureRepositoryParentFolder({
             folderIds,
             filePath: file.path,
@@ -50,7 +52,7 @@ export async function syncTemplateFiles({
             userId,
             idLength: 12,
         })
-        const fileId = latestTree ? findTreeFileId(latestTree, file.path) : null
+        const fileId = initialTree ? findTreeFileId(initialTree, file.path) : null
 
         if (fileId) {
             const updated = await updateShare(fileId, { content: file.content })
@@ -61,8 +63,13 @@ export async function syncTemplateFiles({
         const name = file.path.split('/').pop()
         if (!name) continue
 
-        const created = await postRepositoryFileShare({ id: randomId(12), content: file.content, name, parent: parentId, token, userId })
-        if (!created) throw new Error(`Failed to create ${file.path}.`)
+        writes.push(async () => {
+            const created = await postRepositoryFileShare({ id: randomId(12), content: file.content, name, parent: parentId, token, userId })
+            if (!created) throw new Error(`Failed to create ${file.path}.`)
+        })
+    }
+    for (let index = 0; index < writes.length; index += 6) {
+        await Promise.all(writes.slice(index, index + 6).map(write => write()))
     }
 }
 
