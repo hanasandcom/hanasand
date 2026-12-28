@@ -26,7 +26,7 @@ export function useWorkspaceScaffolding(
         }
 
         try {
-            setStatusNotice('Creating a Next.js + Docker repository...')
+            if (targetShareId !== null) setStatusNotice('Creating a Next.js + Docker repository...')
             const scaffold = await scaffoldNextjsDockerWorkspace({
                 projectName,
                 shareId: targetShareId === null ? null : targetShareId
@@ -70,11 +70,11 @@ export function useWorkspaceScaffolding(
                     source: 'scaffold',
                 }),
             })
-            setStatusNotice(`Repository ready: ${scaffold.rootName}. Created ${scaffold.fileCount} files.`)
+            if (targetShareId !== null) setStatusNotice(`Repository ready: ${scaffold.rootName}. Created ${scaffold.fileCount} files.`)
             return scaffold
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to create the Next.js repository.'
-            setStatusNotice(message)
+            if (targetShareId !== null) setStatusNotice(message)
             throw new Error(message, { cause: error })
         }
     }, [activeConversation, attachShare, selectShareFile, patchConversation, resetShareWorkspaceCache, setShares, setStatusNotice])

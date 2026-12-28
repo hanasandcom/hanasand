@@ -18,11 +18,12 @@ export async function runWorkspaceTool(
         runTerminalCommand: (shareId: string, command: string, timeoutMs?: number) => Promise<{ ok: boolean, output: string }>
         createVm: typeof postVM
         setStatusNotice: (message: string) => void
+        progress?: (stage: string) => void
         getProjectStatus?: (vmName: string) => Promise<{ status: string, reason?: string } | null>
         getProjectPreview?: (vmName: string) => Promise<string | null>
     }
 ): Promise<ToolResult | null> {
-    const { hydrateShare, setShareContents, scaffoldStarter, runTerminalCommand, createVm, setStatusNotice } = dependencies
+    const { hydrateShare, setShareContents, scaffoldStarter, runTerminalCommand, createVm, progress } = dependencies
     if (toolCall.action === 'read_share') {
         const shareId = toolCall.shareId || conversation.workspaceId || conversation.shareIds[0]
         if (!shareId) return { ok: false, message: 'Tool failed: no repository file is attached to this conversation.' }
@@ -60,7 +61,7 @@ export async function runWorkspaceTool(
         if (!scaffold?.files.length) {
             return { ok: false, message: `Could not create ${projectName}: the repository setup did not return project files, so no VM was started.` }
         }
-        setStatusNotice(`Creating ${vmName}, installing dependencies, building the app, and starting the preview...`)
+        progress?.('Requesting VM')
         let result = await createVm({
             name: vmName,
             os: 'ubuntu-24.04',
@@ -95,16 +96,19 @@ export async function runWorkspaceTool(
             const vm = vms?.[0]
             return vm?.status ? { status: String(vm.status).toLowerCase(), reason: vm.status_reason } : null
         })
-        const deadline = Date.now() + 180_000
+        progress?.('Starting VM')
+        const deadline = Date.now() + 15 * 60_000
         let state: { status: string, reason?: string } | null
         do {
             state = await getProjectStatus(vmName).catch(() => null)
             const normalized = state?.status.toLowerCase()
-            if (normalized === 'running' || normalized === 'error' || normalized === 'offline') break
+            if (normalized === 'running' || normalized === 'error') break
+            if (state?.reason) progress?.(state.reason)
             if (Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5000))
         } while (Date.now() < deadline)
 
         if (state?.status.toLowerCase() === 'running') {
+            progress?.('Looking up preview address')
             const preview = await (dependencies.getProjectPreview || (async (name: string) => {
                 const result = await requestVmPublicServices(name)
                 return result.portAlias.replace('<port>', '3000')

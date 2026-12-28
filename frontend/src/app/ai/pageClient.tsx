@@ -79,6 +79,11 @@ export default function AIPageClient({
     return (
         <div className='h-full enterprise-console relative w-full overflow-hidden bg-ui-canvas text-ui-text'>
             <div className='flex h-full min-h-0 flex-col'>
+                {usingChatGPT ? null : <AIPageNotices
+                    statusNotice={ai.statusNotice}
+                    resumeNotice={ai.resumeNotice}
+                    onDismissResumeNotice={() => ai.setResumeNotice(null)}
+                />}
                 <div className={`grid min-h-0 w-full max-w-full flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden ${showWorkspaceRail ? (detailsOpen ? 'lg:grid-cols-[14rem_minmax(0,1fr)_22rem]' : 'lg:grid-cols-[14rem_minmax(0,1fr)]') : ''}`}>
                     <div className={showWorkspaceRail ? 'hidden min-h-0 lg:block' : 'hidden'}>
                         <PageChatSidebar
@@ -189,11 +194,6 @@ export default function AIPageClient({
                         />
                     </div>
                 </div> : null}
-                {usingChatGPT ? null : <AIPageNotices
-                    statusNotice={ai.statusNotice}
-                    resumeNotice={ai.resumeNotice}
-                    onDismissResumeNotice={() => ai.setResumeNotice(null)}
-                />}
             </div>
         </div>
     )

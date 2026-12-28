@@ -1,3 +1,4 @@
+import { projectProgress } from './projectProgress'
 import { useEffect } from 'react'
 import { resolveAssistantToolCalls } from './toolTags'
 import { updateConversationState } from './conversationModel'
@@ -55,6 +56,15 @@ export function useAssistantToolExecution(
                 let result: Awaited<ReturnType<typeof runToolCallRef.current>>
                 try {
                     result = await runToolCallRef.current(latestConversation, toolCall, (event) => {
+                        if (toolCall.action === 'create_project' && typeof event.stage === 'string') {
+                            const next = projectProgress(runningMessage, event.stage)
+                            if (next === runningMessage) return
+                            runningMessage = next
+                            updateConversationState(conversationsRef, setConversations, xs => xs.map(entry => entry.id !== conversation.id
+                                ? entry : { ...entry, messages: entry.messages.map(item => item.id === toolMessageId ? next : item) }))
+                            void queuePersist(next).catch(() => undefined)
+                            return
+                        }
                         if (hostTask) {
                             const message = typeof event.message === 'string' ? event.message : ''
                             const stage = typeof event.stage === 'string' ? event.stage : 'running'
@@ -76,14 +86,9 @@ export function useAssistantToolExecution(
                                     ...(Array.isArray(event.toolTargets) ? { toolTargets: event.toolTargets } : {}),
                                 },
                             }
-                            updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => {
-                                if (entry.id !== conversation.id) return entry
-                                return {
-                                    ...entry,
-                                    updatedAt: new Date().toISOString(),
-                                    messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item),
-                                }
-                            }))
+                            updateConversationState(conversationsRef, setConversations, xs => xs.map(entry => entry.id !== conversation.id
+                                ? entry : { ...entry, updatedAt: new Date().toISOString(),
+                                    messages: entry.messages.map(item => item.id === toolMessageId ? runningMessage : item) }))
                             const now = Date.now()
                             if (now - lastProgressPersistAt >= 1000) {
                                 lastProgressPersistAt = now
@@ -106,14 +111,9 @@ export function useAssistantToolExecution(
                                     ...(Array.isArray(event.toolTargets) ? { toolTargets: event.toolTargets } : {}),
                                 },
                             }
-                            updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => {
-                                if (entry.id !== conversation.id) return entry
-                                return {
-                                    ...entry,
-                                    updatedAt: new Date().toISOString(),
-                                    messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item),
-                                }
-                            }))
+                            updateConversationState(conversationsRef, setConversations, xs => xs.map(entry => entry.id !== conversation.id
+                                ? entry : { ...entry, updatedAt: new Date().toISOString(),
+                                    messages: entry.messages.map(item => item.id === toolMessageId ? runningMessage : item) }))
                             void queuePersist(withoutTransientBrowserFrame(runningMessage))
                             return
                         }

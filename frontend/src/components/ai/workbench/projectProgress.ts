@@ -1,0 +1,19 @@
+export function projectStages(message: AIConversationMessage): string[] {
+    const stages = message.metadata?.projectStages
+    return Array.isArray(stages) ? stages.filter((line): line is string => typeof line === 'string') : []
+}
+
+export function projectProgress(message: AIConversationMessage, stage: string) {
+    const lines = projectStages(message)
+    if (lines.at(-1) === stage) return message
+    return { ...message, metadata: { ...message.metadata, projectStages: [...lines.slice(-39), stage] } }
+}
+
+// Count observed milestones, never simulate progress from elapsed time.
+export function completedStages(lines: string[]) {
+    const milestones = [
+        /^Requesting VM/, /^Starting VM/, /Installing Node.js/i, /Installing Next.js/i,
+        /Building Next.js/i, /Starting Next.js/i, /Looking up preview/i,
+    ]
+    return milestones.reduce((count, pattern, index) => lines.some(line => pattern.test(line)) ? index + 1 : count, 0)
+}

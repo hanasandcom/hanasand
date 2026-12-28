@@ -26,6 +26,7 @@ export function useAssistantToolRunner(
                 scaffoldStarter,
                 runTerminalCommand,
                 createVm: postVM,
+                progress: stage => onProgress?.({ stage }),
                 setStatusNotice,
             })
             return workspaceResult || { ok: false, message: `Tool failed: unsupported action ${toolCall.action}.` }
