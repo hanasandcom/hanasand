@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BrowserPointer } from './browserPointer'
-import { Globe2, X } from 'lucide-react'
+import { ExternalLink, Globe2, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 
 type Props = { browser: LiveBrowser, conversationId: string, messageId: string }
@@ -37,6 +37,7 @@ function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) 
     const screen = useRef<HTMLDivElement>(null)
     const lastMove = useRef(0)
     const { frame, live } = page
+    const homepage = /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(page.host) ? 'https://' + page.host + '/' : null
     const label = page.host || page.title || 'Browser'
     const action = (input: BrowserInput) => {
         if (!live || !dialog.current?.open) return
@@ -72,6 +73,11 @@ function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) 
             className='m-auto max-h-[96dvh] w-[95vw] max-w-6xl overflow-auto rounded-2xl bg-ui-panel p-3 text-ui-text backdrop:bg-black/75'>
             {expanded && <>
                 <header className='mb-3 flex items-center gap-3'>{header}
+                    {homepage && <a href={homepage} target='_blank' rel='noopener noreferrer'
+                        aria-label={'Open homepage of ' + label} title={'Open ' + label + ' in a new tab'}
+                        className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas hover:text-ui-text'>
+                        <ExternalLink size={17} />
+                    </a>}
                     <button aria-label='Close browser preview' onClick={() => dialog.current?.close()}><X size={20} /></button>
                 </header>
                 <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
