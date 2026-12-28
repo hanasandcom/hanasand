@@ -12,8 +12,10 @@ icd=/usr/share/vulkan/icd.d/nvidia_icd.json
 test -s "$icd"
 # Optional private SPICE socket and probe. Never bind a public display.
 runtime=pd-venus:local
+threads=1
 if [[ ${5:-} == --push-display ]]; then
     [[ ${3:-} == --spice ]] || { echo "Push display needs --spice" >&2; exit 1; }
+    threads=4
     runtime=pd-venus:damage-10.2.1
 fi
 display=()
@@ -32,7 +34,7 @@ if [[ ${4:-} == --gpu-local ]]; then
 fi
 exec docker run "${display[@]}" "${cpu[@]}" --rm --network none --memory=5g --pids-limit=192 \
     --gpus "device=$gpu" --device /dev/kvm --device /dev/udmabuf --device "$node" \
-    -e LP_NUM_THREADS=1 -e __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+    -e LP_NUM_THREADS="$threads" -e __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
     -e NVIDIA_DRIVER_CAPABILITIES=graphics,compute,utility -e VK_DRIVER_FILES=/tmp/venus-nvidia.json \
     -v "$icd:$icd:ro" -v "$disk:/argon.raw:ro" "$runtime" sh -ec '
         test -x /usr/libexec/virgl_render_server

@@ -73,3 +73,9 @@ the original full update. The patched compositor and push path measured
 118.94 ms median. Adding partial EGL readback measured 118.90 ms median
 and 184.51 ms maximum. Most wheel updates covered nearly the entire
 display. This change targets small updates and does not resolve scrolling.
+
+With four llvmpipe threads in the push profile the same ten inputs
+measured 111.19 ms median and 187.59 ms maximum. The median interval
+from QEMU wheel event to first large resource flush was 96.3 ms.
+The remaining time per sample had a median of 15.3 ms, including client
+input dispatch. Trace timestamps are approximate.
