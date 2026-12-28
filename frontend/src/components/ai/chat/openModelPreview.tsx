@@ -13,8 +13,11 @@ export function openModelPreview(file: File) {
     document.body.append(host)
     const root = createRoot(host)
     return new Promise<string>(resolve => {
-        const timer = window.setTimeout(() => finish('Still loading. Rendering is unconfirmed.'), 31000)
+        let settled = false
+        const timer = window.setTimeout(() => finish('Still rendering. The result is unconfirmed.'), 8000)
         function finish(result: string) {
+            if (settled) return
+            settled = true
             window.clearTimeout(timer)
             resolve(result)
         }

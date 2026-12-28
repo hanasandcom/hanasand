@@ -6,6 +6,7 @@ import { starterRequest } from './starterRequest'
 import { fetchPromptUserContext } from './promptUserContext'
 import { getAiDeviceContext } from './browserSessionContext'
 import { buildAttachmentContext } from './attachmentContext'
+import { modelPreviewInstruction } from './modelPreviewInstruction'
 
 export async function preparePromptMessages(input: {
     conversation: AIConversation, contextMessages: AIConversationMessage[], isDraft: boolean, prompt: string,
@@ -17,7 +18,10 @@ export async function preparePromptMessages(input: {
     const { conversation, contextMessages, isDraft, prompt, files, imageDataUrls, uploadedFiles, agentThread,
         simple, importedRepos, isAuthenticated, hasCurrentSession, resolvedModel, clients, conversations } = input
     const target = previewTarget(prompt, files)
-    if (target) void openModelPreview(target)
+    // Start the viewer immediately, while the rest of prompt preparation runs.
+    // The model must receive the viewer's observed result before it answers; otherwise
+    // it can claim the preview failed even when the client rendered it successfully.
+    const previewJob = target ? openModelPreview(target) : null
     const navigation = !target && simple && browserRequest(prompt, importedRepos)
     const workspaceContext = buildWorkspaceContext(conversation, isAuthenticated && hasCurrentSession ? importedRepos : [])
     const currentPage = typeof window === 'undefined' ? null : {
@@ -36,10 +40,9 @@ export async function preparePromptMessages(input: {
         hasAuthenticatedSession: isAuthenticated && hasCurrentSession,
         accountContext, coreMemory, deviceContext, imageDataUrls: attachment.images,
     })
-    if (target) {
-        messages.unshift({ role: 'system', content: 'The client opened the uploaded 3D model in its interactive viewer. '
-            + 'A viewer status event will be reported separately. Acknowledge that it is open, answer any remaining question, '
-            + 'and do not call chart or scene generation tools.' })
+    if (target && previewJob) {
+        const result = await previewJob
+        messages.unshift({ role: 'system', content: modelPreviewInstruction(target.name, result) })
     }
     if (simple && starterRequest(prompt)) messages.unshift({ role: 'system', content:
         'Use <hanasand-tool>{"action":"create_project"}</hanasand-tool> with no files for the prebuilt starter.' })
