@@ -136,7 +136,7 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                             </article>
                         </div>
                     </div>
-                    <JumpToLatest container={transcript} conversationId={String(agent.number)} />
+                    <JumpToLatest container={transcript} showAfterPixels={1} conversationId={String(agent.number)} />
                 </div>
             </div>
         </dialog>}

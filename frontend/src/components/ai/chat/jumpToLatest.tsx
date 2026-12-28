@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowDown } from 'lucide-react'
 
-export function JumpToLatest({ container, conversationId }: {
+export function JumpToLatest({ container, conversationId, showAfterPixels }: {
     container: RefObject<HTMLDivElement | null>
     conversationId?: string
+    showAfterPixels?: number
 }) {
     const [visible, setVisible] = useState(false)
     const animation = useRef<number | null>(null)
@@ -34,7 +35,7 @@ export function JumpToLatest({ container, conversationId }: {
                 ? node.getBoundingClientRect().top + node.scrollHeight - node.scrollTop - thirdLast.getBoundingClientRect().top
                 : node.clientHeight
             // A single long answer can span several screens.
-            threshold = Math.min(node.clientHeight, Math.max(120, height))
+            threshold = showAfterPixels ?? Math.min(node.clientHeight, Math.max(120, height))
             if (Math.round(previousTop) >= node.scrollHeight - node.clientHeight) {
                 following = true
                 distance = 0
@@ -58,7 +59,7 @@ export function JumpToLatest({ container, conversationId }: {
             node.removeEventListener('scroll', measure)
             observer.disconnect()
         }
-    }, [container, conversationId])
+    }, [container, conversationId, showAfterPixels])
 
     if (!visible) return null
     return <button type='button' aria-label='Jump to latest message' title='Jump to latest message'
