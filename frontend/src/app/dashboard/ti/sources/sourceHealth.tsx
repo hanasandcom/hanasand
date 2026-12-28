@@ -3,6 +3,7 @@
 import { getCookie } from 'hanasand/cookies'
 import { createDeviceProof } from '@/utils/auth/deviceProof'
 import { healthTarget } from '@/utils/tiAdmin/healthTarget'
+import SourceTrace from './sourceTrace'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { DashboardPanel } from 'hanasand/dashboard'
@@ -63,6 +64,7 @@ function History({ days }: { days: Day[] }) {
 }
 
 export function HealthReport({ data }: { data: Snapshot }) {
+    const [selected, select] = useState<Pick<Source, 'id' | 'name'>>()
     const [query, search] = useState('')
     const [status, filter] = useState('')
     const [page, jump] = useState(0)
@@ -71,9 +73,11 @@ export function HealthReport({ data }: { data: Snapshot }) {
         && [s.name, s.id, s.failureReason].some(v => v?.toLowerCase().includes(needle)))
     const first = page * size
     return <>
+        {selected && <SourceTrace source={selected} dismiss={() => select(undefined)} />}
         <DashboardPanel className={panel}>
             <div className='flex flex-wrap items-center gap-3'>
                 <h2 className='mr-auto text-base font-semibold'>Source health · {data.sources.length}</h2>
+                <button className={input} aria-haspopup='dialog' onClick={() => select({ id: '__all__', name: 'All runs' })}>All runs</button>
                 <input className={input} type='search' aria-label='Search sources' placeholder='Source, ID or failure' value={query}
                     onChange={e => { search(e.target.value); jump(0) }} />
                 <select className={input} aria-label='Status' value={status} onChange={e => { filter(e.target.value); jump(0) }}>
@@ -85,7 +89,11 @@ export function HealthReport({ data }: { data: Snapshot }) {
                 <table className={table + ' min-w-[68rem]'}>
                     <thead><tr>{['Source', 'Status', 'Last attempt', 'Last success', 'Next attempt', 'Last failure', '7d OK / total'].map(k => <th key={k}>{k}</th>)}</tr></thead>
                     <tbody>{rows.slice(first, first + size).map((s, i) => <tr key={s.id + ':' + i}>
-                        <td className='max-w-60 [overflow-wrap:anywhere]'>{s.name}<div className='text-xs text-ui-muted'>{s.id}</div></td>
+                        <td className='max-w-60 [overflow-wrap:anywhere]'>
+                            <button className='text-left font-medium underline underline-offset-4' aria-haspopup='dialog'
+                                onClick={() => select(s)}>{s.name}</button>
+                            <div className='mt-1 text-xs text-ui-muted'>{s.id}</div>
+                        </td>
                         <td>{s.status}</td>
                         {[s.lastAttemptAt, s.lastSuccessAt, s.nextAttemptAt].map((at, j) => <td key={j} className='whitespace-nowrap'>{date(at)}</td>)}
                         <td className='max-w-48 [overflow-wrap:anywhere]'>{s.failureReason || '—'}</td>

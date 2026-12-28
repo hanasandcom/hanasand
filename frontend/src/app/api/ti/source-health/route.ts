@@ -16,8 +16,14 @@ export async function GET(request: NextRequest) {
     const proof = request.headers.get('x-ti-device-proof')
     const token = request.cookies.get('access_token')?.value
     if (!proof || !token) return NextResponse.json({ error: 'authentication_required' }, { status: 401, headers })
+    const source = request.nextUrl.searchParams.get('source')
+    const url = new URL(healthTarget)
+    if (source !== null) {
+        if (!source.trim() || source.length > 512) return NextResponse.json({ error: 'invalid_source' }, { status: 400, headers })
+        url.searchParams.set('source', source)
+    }
     try {
-        const response = await fetch(healthTarget, {
+        const response = await fetch(url.href, {
             headers: { id: session.identity.id, authorization: 'Bearer ' + token, dpop: proof },
             cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000),
         })
