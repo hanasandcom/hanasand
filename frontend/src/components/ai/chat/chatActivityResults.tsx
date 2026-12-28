@@ -5,7 +5,8 @@ import Link from 'next/link'
 import RestartButtons from '../../vms/restartButtons'
 import VmResourcePills from '../../vms/vmResourcePills'
 import { vmActionStyle } from '../../vms/actionStyle'
-import { Check, CircleAlert, LoaderCircle, Wrench, ChevronDown, Terminal, Search, UserRound } from 'lucide-react'
+import { ToolHistory } from './ToolHistory'
+import { ChevronDown, Terminal, Search, UserRound } from 'lucide-react'
 
 function PowerDot({ state = 'Unknown' }: { state?: string }) {
     const color = state.toLowerCase() === 'running' ? 'bg-ui-success'
@@ -45,33 +46,8 @@ export function ChatActivityResults({ activities, onSelectSuggestion, pending, c
         && (item.state === 'error' || ((pending || item.state === 'completed')
             && !/^(?:working on (?:your|the) request|using browser)[.…]*$/i.test(item.label.trim()))))
     if (!labels.length && (pending || !targets.length)) return children ?? null
-    const failed = labels.filter(item => item.state === 'error').length
     return <div className='mt-3 space-y-2'>
-        {labels.length ? <details className='group/history text-xs text-ui-muted'>
-            <summary className='flex cursor-pointer list-none items-center gap-2 py-1 hover:text-ui-text [&::-webkit-details-marker]:hidden'>
-                {children || <><Wrench size={14} />{labels.length} tool {labels.length === 1 ? 'call' : 'calls'}</>}
-                {failed > 0 && <span className='shrink-0 text-ui-warning'>{failed} failed</span>}
-                <ChevronDown size={14} className='shrink-0 motion-safe:transition-transform group-open/history:rotate-180' />
-            </summary>
-            <div className='ml-1.5 mt-2 space-y-1 border-l border-ui-border pl-3'>
-                {labels.map(item => {
-                    const Icon = item.state === 'error' ? CircleAlert : item.state === 'running' ? LoaderCircle : Check
-                    const steps = Array.isArray(item.steps) ? item.steps.filter(step => typeof step === 'string').slice(-12) : []
-                    return <details key={item.id} className='group/call'>
-                        <summary className='flex cursor-pointer list-none items-center gap-2 py-1 hover:text-ui-text [&::-webkit-details-marker]:hidden'>
-                            <Icon size={14} aria-label={item.state} className={item.state === 'running' ? 'motion-safe:animate-spin' : item.state === 'error' ? 'text-ui-warning' : 'text-ui-success'} />
-                            <span className='truncate'>{item.label}</span>
-                            <ChevronDown size={12} className='shrink-0 group-open/call:rotate-180' />
-                        </summary>
-                        <div className='my-2 max-h-60 overflow-auto rounded-xl border border-ui-border bg-ui-raised p-3 leading-5 wrap-anywhere'>
-                            {(steps.length ? steps : [item.label]).map((step, index) => <div key={index}>{step}</div>)}
-                            {item.targets?.map(target => <div key={target.id} className='font-mono'>{target.name} {target.state}</div>)}
-                            <div className='mt-1 text-right capitalize'>{item.state}</div>
-                        </div>
-                    </details>
-                })}
-            </div>
-        </details> : children}
+        {labels.length ? <ToolHistory labels={labels}>{children}</ToolHistory> : children}
         {!pending && targets.length ? <TargetResultList full={safe.some(item => item.id === 'inventory-units')} targets={targets} onSelectSuggestion={onSelectSuggestion} /> : null}
     </div>
 }
@@ -128,7 +104,7 @@ function TargetResultList({ targets, full }: {
     </section>
 }
 
-type SafeToolActivity = {
+export type SafeToolActivity = {
     id: string
     label: string
     state: string
