@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { createDeviceProof } from '@/utils/auth/deviceProof'
+import RelatedReports, { type GroupSnapshot } from './relatedReports'
 import { healthTarget } from '@/utils/tiAdmin/healthTarget'
 
 type TraceRow = { id: string, at: string, outcome: string, reason: string | null }
@@ -56,7 +57,7 @@ export function TraceReport({ trace }: { trace: Trace }) {
 
 export default function SourceTrace({ source, dismiss }: { source: { id: string, name: string }, dismiss: () => void }) {
     const dialog = useRef<HTMLDialogElement>(null)
-    const [trace, setTrace] = useState<Trace>()
+    const [trace, setTrace] = useState<Trace | GroupSnapshot>()
     const [error, setError] = useState('')
     useEffect(() => {
         dialog.current?.showModal()
@@ -70,9 +71,9 @@ export default function SourceTrace({ source, dismiss }: { source: { id: string,
             if ([401, 403].includes(response.status)) return setError('Access denied')
             if (!response.ok) throw Error()
             const result = await response.json()
-            if (result.sourceId !== source.id) throw Error()
+            if (source.id === '__groups__' ? !Array.isArray(result.groups) : result.sourceId !== source.id) throw Error()
             if (!signal.aborted) setTrace(result)
-        }).catch(() => { if (!signal.aborted) setError('Trace unavailable') })
+        }).catch(() => { if (!signal.aborted) setError(source.id === '__groups__' ? 'Reports unavailable' : 'Trace unavailable') })
         return () => controller.abort()
     }, [source.id])
     return <dialog ref={dialog} onClose={dismiss} aria-labelledby='trace-title'
@@ -81,6 +82,7 @@ export default function SourceTrace({ source, dismiss }: { source: { id: string,
             <h2 id='trace-title' className='break-all text-base font-semibold'>{source.name}</h2>
             <button onClick={() => dialog.current?.close()} className='rounded-md border border-ui-border px-3 py-1'>Close</button>
         </div>
-        {trace ? <TraceReport trace={trace} /> : <p role='status'>{error || 'Loading…'}</p>}
+        {!trace && <p role='status'>{error || 'Loading…'}</p>}
+        {trace && ('groups' in trace ? <RelatedReports snapshot={trace} /> : <TraceReport trace={trace} />)}
     </dialog>
 }

@@ -78,6 +78,7 @@ export function HealthReport({ data }: { data: Snapshot }) {
             <div className='flex flex-wrap items-center gap-3'>
                 <h2 className='mr-auto text-base font-semibold'>Source health · {data.sources.length}</h2>
                 <button className={input} aria-haspopup='dialog' onClick={() => select({ id: '__all__', name: 'All runs' })}>All runs</button>
+                <button className={input} aria-haspopup='dialog' onClick={() => select({ id: '__groups__', name: 'Related reports' })}>Related reports</button>
                 <input className={input} type='search' aria-label='Search sources' placeholder='Source, ID or failure' value={query}
                     onChange={e => { search(e.target.value); jump(0) }} />
                 <select className={input} aria-label='Status' value={status} onChange={e => { filter(e.target.value); jump(0) }}>
