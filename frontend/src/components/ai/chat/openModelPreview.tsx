@@ -8,7 +8,7 @@ export function previewTarget(prompt: string, files: FileList | File[] | null) {
     if (models.length === 1) return models[0]
 }
 
-export function openModelPreview(file: File) {
+export function openModelPreview(file: File, companionFiles: File[] = []) {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -27,6 +27,6 @@ export function openModelPreview(file: File) {
             host.remove()
         }
         root.render(<AttachmentViewer file={file} name={file.name} storageKey={crypto.randomUUID()}
-            failed={false} close={close} onFrame={finish}/>)
+            failed={false} close={close} onFrame={finish} companionFiles={companionFiles}/>)
     })
 }

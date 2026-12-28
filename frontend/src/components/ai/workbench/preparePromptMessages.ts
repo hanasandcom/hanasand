@@ -21,7 +21,8 @@ export async function preparePromptMessages(input: {
     // Start the viewer immediately, while the rest of prompt preparation runs.
     // The model must receive the viewer's observed result before it answers; otherwise
     // it can claim the preview failed even when the client rendered it successfully.
-    const previewJob = target ? openModelPreview(target) : null
+    const companions = Array.from(files || []).filter(file => file !== target)
+    const previewJob = target ? openModelPreview(target, companions) : null
     const navigation = !target && simple && browserRequest(prompt, importedRepos)
     const workspaceContext = buildWorkspaceContext(conversation, isAuthenticated && hasCurrentSession ? importedRepos : [])
     const currentPage = typeof window === 'undefined' ? null : {

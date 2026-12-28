@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import type { BlendScene } from '@arcue/blend'
+import { blendSceneToObject } from './blendModelScene'
 
 type MeshData = { attributes: { position: { array: number[] } }, index: { array: number[] }, color?: number[] }
-type Converted = { meshes: MeshData[] } | { glb: ArrayBuffer } | { error: string }
+type Converted = { meshes: MeshData[] } | { glb: ArrayBuffer } | { blend: BlendScene } | { error: string }
 
 async function load(file: File, worker: Worker, companionFiles: File[]) {
     const manager = new T.LoadingManager()
@@ -28,6 +30,16 @@ async function load(file: File, worker: Worker, companionFiles: File[]) {
         worker.postMessage({ file, companionFiles })
     })
     if ('error' in data) throw Error(data.error)
+    if ('blend' in data) {
+        const object = await blendSceneToObject(data.blend)
+        object.userData.previewWarnings = data.blend.warnings.map(warning => warning.message)
+        const externalTexture = data.blend.materials.some(material => material.baseColorTexture &&
+            !data.blend.images[material.baseColorTexture.image]?.packed)
+        if (externalTexture) {
+            object.userData.previewWarnings.push('One or more external Blender textures are not packed and were not loaded.')
+        }
+        return object
+    }
     if ('glb' in data) return (await new GLTFLoader(manager).parseAsync(data.glb, '')).scene
     const group = new T.Group()
     for (const mesh of data.meshes) {
@@ -60,7 +72,9 @@ export default function ModelPreview({ file, companionFiles = [], onFrame, compa
     useEffect(() => {
         setReady(false)
         const el = host.current!
-        const worker = new Worker('/chat-model-worker.js')
+        const worker = /\.blend$/i.test(file.name)
+            ? new Worker(new URL('./blendModelWorker.ts', import.meta.url), { type: 'module' })
+            : new Worker('/chat-model-worker.js')
         let disposed = false
         const timer = setTimeout(() => { worker.terminate(); set('Model conversion timed out') }, 30000)
         const scene = new T.Scene()
@@ -99,7 +113,9 @@ export default function ModelPreview({ file, companionFiles = [], onFrame, compa
             })
             observer.observe(el)
             draw()
-            onFrame?.('Rendered in the interactive viewer. Triangles drawn: ' + view.info.render.triangles)
+            const warnings = object.userData.previewWarnings as string[] | undefined
+            const note = warnings?.length ? ' Preview notes: ' + [...new Set(warnings)].join(' ') : ''
+            onFrame?.('Rendered in the interactive viewer. Triangles drawn: ' + view.info.render.triangles + '.' + note)
             setReady(true)
             set('')
         }).catch(error => { if (!disposed) {
