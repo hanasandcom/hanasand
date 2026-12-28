@@ -1,10 +1,11 @@
 'use client'
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { ArtifactPreviewOverlay, groupArtifacts } from './chat/chatArtifacts'
 import { ArtifactSidebar } from './chat/artifactSidebar'
 import { ChatComposer } from './chat/chatComposer'
 import { ChatHeader } from './chat/chatHeader'
+import { JumpToLatest } from './chat/jumpToLatest'
 import { ChatTranscript } from './chat/chatTranscript'
 import type { ReactNode } from 'react'
 import type { QueuedPromptDisplay } from './workbench/promptQueue'
@@ -58,19 +59,6 @@ export default function ChatPane({
     const scrollRef = useRef<HTMLDivElement | null>(null)
     const [showArtifacts, setShowArtifacts] = useState(false)
     const [previewArtifact, setPreviewArtifact] = useState<AIArtifact | null>(null)
-    const lastMessage = activeConversation?.messages.at(-1)
-    const lastMessageKey = `${lastMessage?.id || 'empty'}:${lastMessage?.content.length || 0}:${lastMessage?.pending ? 'pending' : 'done'}`
-
-    useEffect(() => {
-        const container = scrollRef.current
-        if (!container) return
-        const card = container.querySelector('article:last-child [data-visualization]')
-        const top = card && card.clientHeight > container.clientHeight - 32
-            ? container.scrollTop + card.getBoundingClientRect().top - container.getBoundingClientRect().top - 16
-            : container.scrollHeight
-        container.scrollTo({ top, behavior: 'smooth' })
-    }, [isThinking, lastMessageKey])
-
     const latestArtifacts = activeConversation?.messages.flatMap(message =>
         Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
     ).filter(item => ['screenshot', 'link', 'file', 'diff'].includes(item.kind)) || []
@@ -89,17 +77,20 @@ export default function ChatPane({
                 onToggleArtifacts={() => setShowArtifacts(previous => !previous)}
             />
             <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
-                <ChatTranscript browser={browser}
-                    conversation={activeConversation}
-                    scrollRef={scrollRef}
-                    isThinking={isThinking}
-                    suggestions={buildSuggestions(importedRepos)}
-                    onSelectSuggestion={(suggestion) => onComposerChange(suggestion)}
-                    onEditPrompt={onEditPrompt}
-                    onDeletePrompt={onDeletePrompt}
-                    onMovePrompt={onMovePrompt}
-                    onPreview={setPreviewArtifact}
-                />
+                <div className='relative grid min-h-0 min-w-0'>
+                    <ChatTranscript browser={browser}
+                        conversation={activeConversation}
+                        scrollRef={scrollRef}
+                        isThinking={isThinking}
+                        suggestions={buildSuggestions(importedRepos)}
+                        onSelectSuggestion={(suggestion) => onComposerChange(suggestion)}
+                        onEditPrompt={onEditPrompt}
+                        onDeletePrompt={onDeletePrompt}
+                        onMovePrompt={onMovePrompt}
+                        onPreview={setPreviewArtifact}
+                    />
+                    <JumpToLatest container={scrollRef} conversationId={activeConversation?.id} />
+                </div>
                 {showArtifacts ? <>
                     <div aria-hidden='true' onClick={() => setShowArtifacts(false)} className='absolute inset-0 z-20 bg-ui-scrim/40 xl:hidden' />
                     <ArtifactSidebar groups={groupedArtifacts} onPreview={setPreviewArtifact} onClose={() => setShowArtifacts(false)} />
