@@ -1,0 +1,8 @@
+[Unit]
+Description=Check for newly provisioned PureDarwin guests
+[Timer]
+OnBootSec=5
+OnUnitInactiveSec=5
+AccuracySec=1
+[Install]
+WantedBy=timers.target

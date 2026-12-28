@@ -1,0 +1,16 @@
+[Unit]
+Description=Hanasand API local LXD routing
+After=hanasand-pd-lxd.service snap.lxd.daemon.service
+Wants=hanasand-pd-lxd.service
+[Service]
+RuntimeDirectory=hanasand-pd
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/local/lib/hanasand/venus/router
+Restart=always
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ReadWritePaths=/run/hanasand-pd
+[Install]
+WantedBy=multi-user.target

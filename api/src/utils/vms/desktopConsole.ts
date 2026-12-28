@@ -1,10 +1,12 @@
+import { existsSync } from 'node:fs'
 import { createConnection, type Socket } from 'node:net'
 
 // SPICE opens independent display, input and cursor streams. Keep all of them
 // inside the same authorized workspace session, never expose a TCP listener.
 export function desktopConsole(name: string, send: (message: object) => void, binary = false) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/.test(name)) throw new Error('Invalid desktop name')
-    const path = '/var/snap/lxd/common/lxd/logs/' + name + '/qemu.spice'
+    const venus = '/var/lib/hanasand-pd/logs/' + name + '/qemu.spice'
+    const path = existsSync(venus) ? venus : '/var/snap/lxd/common/lxd/logs/' + name + '/qemu.spice'
     const sockets = new Map<number, Socket>()
     let closed = false
     send({ type: 'desktop' })

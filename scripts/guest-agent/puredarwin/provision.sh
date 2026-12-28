@@ -3,6 +3,11 @@
 set -euo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/snap/bin
+pool=/data/lxd
+if [[ ${PD_VENUS:-0} == 1 ]]; then
+    export PATH=/var/lib/hanasand-pd/bin:/usr/sbin:/usr/bin
+    pool=/var/lib/hanasand-pd/storage-pools/pd
+fi
 cd /usr/local/lib/hanasand
 exec 9>/run/hanasand-pd-provision.lock
 flock -n 9 || exit 0
@@ -18,8 +23,8 @@ prepare() (
     test "$(lxc config get "$name" user.hanasand.desktop)" = argon
     test "$(lxc config get "$name" user.hanasand.lxd-agent)" = pending
     test "$(lxc list "$name" -c ns -fcsv | grep -Fx "$name,STOPPED")" = "$name,STOPPED"
-    cd "/data/lxd/virtual-machines/$name"
-    test "$(pwd -P)" = "/data/lxd/virtual-machines/$name"
+    cd "$pool/virtual-machines/$name"
+    test "$(pwd -P)" = "$pool/virtual-machines/$name"
     test -f root.img
     test ! -L root.img
     if fuser -s root.img; then exit 1; fi
@@ -29,6 +34,9 @@ prepare() (
     trap 'losetup -d "$dev"' EXIT
     test "$(blkid -s LABEL -o value "$dev")" = darwin-ext4
     tune2fs -l "$dev" | grep -q '^Filesystem state: *clean$'
+    if [[ ${PD_VENUS:-0} == 1 ]]; then
+        /usr/local/lib/hanasand/venus/graphics.sh "$dev"
+    fi
     /usr/local/lib/hanasand/pd-lxd-cert
 
     # The client private key stays on the host. Re-running verifies installed files.

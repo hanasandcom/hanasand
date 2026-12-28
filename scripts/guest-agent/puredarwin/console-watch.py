@@ -1,11 +1,13 @@
 """Count established SPICE sockets across all API workers on this LXD host."""
 import json
+import os
 import re
 import subprocess
 import time
 from pathlib import Path
 
-SOCKET = re.compile(r'/var/snap/lxd/common/lxd/logs/([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})/qemu\.spice')
+ROOT = '/var/lib/hanasand-pd' if os.getenv('PD_VENUS') == '1' else '/var/snap/lxd/common/lxd'
+SOCKET = re.compile(re.escape(ROOT) + r'/logs/([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})/qemu\.spice')
 SCRIPT = Path(__file__).with_name('chrome-session.py')
 GRACE = 3
 
@@ -27,7 +29,7 @@ def connected():
 
 def lxd(path, body=None):
     args = ['curl', '-q', '-sS', '--max-time', '20', '--unix-socket',
-            '/var/snap/lxd/common/lxd/unix.socket', 'http://localhost' + path]
+            ROOT + '/unix.socket', 'http://localhost' + path]
     if body is not None:
         args.extend(['--json', json.dumps(body)])
     response = json.loads(subprocess.check_output(args, timeout=22))

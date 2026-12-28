@@ -77,6 +77,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
     if (transfer && existing) throw new Error('Transfer requires an unused VM name.')
     const selectedOs = options.os || 'ubuntu-24.04'
     const darwin = selectedOs === 'puredarwin'
+    const venus = darwin && config.lxd_socket_path === '/host/run/hanasand-pd/lxd.sock'
     const nixos = selectedOs === 'nixos-26.05'
     if (darwin && (config.vm_host_id !== 'inspur' || config.lxd_project || transfer)) throw new Error('PureDarwin requires a new Inspur VM.')
     const selectedImage = vmImageSource(selectedOs)
@@ -107,7 +108,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
             const plan = { ...options, resources: selectedResources, services: selectedServices }
             if (await claimNginx(name, plan, setupHash)) return refreshLocalLxdDetails(name, true)
         }
-        const rootDiskPool = await localRootDiskPool()
+        const rootDiskPool = venus ? 'pd' : await localRootDiskPool()
         const cs2Cache = selectedOs === 'ubuntu-24.04' && selectedServices.includes('game-cs2')
             && await lxdRequest('/1.0/instances/original-cs2/snapshots/clean').then(() => true).catch(() => false)
         const cachedAlias = cachedImageAliases[selectedOs] || `hanasand-${selectedOs}-vm`
@@ -141,8 +142,10 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
                     ...(transfer ? { 'user.hanasand.transfer': String(Date.now()) } : {}),
                     ...(darwin ? {
                         'security.secureboot': 'false',
-                        'raw.qemu': '-device usb-kbd -device usb-tablet -cpu host',
-                        'raw.qemu.conf': '[device "qemu_gpu"]\ndriver = "VGA"',
+                        ...(venus ? { 'user.hanasand.runtime': 'venus' } : {
+                            'raw.qemu': '-device usb-kbd -device usb-tablet -cpu host',
+                            'raw.qemu.conf': '[device "qemu_gpu"]\ndriver = "VGA"',
+                        }),
                         'user.hanasand.desktop': 'argon',
                         'security.agent.metrics': 'true',
                         'user.hanasand.lxd-agent': 'initializing',
@@ -160,7 +163,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
             },
         })
         // A directory-backed LXD pool copies the 67 GB CS2 cache in full.
-        await waitForLxdOperation(response.operation, cs2Cache ? 900 : 120)
+        await waitForLxdOperation(response.operation, cs2Cache ? 900 : venus ? 300 : 120)
     } else if (!existing.config?.['user.hanasand.setup_plan'] && hasNonDefaultSetup) {
         const message = 'This existing VM has no saved setup plan and cannot apply the selected services. Create a new VM to install them.'
         await updateLocalLxdConfig(name, {
@@ -181,7 +184,7 @@ export async function provisionLocalLxdInstance(name: string, options: VmProvisi
             await updateLocalLxdConfig(name, { 'user.hanasand.lxd-agent': 'pending' })
         }
         if (!existing || state === 'pending' || state === 'initializing') {
-            const deadline = Date.now() + 60000
+            const deadline = Date.now() + (venus ? 180000 : 60000)
             while ((await getLocalLxdInstance(name)).config?.['user.hanasand.lxd-agent'] !== 'ready') {
                 if (Date.now() >= deadline) throw new Error('PureDarwin agent credentials were not provisioned. The VM remains stopped.')
                 await sleep(1000)

@@ -1,0 +1,19 @@
+[Unit]
+Description=Dedicated LXD for PureDarwin Venus guests
+After=snap.lxd.daemon.service
+[Service]
+Type=simple
+Environment=LXD_DIR=/var/lib/hanasand-pd
+Environment=LXD_EXEC_PATH=/snap/lxd/current/sbin/lxd
+Environment=LXD_QEMU_FW_PATH=/snap/lxd/current/share/qemu
+Environment=LXD_LXC_TEMPLATE_CONFIG=/snap/lxd/current/lxc/config/
+Environment=LXD_LXC_HOOK=/snap/lxd/current/lxc/hooks/
+Environment=PATH=/var/lib/hanasand-pd/bin:/usr/sbin:/usr/bin:/snap/lxd/current/bin
+Environment=LD_LIBRARY_PATH=/snap/lxd/current/lib:/snap/lxd/current/lib/x86_64-linux-gnu
+ExecStart=/snap/lxd/current/sbin/lxd --group lxd
+BindReadOnlyPaths=/var/lib/hanasand-pd/ld.so.cache:/etc/ld.so.cache
+Delegate=yes
+KillMode=process
+TimeoutStopSec=120
+[Install]
+WantedBy=multi-user.target

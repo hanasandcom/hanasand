@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+export LXD_DIR=/var/lib/hanasand-pd
+export LD_LIBRARY_PATH=/snap/lxd/current/lib:/snap/lxd/current/lib/x86_64-linux-gnu
+exec /snap/lxd/current/bin/lxc "$@"

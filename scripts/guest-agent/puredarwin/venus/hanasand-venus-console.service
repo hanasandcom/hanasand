@@ -1,0 +1,14 @@
+[Unit]
+Description=Manage Chrome sessions on PureDarwin console connections
+After=snap.lxd.daemon.service
+
+[Service]
+Environment=PD_VENUS=1
+User=hanasand
+ExecStart=/usr/bin/python3 /usr/local/lib/hanasand/console-watch.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
