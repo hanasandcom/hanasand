@@ -51,6 +51,10 @@ export function useConversationStartup(state: WorkbenchState, startFresh = false
 
         let savedConversationId: string | null = null
         try { savedConversationId = window.localStorage.getItem('hanasand.ai.activeConversationId') } catch { /* Storage may be disabled. */ }
+        try {
+            const tabId = window.sessionStorage.getItem('hanasand.ai.activeConversationId')
+            if (tabId && conversationsRef.current.some(item => item.id === tabId && !item.archivedAt)) savedConversationId = tabId
+        } catch { /* Fall back to the shared selection. */ }
         const runtimeConversationId = initialRuntimeState?.activeConversationId || null
         const candidateId = initialConversationId || pendingConversationDraftRef.current?.id || savedConversationId || runtimeConversationId
         const exists = (id: string | null) => Boolean(id && (
@@ -92,9 +96,10 @@ export function useConversationStartup(state: WorkbenchState, startFresh = false
     ])
 
     useEffect(() => {
-        if (typeof window === 'undefined' || !activeConversationId) return
+        if (typeof window === 'undefined' || !activeConversationId || !state.conversationDraftRestored) return
+        try { window.sessionStorage.setItem('hanasand.ai.activeConversationId', activeConversationId) } catch { /* Storage disabled. */ }
         try { window.localStorage.setItem('hanasand.ai.activeConversationId', activeConversationId) } catch { /* Storage may be disabled. */ }
-    }, [activeConversationId])
+    }, [activeConversationId, state.conversationDraftRestored])
 
     const createNewConversation = useCallback(async () => {
         const storedDraft = readPendingConversationDraft()

@@ -10,7 +10,7 @@ export function BrowserPages({ browser, conversationId, messageId }: Props) {
     const pages = browser.pages.filter(page => page.conversationId === conversationId && page.assistantMessageId === messageId)
     if (!pages.length) return null
     const live = pages.filter(page => page.live)
-    return <Page pages={live.length ? live : pages} send={browser.send} />
+    return <Page key={messageId} pages={live.length ? live : pages} send={browser.send} />
 }
 
 export function viewportPoint(frame: { width: number, height: number }, rect: DOMRect, x: number, y: number) {
@@ -33,7 +33,14 @@ function Viewport({ page, expanded = false }: { page: BrowserPage, expanded?: bo
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
 
 function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send'] }) {
-    const [selected, select] = useState('')
+    const storage = 'browser-selection:' + pages[0].assistantMessageId
+    const [selected, setSelected] = useState(() => {
+        try { return sessionStorage.getItem(storage) || '' } catch { return '' }
+    })
+    const select = (id: string) => {
+        setSelected(id)
+        try { sessionStorage.setItem(storage, id) } catch { /* Storage disabled. */ }
+    }
     const page = pages.find(item => tabKey(item) === selected) ?? pages.find(item => item.live) ?? pages[0]
     const active = tabKey(page)
     const adding = useRef<Set<string> | null>(null)
@@ -42,7 +49,7 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
         if (!adding.current) return
         const added = (JSON.parse(ids) as string[]).find(id => !adding.current?.has(id))
         if (added) { select(added); adding.current = null }
-    }, [ids])
+    }, [ids, storage])
     const toolbar = page.live && <BrowserToolbar key={active} page={page} send={send} full={pages.length >= 5}
         onAdd={() => { adding.current = new Set(pages.map(tabKey)) }} />
     const [notice, setNotice] = useState('')
