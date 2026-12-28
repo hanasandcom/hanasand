@@ -20,6 +20,7 @@ test('agent follow-ups retain parent attachment references in their own thread a
     const parent = 'parent-assistant'
     const messages: AIConversationMessage[] = [
         { id: 'parent-user', role: 'user', content: 'Read the report', createdAt: '', metadata: { files: parentFiles } },
+        { id: 'request', role: 'user', content: 'Delegate field-report.pdf', createdAt: '' },
         { id: parent, role: 'assistant', content: 'Two agents finished.', createdAt: '' },
         { id: 'other-agent', role: 'user', content: 'Private file', createdAt: '',
             metadata: { agentThread: JSON.stringify([parent, 2]), files: [{ id: 'other-pdf', name: 'other.pdf' }] } },

@@ -1,3 +1,5 @@
+import { previousAttachmentRecords } from '../workbench/previousAttachments'
+import { namedSources } from '../workbench/attachmentSelection'
 import { useRef, useState } from 'react'
 import ChatComposerAttachments from './chatComposerAttachments'
 import { VoiceInput } from './VoiceInput'
@@ -13,14 +15,16 @@ export function agentHistory(agent: Agent, parent: string, messages: AIConversat
     const thread = JSON.stringify([parent, agent.number])
     const turns = messages.filter(m => m.metadata?.agentThread === thread && m.role !== 'tool')
     const parentIndex = messages.findIndex(message => message.id === parent)
-    const parentRequest = messages.slice(0, parentIndex < 0 ? messages.length : parentIndex)
-        .findLast(message => message.role === 'user' && !message.metadata?.agentThread)
+    const prior = messages.slice(0, Math.max(0, parentIndex))
+    const parentRequest = prior.findLast(message => message.role === 'user' && !message.metadata?.agentThread)
     const seed = (role: 'user' | 'assistant', content: string, files?: unknown): AIConversationMessage => ({
         role, content,
         metadata: { agentThread: thread, ...(files ? { files } : {}) },
         id: thread + role, createdAt: new Date(agent.start || 0).toISOString(),
     })
-    const parentFiles = parentRequest?.metadata?.files
+    const attached = previousAttachmentRecords(parentRequest ? [parentRequest] : [])
+    const available = attached.length ? attached : namedSources(previousAttachmentRecords(prior), parentRequest?.content || '')
+    const parentFiles = available.length ? namedSources(available, agent.label) : undefined
     return { thread, turns, history: [seed('user', agent.label, parentFiles), seed('assistant', agent.reply || ''), ...turns] }
 }
 
