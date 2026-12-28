@@ -1,3 +1,4 @@
+import { BrowserTransition } from './browserTransition'
 import { closePreview } from './previewMotion'
 import { IdleTabs, BrowserHeading } from './browserHeading'
 import { BrowserApproval, BrowserDownloads } from './browserControls'
@@ -8,9 +9,7 @@ import { ResearchProgress, pageScroll, Viewport, useViewport, viewportPoint } fr
 export { viewportPoint }
 import { ExternalLink, Globe2, Maximize, Minimize, Minimize2, RotateCcw, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
-
 type Props = { pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
-
 export function BrowserPages({ pending, browser, conversationId, messageId }: Props) {
     const pages = browser.pages.filter(page => page.conversationId === conversationId && page.assistantMessageId === messageId)
     if (!pages.length) return null
@@ -22,7 +21,6 @@ export function BrowserPages({ pending, browser, conversationId, messageId }: Pr
     </>
 }
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
-
 function Page({ pages: original, send, pending }: { pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
     const storage = 'browser-selection:' + original[0].assistantMessageId
     const [order, setOrder] = useState<string[]>(() => {
@@ -128,90 +126,75 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
             <span className='truncate'>{item.host.replace(/^www\./, '')}{item.live ? '' : ' · Closed'}</span>
         </button>)}
     </div>
-    const compact = !pending && live && !pages.some(item => item.approval) && !expanded && view === 'compact'
-    const [previousCompact, setPreviousCompact] = useState(compact)
-    useEffect(() => {
-        if (previousCompact === compact) return
-        const timer = setTimeout(() => setPreviousCompact(compact), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
-        return () => clearTimeout(timer)
-    }, [compact, previousCompact])
+    const compact = !pending && !!live && !pages.some(item => item.approval) && !expanded && view === 'compact'
     if (!live && page.restore) return <button type='button' onClick={() => send(page, { type: 'restore' })}
         className='my-2 flex items-center gap-2 rounded-xl bg-ui-text/5 px-3 py-2 text-xs text-ui-muted hover:text-ui-text'>
         <RotateCcw size={14} />Reopen {label}
     </button>
-    return <div className='w-full min-w-0'>
-        <div inert={!compact} className={'grid motion-safe:transition-[grid-template-rows,opacity] duration-200 ' +
-            (compact ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
-            <div className='min-h-0 overflow-hidden'>{(compact || previousCompact) && <IdleTabs pages={pages} add={() => setView('add')}
-        open={item => { select(tabKey(item)); setView('open') }} />}
+    return <BrowserTransition compact={compact} tabs={<IdleTabs pages={pages} add={() => setView('add')}
+        open={item => { select(tabKey(item)); setView('open') }} />}>
+        <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
+            <div className='mb-2 flex items-center gap-2'>
+                {pages.length > 1 ? tabs : header}
+                {!pending && live && !pages.some(item => item.approval) && <button type='button' aria-label='Collapse tabs' title='Collapse tabs' className='p-1 text-ui-muted'
+                    onClick={() => setView('compact')}><Minimize2 size={15} /></button>}
+                {!expanded && menu}
+                {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
+                    className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
             </div>
-        </div>
-        <div inert={compact} className={'grid motion-safe:transition-[grid-template-rows,opacity] duration-200 ease-out ' +
-            (compact ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100')}>
-        <div className={'min-h-0 ' + (compact ? 'overflow-hidden' : 'overflow-clip')}>
-        {(!compact || !previousCompact) && <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
-        <div className='mb-2 flex items-center gap-2'>
-            {pages.length > 1 ? tabs : header}
-            {!pending && live && !pages.some(item => item.approval) && <button type='button' aria-label='Collapse tabs' title='Collapse tabs' className='p-1 text-ui-muted'
-                onClick={() => setView('compact')}><Minimize2 size={15} /></button>}
-            {!expanded && menu}
-            {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
-                className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
-        </div>
-        {!expanded && toolbar}
-        {!expanded && <ResearchProgress pages={pages} pending={pending} />}
-        <button type='button' aria-label={'Open browser preview for ' + label}
-            className='relative block w-full overflow-hidden rounded-xl bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
-            onClick={() => { send(page, { type: 'select' }); setExpanded(true); dialog.current?.showModal() }}>
-            <Viewport page={page} />
-        </button>
-        <dialog ref={dialog} onCancel={event => { event.preventDefault(); closePreview(dialog.current) }} onClose={() => { setExpanded(false); setWide(false); setNotice('') }} aria-label={'Browser · ' + label}
-            className={'motion-safe:transition-[opacity,transform,translate,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2 motion-safe:starting:scale-[.97] m-auto overflow-auto bg-ui-panel p-3 text-ui-text backdrop:bg-black/75 ' + (wide
-                ? 'h-dvh max-h-dvh w-screen max-w-none' : 'max-h-[96dvh] w-[95vw] max-w-6xl rounded-2xl')}>
-            {expanded && <>
-                <header className='mb-3 flex items-center gap-3'>{pages.length > 1 ? tabs : header}
-                    {menu}
-                    <button type='button' aria-label={wide ? 'Exit fullscreen' : 'Fullscreen'} title={wide ? 'Exit fullscreen' : 'Fullscreen'}
-                        onClick={() => setWide(value => !value)}>{wide ? <Minimize size={17} /> : <Maximize size={17} />}</button>
-                    {homepage && <a href={homepage} target='_blank' rel='noopener noreferrer'
-                        aria-label={'Open homepage of ' + label} title={'Open ' + label + ' in a new tab'}
-                        className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas hover:text-ui-text'>
-                        <ExternalLink size={17} />
-                    </a>}
-                    {(live || pages.length > 1) && <button aria-label='Minimize browser' title='Minimize' onClick={() => closePreview(dialog.current)}>
-                        <Minimize2 size={17} />
-                    </button>}
-                    <button aria-label='Close browser preview' title='Close tab' onClick={close}><X size={20} /></button>
-                </header>
-                {toolbar}<BrowserApproval key={page.approval?.id} page={page} send={send} />
-                <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
-                    className='relative mx-auto overflow-hidden rounded-lg bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
-                    style={frame ? { maxWidth: wide ? `calc((100dvh - 112px) * ${frame.width / frame.height})` : 70 * frame.width / frame.height + 'dvh' } : undefined}
-                    onClick={e => {
-                        if (!frame || !live) return
-                        e.currentTarget.focus()
-                        action({ type: 'click', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
-                    }}
-                    onPointerMove={e => {
-                        if (!frame || !live || performance.now() - lastMove.current < 40) return
-                        lastMove.current = performance.now()
-                        action({ type: 'move', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
-                    }}
-                    onKeyDown={e => {
-                        if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !live) return
-                        if (frame && ['PageDown', 'PageUp'].includes(e.key)) action(pageScroll(frame, e.key))
-                        else if (e.key.length === 1) action({ type: 'text', text: e.key })
-                        else if (['Enter', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete'].includes(e.key)) {
-                            action({ type: 'key', key: e.key })
-                        } else return
-                        e.preventDefault()
-                        e.stopPropagation()
-                    }}>
-                    <Viewport page={page} expanded />
-                </div>
-                {notice && <p role='alert'>{notice}</p>}
-            </>}
-        </dialog>
-        </div>}</div></div>
-    </div>
+            {!expanded && toolbar}
+            {!expanded && <ResearchProgress pages={pages} pending={pending} />}
+            <button type='button' aria-label={'Open browser preview for ' + label}
+                className='relative block w-full overflow-hidden rounded-xl bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
+                onClick={() => { send(page, { type: 'select' }); setExpanded(true); dialog.current?.showModal() }}>
+                <Viewport page={page} />
+            </button>
+            <dialog ref={dialog} onCancel={event => { event.preventDefault(); closePreview(dialog.current) }} onClose={() => { setExpanded(false); setWide(false); setNotice('') }} aria-label={'Browser · ' + label}
+                className={'motion-safe:transition-[opacity,transform,translate,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2 motion-safe:starting:scale-[.97] m-auto overflow-auto bg-ui-panel p-3 text-ui-text backdrop:bg-black/75 ' + (wide
+                    ? 'h-dvh max-h-dvh w-screen max-w-none' : 'max-h-[96dvh] w-[95vw] max-w-6xl rounded-2xl')}>
+                {expanded && <>
+                    <header className='mb-3 flex items-center gap-3'>{pages.length > 1 ? tabs : header}
+                        {menu}
+                        <button type='button' aria-label={wide ? 'Exit fullscreen' : 'Fullscreen'} title={wide ? 'Exit fullscreen' : 'Fullscreen'}
+                            onClick={() => setWide(value => !value)}>{wide ? <Minimize size={17} /> : <Maximize size={17} />}</button>
+                        {homepage && <a href={homepage} target='_blank' rel='noopener noreferrer'
+                            aria-label={'Open homepage of ' + label} title={'Open ' + label + ' in a new tab'}
+                            className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas hover:text-ui-text'>
+                            <ExternalLink size={17} />
+                        </a>}
+                        {(live || pages.length > 1) && <button aria-label='Minimize browser' title='Minimize' onClick={() => closePreview(dialog.current)}>
+                            <Minimize2 size={17} />
+                        </button>}
+                        <button aria-label='Close browser preview' title='Close tab' onClick={close}><X size={20} /></button>
+                    </header>
+                    {toolbar}<BrowserApproval key={page.approval?.id} page={page} send={send} />
+                    <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
+                        className='relative mx-auto overflow-hidden rounded-lg bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
+                        style={frame ? { maxWidth: wide ? `calc((100dvh - 112px) * ${frame.width / frame.height})` : 70 * frame.width / frame.height + 'dvh' } : undefined}
+                        onClick={e => {
+                            if (!frame || !live) return
+                            e.currentTarget.focus()
+                            action({ type: 'click', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
+                        }}
+                        onPointerMove={e => {
+                            if (!frame || !live || performance.now() - lastMove.current < 40) return
+                            lastMove.current = performance.now()
+                            action({ type: 'move', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
+                        }}
+                        onKeyDown={e => {
+                            if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !live) return
+                            if (frame && ['PageDown', 'PageUp'].includes(e.key)) action(pageScroll(frame, e.key))
+                            else if (e.key.length === 1) action({ type: 'text', text: e.key })
+                            else if (['Enter', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete'].includes(e.key)) {
+                                action({ type: 'key', key: e.key })
+                            } else return
+                            e.preventDefault()
+                            e.stopPropagation()
+                        }}>
+                        <Viewport page={page} expanded />
+                    </div>
+                    {notice && <p role='alert'>{notice}</p>}
+                </>}
+            </dialog>
+        </div></BrowserTransition>
 }
