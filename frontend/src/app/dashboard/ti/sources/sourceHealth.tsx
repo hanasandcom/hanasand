@@ -18,7 +18,8 @@ type Score = {
     metric: string, baseline: number | null, current: number | null,
     target: number, unit: '%' | 'count', direction: 'min' | 'max', sampleSize: number | null
 }
-type Snapshot = { version: string, generatedAt: string, sources: Source[], scoreboard: Score[] }
+type Snapshot = { version: string, generatedAt: string, sources: Source[], scoreboard: Score[],
+    releases?: { version: string, rows: Pick<Score, 'metric' | 'current' | 'sampleSize'>[] }[] }
 
 const panel = 'overflow-hidden border-ui-border bg-ui-panel p-4 text-sm text-ui-text'
 const input = 'rounded-md border border-ui-border bg-ui-panel px-3 py-2 text-ui-text'
@@ -31,20 +32,28 @@ function date(value: string | null) {
 }
 
 function Scoreboard({ data }: { data: Snapshot }) {
+    const [selected, select] = useState('')
+    const prior = data.releases?.find(r => r.version === selected)
     return <DashboardPanel className={panel}>
         <div className='flex flex-wrap items-center justify-between gap-3'>
             <h2 className='text-base font-semibold'>Quality · {data.version}</h2>
+            <label>Compare with <select className='bg-transparent' value={selected} onChange={e => select(e.target.value)}>
+                <option value=''>Baseline</option>
+                {data.releases?.map(r => <option key={r.version}>{r.version}</option>)}
+            </select></label>
             <span className='text-ui-muted'>Updated {date(data.generatedAt)} UTC</span>
         </div>
         <div className='overflow-x-auto'>
             <table className={table + ' min-w-[36rem]'}>
-                <thead><tr>{['Metric', 'Baseline', 'Current', 'Target', 'Sample'].map(k => <th key={k}>{k}</th>)}</tr></thead>
+                <thead><tr>{['Metric', prior?.version ?? 'Baseline', 'Current', 'Target', 'Sample'].map(k => <th key={k}>{k}</th>)}</tr></thead>
                 <tbody>{data.scoreboard.map(row => {
+                    const old = prior?.rows.find(r => r.metric === row.metric)
                     const minimum = row.direction === 'min'
                     const met = row.current !== null && (minimum ? row.current >= row.target : row.current <= row.target)
                     const format = (n: number | null) => n === null ? '—' : String(n) + (row.unit === '%' ? '%' : '')
                     return <tr key={row.metric}>
-                        <td>{row.metric}</td><td>{format(row.baseline)}</td>
+                        <td>{row.metric}</td><td>{format(prior ? old?.current ?? null : row.baseline)}
+                            {old?.sampleSize != null && <small className='text-ui-muted'> · n={old.sampleSize}</small>}</td>
                         <td className={met ? 'font-semibold' : row.current === null ? 'text-ui-muted' : 'text-ui-warning'}>{format(row.current)}</td>
                         <td>{minimum ? '≥' : '≤'} {format(row.target)}</td><td>{row.sampleSize ?? '—'}</td>
                     </tr>
