@@ -16,6 +16,10 @@ for (const width of [375, 1440]) {
         await expect(section.getByText(/Build #482/)).toBeVisible()
         await section.getByRole('button', { name: /Lars/ }).click()
         await expect(section.getByText(/rose from 18%/)).toBeVisible()
+        for (const [name, result] of [['Bakery', 'HTTP 200 OK'], ['Tests', 'All three pickup tests passed.'], ['Logs', 'Found the anchor #menu']]) {
+            await section.getByRole('button', { name, exact: true }).click()
+            await expect(section.getByText(result)).toBeVisible()
+        }
         expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
         await section.getByRole('button', { name: 'Copy' }).click()
         await expect(section.getByRole('button', { name: 'Copied' })).toBeVisible()
@@ -28,7 +32,7 @@ for (const width of [375, 1440]) {
 }
 
 test('terminal types, pauses, runs two agents and loops', async ({ page }) => {
-    test.setTimeout(60000)
+    test.setTimeout(100000)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
     const terminal = page.getByRole('group', { name: 'Hanasand AI terminal examples' })
@@ -41,5 +45,10 @@ test('terminal types, pauses, runs two agents and loops', async ({ page }) => {
     await expect(terminal.getByText('list_hosts()', { exact: true })).toBeVisible({ timeout: 14000 })
     await expect(terminal.getByText('Working…')).toHaveCount(2, { timeout: 14000 })
     await expect(terminal.getByText('The CPU spike started when the build began.')).toBeVisible()
+    await expect(terminal.getByText('Next.js project created')).toBeVisible({ timeout: 14000 })
+    await expect(terminal.getByText('Service online on port 3000')).toBeVisible({ timeout: 14000 })
+    await expect(terminal.getByText('HTTP 200 OK')).toBeVisible()
+    await expect(terminal.getByText('All three pickup tests passed.')).toBeVisible({ timeout: 20000 })
+    await expect(terminal.getByText(/Change the link to/)).toBeVisible({ timeout: 20000 })
     await expect(terminal.getByRole('table', { name: 'VMs' })).toBeVisible({ timeout: 12000 })
 })
