@@ -155,3 +155,25 @@ On Inspur the ten local SPICE samples with leaf opacity ranged from 192.63
 to 1022.63 ms, median 562.30 ms. All failed the 20 ms target. The variant
 without leaf opacity measured 512.71 ms median. Host load varied. Neither
 run demonstrates a latency improvement. Keep this out of the default image.
+
+## AppKit input timing experiment
+
+PureDarwin 2026.12.1 initializes NSEvent timestamps relative to 2001. Chrome
+compares them with time since boot. To test with a common time base, run
+`./build-event-clock.sh /path/to/PureDarwin /path/to/CoreServices` on Linux
+with Nix, both pinned commits and the corecrypto submodule available.
+Use the CoreServices binary from the test image at
+`/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices`.
+Newer AppKit sources import symbols missing from this release and caused
+loginwindow to crash on an isolated boot. Only test on a disposable copy.
+
+The patch changes the event timestamp. The build also optimizes AppKit
+with -O2. Neither change establishes a latency improvement. The first
+six-vCPU run took 573.09 ms median over ten scrolls, 824.82 ms maximum.
+Keep this experimental framework out of production.
+
+The SPICE probe uses a local Unix socket. A damage notification can describe
+a small rectangle or part of a single frame. The unchanged count measures
+notifications before the stripe changes, not frames. A run passes only if
+all ten wheel events change the test stripe in under 20 ms. This measures
+through SPICE decoding and excludes browser painting and network transit.

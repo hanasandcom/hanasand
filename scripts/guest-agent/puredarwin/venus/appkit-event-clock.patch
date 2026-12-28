@@ -1,0 +1,15 @@
+--- a/src/Frameworks/AppKit/NSEvent.subproj/NSEvent.m
++++ b/src/Frameworks/AppKit/NSEvent.subproj/NSEvent.m
+@@ -17,4 +17,5 @@
+ #import <AppKit/NSDisplay.h>
+ #import <Foundation/NSDate.h>
++#import <Foundation/NSProcessInfo.h>
+ #import <Foundation/NSException.h>
+
+@@ -137,5 +138,5 @@
+ -initWithType:(NSEventType)type location:(NSPoint)location modifierFlags:(unsigned)modifierFlags window:(NSWindow *)window {
+    _type=type;
+-   _timestamp=[NSDate timeIntervalSinceReferenceDate];
++   _timestamp=[[NSProcessInfo processInfo] systemUptime];
+    _locationInWindow=location;
+    _modifierFlags=modifierFlags;

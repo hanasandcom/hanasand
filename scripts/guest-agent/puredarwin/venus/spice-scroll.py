@@ -19,6 +19,7 @@ class Probe:
         self.address = self.pitch = 0
         self.start = None
         self.samples = []
+        self.unchanged = []
         GObject.Object.connect(self.session, "channel-new", self.channel)
 
     def channel(self, session, channel):
@@ -43,8 +44,9 @@ class Probe:
 
     def stripe(self):
         # SPICE owns this memory until primary-destroy. Sample outside the pointer.
-        return bytes(ctypes.c_ubyte.from_address(self.address + self.pitch * y + 610 * 4).value
-                     for y in range(400, 600))
+        column = self.address + self.pitch * 400 + 610 * 4
+        region = (ctypes.c_ubyte * (self.pitch * 200)).from_address(column)
+        return bytes(region[::self.pitch])
 
     def ready(self):
         if not self.address or not self.inputs or not {121, 35}.issubset(self.stripe()):
@@ -59,6 +61,7 @@ class Probe:
         if not self.address:
             self.loop.quit()
             return False
+        self.unchanged.clear()
         self.before = self.stripe()
         self.start = time.monotonic()
         self.inputs.button_press(5, 0)
@@ -66,9 +69,15 @@ class Probe:
         return False
 
     def invalidate(self, channel, x, y, width, height):
-        if self.start is None or not self.address or self.stripe() == self.before:
+        if self.start is None or not self.address:
             return
         elapsed = (time.monotonic() - self.start) * 1000
+        if not (x <= 610 < x + width and y < 600 and y + height > 400) or self.stripe() == self.before:
+            self.unchanged.append(elapsed)
+            return
+        if self.unchanged:
+            print(f"Unchanged stripe at {len(self.unchanged)} invalidations, "
+                  f"first {self.unchanged[0]:.2f} ms, last {self.unchanged[-1]:.2f} ms")
         self.start = None
         self.samples.append(elapsed)
         print(f"Scroll {len(self.samples)}: {elapsed:.2f} ms", flush=True)
@@ -85,7 +94,7 @@ class Probe:
         self.session.disconnect()
         if len(self.samples) != 10:
             raise SystemExit("Incomplete scroll test")
-        print(f"Median {statistics.median(self.samples):.2f} ms")
+        print(f"Median {statistics.median(self.samples):.2f} ms, max {max(self.samples):.2f} ms", flush=True)
         if max(self.samples) >= 20:
             raise SystemExit("Scroll latency exceeded the 20 ms budget")
 
