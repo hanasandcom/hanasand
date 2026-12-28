@@ -1,3 +1,4 @@
+import { TextThumbnail } from './TextThumbnail'
 import { modelCompanions } from './modelCompanions'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Box, FileArchive, FileText, Headphones, MoreHorizontal } from 'lucide-react'
@@ -15,6 +16,7 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
     id: string, name: string, mime: string, draft?: File, siblings?: Array<{ id?: unknown, name?: unknown }>, localFiles?: FileList | null, reference?: AttachmentReference,
 }) {
     const type = attachmentKind(name, mime)
+    const plainText = type === 'Text' && (/\.txt$/i.test(name) || mime.split(';')[0] === 'text/plain')
     const Icon = type === 'ZIP' ? FileArchive : type === 'Audio' ? Headphones : type === '3D' ? Box : FileText
     const iconClass = `mx-auto my-6 ${type === 'ZIP' ? 'text-amber-400' : 'text-teal-400'}`
     const card = useRef<HTMLDivElement>(null)
@@ -32,7 +34,7 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
         'group relative size-32 shrink-0 overflow-hidden rounded-2xl border border-ui-border',
         'bg-ui-canvas shadow-sm transition hover:border-ui-muted/50',
     ].join(' ')
-    const needed = visible || open || playing
+    const needed = (visible && !plainText) || open || playing
     useEffect(() => () => window.clearTimeout(closeTimer.current), [])
     useEffect(() => {
         if (!reference || reference.id !== id) return
@@ -40,11 +42,11 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
         show(true)
     }, [id, reference])
     useEffect(() => {
-        if (!['PDF', 'Audio', 'ZIP', '3D'].includes(type) || !card.current) return
+        if (!card.current || (!plainText && !['PDF', 'Audio', 'ZIP', '3D'].includes(type))) return
         const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: '160px' })
         observer.observe(card.current)
         return () => observer.disconnect()
-    }, [type])
+    }, [type, plainText])
     useEffect(() => {
         if (draft) {
             setFile(draft)
@@ -95,12 +97,13 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
             className={'relative block w-full overflow-hidden hover:bg-ui-muted/10 ' + (type === 'Audio'
                 ? 'h-7 bg-violet-400/10' : type === '3D' ? 'h-20 bg-linear-to-br from-sky-400/20 to-indigo-400/5' : 'h-20 bg-ui-panel/60')}>
                 {type === '3D' && <span className='absolute bottom-1 left-1.5 z-10 text-[9px] font-semibold uppercase tracking-wide text-sky-300'>{name.split('.').pop()}</span>}
-                {type === 'PDF' && file ? <PdfPages file={file} small/> :
-                    type === 'ZIP' && file ? <ArchivePreview entries={entries} size={file.size}/> :
-                        type === '3D' && file ? <Suspense fallback={<Box className='mx-auto my-6 text-sky-400' size={22}/> }>
-                            <Model file={file} companionFiles={companionFiles} compact/>
-                        </Suspense> :
-                            <Icon className={type === 'Audio' ? 'mx-auto text-violet-400' : iconClass} size={22} strokeWidth={1.7}/>}
+                {plainText && (draft || visible) ? <TextThumbnail key={id || name} draft={draft} id={id}/> :
+                    type === 'PDF' && file ? <PdfPages file={file} small/> :
+                        type === 'ZIP' && file ? <ArchivePreview entries={entries} size={file.size}/> :
+                            type === '3D' && file ? <Suspense fallback={<Box className='mx-auto my-6 text-sky-400' size={22}/> }>
+                                <Model file={file} companionFiles={companionFiles} compact/>
+                            </Suspense> :
+                                <Icon className={type === 'Audio' ? 'mx-auto text-violet-400' : iconClass} size={22} strokeWidth={1.7}/>}
             </button>
             <div className='min-w-0 px-2 pt-1'>
                 <div className='flex min-w-0 items-center gap-1.5'>

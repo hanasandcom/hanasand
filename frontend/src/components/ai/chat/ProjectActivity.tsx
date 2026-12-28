@@ -2,7 +2,7 @@ import { ProjectConsole, SetupProgress } from './ProjectConsole'
 import getVM from '@/utils/vms/fetch/getVM'
 import { projectStages } from '../workbench/projectProgress'
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, FolderCheck, SquareTerminal, X } from 'lucide-react'
+import { CircleAlert, FolderCheck, SquareTerminal, X, Timer, Zap, Snowflake, RefreshCw, CheckCheck } from 'lucide-react'
 import { ThinkingIndicator } from './ThinkingIndicator'
 import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
 import { startupPathFromStages } from '@/components/vms/consoleStartupTiming'
@@ -52,9 +52,9 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
             onStartupTiming?.(message.id, { setupPath })
         }
     }, [message.id, onStartupTiming, savedTiming.setupPath, setupPath])
-    const elapsed = typeof message.metadata?.toolDurationMs === 'number' && Number.isFinite(message.metadata.toolDurationMs)
-        ? message.metadata.toolDurationMs < 1000 ? `${Math.round(message.metadata.toolDurationMs)}ms`
-            : `${(message.metadata.toolDurationMs / 1000).toFixed(1)}s` : null
+    const elapsed = !running && !failed && Number.isFinite(message.metadata?.toolDurationMs)
+        ? formatDuration(message.metadata?.toolDurationMs) : null
+    const StartIcon = savedTiming.setupPath === 'cold' ? Snowflake : Zap
     return <div className='grid min-w-0 gap-2'>
         <div className='flex min-w-0 items-center gap-2 text-sm text-ui-muted'>
             {running ? <div className='min-w-0 flex-1'>
@@ -68,7 +68,6 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
                 <span className='min-w-0 wrap-anywhere font-medium text-ui-text'>
                     {failed ? message.content : String(name || vm || 'Project')}</span>
             </>}
-            {!running && !failed && elapsed ? <span className='ml-auto shrink-0 text-xs tabular-nums text-ui-muted'>Ready in {elapsed}</span> : null}
             {targetVm && <button type='button' onClick={() => setOpened(!opened)} aria-expanded={opened}
                 className='ml-auto inline-flex shrink-0 items-center gap-2 rounded-full border border-ui-border
                     bg-ui-canvas/60 px-3 py-1.5 text-xs hover:text-ui-text'>
@@ -76,13 +75,22 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
             </button>}
         </div>
         {running && <SetupProgress lines={lines} started={message.createdAt} />}
-        {savedTiming.consoleReadyAt && <div className='text-xs text-ui-muted'>
-            Console ready in {formatDuration(savedTiming.createToConsoleReadyMs)}
-            {savedTiming.setupPath && savedTiming.setupPath !== 'unknown' ? ` · ${savedTiming.setupPath} start` : ''}
-            {savedTiming.reconnectCount ? ` · ${savedTiming.reconnectCount} reconnect${savedTiming.reconnectCount === 1 ? '' : 's'}` : ''}
-            {typeof savedTiming.lastReconnectMs === 'number' ? ` (${formatDuration(savedTiming.lastReconnectMs)})` : ''}
-            {savedTiming.pwdVerified ? ` · pwd verified in ${formatDuration(savedTiming.createToPwdMs)}`
-                : savedTiming.pwdProbeSentAt ? ' · checking shell' : ''}
+        {(elapsed || savedTiming.consoleReadyAt) && <div role='group' aria-label='Project timing'
+            className='flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums text-ui-muted
+                [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&>span]:whitespace-nowrap'>
+            {elapsed && <span><Timer size={14} aria-hidden/>Setup {elapsed}</span>}
+            {savedTiming.consoleReadyAt && <>
+                <span><SquareTerminal size={14} aria-hidden/>Console {formatDuration(savedTiming.createToConsoleReadyMs)}</span>
+                {savedTiming.setupPath && savedTiming.setupPath !== 'unknown' &&
+                    <span><StartIcon size={14} aria-hidden/>{savedTiming.setupPath === 'warm' ? 'Warm' : 'Cold'} start</span>}
+                {!!savedTiming.reconnectCount && <span><RefreshCw size={14} aria-hidden/>
+                    {savedTiming.reconnectCount} reconnect{savedTiming.reconnectCount === 1 ? '' : 's'}
+                    {typeof savedTiming.lastReconnectMs === 'number' && ` (${formatDuration(savedTiming.lastReconnectMs)})`}
+                </span>}
+                {(savedTiming.pwdVerified || savedTiming.pwdProbeSentAt) && <span><CheckCheck size={14} aria-hidden/>
+                    {savedTiming.pwdVerified ? `pwd ${formatDuration(savedTiming.createToPwdMs)}` : 'Checking shell'}
+                </span>}
+            </>}
         </div>}
         {opened && targetVm && <dialog ref={dialog} onClose={() => setOpened(false)} aria-label='Project terminal'
             onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
