@@ -1,4 +1,14 @@
-{"version":"0.1.43","assets":{"hanasand-darwin-arm64":{"sha256":"8ae185a98a150b92b6ebf88996ab34dacf9d978b320c6262a59402ff95cabfdc","size":6211600},"hanasand-darwin-amd64":{"sha256":"3fc16d0c374d82f5c2663f65095c6996c1a99277f83272473548cdfe70a049e2","size":6112248},"hanasand-linux-arm64":{"sha256":"90b4cb938f77e5a9a4ad53ab1460f2b34f30ce0a5a131c151f3fa880ef27d945","size":5880456},"hanasand-linux-amd64":{"sha256":"0027a6d16e05c416215095e92b3371e14f2d201b7b1e52f0d379b8c1d0a07b03","size":6613616},"hanasand-windows-arm64.exe":{"sha256":"08584875d0d54fa71d8ec2e9f3de7e7bd1985482b38b97d7fff5e926e539775f","size":5243392},"hanasand-windows-amd64.exe":{"sha256":"f1e87aa0206eeab58568fc489c8ba729cfaf0170ed3fc319b4a28b848c76edba","size":5682688}},"history":[
+{"version":"0.1.53","assets":{"hanasand-darwin-arm64":{"sha256":"5b15c8e4140716987f035df5b4f0e1d43a0e7ffdbb0a7c1c10de746f4eb8fe85","size":6511600},"hanasand-darwin-amd64":{"sha256":"ae4b37a2e7c44b487d2568782a61b2aa16f07a74306dc8f0a8acc8b28520b9ce","size":6405968},"hanasand-linux-arm64":{"sha256":"d733381a7f5959c5c583ab4927b958de8908dc65864e9ee7b4e28585af54c155","size":6150416},"hanasand-linux-amd64":{"sha256":"3e5d8170261094415fe139ae1b8c1332a6093f26562697c1d98d82650bfbf064","size":6918640},"hanasand-windows-arm64.exe":{"sha256":"bb7b49efb9dd246bc7969e9e5b6bc078f7b7ddfa847e4c5ed646ce278663a277","size":5504000},"hanasand-windows-amd64.exe":{"sha256":"fae8208be33011485461a9c0cc5bbe765507d2b105040e291fbe13e50b705912","size":5967872}},"history":[
+  ["0.1.53", "Test release reliability and optimize startup and streaming."],
+  ["0.1.52", "Search local docs and code with semantic indexing."],
+  ["0.1.51", "Debug programs with breakpoints and runtime inspection."],
+  ["0.1.50", "Detect project dependencies and manage local environments."],
+  ["0.1.49", "Share live terminal output with web and Desktop."],
+  ["0.1.48", "Browse files, edit text and inspect diffs in the terminal."],
+  ["0.1.47", "Synchronize workspace changes and detect conflicts over SSH."],
+  ["0.1.46", "Resume opted-in jobs at login."],
+  ["0.1.45", "Chat offline with local Ollama and llama.cpp servers."],
+  ["0.1.44", "Install Hanasand with Nix flakes and Home Manager."],
   ["0.1.43", "Check runtime compatibility and benchmark local CLI operations."],
   ["0.1.42", "Track token usage and costs and select supported models."],
   ["0.1.41", "Navigate chat and history in a full-screen split view."],
