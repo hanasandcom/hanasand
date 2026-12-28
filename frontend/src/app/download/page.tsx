@@ -1,3 +1,4 @@
+import DetailCard from './detailCard'
 import { Download, History, Monitor, Terminal } from 'lucide-react'
 import Link from 'next/link'
 import config from '@/config'
@@ -94,16 +95,14 @@ export default async function DownloadPage({
                         ) : <p className='text-sm text-ui-muted'>The {systems[platform]} download is unavailable.</p>}
                     </div>
                     {latest?.notes && (
-                        <details className='mt-4 text-sm text-ui-muted'>
-                            <summary className='cursor-pointer'>Release notes</summary>
-                            <p className='mt-2 whitespace-pre-line'>{latest.notes}</p>
-                        </details>
+                        <DetailCard kind='notes' label='Release notes'>
+                            <p className='whitespace-pre-line'>{latest.notes}</p>
+                        </DetailCard>
                     )}
                     {latest?.sha256 && (
-                        <details className='mt-4 text-sm text-ui-muted'>
-                            <summary className='cursor-pointer'>SHA-256 checksum</summary>
-                            <code className='mt-2 block select-all break-all'>{latest.sha256}</code>
-                        </details>
+                        <DetailCard kind='checksum' label='SHA-256 checksum'>
+                            <code className='block select-all break-all'>{latest.sha256}</code>
+                        </DetailCard>
                     )}
                 </section>
                 <section className='mt-5 rounded-xl border border-ui-border bg-ui-panel p-5 md:p-5'>
@@ -111,24 +110,22 @@ export default async function DownloadPage({
                     <p className='mt-2 text-sm text-ui-muted'>{windows ? 'PowerShell' : 'Terminal'}</p>
                     <Command key={command} command={command} />
                     {platform === 'linux' && (
-                        <details className='mt-4 text-sm'>
-                            <summary className='cursor-pointer'>Minimal NixOS installation</summary>
+                        <DetailCard kind='nix' label='Minimal NixOS installation'>
                             <p className='mt-3 text-ui-muted'>CLI for x86-64 and ARM64. Desktop requires x86-64 Debian or Ubuntu.</p>
                             <Command command={'sh "$(nix-prefetch-url --print-path https://hanasand.com/install.sh | tail -n 1)"'} />
-                        </details>
+                        </DetailCard>
                     )}
                     <InstallerSource key={script} windows={windows} />
                 </section>
                 <section className='mt-10'>
                     <h2 className='mb-4 flex items-center gap-3 text-xl font-semibold'><History aria-hidden size={22} /> {systems[platform]} release history</h2>
                     {previous?.length ? previous.map(item => (
-                        <details key={item.version} className='border-t border-ui-border py-4'>
-                            <summary className='cursor-pointer'>
-                                <strong className='mr-5'>v{item.version}</strong>
+                        <DetailCard key={item.version} kind='version' label={<>
+                                <strong>v{item.version}</strong>
                                 <ReleaseDate date={item.released_at} />
-                            </summary>
-                            <p className='mt-3 leading-7 whitespace-pre-line text-ui-muted'>{item.notes}</p>
-                        </details>
+                            </>}>
+                            <p className='whitespace-pre-line'>{item.notes}</p>
+                        </DetailCard>
                     )) : <p className='text-ui-muted'>{previous ? 'No earlier releases.' : 'Release history is unavailable.'}</p>}
                 </section>
             </div>
