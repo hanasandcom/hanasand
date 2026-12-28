@@ -45,7 +45,8 @@ identifier = b'com.hanasand.Chrome'
     CFBundleName='Chrome', CFBundleExecutable='Chrome', CFBundleIconFile='app.icns',
     CFBundleIdentifier=identifier.decode(), CFBundlePackageType='APPL',
     CFBundleURLTypes=[dict(CFBundleURLSchemes=['http', 'https'])])))
-exe.write_bytes(Path('/usr/local/bin/hanasand-chrome-launch').read_bytes())
+# Keep the Dock and console session on the same launcher across upgrades.
+exe.write_text('#!/bin/sh\nexec /usr/local/bin/hanasand-chrome-launch "$@"\n')
 exe.chmod(0o755)
 os.setgroups([])
 os.setgid(20)

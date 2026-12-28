@@ -38,7 +38,7 @@
          // a frame drawn on the GPU goes to the compositor as it is
 --- a/src/Frameworks/QuartzCore/CARenderer.m
 +++ b/src/Frameworks/QuartzCore/CARenderer.m
-@@ -589,6 +589,109 @@
+@@ -589,6 +589,141 @@
     return 0;
  }
 
@@ -98,8 +98,12 @@
 +        size_t sw=surfaceAPI.width(f),sh=surfaceAPI.height(f),stride=surfaceAPI.rowBytes(f);
 +        CGRect r=l.contentsRect;
 +        double sx=r.origin.x*sw,sy=r.origin.y*sh;
-+        if(sw>16384 || sh>16384 || stride>2147483647u || (stride&3) || !isfinite(r.size.width) || !isfinite(r.size.height) || !whole(sx)||!whole(sy)||sx<0||sy<0||sx+W>sw+.0001||sy+H>sh+.0001||
-+           fabs(r.size.width*sw-W)>.0001||fabs(r.size.height*sh-H)>.0001||stride<sw*4) {
++        // Chrome stretches small solid-color IOSurfaces into dividers.
++        // Validate the pixels under the surface lock before broadcasting.
++        BOOL stretch=sw>0 && sh>0 && !(stride&3) && stride<=2147483647u && sw<=32 && sh<=32 && stride>=sw*4 &&
++            sx==0 && sy==0 && r.size.width==1 && r.size.height==1 && (sw!=W || sh!=H);
++        if(!stretch && (sw>16384 || sh>16384 || stride>2147483647u || (stride&3) || !isfinite(r.size.width) || !isfinite(r.size.height) || !whole(sx)||!whole(sy)||sx<0||sy<0||sx+W>sw+.0001||sy+H>sh+.0001||
++           fabs(r.size.width*sw-W)>.0001||fabs(r.size.height*sh-H)>.0001||stride<sw*4)) {
 +        return NO;
 +        }
 +        // Chrome fades the scrollbar by changing the opacity of its leaf tile.
@@ -108,11 +112,39 @@
 +        waitForSurfaceWrites(f);
 +        if(surfaceAPI.lock(f,1,NULL))return NO;
 +        uint8_t *src=surfaceAPI.base(f);
++        uint32_t solid=0;
++        if(src && stretch){
++            solid=*(const uint32_t *)src;
++            for(size_t y=0;y<sh;y++){
++                const uint32_t *row=(const uint32_t *)(src+y*stride);
++                for(size_t x=0;x<sw;x++)if(row[x]!=solid){
++                    surfaceAPI.unlock(f,1,NULL);
++                    return NO;
++                }
++            }
++        }
 +        if(src)for(int j=y0;j<y1;j++) {
 +            uint32_t *out=dst+(size_t)j*pitch+x0;
-+            const uint32_t *in=(const uint32_t *)(src+(size_t)((reversed?H-1-(j-T):j-T)+(int)round(sy))*stride)+(x0-X+(int)round(sx));
++            const uint32_t *in=stretch?NULL:(const uint32_t *)(src+(size_t)((reversed?H-1-(j-T):j-T)+(int)round(sy))*stride)+(x0-X+(int)round(sx));
++            // Test a scanline in parallel. Only opaque rows can replace the background.
++            if(opacity==255 && !stretch){
++                typedef uint32_t Pixels __attribute__((vector_size(16)));
++                Pixels bits={~0u,~0u,~0u,~0u};
++                int i=0;
++                for(;i+4<=x1-x0;i+=4){
++                    Pixels v;
++                    __builtin_memcpy(&v,in+i,sizeof(v));
++                    bits&=v;
++                }
++                uint32_t mask=bits[0]&bits[1]&bits[2]&bits[3];
++                for(;i<x1-x0;i++)mask&=in[i];
++                if((mask>>24)==255){
++                    memcpy(out,in,(size_t)(x1-x0)*4);
++                    continue;
++                }
++            }
 +            for(int i=0;i<x1-x0;i++){
-+                uint32_t a=in[i];
++                uint32_t a=stretch?solid:in[i];
 +                if(opacity!=255) {
 +                    uint32_t rb=(a&0xff00ff)*opacity+0x800080;
 +                    uint32_t ga=((a>>8)&0xff00ff)*opacity+0x800080;
