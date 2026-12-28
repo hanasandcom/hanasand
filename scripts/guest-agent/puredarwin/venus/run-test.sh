@@ -19,8 +19,12 @@ if [[ ${5:-} == --push-display ]]; then
     runtime=pd-venus:damage-10.2.1
 fi
 display=()
+if [[ ${6:-} == --lxd-layout ]]; then
+    [[ ${5:-} == --push-display && ${4:-} == --gpu-local ]] || exit 2
+    display+=(-e PD_LXD_LAYOUT=1)
+fi
 if [[ ${3:-} == --spice ]]; then
-    display=(-e PD_SPICE=1)
+    display+=(-e PD_SPICE=1)
 fi
 cpu=(--cpus=3 -e PD_VCPUS=4)
 if [[ ${4:-} == --gpu-local ]]; then
@@ -49,13 +53,21 @@ exec docker run "${display[@]}" "${cpu[@]}" --rm --network none --memory=5g --pi
         fi
         rendernode=$1
         shift
-        timeout -k 5 155 qemu-system-x86_64 \
-            -object memory-backend-memfd,id=mem,size=4096M,share=on \
-            -machine q35,accel=kvm,memory-backend=mem -m 4096 -cpu host -smp "$PD_VCPUS" \
+        if [ "${PD_LXD_LAYOUT:-}" = 1 ]; then
+            set -- -machine q35,accel=kvm,graphics=off,usb=off -m 4096 \
+                -object memory-backend-memfd,id=mem0,size=4096M,share=on \
+                -numa node,nodeid=0,memdev=mem0 -smp 6,sockets=1,cores=6,threads=1 \
+                -device pcie-root-port,id=qemu_pcie3,chassis=3 \
+                -device virtio-gpu-gl-pci,id=qemu_gpu,bus=qemu_pcie3,addr=00.0,venus=on,blob=on,hostmem=1G "$@"
+        else
+            set -- -object memory-backend-memfd,id=mem,size=4096M,share=on \
+                -machine q35,accel=kvm,memory-backend=mem -m 4096 -smp "$PD_VCPUS" \
+                -device virtio-gpu-gl-pci,venus=on,blob=on,hostmem=1G "$@"
+        fi
+        timeout -k 5 155 qemu-system-x86_64 -cpu host \
             -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
             -drive if=pflash,format=raw,file=/tmp/vars -vga none \
             -display "egl-headless,rendernode=$rendernode" "$@" \
-            -device virtio-gpu-gl-pci,venus=on,blob=on,hostmem=1G \
             -drive file=/argon.raw,if=virtio,format=raw,snapshot=on -nic none -serial stdio || code=$?
         if [ -n "${probe:-}" ]; then
             [ "${code:-0}" = 124 ] || exit 1

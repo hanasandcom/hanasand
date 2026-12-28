@@ -79,3 +79,18 @@ measured 111.19 ms median and 187.59 ms maximum. The median interval
 from QEMU wheel event to first large resource flush was 96.3 ms.
 The remaining time per sample had a median of 15.3 ms, including client
 input dispatch. Trace timestamps are approximate.
+
+## LXD display topology check
+
+    bash run-test.sh /path/to/disposable.raw 7 --spice --gpu-local --push-display --lxd-layout
+
+This profile exercises a six-core Q35 machine with a single shared memfd
+NUMA node and a dedicated PCIe root port for the Venus GPU. It leaves
+host NUMA placement to the GPU-local container. It does not run snap
+confinement, LXD guest exec, or the production console proxy.
+
+A replay of the corresponding LXD QEMU sections on Inspur with the staged
+backend measured 103.41 ms median and 515.65 ms maximum across ten local
+SPICE wheel inputs. The median time to the first large flush was 89.8 ms.
+The guest test invoked the Chrome close script on a timer, independently
+of the console watcher. Check disconnect separately with a real LXD VM.
