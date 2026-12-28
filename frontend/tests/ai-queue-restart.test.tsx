@@ -50,3 +50,12 @@ test('30 send-next requests preserve the active turn and every queued instructio
     expect(hasPendingWork(active)).toBe(false)
     expect(queue).toEqual([...items].reverse())
 })
+
+test('repeated queue drains claim a queued message only once', async () => {
+    const { claimQueuedPrompt } = await import('../src/components/ai/workbench/usePromptQueueActions')
+    const claims = new Set<string>()
+    expect(claimQueuedPrompt(claims, 'same-message')).toBe(true)
+    expect(claimQueuedPrompt(claims, 'same-message')).toBe(false)
+    claims.delete('same-message')
+    expect(claimQueuedPrompt(claims, 'same-message')).toBe(true)
+})

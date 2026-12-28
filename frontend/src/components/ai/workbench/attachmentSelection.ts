@@ -1,6 +1,6 @@
 // Restrict retrieval only when the question explicitly names its sources.
 export function namedSources<T extends { name: string }>(files: T[], query: string) {
-    if (!query || /\b(all|other|rest|remaining|every|everything|both|previous|compare|also|except)\b/i.test(query)) return files
+    if (!query) return files
     const text = query.toLowerCase()
     const matches = files.filter(({ name }) => {
         if (!name.includes('.')) return false
@@ -9,7 +9,7 @@ export function namedSources<T extends { name: string }>(files: T[], query: stri
     })
     if (!matches.length) return files
     const rest = matches.reduce((s, item) => s.replaceAll(item.name.toLowerCase(), ''), text)
-    if (/\b(?:pdf|zip|audio|archive|recording|image|photo|video|document|spreadsheet|model)\b|\w+\.\w+/i.test(rest)) return files
+    if (/\b(?:all|other|rest|remaining|every|everything|both|previous|compare|also|except|another|each|either|files?|attachments?|documents?|archives?|audio|recordings?|images?|photos?|videos?|spreadsheets?|models?|pdf|zip)\b|\w+\.\w+/i.test(rest)) return files
     return matches
 }
 

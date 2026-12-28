@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { resolveModelName } from './helpers'
 import type { WorkbenchState } from './useWorkbenchState'
 import type { QueuedPrompt } from './promptQueue'
@@ -9,6 +9,7 @@ type SubmitPrompt = (context?: AIConversationMessage[], files?: FileList | File[
 
 export function usePromptQueueActions(state: WorkbenchState, activeConversation: AIConversation | null,
     sendPrompt: SubmitPrompt) {
+    const claimedPromptIds = useRef(new Set<string>())
     const { drainQueuedPromptsRef, queuedPromptsByConversation, setQueuedPromptsByConversation,
         conversationsRef } = state
     const queuedPrompts = activeConversation
@@ -59,10 +60,15 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
         if (!conversation || hasPendingWork(conversation, state.currentUserId)) return
         const next = queuedPromptsByConversation[conversationId]?.[0]
         if (next && conversation.messages.some(message => message.id === next.id)) {
+            claimedPromptIds.current.delete(next.id)
             deleteQueuedPrompt(next.id)
             return
         }
-        if (next) void sendPrompt(conversation.messages, null, undefined, undefined, next)
+        if (!next || !claimQueuedPrompt(claimedPromptIds.current, next.id)) return
+        void sendPrompt(conversation.messages, null, undefined, undefined, next).finally(() => {
+            const latest = conversationsRef.current.find(entry => entry.id === conversationId)
+            if (!latest?.messages.some(message => message.id === next.id)) claimedPromptIds.current.delete(next.id)
+        })
     }, [activeConversation, conversationsRef, queuedPromptsByConversation, sendPrompt, state, deleteQueuedPrompt])
     drainQueuedPromptsRef.current = drainQueuedPrompts
     useEffect(() => {
@@ -95,4 +101,10 @@ export function prioritizePrompt(items: QueuedPrompt[], id: string) {
     const index = items.findIndex(item => item.id === id)
     if (index <= 0) return items
     return [items[index], ...items.slice(0, index), ...items.slice(index + 1)]
+}
+
+export function claimQueuedPrompt(claimed: Set<string>, id: string) {
+    if (claimed.has(id)) return false
+    claimed.add(id)
+    return true
 }

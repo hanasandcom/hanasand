@@ -17,3 +17,21 @@ test('select a single explicit page and preserve ranges', () => {
     expect(requestedPage(text,'Quote page 2 and 3')).toBeUndefined()
     expect(requestedPage(text,'Quote page 2-3')).toBeUndefined()
 })
+
+test('generic named source kinds and aliases retain all possibly relevant attachments', () => {
+    const files = ['field-report.pdf','observations.zip','recording-example.mp3'].map(name => ({name}))
+    for (const prompt of [
+        'Quote both files and sources',
+        'Quote the second attachment',
+        'Read the file and archive',
+        'Transcribe the audio file',
+        'Tell me what the PDF and ZIP contain',
+        'Compare field-report.pdf and observations.zip',
+    ]) expect(namedSources(files,prompt)).toEqual(files)
+})
+
+test('filename boundary does not conflate extension prefixes', () => {
+    const files=[{name:'x.pdf'},{name:'x.pdf.zip'}]
+    expect(namedSources(files,'Read x.pdf first')).toEqual([files[0]])
+    expect(namedSources(files,'Read x.pdf.zip')).toEqual([files[1]])
+})
