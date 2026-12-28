@@ -19,7 +19,7 @@ for (const [name,[icon,top,bottom,color='ffffff']] of Object.entries(palette)) {
   const glyph = renderToStaticMarkup(createElement(icons[icon], {
     color: '#'+color, size: 74, strokeWidth: 1.8
   }))
-  const svg = `<svg width="256" height="256" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  const svg = `<svg width="256" height="256" viewBox="-8 -8 144 144" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="tile" x2=".25" y2="1"><stop stop-color="#${top}"/><stop offset="1" stop-color="#${bottom}"/></linearGradient>
       <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient>

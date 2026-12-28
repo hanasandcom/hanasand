@@ -7,7 +7,7 @@ import zipfile
 
 GUEST = """
 from pathlib import Path
-import os, struct, zipfile
+import os, struct, zipfile, hashlib
 apps = {
     'files': '/System/Library/CoreServices/Finder',
     'spotlight': 'Spotlight',
@@ -18,6 +18,17 @@ apps = {
 }
 dock = Path('/System/Library/CoreServices/Dock.app/Contents/Resources')
 with zipfile.ZipFile('/var/root/hanasand-icons.zip') as bundle:
+    executable = dock.parent / 'MacOS/Dock'
+    old = executable.read_bytes()
+    new = bundle.read('Dock')
+    if old != new:
+        if hashlib.sha256(old).hexdigest() != '028d0a6943ee0b1ac320fa68512f7eab83a918b181b549a89acaef9fd948df4e':
+            raise SystemExit('Unknown Argon Dock revision')
+        Path('/var/root/Dock.original').write_bytes(old)
+        tmp = executable.with_suffix('.hanasand-new')
+        tmp.write_bytes(new)
+        tmp.chmod(0o755)
+        os.replace(tmp, executable)
     for key in [*apps, 'maps', 'trash']:
         data = bundle.read(key+'.png')
         if key == "spotlight":
@@ -40,6 +51,7 @@ Path('/var/root/hanasand-icons.zip').unlink()
 def install(vm):
     with tempfile.NamedTemporaryFile() as temp:
         with zipfile.ZipFile(temp, 'w') as bundle:
+            bundle.write(pathlib.Path(__file__).with_name("Dock"), "Dock")
             for icon in pathlib.Path(__file__).with_name('icons').glob('*.png'):
                 bundle.write(icon, icon.name)
         subprocess.run(['lxc','file','push',temp.name,vm+'/var/root/hanasand-icons.zip'],check=True,timeout=30)
