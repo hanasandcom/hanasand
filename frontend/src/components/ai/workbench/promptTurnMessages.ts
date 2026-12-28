@@ -21,6 +21,7 @@ export function createPromptTurnMessages(
     }
     const assistantMessage: AIConversationMessage = recovery ? {
         ...recovery.assistantMessage,
+        metadata: { ...recovery.assistantMessage.metadata, retryId: recovery.requestId, lastProgressAt: Date.now() },
         content: '',
         pending: true,
         modelName,
@@ -76,7 +77,7 @@ export function buildPromptSocketRequest<TMessage>(input: {
         conversationId: input.conversationId,
         assistantMessageId: input.assistantMessageId,
         userMessage: serializePromptUserMessage(input.userMessage),
-        ...(input.requestId ? { requestId: input.requestId } : {}),
+        ...(input.requestId ? { requestId: input.requestId, recoverResponse: true } : {}),
         clientName: input.clientName,
         messages: input.messages,
         maxTokens: 1024,

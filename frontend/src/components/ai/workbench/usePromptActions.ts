@@ -85,6 +85,12 @@ export function usePromptActions(
                 activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
                 hasAuthenticatedSession: state.isAuthenticated && hasCurrentSession,
                 accountContext, coreMemory, deviceContext, imageDataUrls })
+            if (recovery) {
+                const current = conversationsRef.current.find(row => row.id === conversation.id)
+                    ?? state.pendingConversationDraftRef.current
+                const latest = current?.id === conversation.id ? current.messages.at(-1) : undefined
+                if (!latest?.pending || latest.id !== assistantMessage.id || latest.content || latest.metadata?.toolActivities) return
+            }
             const optimisticUpdatedAt = new Date().toISOString()
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
             const optimisticConversation: AIConversation = {
@@ -95,6 +101,9 @@ export function usePromptActions(
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {
+                if (recovery) socket.send(JSON.stringify({
+                    type: 'prompt_cancel', conversationId: conversation.id, assistantMessageId: assistantMessage.id,
+                }))
                 originatingTurnIdsRef.current.add(assistantMessage.id)
                 socket.send(JSON.stringify(buildPromptSocketRequest({
                     conversationId: conversation.id, assistantMessageId: assistantMessage.id,
@@ -109,7 +118,7 @@ export function usePromptActions(
             const publishOptimisticConversation = () => {
                 conversationsRef.current = nextConversations
                 updateConversationState(conversationsRef, setConversations, () => nextConversations)
-                setComposer('')
+                if (!recovery && !queuedSubmission) setComposer('')
                 onSubmitted?.()
                 if (queuedSubmission) setQueuedPromptsByConversation((previous) => ({
                     ...previous,

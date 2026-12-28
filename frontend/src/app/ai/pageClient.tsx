@@ -115,6 +115,7 @@ export default function AIPageClient({
                         onMoveQueuedPrompt={queueActions.move}
                         onEditQueuedPrompt={queueActions.edit}
                         onDeleteQueuedPrompt={queueActions.remove}
+                        onStop={ai.stopTurn}
                         onSendQueuedPromptNext={queueActions.sendNext}
                         onSend={sendPrompt}
                     />

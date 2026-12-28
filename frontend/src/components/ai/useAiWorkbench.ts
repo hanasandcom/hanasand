@@ -90,12 +90,12 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData, star
 
     const { imageBatches, browser } = useSocketMessageHandler(state, persistAssistantMessageFromEvent)
 
-    useStaleTurnRecovery(state, activeConversation, browser.pages)
+    const stopTurn = useStaleTurnRecovery(state, activeConversation, browser.pages, sendPrompt, persistMessage)
     useAssistantToolExecution(state, persistMessage)
     useAssistantToolRunner(state, scaffoldStarter, runTerminalCommandOnShare)
 
     return {
-        imageBatches, browser,
+        imageBatches, browser, stopTurn,
         draftReady: state.conversationDraftRestored && activeConversation?.id === state.pendingConversationDraft?.id,
         activeConversation,
         hydrateWorkspace,

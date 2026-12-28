@@ -60,6 +60,7 @@ export function useWorkbenchState({
     const [queuedPromptsByConversation, setQueuedPromptsByConversation] = useState<Record<string, QueuedPrompt[]>>({})
     const activeConversationIdRef = useRef(activeConversationId)
     const composerRef = useRef(composer)
+    const interruptRef = useRef<{ conversationId: string, id: string } | null>(null)
     const pendingConversationDraftRef = useRef<AIConversation | null>(null)
     const [pendingConversationDraft, setPendingConversationDraftState] = useState<AIConversation | null>(null)
     const [conversationDraftRestored, setConversationDraftRestored] = useState(false)
@@ -136,7 +137,7 @@ export function useWorkbenchState({
         setConversations, activeConversationId, setActiveConversationId, composer, setComposer: setComposerText,
         workspaceLoaded, setWorkspaceLoaded,
         queuedPromptsByConversation, setQueuedPromptsByConversation,
-        pendingConversationDraft, pendingConversationDraftRef, setPendingConversationDraft,
+        interruptRef, pendingConversationDraft, pendingConversationDraftRef, setPendingConversationDraft,
         conversationDraftRestored, setConversationDraftRestored,
         search, setSearch, importInput, setImportInput, githubToken, setGitHubToken, importError,
         setImportError, importPending, setImportPending, collaborationError, setCollaborationError,

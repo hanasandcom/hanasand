@@ -8,7 +8,7 @@ type SubmitPrompt = (context?: AIConversationMessage[], files?: FileList | File[
 
 export function usePromptQueueActions(state: WorkbenchState, activeConversation: AIConversation | null,
     sendPrompt: SubmitPrompt) {
-    const { drainQueuedPromptsRef, queuedPromptsByConversation, setQueuedPromptsByConversation,
+    const { interruptRef, drainQueuedPromptsRef, queuedPromptsByConversation, setQueuedPromptsByConversation,
         conversationsRef } = state
     const queuedPrompts = activeConversation
         ? queuedPromptsByConversation[activeConversation.id] || [] : []
@@ -51,11 +51,12 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
             if (index > 0) items.unshift(...items.splice(index, 1))
             return { ...previous, [conversationId]: items }
         })
+        interruptRef.current = { conversationId, id }
         setTimeout(() => drainQueuedPromptsRef.current(conversationId), 0)
-    }, [activeConversation?.id, drainQueuedPromptsRef, setQueuedPromptsByConversation])
+    }, [activeConversation?.id, interruptRef, drainQueuedPromptsRef, setQueuedPromptsByConversation])
     const drainQueuedPrompts = useCallback((conversationId: string) => {
         if (!activeConversation || activeConversation.id !== conversationId) return
-        const conversation = conversationsRef.current.find((entry) => entry.id === conversationId)
+        const conversation = conversationsRef.current.find((entry) => entry.id === conversationId) ?? activeConversation
         if (!conversation || hasPendingWork(conversation)) return
         const next = queuedPromptsByConversation[conversationId]?.[0]
         if (next) void sendPrompt(conversation.messages, null, undefined, undefined, next)

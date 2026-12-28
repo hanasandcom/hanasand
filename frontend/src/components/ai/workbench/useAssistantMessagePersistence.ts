@@ -23,7 +23,8 @@ export function useAssistantMessagePersistence(
             ? conversation.messages.findIndex((entry) => entry.role === 'assistant' && entry.id === eventMessageId)
             : findLatestAssistantIndex(conversation.messages)
         const lastMessage = conversation.messages[messageIndex]
-        if (!lastMessage) return
+        if (!lastMessage || lastMessage.metadata?.stopped ||
+            (lastMessage.metadata?.retryId && lastMessage.metadata.retryId !== message.requestId)) return
         if (message.type === 'prompt_tool') {
             const now = Date.now()
             if (now - (checkpoints.current.get(lastMessage.id) || 0) < 5000) return

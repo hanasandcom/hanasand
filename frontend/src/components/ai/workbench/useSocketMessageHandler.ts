@@ -58,6 +58,11 @@ export function useSocketMessageHandler(
                 updateConversationState(conversationsRef, setConversations, rows => applyConversationUpdate(rows, message))
                 return
             }
+            const turnId = message.assistantMessageId || message.turnId
+            if (turnId && message.type.startsWith('prompt_')) {
+                const row = conversationsRef.current.find(c => c.id === message.conversationId)?.messages.find(m => m.id === turnId)
+                if (row?.metadata?.stopped || (row?.metadata?.retryId && row.metadata.retryId !== message.requestId)) return
+            }
             if (message.type === 'prompt_browser') return receiveBrowser(message)
             if (message.type === 'image_slots' || message.type === 'image_ready'
                 || message.type === 'image_preview' || message.type === 'prompt_started') {

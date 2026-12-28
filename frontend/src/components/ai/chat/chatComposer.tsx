@@ -1,5 +1,5 @@
 import { useCommandSearch } from '@/components/header/siteSearch/CommandSearch'
-import { ArrowUp, ChevronDown, LoaderCircle } from 'lucide-react'
+import { Pause, ArrowUp, ChevronDown, LoaderCircle } from 'lucide-react'
 import ChatComposerAttachments from './chatComposerAttachments'
 import { ComposerStatus } from './ComposerStatus'
 import { useEffect, useRef } from 'react'
@@ -13,7 +13,7 @@ export function ChatComposer({
     blockedReason,
     modelAvailable,
     modelAvailability,
-    awaitingResponse,
+    awaitingResponse, onStop,
     readOnly,
     provider,
     canUseChatGPT,
@@ -37,6 +37,7 @@ export function ChatComposer({
     modelAvailable: boolean;
     modelAvailability?: AIModelAvailability | null;
     awaitingResponse: boolean;
+    onStop?: () => void;
     readOnly: boolean;
     provider: 'hanasand' | 'chatgpt';
     canUseChatGPT: boolean;
@@ -132,7 +133,11 @@ export function ChatComposer({
                                 'focus:border-0 focus:outline-none focus:ring-0',
                             ].join(' ')}
                         />
-                        <button
+                        {awaitingResponse && onStop ? <button type='button' aria-label='Stop response' title='Stop response'
+                            onClick={onStop}
+                            className='mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ui-text text-ui-canvas'>
+                            <Pause className='size-4 fill-current' />
+                        </button> : <button
                             type='button'
                             aria-label={search.checking ? 'Checking search' : awaitingResponse ? 'Queue message' : 'Send'}
                             aria-describedby={showModelStarting
@@ -155,7 +160,7 @@ export function ChatComposer({
                             {promptBusy || search.checking
                                 ? <LoaderCircle className='h-4 w-4 animate-spin' />
                                 : <ArrowUp className='h-4 w-4 stroke-[2.8]' />}
-                        </button>
+                        </button>}
                     </div>
                     <div className='flex flex-wrap items-center gap-1.5 px-3 pb-2 pt-1'>
                         <ChatComposerAttachments

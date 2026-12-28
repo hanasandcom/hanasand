@@ -36,3 +36,15 @@ test('does not regenerate a recent, completed, ambiguous, or image-dependent tur
     expect(findRecoverableStaleTurn(image)).toBeNull()
     expect(findRecoverableStaleTurn(null)).toBeNull()
 })
+
+test('ten seconds of silence permits one recovery and never replays tools', () => {
+    const conversation = oldTurn()
+    const reply = conversation.messages[1]
+    const created = Date.parse(reply.createdAt)
+    expect(findRecoverableStaleTurn(conversation, created + 9999)).toBeNull()
+    expect(findRecoverableStaleTurn(conversation, created + 10000)?.assistantMessage.id).toBe(reply.id)
+    for (const metadata of [{ retryId: 'once' }, { stopped: true }, { toolActivities: [{ state: 'running' }] }]) {
+        reply.metadata = metadata
+        expect(findRecoverableStaleTurn(conversation, created + 120000)).toBeNull()
+    }
+})

@@ -63,7 +63,7 @@ export function QueuedPromptList({ queuedPrompts, onMove, onEdit, onDelete, onSe
                             setEditingId(queued.id)
                             setEditingPrompt(queued.prompt)
                         }} className={actionClass}><Pencil className='h-3.5 w-3.5' /></button>
-                        <button type='button' aria-label='Send this message next' title='Send next, after the current reply'
+                        <button type='button' aria-label='Send this message next' title='Interrupt after the current tool and send now'
                             onClick={() => onSendNext(queued.id)} className={actionClass}>
                             <FastForward className='h-3.5 w-3.5' />
                         </button>
