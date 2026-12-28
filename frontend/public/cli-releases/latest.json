@@ -1,4 +1,14 @@
-{"version":"0.1.85","assets":{"hanasand-darwin-arm64":{"sha256":"a99fe1ae5520c4467a0d173c69a4461b217a89e5b55c31af90917e2012d5238a","size":6764416},"hanasand-darwin-amd64":{"sha256":"906c2ed05bc70b67c70b4e8298db464ff059397e96e3cdd109280990c99cd3b5","size":6673608},"hanasand-linux-arm64":{"sha256":"2b92adb3df80de134394d3e55e8387e0ecdb6a247e41c9fb32a0d6a94cec908e","size":6385720},"hanasand-linux-amd64":{"sha256":"2c8cf704a4df82085f0bc3d49fe3de6c4df27d7ae0a31dbcd9249030848a4a7e","size":7187216},"hanasand-windows-arm64.exe":{"sha256":"767fca533b8c467bf44874fe48df5f3a904679929e561fc736c261ea59fcad4c","size":5736960},"hanasand-windows-amd64.exe":{"sha256":"9ef063d7f35b4ec8c53aff4863f254ff9b4ab9946b83126427fd3a526c1725ac","size":6249472}},"history":[
+{"version":"0.1.95","assets":{"hanasand-darwin-arm64":{"sha256":"45dca0ffb6f38f03a5f67d82a8b87fdd0cbddbf6daf0bab78d3b272e27df48db","size":6797456},"hanasand-darwin-amd64":{"sha256":"155be3d990dec0a9941fe335f9e9b04efffdc0c57fd1ab3573d38dc8c016cd2c","size":6718768},"hanasand-linux-arm64":{"sha256":"88e07a0012f615f1f81a202e38d5a1776af4dbb9a42f274ecafe79ad6f42d849","size":6433512},"hanasand-linux-amd64":{"sha256":"9a226f68d9edcd7e6b2b4b86c281686b27a3cea2c1c8b6ef26b48cac8e618047","size":7238704},"hanasand-windows-arm64.exe":{"sha256":"665ff95d5a7e585945cf2fd09b43e514f28205b13aa9b31dd1dcfbb55e438023","size":5779456},"hanasand-windows-amd64.exe":{"sha256":"e26d7ee38b6cee32bd20bfe16e43558950bf36df98d7db2c3688d569593b6ae1","size":6295040}},"history":[
+  ["0.1.95", "Verify complete task patches and retry repairs before completion."],
+  ["0.1.94", "Preserve the active request, plan and diagnostics in long chats."],
+  ["0.1.93", "Sync task milestones and continue linked chats across devices."],
+  ["0.1.92", "Undo and redo whole tasks with automatic Git snapshots."],
+  ["0.1.91", "Show worker steps and changed files in a live dashboard."],
+  ["0.1.90", "Isolate parallel edits and integrate compatible overlapping patches."],
+  ["0.1.89", "Diagnose failed commands with stack frames and project server state."],
+  ["0.1.88", "Remember recent source files and verified checks across project chats."],
+  ["0.1.87", "Fail over unavailable models before the first token or action."],
+  ["0.1.86", "Test staged releases on native Windows, macOS and Linux before promotion."],
   ["0.1.85", "Bundle Windows unwind support for standalone x64 and ARM64 installs."],
   ["0.1.84", "Verify Windows startup before replacement and test native installs without curl."],
   ["0.1.83", "Reuse active jobs, stop repeated actions and recover interrupted work."],

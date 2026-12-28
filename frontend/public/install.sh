@@ -14,12 +14,12 @@ install_hanasand() {
         *) echo 'Hanasand CLI requires ARM64 or x86-64.' >&2; exit 1 ;;
     esac
     case "$os-$arch" in
-        darwin-arm64) expected=a99fe1ae5520c4467a0d173c69a4461b217a89e5b55c31af90917e2012d5238a ;;
-        darwin-amd64) expected=906c2ed05bc70b67c70b4e8298db464ff059397e96e3cdd109280990c99cd3b5 ;;
-        linux-arm64) expected=2b92adb3df80de134394d3e55e8387e0ecdb6a247e41c9fb32a0d6a94cec908e ;;
-        linux-amd64) expected=2c8cf704a4df82085f0bc3d49fe3de6c4df27d7ae0a31dbcd9249030848a4a7e ;;
+        darwin-arm64) expected=45dca0ffb6f38f03a5f67d82a8b87fdd0cbddbf6daf0bab78d3b272e27df48db ;;
+        darwin-amd64) expected=155be3d990dec0a9941fe335f9e9b04efffdc0c57fd1ab3573d38dc8c016cd2c ;;
+        linux-arm64) expected=88e07a0012f615f1f81a202e38d5a1776af4dbb9a42f274ecafe79ad6f42d849 ;;
+        linux-amd64) expected=9a226f68d9edcd7e6b2b4b86c281686b27a3cea2c1c8b6ef26b48cac8e618047 ;;
     esac
-    url="https://hanasand.com/cli-releases/0.1.85/hanasand-$os-$arch"
+    url="https://hanasand.com/cli-releases/0.1.95/hanasand-$os-$arch"
     dir="$HOME/.local/bin"
     set -- setup
     if [ -x "$dir/hanasand" ] || [ -e /etc/NIXOS ]; then set --; fi
@@ -87,7 +87,7 @@ install_hanasand() {
     elif ( : </dev/tty ) 2>/dev/null; then
         exec "$dir/hanasand" "$@" </dev/tty
     fi
-    echo "Installed Hanasand CLI 0.1.85. Run $dir/hanasand $* in a terminal."
+    echo "Installed Hanasand CLI 0.1.95. Run $dir/hanasand $* in a terminal."
 }
 
 install_hanasand
