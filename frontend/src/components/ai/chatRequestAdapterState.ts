@@ -3,7 +3,6 @@ export function resolveChatRequestAdapterState(
     usingChatGPT: boolean,
     connected: boolean,
     clientCount: number,
-    _statusNotice: string | null = null,
     isSessionRecoveryPending = false,
     modelAvailability: AIModelAvailability | null = null,
 ) {
@@ -35,5 +34,5 @@ export function resolveChatRequestAdapterStateForRuntime(
     }, 'isConnected' | 'clients' | 'statusNotice' | 'isSessionRecoveryPending' | 'modelAvailability'>,
 ) {
     return resolveChatRequestAdapterState(conversation, usingChatGPT, runtime.isConnected, runtime.clients.length,
-        runtime.statusNotice, runtime.isSessionRecoveryPending, runtime.modelAvailability)
+        runtime.isSessionRecoveryPending, runtime.modelAvailability)
 }

@@ -22,8 +22,8 @@ test('a long outage gets a reconnecting message', () => {
     expect(html).toContain('We’re reconnecting now')
 })
 
-test('startup status keeps prompts blocked while the model loads', () => {
-    const state = resolveChatRequestAdapterState(null, false, true, 0, null, false, {
+test('startup status marks the model offline while the model loads', () => {
+    const state = resolveChatRequestAdapterState(null, false, true, 0, false, {
         state: 'starting', since: new Date().toISOString(), expectedWaitSeconds: 60,
     })
     expect(state.modelAvailable).toBe(false)
