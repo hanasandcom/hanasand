@@ -1,7 +1,8 @@
+import { TabActions, reorder } from './browserTabActions'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserToolbar } from './browserToolbar'
 import { BrowserPointer } from './browserPointer'
-import { ExternalLink, Globe2, Minimize2, X } from 'lucide-react'
+import { ExternalLink, Globe2, Maximize, Minimize, Minimize2, RotateCcw, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 
 type Props = { browser: LiveBrowser, conversationId: string, messageId: string }
@@ -10,7 +11,7 @@ export function BrowserPages({ browser, conversationId, messageId }: Props) {
     const pages = browser.pages.filter(page => page.conversationId === conversationId && page.assistantMessageId === messageId)
     if (!pages.length) return null
     const live = pages.filter(page => page.live)
-    return <Page key={messageId} pages={live.length ? live : pages} send={browser.send} />
+    return <Page key={messageId} pages={live.length ? live : pages.filter(page => !page.dismissed).length ? pages.filter(page => !page.dismissed) : pages.slice(-1)} send={browser.send} />
 }
 
 export function viewportPoint(frame: { width: number, height: number }, rect: DOMRect, x: number, y: number) {
@@ -32,8 +33,14 @@ function Viewport({ page, expanded = false }: { page: BrowserPage, expanded?: bo
 
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
 
-function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send'] }) {
-    const storage = 'browser-selection:' + pages[0].assistantMessageId
+function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrowser['send'] }) {
+    const storage = 'browser-selection:' + original[0].assistantMessageId
+    const [order, setOrder] = useState<string[]>(() => {
+        try { return JSON.parse(sessionStorage.getItem(storage + ':order') || '[]') } catch { return [] }
+    })
+    const rank = (item: BrowserPage) => order.includes(tabKey(item)) ? order.indexOf(tabKey(item)) : order.length
+    const pages = [...original].sort((a,b) => rank(a) - rank(b))
+    const drag = useRef('')
     const [selected, setSelected] = useState(() => {
         try { return sessionStorage.getItem(storage) || '' } catch { return '' }
     })
@@ -43,6 +50,10 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
     }
     const page = pages.find(item => tabKey(item) === selected) ?? pages.find(item => item.live) ?? pages[0]
     const active = tabKey(page)
+    const [wide, setWide] = useState(false)
+    const [closed, setClosed] = useState<BrowserPage[]>([])
+    const announce = useEffectEvent(() => { if (page.live) send(page, { type: 'select' }) })
+    useEffect(() => { announce() }, [active, page.live, send])
     const adding = useRef<Set<string> | null>(null)
     const ids = JSON.stringify(pages.map(tabKey))
     useEffect(() => {
@@ -50,6 +61,19 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
         const added = (JSON.parse(ids) as string[]).find(id => !adding.current?.has(id))
         if (added) { select(added); adding.current = null }
     }, [ids, storage])
+    const duplicate = () => {
+        if (!page.url || !page.live || pages.length >= 5) return
+        adding.current = new Set(pages.map(tabKey))
+        send(page, { type: 'new_tab', url: page.url })
+    }
+    const reopen = () => {
+        const last = closed.at(-1)
+        if (!last || !send(last, { type: 'restore' })) return
+        select(tabKey(last))
+        setClosed(items => items.slice(0, -1))
+    }
+    const menu = pages.length < 5 && page.live && <TabActions duplicate={page.url ? duplicate : undefined}
+        reopen={closed.length ? reopen : undefined} />
     const toolbar = page.live && <BrowserToolbar key={active} page={page} send={send} full={pages.length >= 5}
         onAdd={() => { adding.current = new Set(pages.map(tabKey)) }} />
     const [notice, setNotice] = useState('')
@@ -64,6 +88,7 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
         if (!live || !dialog.current?.open) return
         setNotice(send(page, input) ? '' : 'This browser is no longer connected.')
     }
+    useEffect(() => { if (expanded) screen.current?.focus({ preventScroll: true }) }, [expanded, active])
     const wheel = useEffectEvent((input: BrowserInput) => action(input))
     const width = frame?.width, height = frame?.height
     useEffect(() => {
@@ -75,7 +100,7 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
             const deltaY = Math.max(-1600, Math.min(1600, Math.round(pending)))
             pending -= deltaY
             if (deltaY) wheel({ type: 'scroll', ...point, deltaY })
-            if (Math.abs(pending) >= 1) timer = window.setTimeout(flush, 32)
+            if (Math.abs(pending) >= 1) timer = window.setTimeout(flush, 16)
         }
         const scroll = (event: WheelEvent) => {
             event.preventDefault()
@@ -85,7 +110,7 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
             point = viewportPoint({ width, height }, rect, event.clientX, event.clientY)
             const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1
             pending += event.deltaY * unit * height / rect.height
-            if (timer === undefined) timer = window.setTimeout(flush, 24)
+            if (timer === undefined) timer = window.setTimeout(flush, 12)
         }
         element.addEventListener('wheel', scroll, { passive: false })
         return () => {
@@ -101,36 +126,77 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
         </span>
     </>
     const close = () => {
-        if (live) send(page, { type: 'close' })
+        if (live) {
+            if (page.restore) setClosed(items => [...items.slice(-4), { ...page, frame: undefined }])
+            send(page, { type: 'close' })
+        }
         const next = pages.find(item => item !== page && item.live)
         if (next) select(tabKey(next))
         else dialog.current?.close()
     }
+    const shortcuts = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
+        const root = dialog.current?.open ? dialog.current : event.currentTarget
+        switch (event.code) {
+            case 'KeyT':
+                if (event.shiftKey) reopen()
+                else root.querySelector<HTMLButtonElement>('button[aria-label="New tab"]')?.click()
+                break
+            case 'KeyL': root.querySelector('input')?.focus(); break
+            case 'KeyW': close(); break
+            case 'KeyD': duplicate(); break
+            case 'ArrowLeft': case 'ArrowRight':
+                select(tabKey(pages[(pages.indexOf(page) + (event.code === 'ArrowLeft' ? -1 : 1) + pages.length) % pages.length]))
+                break
+            default: return
+        }
+        event.preventDefault()
+        event.stopPropagation()
+    }
     const tabs = <div role='group' aria-label='Browser tabs' className='flex min-w-0 flex-1 gap-1 overflow-x-auto'>
         {pages.map(item => <button key={tabKey(item)} type='button' aria-pressed={item === page}
-            title={item.title || item.host} onClick={() => { select(tabKey(item)); setNotice('') }}
+            draggable onDragStart={event => {
+                drag.current = tabKey(item)
+                event.dataTransfer.setData('text/plain', item.host)
+            }} onDragEnd={() => { drag.current = '' }} onDragOver={event => event.preventDefault()}
+            onDrop={event => {
+                event.preventDefault()
+                const next = reorder(pages.map(tabKey), drag.current, tabKey(item))
+                setOrder(next)
+                try { sessionStorage.setItem(storage + ':order', JSON.stringify(next)) } catch { /* Private browsing. */ }
+            }}
+            title={item.title || item.host} onClick={() => { send(item, { type: 'select' }); select(tabKey(item)); setNotice('') }}
             className={'flex min-w-24 max-w-48 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs '
                 + (item === page ? 'bg-ui-text/10 text-ui-text' : 'text-ui-muted hover:bg-ui-text/5')}>
             {item.favicon ? <img src={item.favicon} width={15} height={15} alt='' /> : <Globe2 size={15} />}
             <span className='truncate'>{item.host.replace(/^www\./, '')}{item.live ? '' : ' · Closed'}</span>
         </button>)}
     </div>
-    return <div className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
+    if (!live && page.restore) return <button type='button' onClick={() => send(page, { type: 'restore' })}
+        className='my-2 flex items-center gap-2 rounded-xl bg-ui-text/5 px-3 py-2 text-xs text-ui-muted hover:text-ui-text'>
+        <RotateCcw size={14} />Reopen {label}
+    </button>
+    return <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
         <div className='mb-2 flex items-center gap-2'>
             {pages.length > 1 ? tabs : header}
+            {!expanded && menu}
             {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
                 className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
         </div>
         {!expanded && toolbar}
         <button type='button' aria-label={'Open browser preview for ' + label}
             className='relative block w-full overflow-hidden rounded-xl bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
-            onClick={() => { setExpanded(true); dialog.current?.showModal() }}>
+            onClick={() => { send(page, { type: 'select' }); setExpanded(true); dialog.current?.showModal() }}>
             <Viewport page={page} />
         </button>
-        <dialog ref={dialog} onClose={() => { setExpanded(false); setNotice('') }} aria-label={'Browser · ' + label}
-            className='m-auto max-h-[96dvh] w-[95vw] max-w-6xl overflow-auto rounded-2xl bg-ui-panel p-3 text-ui-text backdrop:bg-black/75'>
+        <dialog ref={dialog} onClose={() => { setExpanded(false); setWide(false); setNotice('') }} aria-label={'Browser · ' + label}
+            className={'m-auto overflow-auto bg-ui-panel p-3 text-ui-text backdrop:bg-black/75 ' + (wide
+                ? 'h-dvh max-h-dvh w-screen max-w-none' : 'max-h-[96dvh] w-[95vw] max-w-6xl rounded-2xl')}>
             {expanded && <>
                 <header className='mb-3 flex items-center gap-3'>{pages.length > 1 ? tabs : header}
+                    {menu}
+                    <button type='button' aria-label={wide ? 'Exit fullscreen' : 'Fullscreen'} title={wide ? 'Exit fullscreen' : 'Fullscreen'}
+                        onClick={() => setWide(value => !value)}>{wide ? <Minimize size={17} /> : <Maximize size={17} />}</button>
                     {homepage && <a href={homepage} target='_blank' rel='noopener noreferrer'
                         aria-label={'Open homepage of ' + label} title={'Open ' + label + ' in a new tab'}
                         className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas hover:text-ui-text'>
@@ -144,7 +210,7 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
                 {toolbar}
                 <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
                     className='relative mx-auto overflow-hidden rounded-lg bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
-                    style={frame ? { maxWidth: 70 * frame.width / frame.height + 'dvh' } : undefined}
+                    style={frame ? { maxWidth: wide ? `calc((100dvh - 112px) * ${frame.width / frame.height})` : 70 * frame.width / frame.height + 'dvh' } : undefined}
                     onClick={e => {
                         if (!frame || !live) return
                         e.currentTarget.focus()

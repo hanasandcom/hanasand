@@ -52,3 +52,11 @@ test('address bar handles public hostnames and rejects credentials and scripts',
     const html = renderToStaticMarkup(<BrowserPages browser={{ pages, receive() {}, send: () => true }} conversationId='c' messageId='a' />)
     for (const label of ['New tab', 'Address', 'Back', 'Forward', 'Reload']) expect(html).toContain('aria-label="' + label + '"')
 })
+
+import { reorder } from '../src/components/ai/chat/browserTabActions'
+test('drag moves only the dragged tab and ignores foreign drops', () => {
+    const keys = ['a','b','c']
+    expect(reorder(keys,'a','c')).toEqual(['b','c','a'])
+    expect(reorder(keys,'c','a')).toEqual(['c','a','b'])
+    expect(reorder(keys,'missing','b')).toBe(keys)
+})
