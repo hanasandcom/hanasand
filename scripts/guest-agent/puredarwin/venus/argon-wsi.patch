@@ -1,0 +1,55 @@
+--- a/src/virtio/vulkan/vn_physical_device.c
++++ b/src/virtio/vulkan/vn_physical_device.c
+@@ -1154,7 +1154,7 @@
+
+ static void
+ vn_physical_device_get_native_extensions(
+-   const struct vn_physical_device *physical_dev,
++   struct vn_physical_device *physical_dev,
+    struct vk_device_extension_table *exts)
+ {
+    const struct vk_device_extension_table *renderer_exts =
+@@ -1209,6 +1209,18 @@
+ #endif /* VK_USE_PLATFORM_ANDROID_KHR */
+
+ #ifdef VN_USE_WSI_PLATFORM
++   /* Argon Wayland uses wl_shm staging on pre-590 NVIDIA. Its acquired
++    * images are synchronized in the guest. Keep the native path intact. */
++   if (!physical_dev->renderer_sync_fd.semaphore_importable) {
++      /* Cached renderer properties are populated after extension discovery. */
++      VkPhysicalDeviceProperties gpu;
++      vn_call_vkGetPhysicalDeviceProperties(
++         physical_dev->instance->ring.ring,
++         vn_physical_device_to_handle(physical_dev), &gpu);
++      if (gpu.vendorID == 0x10de &&
++          gpu.driverVersion < VN_MAKE_NVIDIA_VERSION(590, 48, 1, 0))
++         exts->KHR_swapchain = true;
++   }
+    if (physical_dev->renderer_sync_fd.semaphore_importable) {
+       exts->KHR_incremental_present = true;
+ #ifndef VK_USE_PLATFORM_WIN32_KHR
+--- a/src/virtio/vulkan/vn_queue.c
++++ b/src/virtio/vulkan/vn_queue.c
+@@ -404,7 +404,21 @@
+       if (!vn_semaphore_wait_external(dev, sem))
+          return VK_ERROR_DEVICE_LOST;
+
+-      assert(dev->physical_device->renderer_sync_fd.semaphore_importable);
++      if (!dev->physical_device->renderer_sync_fd.semaphore_importable) {
++         /* vn_semaphore_wait_external has waited for the temporary
++          * payload and restored the permanent binary semaphore. Signal
++          * it before submitting the original wait on the same queue. */
++         const VkSubmitInfo signal = {
++            .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
++            .signalSemaphoreCount = 1,
++            .pSignalSemaphores = &sem_handle,
++         };
++         VkResult result = vn_call_vkQueueSubmit(
++            dev->primary_ring, submit->queue_handle, 1, &signal, VK_NULL_HANDLE);
++         if (result != VK_SUCCESS)
++            return result;
++         continue;
++      }
+
+       const VkImportSemaphoreResourceInfoMESA res_info = {
+          .sType = VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_RESOURCE_INFO_MESA,

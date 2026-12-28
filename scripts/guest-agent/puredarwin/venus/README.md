@@ -29,3 +29,24 @@ VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.x86_64.json ./test-metal-devi
 Exit 1 indicates failure. Exit 2 means only the offscreen executor initialized.
 Exit 0 means a V100 device was created with the swapchain extension enabled.
 Even exit 0 requires a separate window presentation test and a Chrome test.
+
+## Experimental Venus Wayland build
+
+Run `./build-venus.sh /path/to/PureDarwin` on Linux with Nix, GNU sed and
+the initialized corecrypto submodule. The command prints the Nix output.
+Use its `usr/lib/libvulkan_virtio.dylib` in a disposable, offline Argon guest.
+Keep the original library for rollback. The build uses the Wayland variant
+with libdrm-virtgpu, matching the Argon desktop image.
+
+Mesa 26.0.3 disables the swapchain extension when the host cannot import
+SYNC_FD semaphores. For NVIDIA drivers before 590.48.1, Venus already
+uses shared-memory staging for Wayland. In that configuration the patch
+waits for the temporary acquire payload on the guest and submits a signal
+of the restored binary semaphore on the same queue before its wait.
+It leaves external semaphore import capabilities unchanged.
+This is an experimental compatibility path. It does not implement arbitrary
+external semaphore interoperability or establish Vulkan conformance.
+
+Check test-metal-device first. Then verify visible Chrome output, GPU process
+stability, scroll events and memory release after the last viewer disconnects.
+A successful device test alone is insufficient for rolling out the guest image.
