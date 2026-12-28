@@ -2,10 +2,11 @@ import { ProjectConsole, SetupProgress } from './ProjectConsole'
 import getVM from '@/utils/vms/fetch/getVM'
 import { projectStages } from '../workbench/projectProgress'
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, FolderCheck, SquareTerminal } from 'lucide-react'
+import { CircleAlert, FolderCheck, SquareTerminal, X } from 'lucide-react'
 import { ThinkingIndicator } from './ThinkingIndicator'
 
 export function ProjectActivity({ message }: { message: AIConversationMessage }) {
+    const dialog = useRef<HTMLDialogElement>(null)
     const [opened, setOpened] = useState(false)
     const running = message.metadata?.toolState === 'running'
     const autoOpened = useRef(false)
@@ -31,6 +32,9 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
             setOpened(true)
         }
     }, [running, targetVm, message.metadata?.openTerminal])
+    useEffect(() => {
+        if (opened) dialog.current?.showModal()
+    }, [opened])
     const lines = projectStages(message)
     return <div className='grid min-w-0 gap-2'>
         <div className='flex min-w-0 items-center gap-2 text-sm text-ui-muted'>
@@ -38,15 +42,33 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
                 <ThinkingIndicator createdAt={message.createdAt}
                     activity={{ label: 'Setting up', name: String(name || 'project'), project: true, files: undefined }} />
             </div> : <>
-                {failed ? <CircleAlert size={16} className='shrink-0 text-ui-danger' /> : <FolderCheck size={16} />}
-                <span className='wrap-anywhere'>{failed ? message.content : String(name || vm || 'Project')}</span>
+                {failed ? <CircleAlert size={16} className='shrink-0 text-ui-danger' /> :
+                    <span className='grid size-8 shrink-0 place-items-center rounded-xl bg-ui-success/10 text-ui-success'>
+                    <FolderCheck size={17} />
+                </span>}
+                <span className='min-w-0 wrap-anywhere font-medium text-ui-text'>
+                    {failed ? message.content : String(name || vm || 'Project')}</span>
             </>}
             {targetVm && <button type='button' onClick={() => setOpened(!opened)} aria-expanded={opened}
-                className='inline-flex items-center gap-1 rounded-full bg-ui-raised px-3 py-1 text-xs hover:text-ui-text'>
+                className='ml-auto inline-flex shrink-0 items-center gap-2 rounded-full border border-ui-border
+                    bg-ui-canvas/60 px-3 py-1.5 text-xs hover:text-ui-text'>
                 <SquareTerminal size={14} /> {opened ? 'Hide' : 'Terminal'}
             </button>}
         </div>
         {running && <SetupProgress lines={lines} started={message.createdAt} />}
-        {opened && targetVm && <ProjectConsole personal={Boolean(target)} key={targetVm} vm={targetVm} running={running} />}
+        {opened && targetVm && <dialog ref={dialog} onClose={() => setOpened(false)} aria-label='Project terminal'
+            onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
+            className='fixed inset-0 m-auto max-h-[92dvh] w-[min(94vw,64rem)] rounded-2xl border border-ui-border
+                bg-ui-panel p-0 text-ui-text shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm'>
+            <div className='grid min-w-0 gap-3 p-3'>
+                <header className='flex items-center gap-2 text-sm font-medium'>
+                    <SquareTerminal size={17} /> {targetVm}
+                    <button type='button' className='ml-auto rounded-full p-2 hover:bg-ui-raised' aria-label='Close terminal'
+                        onClick={() => dialog.current?.close()}><X size={17} /></button>
+                </header>
+                {running && <SetupProgress lines={lines} started={message.createdAt} />}
+                <ProjectConsole personal={Boolean(target)} key={targetVm} vm={targetVm} running={running} />
+            </div>
+        </dialog>}
     </div>
 }

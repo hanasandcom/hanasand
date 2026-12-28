@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { useVmConsoleSession } from '@/components/vms/useVmConsoleSession'
@@ -20,15 +21,18 @@ function Session({ vm, running, retry }: ConsoleProps & { retry: () => void }) {
     const log = session.boot.output.replace(/\r/g, '').trimEnd()
     return <section className='grid min-w-0 gap-2 text-xs text-ui-muted'>
         <div className='flex items-center justify-between'>
-            <span>{vm} · {session.status}</span>
-            <button type='button' onClick={retry}>Reconnect</button>
+            <span role='status' className='flex items-center gap-2'>
+                <span className={'size-2 rounded-full ' + (session.status === 'Connected' ? 'bg-ui-success' : 'bg-ui-muted')} />
+                {session.status}
+            </span>
+            <button type='button' onClick={retry} title='Reconnect' aria-label='Reconnect' className='p-1'><RefreshCw size={15} /></button>
         </div>
         {(session.opening || running) && log && <pre ref={session.boot.panel} role='log' aria-label='Live boot log'
             className='max-h-24 overflow-auto whitespace-pre-wrap wrap-anywhere font-mono'>{log}</pre>}
         <div onPointerDown={event => event.currentTarget.querySelector('textarea')?.focus()}
             onKeyDown={event => event.stopPropagation()} ref={session.container} aria-label={vm + ' terminal'}
             hidden={!session.opening && !session.username}
-            className='h-[min(45dvh,26rem)] min-w-0 overflow-hidden rounded-xl bg-ui-canvas p-2 text-ui-text' />
+            className='h-[min(55dvh,34rem)] min-w-0 overflow-hidden rounded-xl bg-ui-canvas p-2 text-ui-text' />
     </section>
 }
 
