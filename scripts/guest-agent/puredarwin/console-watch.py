@@ -1,0 +1,71 @@
+"""Count established SPICE sockets across all API workers on this LXD host."""
+import json
+import re
+import subprocess
+import time
+from pathlib import Path
+
+SOCKET = re.compile(r'/var/snap/lxd/common/lxd/logs/([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})/qemu\.spice')
+SCRIPT = Path(__file__).with_name('chrome-session.py')
+GRACE = 12
+
+
+def viewers(rows):
+    active = set()
+    for row in rows:
+        fields = row.split()
+        if len(fields) == 8 and fields[5] == '03':
+            match = SOCKET.fullmatch(fields[7])
+            if match:
+                active.add(match[1])
+    return active
+
+
+def connected():
+    return viewers(Path('/proc/net/unix').read_text().splitlines())
+
+
+def lxd(path, body=None):
+    args = ['curl', '-q', '-fsS', '--max-time', '20', '--unix-socket',
+            '/var/snap/lxd/common/lxd/unix.socket', 'http://localhost' + path]
+    if body is not None:
+        args.extend(['--json', json.dumps(body)])
+    return json.loads(subprocess.check_output(args, timeout=22))
+
+
+def reconcile(name, action):
+    path = '/1.0/instances/' + name
+    config = lxd(path)['metadata']['config']
+    if config.get('user.hanasand.desktop') != 'argon' or config.get('user.hanasand.chrome-session') != 'enabled':
+        return
+    if (name in connected()) != (action == 'open'):
+        return
+    operation = lxd(path + '/exec', {
+        'command': ['/usr/bin/python3', '-c', SCRIPT.read_text(), action],
+        'wait-for-websocket': False, 'interactive': False,
+    })['operation']
+    result = lxd(operation + '/wait?timeout=16')['metadata']
+    if result['status'] != 'Success' or result['metadata'].get('return') != 0:
+        raise RuntimeError('Chrome session action failed')
+
+
+def watch():
+    seen = {}
+    while True:
+        active = connected()
+        for name in active | set(seen):
+            try:
+                if name in active:
+                    if name not in seen:
+                        reconcile(name, 'open')
+                    seen[name] = time.monotonic()
+                elif time.monotonic() - seen[name] >= GRACE:
+                    del seen[name]
+                    reconcile(name, 'close')
+            except (subprocess.SubprocessError, RuntimeError, OSError, ValueError) as error:
+                print(name, error, flush=True)
+        time.sleep(2)
+
+
+if __name__ == '__main__':
+    watch()

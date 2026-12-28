@@ -61,3 +61,16 @@ On Inspur install chrome.py and the x86_64 CoreText from the same PureDarwin rev
 Provisioning stages the archive on the unbooted disk. First boot verifies and unpacks it, updates the two compatible frameworks, pins the software-rendering Chrome launcher and verifies both web protocols. Check user.hanasand.browser for ready. Browser setup retries independently of password initialization.
 
 Build the translucent Dock using sh build-dock.sh in the Argon guest with the headers listed in that script. Install the resulting Dock executable alongside dock-icons.py on the host. The installer verifies the stock revision before replacing it.
+
+### Chrome console lifetime on Inspur
+
+Install console-watch.py and chrome-session.py alongside configure-desktop.sh
+in /usr/local/lib/hanasand, and enable hanasand-pd-console.service. The host
+service reads established SPICE sockets across workers. It uses the local LXD
+Unix socket and only acts on Argon instances with user.hanasand.chrome-session
+set to enabled. New desktop configuration sets this after installing Chrome.
+
+The watcher allows 12 seconds for reconnects. It signals only the default
+desktop browser as UID 501. A marker requests tab restoration on the next
+connection. Custom profiles are excluded. Browser session restore may lose
+unsaved edits. GPU release additionally requires the idle-aware Venus runtime.

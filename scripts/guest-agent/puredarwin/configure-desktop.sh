@@ -11,3 +11,4 @@ lxc exec "$vm" --mode=non-interactive -- /usr/bin/python3 - < spotlight.py
 python3 dock-icons.py "$vm"
 python3 install-videotoolbox.py "$vm"
 lxc exec "$vm" --mode=non-interactive -- /usr/bin/python3 - < chrome.py
+lxc config set "$vm" user.hanasand.chrome-session=enabled
