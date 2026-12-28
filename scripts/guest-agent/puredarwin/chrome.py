@@ -46,7 +46,7 @@ identifier = b'com.hanasand.Chrome'
     CFBundleIdentifier=identifier.decode(), CFBundlePackageType='APPL',
     CFBundleURLTypes=[dict(CFBundleURLSchemes=['http', 'https'])])))
 exe.write_text("""#!/bin/sh
-exec "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --disable-gpu --disable-gpu-compositing -- "$@"
+exec "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --disable-gpu --disable-gpu-compositing --disable-smooth-scrolling -- "$@"
 """)
 exe.chmod(0o755)
 os.setgroups([])
