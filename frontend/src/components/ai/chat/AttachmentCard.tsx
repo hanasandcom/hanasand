@@ -25,14 +25,16 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
     const [file, set] = useState<File>()
     const [failed, fail] = useState(false)
     useEffect(() => {
-        if (type !== 'PDF' || !button.current) return
+        if (!['PDF', 'Audio'].includes(type) || !button.current) return
         const observer = new IntersectionObserver(([entry]) => {
             load(entry.isIntersecting)
         })
         observer.observe(button.current)
         return () => observer.disconnect()
     }, [type])
-    const needed = visible || open
+    const player = useRef<HTMLAudioElement>(null)
+    const [playing, setPlaying] = useState(false)
+    const needed = visible || open || playing
     useEffect(() => {
         if (!needed || !id) { set(undefined); return }
         fail(false)
@@ -47,17 +49,35 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
         }).catch(() => { if (!controller.signal.aborted) fail(true) })
         return () => controller.abort()
     }, [needed, id, name, mime])
+    useEffect(() => {
+        if (!file || type !== 'Audio' || !player.current) return
+        const url = URL.createObjectURL(file)
+        player.current.src = url
+        return () => URL.revokeObjectURL(url)
+    }, [file, type])
+    const pdf = type === 'PDF'
+    const audio = type === 'Audio'
     return <>
-        <button ref={button} type='button' disabled={!id} title={name} aria-label={'Preview ' + name}
-            onClick={() => show(true)} style={{ borderRadius: 16 }}
-            className='relative flex size-24 shrink-0 flex-col items-center justify-center gap-2 overflow-hidden
-                border border-ui-border bg-ui-canvas transition hover:brightness-125'>
-            {type === 'PDF' && file ? <PdfPages file={file} small/> : <>
-                <Icon size={24} strokeWidth={1.6} className={type === 'ZIP' ? 'text-amber-400'
-                    : type === 'Audio' ? 'text-violet-400' : 'text-teal-400'}/>
-                <span className='w-full truncate px-2 text-[11px]'>{name}</span>
-            </>}
-        </button>
+        <div style={{ borderRadius: 16 }} className={`max-w-full overflow-hidden border border-ui-border bg-ui-canvas
+            ${pdf ? 'size-24' : audio ? 'w-72 p-2' : 'w-fit'}`}>
+            <button ref={button} type='button' disabled={!id} title={name} aria-label={'Preview ' + name}
+                onClick={() => { player.current?.pause(); show(true) }}
+                className={`flex items-center gap-2.5 text-left transition hover:bg-ui-muted/10
+                    ${pdf ? 'size-full' : audio ? 'w-full px-2 py-1' : 'max-w-full p-3'}`}>
+                {pdf && file ? <PdfPages file={file} small/> : <>
+                    <Icon size={18} strokeWidth={1.7} className={type === 'ZIP' ? 'shrink-0 text-amber-400'
+                        : audio ? 'shrink-0 text-violet-400' : 'shrink-0 text-teal-400'}/>
+                    <span className='min-w-0 whitespace-normal text-xs [overflow-wrap:anywhere]'>
+                        {name}
+                        {type === 'ZIP' && <span className='mt-0.5 block text-[11px] text-ui-muted'>Browse archive</span>}
+                    </span>
+                </>}
+            </button>
+            {audio && (failed ? <span className='text-xs'>Audio unavailable</span> :
+                <audio ref={player} aria-label={'Play ' + name} controls preload='metadata'
+                    onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+                    className='mt-1 h-10 w-full [color-scheme:dark]'/>)}
+        </div>
         {open && <Viewer file={file} name={name} failed={failed} close={() => show(false)}/>}
     </>
 }
