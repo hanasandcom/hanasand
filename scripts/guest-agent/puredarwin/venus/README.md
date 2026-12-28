@@ -50,3 +50,24 @@ external semaphore interoperability or establish Vulkan conformance.
 Check test-metal-device first. Then verify visible Chrome output, GPU process
 stability, scroll events and memory release after the last viewer disconnects.
 A successful device test alone is insufficient for rolling out the guest image.
+
+## Chrome sampler compatibility
+
+The build also outputs Metal.framework and libLLVMDrivers.dylib. The Argon
+test image has libLLVM.dylib but lacks the separate driver library. Install
+the latter at /usr/lib/libLLVMDrivers.dylib in the disposable image before
+replacing /System/Library/Frameworks/Metal.framework/Versions/A/Metal.
+Retain the image's GLFW dependency at /usr/local/lib/libglfw.3.dylib.
+
+Chrome uses Metal's sampler selectors with explicit LOD clamps. The build
+adds the vertex, fragment and compute selectors to Darling Metal and forwards
+their arguments to the corresponding Indium overloads. This prevents the
+unrecognized-selector crash. Indium currently binds the sampler without
+applying per-binding LOD overrides. A crash-free device probe does not
+verify WebGL pixel correctness.
+
+For validation, run Chrome with ANGLE Metal, watch for GPU process exits,
+context loss and unrecognized selectors, then check the visible canvas
+against known pixels. Use the VirtIO tablet and keyboard for scroll tests.
+The test viewer copies frames through a local Unix socket. Wall-clock
+input-to-pixel samples include capture overhead and exclude WAN latency.
