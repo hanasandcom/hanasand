@@ -14,20 +14,27 @@ install_hanasand() {
         *) echo 'Hanasand CLI requires ARM64 or x86-64.' >&2; exit 1 ;;
     esac
     case "$os-$arch" in
-        darwin-arm64) expected=19a7814b1f56fb62b4784f72031151995496a536944e7031adf5f0c7d9082534 ;;
-        darwin-amd64) expected=fa9d71b971c0a2e7e608ac145f6fcab03da38534b8c0724508318afe8abe2bbc ;;
-        linux-arm64) expected=551399b3de9288973661c47e898b5ea2780e44188e08fdebdd71f4df83ef1b46 ;;
-        linux-amd64) expected=623bfe670735d76fcfddac4033a2dc4178c670c1e12519bcfc2f502a0b6ed179 ;;
+        darwin-arm64) expected=aecd83c9928892e19b3ca4e4b13b1820cafc015056b35e43c98a996519502f16 ;;
+        darwin-amd64) expected=1e26c775ad1c24f6f87bf91a33698d7ab73bf6f0cd9310e19aa9bb636a8331a3 ;;
+        linux-arm64) expected=119e4d48def324c383efde91174847d07d3ed450766308495a494cbb268e27a6 ;;
+        linux-amd64) expected=10f7c17de7c9bc1e03703c79cf97828489af2395502c0981f6e3746afbbc7aea ;;
     esac
-    url="https://hanasand.com/cli-releases/0.1.0/hanasand-$os-$arch"
+    url="https://hanasand.com/cli-releases/0.1.1/hanasand-$os-$arch"
     dir="$HOME/.local/bin"
     mkdir -p "$dir"
     tmp=$(mktemp "$dir/.hanasand.XXXXXXXX")
     trap 'rm -f "$tmp"' EXIT
     if command -v curl >/dev/null; then
         curl -fsSL --proto '=https' -o "$tmp" "$url"
-    else
+    elif command -v wget >/dev/null; then
         wget --https-only -O "$tmp" "$url"
+    elif command -v nix-prefetch-url >/dev/null; then
+        # Nix can fetch the pinned binary without installing curl or wget.
+        result=$(nix-prefetch-url --print-path "$url" "$expected")
+        cp "$(printf '%s\n' "$result" | tail -n 1)" "$tmp"
+    else
+        echo 'Download requires curl, wget or nix-prefetch-url.' >&2
+        exit 1
     fi
     if command -v sha256sum >/dev/null; then
         digest=$(sha256sum < "$tmp")
@@ -41,7 +48,7 @@ install_hanasand() {
     chmod 755 "$tmp"
     mv -f "$tmp" "$dir/hanasand"
     trap - EXIT
-    echo "Installed Hanasand CLI 0.1.0 in $dir"
+    echo "Installed Hanasand CLI 0.1.1 in $dir"
     case ":$PATH:" in
         *":$dir:"*) ;;
         *)

@@ -104,6 +104,13 @@ export default async function DownloadPage({
                     <h2 className='flex items-center gap-3 text-xl font-semibold'><Terminal aria-hidden size={22} /> Hanasand CLI</h2>
                     <p className='mt-3 text-ui-muted'>Run this in {windows ? 'PowerShell' : 'your terminal'} to install the CLI and sign in. You can also install Desktop during setup.</p>
                     <Command key={command} command={command} />
+                    {platform === 'linux' && (
+                        <details className='mt-4 text-sm'>
+                            <summary className='cursor-pointer'>Minimal NixOS installation</summary>
+                            <p className='mt-3 text-ui-muted'>The CLI runs as a single static executable on x86-64 and ARM64. With Nix and coreutils you can skip curl and wget. Desktop requires x86-64 Debian or Ubuntu.</p>
+                            <Command command={'sh "$(nix-prefetch-url --print-path https://hanasand.com/install.sh | tail -n 1)"'} />
+                        </details>
+                    )}
                     <a href={script} className='mt-3 inline-block text-sm text-ui-primary hover:underline'>Review the installer</a>
                 </section>
                 <section className='mt-10'>
