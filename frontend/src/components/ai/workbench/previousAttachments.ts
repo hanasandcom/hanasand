@@ -17,9 +17,12 @@ async function load(id: string, name: string, type: string) {
     const pending = fetch(`${config.url.cdn}/files/${encodeURIComponent(id)}`, {
         headers: { Authorization: `Bearer ${token}`, id: String(userId) },
         credentials: 'include', cache: 'no-store',
-    }).then(async response => response.ok
-        ? new File([await response.blob()], name, { type: type || 'application/octet-stream' })
-        : null).catch(() => null)
+    }).then(async response => {
+        if (!response.ok) return null
+        const file = new File([await response.blob()], name, { type: type || 'application/octet-stream' })
+        Object.defineProperty(file, 'attachmentId', { value: id, configurable: true })
+        return file
+    }).catch(() => null)
     cache.set(id, pending)
     if (cache.size > 48) cache.delete(cache.keys().next().value as string)
     return pending

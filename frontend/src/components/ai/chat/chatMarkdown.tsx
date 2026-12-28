@@ -1,11 +1,12 @@
 'use client'
 
 import { useState, type ReactElement, type ReactNode } from 'react'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import hljs from 'highlight.js'
 import '@styles/github.css'
 import { Check, Clipboard } from 'lucide-react'
+import { parseAttachmentReference, type AttachmentReference } from './attachmentCitation'
 
 const markdownClassName = [
     'max-w-none wrap-break-word text-[15px] leading-7 text-ui-text',
@@ -45,15 +46,25 @@ function sentenceBreaks() {
     return visit
 }
 
-export function MarkdownBlock({ content, assistant, pages }: { content: string; assistant?: boolean; pages?: { host: string, favicon?: string }[] }) {
+export function MarkdownBlock({ content, assistant, pages, onAttachmentReference }: {
+    content: string, assistant?: boolean, pages?: { host: string, favicon?: string }[],
+    onAttachmentReference?: (reference: AttachmentReference) => void,
+}) {
     // A number followed by a period is otherwise parsed as an empty ordered list.
     if (/^\s*\d+\.\s*$/.test(content)) return <div className={markdownClassName}>{content}</div>
     return <div className={markdownClassName}>
         <ReactMarkdown
             remarkPlugins={assistant ? [remarkGfm, sentenceBreaks] : [remarkGfm]}
             skipHtml
+            urlTransform={url => url.startsWith('hanasand-attachment:/') ? url : defaultUrlTransform(url)}
             components={{
                 a({ href, title, children }) {
+                    const reference = href ? parseAttachmentReference(href) : null
+                    if (assistant && reference && onAttachmentReference) return <button type='button'
+                        onClick={() => onAttachmentReference(reference)}
+                        className='inline rounded-full bg-ui-primary/10 px-2 text-xs text-ui-primary hover:bg-ui-primary/20'>
+                        {children}
+                    </button>
                     if (!assistant || !title || !href?.startsWith('https://') || !/^\d+$/.test(String(children)) || !URL.canParse(href)) {
                         return <a href={href} title={title}>{children}</a>
                     }

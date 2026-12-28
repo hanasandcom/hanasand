@@ -9,11 +9,12 @@ import { buildAttachmentContext } from './attachmentContext'
 
 export async function preparePromptMessages(input: {
     conversation: AIConversation, contextMessages: AIConversationMessage[], isDraft: boolean, prompt: string,
-    files: FileList | File[] | null, imageDataUrls: string[], agentThread?: string, simple: boolean,
+    files: FileList | File[] | null, imageDataUrls: string[],
+    uploadedFiles?: Array<{ id: string, name: string, type: string, size: number }>, agentThread?: string, simple: boolean,
     importedRepos: AIImportedRepo[], isAuthenticated: boolean, hasCurrentSession: boolean,
     resolvedModel: string, clients: GPT_Client[], conversations: AIConversation[],
 }) {
-    const { conversation, contextMessages, isDraft, prompt, files, imageDataUrls, agentThread,
+    const { conversation, contextMessages, isDraft, prompt, files, imageDataUrls, uploadedFiles, agentThread,
         simple, importedRepos, isAuthenticated, hasCurrentSession, resolvedModel, clients, conversations } = input
     const target = previewTarget(prompt, files)
     if (target) void openModelPreview(target)
@@ -26,7 +27,7 @@ export async function preparePromptMessages(input: {
     const deviceContext = agentThread ? null : await getAiDeviceContext()
     const model = clients.find(client => client.name === resolvedModel)
     const attachment = navigation ? { images: [], text: '' }
-        : await buildAttachmentContext(conversation.messages, agentThread, files, imageDataUrls, prompt)
+        : await buildAttachmentContext(conversation.messages, agentThread, files, imageDataUrls, prompt, uploadedFiles)
     const messages = navigation ? [
         { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
     ] : buildPromptMessages({

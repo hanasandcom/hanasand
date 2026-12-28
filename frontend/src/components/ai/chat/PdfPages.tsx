@@ -15,8 +15,8 @@ const paperClass = [
     '[html[data-theme=light]_&]:[--pdf-paper:brightness(.9)]',
 ].join(' ')
 
-export function PdfPages({ file, small = false, storageKey, fullscreen = false }: {
-    file: File, small?: boolean, storageKey?: string, fullscreen?: boolean,
+export function PdfPages({ file, small = false, storageKey, fullscreen = false, initialPage }: {
+    file: File, small?: boolean, storageKey?: string, fullscreen?: boolean, initialPage?: number,
 }) {
     const [doc, setDoc] = useState<PDFDocumentProxy>()
     const [original, toggle] = useState(false)
@@ -60,6 +60,11 @@ export function PdfPages({ file, small = false, storageKey, fullscreen = false }
         node.addEventListener('scroll', save, { passive: true })
         return () => { node.removeEventListener('scroll', save); window.clearTimeout(timer) }
     }, [doc, small, storageKey])
+
+    useEffect(() => {
+        if (!doc || small || !initialPage || initialPage > doc.numPages) return
+        scroll.current?.querySelector(`[data-pdf-page="${initialPage}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, [doc, initialPage, small])
 
     useEffect(() => {
         if (!doc || small || !query.trim()) { setMatches([]); setActiveMatch(0); return }

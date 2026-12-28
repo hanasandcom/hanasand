@@ -75,7 +75,7 @@ export function usePromptActions(
             if (agentThread) for (const m of [userMessage, assistantMessage]) m.metadata = { ...m.metadata, agentThread }
             const simple = !agentThread && !recovery && !promptFiles?.length
             const messages = await preparePromptMessages({ conversation, contextMessages, isDraft, prompt, files: promptFiles,
-                imageDataUrls, agentThread, simple, importedRepos, isAuthenticated: state.isAuthenticated, hasCurrentSession,
+                imageDataUrls, uploadedFiles, agentThread, simple, importedRepos, isAuthenticated: state.isAuthenticated, hasCurrentSession,
                 resolvedModel, clients, conversations: conversationsRef.current })
             if (queuedSubmission && state.activeConversationIdRef.current !== conversation.id) return
             if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return

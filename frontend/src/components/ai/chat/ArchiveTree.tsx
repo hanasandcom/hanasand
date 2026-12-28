@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { ChevronRight, File, Folder } from 'lucide-react'
 
 type Node = { name: string, path: string, file?: File, children: Map<string, Node> }
@@ -41,7 +42,15 @@ function Entry({ node, depth, select }: { node: Node, depth: number, select: (fi
     </details>
 }
 
-export function ArchiveTree({ files, select }: { files: File[], select: (file: File) => void }) {
+export function ArchiveTree({ files, select, initialPath }: {
+    files: File[], select: (file: File) => void, initialPath?: string,
+}) {
+    useEffect(() => {
+        if (!initialPath) return
+        const path = initialPath.replace(/^\/+/, '')
+        const match = files.find(file => file.name.replace(/^\/+/, '') === path)
+        if (match) select(match)
+    }, [files, initialPath, select])
     const size = files.reduce((sum, file) => sum + file.size, 0)
     return <div className='min-h-0 overflow-auto p-3'>
         <div className='mb-3 flex items-center gap-2 text-xs text-ui-muted'>

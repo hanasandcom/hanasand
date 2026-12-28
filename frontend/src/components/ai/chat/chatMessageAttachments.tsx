@@ -6,17 +6,18 @@ import { AttachmentCard } from './AttachmentCard'
 import { validPreview } from '../workbench/imagePreview'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
+import type { AttachmentReference } from './attachmentCitation'
 
 type ChatAttachment = { type?: unknown, id?: unknown, name?: unknown, uploading?: boolean, preview?: unknown }
 
-export function ChatMessageAttachments({ files }: { files: unknown }) {
+export function ChatMessageAttachments({ files, reference }: { files: unknown, reference?: AttachmentReference }) {
     if (!Array.isArray(files) || !files.length) return null
     return <div className='flex flex-wrap items-start justify-start gap-2 [&:not(:last-child)]:mb-2' aria-label='Attached files'>
         {files.map((file: ChatAttachment, index) => {
             const id = typeof file?.id === 'string' ? file.id : ''
             const name = typeof file?.name === 'string' ? file.name : `Image ${index + 1}`
             if (typeof file.type === 'string' && !visionFile({ type: file.type })) {
-                return <AttachmentCard mime={file.type} key={id || index} id={id} name={name} />
+                return <AttachmentCard mime={file.type} key={id || index} id={id} name={name} reference={reference}/>
             }
             const preview = validPreview(file?.preview) ? file.preview : undefined
             return <div key={`${index}-${id}`} className={[

@@ -20,9 +20,9 @@ async function waveform(file: File, bars: number) {
     return Array.from(peaks, value => Math.sqrt(value / max))
 }
 
-type Props = { file: File, compact?: boolean, onPlaying?: (active: boolean) => void }
+type Props = { file: File, compact?: boolean, onPlaying?: (active: boolean) => void, initialTime?: number }
 
-export function WavePlayer({ file, compact, onPlaying }: Props) {
+export function WavePlayer({ file, compact, onPlaying, initialTime }: Props) {
     const ref = useRef<HTMLAudioElement>(null)
     const [bars, setBars] = useState<number[]>([])
     const [duration, setDuration] = useState(0)
@@ -68,7 +68,14 @@ export function WavePlayer({ file, compact, onPlaying }: Props) {
     return <div className={compact ? 'w-full' : 'mx-auto max-w-lg py-4'}>
         <audio ref={ref} preload='metadata' onPlay={() => update(true)} onPause={() => update(false)}
             onError={() => { update(false); fail(true) }}
-            onLoadedMetadata={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+            onLoadedMetadata={e => {
+                const media = e.currentTarget
+                setDuration(Number.isFinite(media.duration) ? media.duration : 0)
+                if (initialTime !== undefined && initialTime <= media.duration) {
+                    media.currentTime = initialTime
+                    setTime(initialTime)
+                }
+            }}
             onTimeUpdate={e => setTime(e.currentTarget.currentTime)}/>
         <div className='flex items-center justify-center gap-2'>
             <button type='button' aria-label={(playing ? 'Pause ' : 'Play ') + file.name}

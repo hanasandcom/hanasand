@@ -5,7 +5,7 @@ import { repeatsCardTitle } from './visualization'
 import { VisualizationCard } from './visualizationCard'
 import { BrowserPages } from './browserPages'
 import { HostPowerPreview } from './hostPowerPreview'
-import type { RefObject } from 'react'
+import { useState, type RefObject } from 'react'
 import { ArrowDown, ArrowUp, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { ArtifactList } from './chatArtifacts'
 import { EmptyComposerState, ToolMessage } from './chatMessages'
@@ -15,6 +15,7 @@ import { ChatActivityResults } from './chatActivityResults'
 import { ChatMessageAttachments } from './chatMessageAttachments'
 import { MailArtifacts } from './mailArtifacts'
 import { NavigationArtifacts } from './navigationArtifacts'
+import type { AttachmentReference } from './attachmentCitation'
 
 export function ChatTranscript({
     browser, agentSend, stopAgent, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
@@ -33,6 +34,7 @@ export function ChatTranscript({
     onMovePrompt: (id: string, direction: 'up' | 'down') => void
     onPreview: (artifact: AIArtifact | null) => void
 }) {
+    const [attachmentReference, setAttachmentReference] = useState<AttachmentReference>()
     const hasPendingAssistant = Boolean(conversation?.messages.some(message => message.role === 'assistant' && message.pending))
     return <div ref={scrollRef} className='min-h-0 w-full max-w-full overflow-y-auto px-4 py-8 md:px-8 xl:px-16'>
         <div className='mx-auto w-full max-w-4xl space-y-6'>
@@ -67,7 +69,7 @@ export function ChatTranscript({
                             : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : 'text-ui-text'
                     return <article key={message.id} aria-label={articleLabel} className={`max-w-3xl ${articleClass}`}>
                         {message.role === 'user' ? <>
-                            <ChatMessageAttachments files={message.metadata?.files} />
+                            <ChatMessageAttachments files={message.metadata?.files} reference={attachmentReference} />
                             {message.content ? <div className='ml-auto w-fit max-w-full rounded-3xl bg-ui-raised px-4 py-3'>
                                 <MarkdownBlock content={message.content} />
                             </div> : null}
@@ -75,7 +77,8 @@ export function ChatTranscript({
                         </> : message.role === 'tool' && message.metadata?.tool === 'create_project'
                             ? <ProjectActivity message={message} />
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
-                                {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages} /> : null}
+                                {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
+                                    onAttachmentReference={setAttachmentReference}/> : null}
                                 {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
                                 <ChatActivityResults activities={message.metadata?.toolActivities} pending={message.pending}
                                     onSelectSuggestion={onSelectSuggestion}>

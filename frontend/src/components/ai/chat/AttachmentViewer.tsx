@@ -5,11 +5,12 @@ import { PdfPages } from './PdfPages'
 import { ArchiveTree } from './ArchiveTree'
 import { attachmentKind } from './attachmentTypes'
 import { archiveFiles } from '../workbench/archiveReader'
+import type { AttachmentReference } from './attachmentCitation'
 
 const Model = lazy(() => import('./ModelPreview'))
-export function AttachmentViewer({ file, name, failed, storageKey, close, onFrame, companionFiles = [] }: {
+export function AttachmentViewer({ file, name, failed, storageKey, close, onFrame, companionFiles = [], reference }: {
     onFrame?: (result: string) => void, companionFiles?: File[], file?: File, name: string,
-    failed: boolean, storageKey: string, close: () => void,
+    failed: boolean, storageKey: string, close: () => void, reference?: AttachmentReference,
 }) {
     const dialog = useRef<HTMLDialogElement>(null)
     const [stack, navigate] = useState<File[]>([])
@@ -55,15 +56,15 @@ export function AttachmentViewer({ file, name, failed, storageKey, close, onFram
             {current ? <section className='min-h-0 flex-1 overflow-auto'>
                 <Content onFrame={onFrame} companionFiles={stack.length ? [] : companionFiles} key={stack.length}
                     file={current} depth={stack.length} storageKey={storageKey} fullscreen={fullscreen}
-                    select={item => navigate([...stack, item])}/>
+                    reference={stack.length ? undefined : reference} select={item => navigate([...stack, item])}/>
             </section> : <p className='p-6'>{failed ? 'File unavailable' : 'Loading…'}</p>}
         </div>
     </dialog>
 }
 
-function Content({ file, depth, storageKey, select, fullscreen, onFrame, companionFiles = [] }: {
+function Content({ file, depth, storageKey, select, fullscreen, onFrame, companionFiles = [], reference }: {
     onFrame?: (result: string) => void, companionFiles?: File[], file: File, depth: number,
-    storageKey: string, select: (file: File) => void, fullscreen?: boolean,
+    storageKey: string, select: (file: File) => void, fullscreen?: boolean, reference?: AttachmentReference,
 }) {
     const [mode, change] = useState(attachmentKind(file.name, file.type))
     const [url, setUrl] = useState('')
@@ -98,7 +99,8 @@ function Content({ file, depth, storageKey, select, fullscreen, onFrame, compani
         }
         return () => { active = false }
     }, [depth, file, mode, offset])
-    if (mode === 'PDF') return <PdfPages file={file} storageKey={`${storageKey}:${file.name}`} fullscreen={fullscreen}/>
+    if (mode === 'PDF') return <PdfPages file={file} storageKey={`${storageKey}:${file.name}`}
+        fullscreen={fullscreen} initialPage={reference?.page}/>
     if (mode === 'Text') return <>
         <pre className='overflow-auto whitespace-pre-wrap break-all p-4 text-xs'>{text}</pre>
         {file.size > chunk && <div className='flex justify-between p-3 text-xs'>
@@ -109,8 +111,8 @@ function Content({ file, depth, storageKey, select, fullscreen, onFrame, compani
     </>
     return <div className='overflow-auto p-4 text-sm'>
         {mode === 'ZIP' && (depth >= 2 ? <p>Archive nesting limit reached</p>
-            : !entries ? <p>Opening archive…</p> : <ArchiveTree files={entries} select={select}/>)}
-        {mode === 'Audio' && <WavePlayer file={file}/>}
+            : !entries ? <p>Opening archive…</p> : <ArchiveTree files={entries} select={select} initialPath={reference?.path}/>)}
+        {mode === 'Audio' && <WavePlayer file={file} initialTime={reference?.time}/>}
         {mode === 'Video' && url && <video controls src={url} className='max-h-[65vh] w-full'/>}
         {mode === 'Image' && url && <img src={url} alt={file.name} className='mx-auto max-h-[65vh]'/>}
         {mode === '3D' && <Suspense fallback='Loading model…'><Model onFrame={onFrame} file={file}

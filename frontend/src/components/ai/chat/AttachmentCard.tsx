@@ -7,9 +7,12 @@ import { PdfPages } from './PdfPages'
 import { WavePlayer } from './WavePlayer'
 import { attachmentKind } from './attachmentTypes'
 import { AttachmentViewer } from './AttachmentViewer'
+import type { AttachmentReference } from './attachmentCitation'
 
 const Model = lazy(() => import('./ModelPreview'))
-export function AttachmentCard({ id, name, mime }: { id: string, name: string, mime: string }) {
+export function AttachmentCard({ id, name, mime, reference }: {
+    id: string, name: string, mime: string, reference?: AttachmentReference,
+}) {
     const type = attachmentKind(name, mime)
     const Icon = type === 'ZIP' ? FileArchive : type === 'Audio' ? Headphones : type === '3D' ? Box : FileText
     const iconClass = `mx-auto my-6 ${type === 'ZIP' ? 'text-amber-400' : 'text-teal-400'}`
@@ -22,6 +25,7 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
     const [playing, setPlaying] = useState(false)
     const [menu, setMenu] = useState(false)
     const [entries, setEntries] = useState<File[]>()
+    const [viewerReference, setViewerReference] = useState<AttachmentReference>()
     const closeTimer = useRef<number | undefined>(undefined)
     const cardStyle = [
         'group relative w-44 shrink-0 overflow-hidden rounded-2xl border border-ui-border',
@@ -29,6 +33,11 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
     ].join(' ')
     const needed = visible || open || playing
     useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+    useEffect(() => {
+        if (!reference || reference.id !== id) return
+        setViewerReference(reference)
+        show(true)
+    }, [id, reference])
     useEffect(() => {
         if (!['PDF', 'Audio', 'ZIP', '3D'].includes(type) || !card.current) return
         const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: '160px' })
@@ -119,9 +128,9 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
                 show(true)
             }} close={() => setMenu(false)}/>}
         </div>
-        {open && <AttachmentViewer file={file} name={name} failed={failed} storageKey={id} close={() => {
+        {open && <AttachmentViewer file={file} name={name} failed={failed} storageKey={id} reference={viewerReference} close={() => {
             window.clearTimeout(closeTimer.current)
-            closeTimer.current = window.setTimeout(() => show(false), 220)
+            closeTimer.current = window.setTimeout(() => { show(false); setViewerReference(undefined) }, 220)
         }} companionFiles={companionFiles}/ >}
     </>
 }
