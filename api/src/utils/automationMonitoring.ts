@@ -48,6 +48,10 @@ export async function runMonitoringCheck(automation: AutomationRow) {
             const healthy = invertsMonitoringResult(automation) ? !result.up : result.up
             const message = `${automation.monitoring_type.toUpperCase()} check ${healthy ? 'passed' : 'failed'}: ${automation.target_url} ${result.detail}.`
             const readableMessage = readableMonitoringMessage(message, context)
+            // A busy model returns 503 even when transport succeeds. Honor this
+            // check's retry budget before recording an inference outage.
+            if (!healthy && automation.id === 'monitor-ai-inference' && result.detail === 'returned HTTP 503'
+                && attempt < automation.retry_count) continue
             if (!healthy) throw new MonitoringResponseError(readableMessage)
             // A successful HTTP/TCP check is healthy regardless of response latency.
             // Latency alerts need an explicit per-check threshold, not an implicit warning.

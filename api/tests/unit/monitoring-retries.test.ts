@@ -131,3 +131,13 @@ test('inverted JSON checks also accept the first result', async () => {
     expect(snapshots).toEqual([0])
     expect(waits).toEqual([])
 })
+
+test('inference retries a busy model and still records a persistent 503', async () => {
+    const inference = { ...monitor, id: 'monitor-ai-inference' }
+    failures = 1
+    expect((await check(inference)).warning).toBe(false)
+    expect(requests).toBe(2)
+    failures = 7
+    await expect(check(inference)).rejects.toThrow('503')
+    expect(requests).toBe(7)
+})
