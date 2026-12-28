@@ -1,4 +1,14 @@
-{"version":"0.1.63","assets":{"hanasand-darwin-arm64":{"sha256":"a0440d8cc183078d72a6f51bc4570eb77170ff13952222ff34c190f92d42b605","size":6597744},"hanasand-darwin-amd64":{"sha256":"7a6f977cc90dd3070dde865bf4f27cd040c1b764ada0690038d601a8ddc69b4b","size":6495760},"hanasand-linux-arm64":{"sha256":"7bfabbfa0bdbf9002afd150b3eb7b0b58713b39696e20a2240bb385f192ccfa7","size":6239472},"hanasand-linux-amd64":{"sha256":"f88c1f9a72e532b392ed083dc44a702856157e0ab909244c2f160e2f3fc1cc00","size":7011376},"hanasand-windows-arm64.exe":{"sha256":"54c33854f1e6b665e6d92d06aedf3734116d1731b2deccad8537bf90a069499d","size":5580800},"hanasand-windows-amd64.exe":{"sha256":"0aa1a0684e660baa685c5f88ffcf204a5341dbbdba7ea24d6f1c1d9fbde565be","size":6056960}},"history":[
+{"version":"0.1.73","assets":{"hanasand-darwin-arm64":{"sha256":"c4954e0fafd22744019b550adc49309fec4263e44b959b76befe68e38cfbc4c7","size":6681360},"hanasand-darwin-amd64":{"sha256":"c8b67b516de9f8ebe39fd432d276aa4e90f184b7b5c7ef2fc6d7c33be4f363a1","size":6582856},"hanasand-linux-arm64":{"sha256":"212152d4abc543ffc6454c91f8570d3ce42f1665233f1c12fbca2a4f73b523ec","size":6308248},"hanasand-linux-amd64":{"sha256":"20851aeadca1083bfdb35635749d5a158f68a5351d7a717e9957329ad08a0eba","size":7100976},"hanasand-windows-arm64.exe":{"sha256":"0db90c611ba78cb5cb4f13768fbee87475577c7e808c3bdb1ea2308511b85f6c","size":5649408},"hanasand-windows-amd64.exe":{"sha256":"c05b6b0b17ff6c6ac03d82d509b8ba90da882e35d8305318e50571742209ca39","size":6129664}},"history":[
+  ["0.1.73", "Reuse unchanged source chunks and trim older tool context."],
+  ["0.1.72", "Pause active work at a safe boundary and sync a continuation across devices."],
+  ["0.1.71", "Notify when background tasks complete or need attention."],
+  ["0.1.70", "Work autonomously by default and verify before finishing."],
+  ["0.1.69", "Trace imports and reverse dependencies alongside LSP navigation."],
+  ["0.1.68", "Inspect GitHub issues, pull requests, reviews and CI logs."],
+  ["0.1.67", "Manage MCP servers and browse resources and prompts."],
+  ["0.1.66", "Expand worker conversations and send follow-up tasks."],
+  ["0.1.65", "Complete model and agent names with Tab."],
+  ["0.1.64", "Simplify the terminal header and add a responsive status bar."],
   ["0.1.63", "Reconnect interrupted text streams and recover unfinished turns."],
   ["0.1.62", "Transfer background task context between local and SSH workspaces."],
   ["0.1.61", "Refresh web, Markdown, flowchart and 3D previews in the terminal."],
