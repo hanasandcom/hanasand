@@ -12,7 +12,7 @@ export default function VmFiltersButton({ filters, onChange, editors, diskState,
     const root = useRef<HTMLDivElement>(null)
     const panel = useRef<HTMLElement>(null)
     const trigger = useRef<HTMLButtonElement>(null)
-    const activeCount = Object.entries(filters).filter(([key, value]) => key === 'name' ? Boolean(value.trim()) : Boolean(value)).length
+    const activeCount = Object.entries(filters).filter(([key, value]) => key !== 'name' && Boolean(value)).length
 
     useEffect(() => {
         if (!open) return
@@ -68,9 +68,8 @@ export default function VmFiltersButton({ filters, onChange, editors, diskState,
         {open && position && typeof document !== 'undefined' && createPortal(<section ref={panel} id={panelId} aria-label='Filter virtual machines' className='fixed z-[1100] grid w-auto gap-4 overflow-y-auto rounded-2xl border border-ui-border bg-ui-panel p-2 text-ui-text shadow-2xl shadow-black/25 ring-1 ring-white/5' style={{ top: position.top, left: position.mobile ? 8 : undefined, right: position.right, width: position.mobile ? 'calc(100vw - 16px)' : '22rem', maxHeight: position.maxHeight }}>
             <div className='flex items-start justify-between gap-3'>
                 <h3 className='text-sm font-semibold'>Filter</h3>
-                {activeCount > 0 && <button type='button' onClick={() => onChange(defaultVmFilters)} className='inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-ui-muted transition hover:bg-ui-raised hover:text-ui-text'><RotateCcw className='h-3.5 w-3.5' />Clear</button>}
+                {activeCount > 0 && <button type='button' onClick={() => onChange({ ...defaultVmFilters, name: filters.name })} className='inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-ui-muted transition hover:bg-ui-raised hover:text-ui-text'><RotateCcw className='h-3.5 w-3.5' />Clear</button>}
             </div>
-            <label className='grid gap-1.5 text-xs font-medium text-ui-muted'>Name<input type='search' value={filters.name} onChange={event => update('name', event.target.value)} placeholder='Search VM names' className='h-10 rounded-lg border border-ui-border bg-ui-raised px-3 text-sm font-normal text-ui-text outline-none transition placeholder:text-ui-muted/70 focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15' /></label>
             <div className='grid grid-cols-1 gap-3 min-[380px]:grid-cols-2'>
                 {select('Minimum CPU', 'cpu', [['1', '1 core'], ['2', '2 cores'], ['4', '4 cores'], ['8', '8 cores']])}
                 {select('Minimum memory', 'memory', [['1', '1 GB'], ['2', '2 GB'], ['4', '4 GB'], ['8', '8 GB']])}

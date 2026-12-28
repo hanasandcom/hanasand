@@ -34,3 +34,13 @@ test('VM disk resource filters use latest accessible disk totals and exclude mis
     assert.deepEqual(filterVms(vms, { ...defaultVmFilters, disk: '20' }, new Map([['api-prod', 40 * 1024], ['docs-preview', Number.NaN]])).map(vm => vm.name), ['api-prod'])
     assert.deepEqual(filterVms(vms, { ...defaultVmFilters, disk: '10' }).map(vm => vm.name), [])
 })
+
+test('inventory search matches row metadata and combines with status', () => {
+    const rows = [{ name: 'one', owner: 'Sindre', organization_name: 'Finance', status: 'RUNNING',
+        device_eth0_ipv4_address: '10.119.85.16', device_eth0_ipv6_address: 'fe80::abc' },
+        { name: 'two', created_by: 'Sindre', status: 'STOPPED' }] as unknown as VM[]
+    for (const name of [' FINANCE ', '10.119', 'FE80::A', 'sind']) {
+        assert.deepEqual(filterVms(rows, { ...defaultVmFilters, name, status: 'running' }), [rows[0]])
+    }
+    assert.deepEqual(filterVms(rows, { ...defaultVmFilters, name: 'sind' }), rows)
+})

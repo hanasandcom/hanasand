@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, Plus, X } from 'lucide-react'
+import { ChevronDown, Plus, Search, X } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import VmDeletionToggle from './vmDeletionToggle'
 import VMRow from './vm'
@@ -107,6 +107,15 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                 <button type='button' onClick={() => void update()} className='font-medium text-ui-primary hover:underline'>Try again</button>
             </div>}
             {checkingEmptyInventory && <p role='status' className='text-sm text-ui-muted'>Refreshing the VM inventory…</p>}
+            <label className='relative block'>
+                <Search aria-hidden='true' className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ui-muted' />
+                <input type='search' aria-label='Search virtual machines' placeholder='Search by name, IP, owner or organization'
+                    value={filters.name} onChange={event => {
+                        setSelection([])
+                        setFilters({ ...filters, name: event.target.value })
+                    }}
+                    className='h-10 w-full rounded-xl border border-ui-border bg-ui-raised pl-9 pr-3 text-sm text-ui-text outline-none placeholder:text-ui-muted focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15' />
+            </label>
             <VmGroupActions key={organizationId || 'personal'} visible={activeVms} selected={selected} select={setSelection}
                 finished={(action, names) => {
                     setSelection(previous => previous.filter(name => !names.includes(name)))
