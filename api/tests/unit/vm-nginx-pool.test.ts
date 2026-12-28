@@ -52,3 +52,13 @@ test('apt cache is optional, Ubuntu-only and read-only', () => {
     expect(ubuntuAptCacheDevice('debian-13', 'true')).toEqual({})
     expect(ubuntuAptCacheDevice('ubuntu-24.04', 'true')['apt-cache']?.readonly).toBe('true')
 })
+
+test('only exact starter manifests can claim a project reserve', async () => {
+    const { matchesStarter } = await import('../../src/utils/vms/nginxPool.ts')
+    const { sandboxStarter } = await import('../../src/utils/vms/sandboxStarter.ts')
+    const plan: import('../../src/utils/vms/provisionOnHost.ts').VmProvisionOptions = { os: 'ubuntu-24.04', services: ['nodejs'], nextjsProjectFiles: sandboxStarter,
+        resources: { cpu: '2', memory: '4GiB', disk: '20GiB' } }
+    expect(matchesStarter(plan)).toBe(true)
+    expect(matchesStarter({ ...plan, nextjsProjectFiles: sandboxStarter.slice(1) })).toBe(false)
+    expect(matchesStarter({ ...plan, services: ['nginx'] })).toBe(false)
+})
