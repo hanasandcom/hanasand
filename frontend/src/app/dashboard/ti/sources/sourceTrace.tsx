@@ -7,11 +7,11 @@ import ClaimEvidence, { type EvidenceSnapshot } from './claimEvidence'
 import RelatedReports, { type GroupSnapshot } from './relatedReports'
 import { healthTarget } from '@/utils/tiAdmin/healthTarget'
 
-type TraceRow = { id: string, at: string, outcome: string, reason: string | null, items?: number, runId?: string | null, uniqueContributions?: number, duplicates?: number, missedEntries?: number, filteredEntries?: number }
+type TraceRow = { id: string, at: string, outcome: string, reason: string | null, items?: number, runId?: string | null, uniqueContributions?: number, duplicates?: number, missedEntries?: number, untrackedEntries?: number, filteredEntries?: number }
 type Trace = {
     sourceId: string, generatedAt: string,
-    summary: { attempts: number, successfulAttempts: number, failedAttempts: number, observedItems: number, uniqueContributions: number, duplicates: number, missedEntries: number, filteredEntries: number },
-    runs: (TraceRow & { items: number, runId: string | null, uniqueContributions: number, duplicates: number, missedEntries: number, filteredEntries: number })[],
+    summary: { attempts: number, successfulAttempts: number, failedAttempts: number, observedItems: number, uniqueContributions: number, duplicates: number, missedEntries: number, untrackedEntries: number, filteredEntries: number },
+    runs: (TraceRow & { items: number, runId: string | null, uniqueContributions: number, duplicates: number, missedEntries: number, untrackedEntries: number, filteredEntries: number })[],
     items: (TraceRow & { runId: string | null })[],
     runCounts: Record<string, number>, itemCounts: Record<string, number>
 }
@@ -37,7 +37,7 @@ function TraceTable({ label, counts, rows }: {
             <table className='w-full min-w-[40rem] text-left text-sm tabular-nums [&_td]:py-2 [&_td]:pr-3 [&_td]:align-top [&_tr]:border-b [&_tr]:border-ui-border'>
                 <thead className='sticky top-0 bg-ui-panel text-ui-muted'>
                     <tr><th>Recent · UTC</th><th>ID</th><th>Outcome</th><th>{label === 'Runs' ? 'Seen' : 'Run ID'}</th>
-                        {label === 'Runs' && <><th>Unique</th><th>Dupes</th><th>Missed</th><th>Filtered</th></>}</tr>
+                        {label === 'Runs' && <><th>Unique</th><th>Dupes</th><th>Missed</th><th>Untracked</th><th>Filtered</th></>}</tr>
                 </thead>
                 <tbody>{recent.map(r => <tr key={r.id}>
                     <td className='whitespace-nowrap'>{time(r.at)}</td>
@@ -45,7 +45,7 @@ function TraceTable({ label, counts, rows }: {
                     <td>{r.outcome.replaceAll('_', ' ')}{r.reason && <p className='text-ui-muted'>{r.reason}</p>}</td>
                     <td className='max-w-56 break-all'>{label === 'Runs' ? r.items ?? '—' : r.runId ?? '—'}</td>
                     {label === 'Runs' && <><td>{r.uniqueContributions ?? '—'}</td><td>{r.duplicates ?? '—'}</td>
-                        <td>{r.missedEntries ?? '—'}</td><td>{r.filteredEntries ?? '—'}</td></>}
+                        <td>{r.missedEntries ?? '—'}</td><td>{r.untrackedEntries ?? '—'}</td><td>{r.filteredEntries ?? '—'}</td></>}
                 </tr>)}</tbody>
             </table>
         </div>}
@@ -54,7 +54,7 @@ function TraceTable({ label, counts, rows }: {
 
 export function TraceReport({ trace }: { trace: Trace }) {
     return <>
-        <p className='mt-3 text-ui-muted'>24h · {trace.summary.attempts} attempts · {trace.summary.uniqueContributions} unique · {trace.summary.duplicates} duplicates · {trace.summary.failedAttempts} failed · {trace.summary.missedEntries} missed · {trace.summary.filteredEntries} filtered</p>
+        <p className='mt-3 text-ui-muted'>24h · {trace.summary.attempts} attempts · {trace.summary.uniqueContributions} unique · {trace.summary.duplicates} duplicates · {trace.summary.failedAttempts} failed · {trace.summary.missedEntries} missed · {trace.summary.untrackedEntries} untracked</p>
         <p className='mt-1 text-xs text-ui-muted'>Updated {time(trace.generatedAt)} UTC</p>
         <TraceTable label='Runs' counts={trace.runCounts} rows={trace.runs} />
         <TraceTable label='Captures' counts={trace.itemCounts} rows={trace.items} />
