@@ -1,0 +1,27 @@
+--- a/ui/spice-display.c
++++ b/ui/spice-display.c
+@@ -738,2 +738,24 @@
+     qemu_spice_display_update(ssd, x, y, w, h);
++
++    /* A pushed scanout already contains the finished pixels. Keep the timer
++     * as the fallback for polling devices and busy SPICE clients. */
++    if (getenv("PD_SPICE_PUSH") && w > 0 && h > 0) {
++        WITH_QEMU_LOCK_GUARD(&ssd->lock) {
++            if (!ssd->ds || !ssd->surface || !ssd->mirror ||
++                !QTAILQ_EMPTY(&ssd->updates) ||
++                qemu_spice_rect_is_empty(&ssd->dirty)) {
++                return;
++            }
++            if (w >= 320 && h >= 128 && w <= 4096 && h <= 2160 &&
++                ssd->dirty.left == x && ssd->dirty.top == y &&
++                ssd->dirty.right == x + w && ssd->dirty.bottom == y + h) {
++                qemu_spice_create_one_update(ssd, &ssd->dirty);
++                memset(&ssd->dirty, 0, sizeof(ssd->dirty));
++            } else {
++                qemu_spice_create_update(ssd);
++            }
++        }
++        ssd->notify = 0;
++        qemu_spice_wakeup(ssd);
++    }
+ }

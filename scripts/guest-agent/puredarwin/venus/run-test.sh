@@ -11,6 +11,11 @@ node=$(realpath -e "/dev/dri/by-path/pci-${pci:4}-render" 2>/dev/null || realpat
 icd=/usr/share/vulkan/icd.d/nvidia_icd.json
 test -s "$icd"
 # Optional private SPICE socket and probe. Never bind a public display.
+runtime=pd-venus:local
+if [[ ${5:-} == --push-display ]]; then
+    [[ ${3:-} == --spice ]] || { echo "Push display needs --spice" >&2; exit 1; }
+    runtime=pd-venus:push-10.2.1
+fi
 display=()
 if [[ ${3:-} == --spice ]]; then
     display=(-e PD_SPICE=1)
@@ -29,7 +34,7 @@ exec docker run "${display[@]}" "${cpu[@]}" --rm --network none --memory=5g --pi
     --gpus "device=$gpu" --device /dev/kvm --device /dev/udmabuf --device "$node" \
     -e LP_NUM_THREADS=1 -e __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
     -e NVIDIA_DRIVER_CAPABILITIES=graphics,compute,utility -e VK_DRIVER_FILES=/tmp/venus-nvidia.json \
-    -v "$icd:$icd:ro" -v "$disk:/argon.raw:ro" pd-venus:local sh -ec '
+    -v "$icd:$icd:ro" -v "$disk:/argon.raw:ro" "$runtime" sh -ec '
         test -x /usr/libexec/virgl_render_server
         # Use NVIDIA Vulkan directly without forcing the display onto NVIDIA EGL.
         sed "s/libGLX_nvidia.so.0/libEGL_nvidia.so.0/g" /usr/share/vulkan/icd.d/nvidia_icd.json > "$VK_DRIVER_FILES"

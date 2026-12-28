@@ -11,5 +11,6 @@ git -C "$src/external/corecrypto" archive "$crypto" | tar -x -C "$tmp/external/c
 cd "$tmp"
 patch --fuzz=0 -p1 < "$here/windowserver-damage.patch"
 patch --fuzz=0 -p1 < "$here/virtio-display-damage.patch"
-sed -i 's/inherit (outputs) packages legacyPackages;/packages = outputs.packages \/\/ { ws-test = windowserverBuild; gpu-test = kextBuilds.IOVirtIOGPU; }; inherit (outputs) legacyPackages;/' flake.nix
-nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths --cores 3 -j2 path:.#ws-test path:.#gpu-test
+patch --fuzz=0 -p1 < "$here/swc-copy.patch"
+sed -i 's/inherit (outputs) packages legacyPackages;/packages = outputs.packages \/\/ { swc-test = neuswcBuild; ws-test = windowserverBuild; gpu-test = kextBuilds.IOVirtIOGPU; }; inherit (outputs) legacyPackages;/' flake.nix
+nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths --cores 3 -j2 path:.#ws-test path:.#gpu-test path:.#swc-test

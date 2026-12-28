@@ -1,0 +1,23 @@
+# Build with the existing Venus console image as the runtime.
+ARG RUNTIME=pd-venus:local
+FROM ${RUNTIME} AS builder
+RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources && apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    build-essential pkg-config python3-venv python3-pip ninja-build meson libglib2.0-dev \
+    libpixman-1-dev libspice-server-dev libepoxy-dev libgbm-dev libvirglrenderer-dev \
+    libdrm-dev libegl-dev libslirp-dev libzstd-dev libcap-ng-dev libfdt-dev xz-utils patch \
+    python3-setuptools python3-packaging python3-tomli libaio-dev zlib1g-dev dpkg-dev
+WORKDIR /build
+COPY spice-push.patch .
+RUN apt-get source qemu && cd qemu-*/ && patch --fuzz=0 -p1 < ../spice-push.patch && \
+    mkdir out && cd out && ../configure --prefix=/usr --target-list=x86_64-softmmu \
+    --disable-install-blobs --disable-tcg --enable-kvm --disable-docs --disable-werror \
+    --disable-download --disable-gtk --disable-sdl --enable-opengl --enable-spice \
+    --enable-virglrenderer --disable-debug-info --disable-tools --disable-user \
+    --disable-guest-agent --disable-plugins && ninja -j6 qemu-system-x86_64 && \
+    cp qemu-system-x86_64 /build/qemu-system-x86_64
+FROM ${RUNTIME}
+COPY --from=builder /build/qemu-system-x86_64 /usr/bin/qemu-system-x86_64
+RUN qemu-system-x86_64 -device virtio-gpu-gl-pci,help | grep -q 'venus=' && \
+    qemu-system-x86_64 -display help | grep -q egl-headless
+ENV PD_SPICE_PUSH=1

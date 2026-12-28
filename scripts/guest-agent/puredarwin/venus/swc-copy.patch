@@ -1,0 +1,78 @@
+--- a/src/ThirdParty/neuswc/libswc/fb.c
++++ b/src/ThirdParty/neuswc/libswc/fb.c
+@@ -1356,6 +1356,14 @@
+-		                                (size_t)y * buffer->pitch);
+-		uint32_t *destination = (uint32_t *)((uint8_t *)swc_fb.pixels +
+-		                                     (size_t)y * swc_fb.pitch);
++		                                (size_t)y * buffer->pitch);
++		uint32_t *destination = (uint32_t *)((uint8_t *)swc_fb.pixels +
++		                                     (size_t)y * swc_fb.pitch);
++		// Most scanlines do not touch the software cursor.
++		if (!cursor_mapped || (int64_t)y < cursor_y ||
++		    (int64_t)y >= (int64_t)cursor_y + cursor->height ||
++		    boxes[i].x2 <= cursor_x || boxes[i].x1 >= (int64_t)cursor_x + cursor->width) {
++			memcpy(destination + boxes[i].x1, source + boxes[i].x1,
++			       (size_t)(boxes[i].x2 - boxes[i].x1) * sizeof(*source));
++			continue;
++		}
+-		for (x = (uint32_t)boxes[i].x1; x < (uint32_t)boxes[i].x2; ++x) {
+-			uint32_t pixel = source[x];
+-			int32_t cx = (int32_t)x - cursor_x;
++		for (x = (uint32_t)boxes[i].x1; x < (uint32_t)boxes[i].x2; ++x) {
++			uint32_t pixel = source[x];
++			int32_t cx = (int32_t)x - cursor_x;
+--- a/src/ThirdParty/neuswc/libswc/fb_darwin.c
++++ b/src/ThirdParty/neuswc/libswc/fb_darwin.c
+@@ -135,8 +135,13 @@
+-		                         kIOMapAnywhere) != KERN_SUCCESS ||
+-		    darwin_fb.buffer_lengths[i] < (size_t)info[2] * fb->height)
+-			goto gpu_only;
++		                         kIOMapAnywhere) != KERN_SUCCESS ||
++		    darwin_fb.buffer_lengths[i] < (size_t)info[2] * fb->height)
++			goto gpu_only;
+-		darwin_fb.previous_buffer[i] = malloc((size_t)fb->width * fb->height * sizeof(uint32_t));
+-		if (!darwin_fb.previous_buffer[i]) goto gpu_only;
++		// VirtIO maps normal RAM. The acquired buffer is already the previous image.
++		io_name_t name = "";
++		IOObjectGetClass(darwin_fb.service, name);
++		if (strcmp(name, "IOVirtIOGPU") != 0) {
++			darwin_fb.previous_buffer[i] = malloc((size_t)fb->width * fb->height * sizeof(uint32_t));
++			if (!darwin_fb.previous_buffer[i]) goto gpu_only;
++		}
+-		darwin_fb.previous_buffer_valid[i] = false;
+-		darwin_fb.pending_y1[i] = 0;
+-		darwin_fb.pending_y2[i] = fb->height;
++		darwin_fb.previous_buffer_valid[i] = false;
++		darwin_fb.pending_y1[i] = 0;
++		darwin_fb.pending_y2[i] = fb->height;
+@@ -212,7 +217,8 @@
+-
+-	for (y = first_row; y < end_row; ++y) {
+-		const uint32_t *src = (const uint32_t *)((uint8_t *)fb->pixels + (size_t)y * fb->pitch);
++
++	for (y = first_row; y < end_row; ++y) {
++		const uint32_t *src = (const uint32_t *)((uint8_t *)fb->pixels + (size_t)y * fb->pitch);
+-		uint32_t *row_previous = previous + (size_t)y * fb->width;
++		uint32_t *row_previous = previous ? previous + (size_t)y * fb->width :
++		    (uint32_t *)(base + (size_t)y * darwin_fb.pitch);
+-		uint32_t first = 0, end = fb->width;
+-		if (darwin_fb.previous_buffer_valid[back]) {
+-			if (!memcmp(row_previous, src, (size_t)fb->width * 4)) continue;
++		uint32_t first = 0, end = fb->width;
++		if (darwin_fb.previous_buffer_valid[back]) {
++			if (!memcmp(row_previous, src, (size_t)fb->width * 4)) continue;
+@@ -230,7 +236,8 @@
+-				__asm__ volatile("dc cvac, %0" :: "r"(line) : "memory");
+-		}
++				__asm__ volatile("dc cvac, %0" :: "r"(line) : "memory");
++		}
+ #endif
+-		memcpy(row_previous + first, src + first, (size_t)(end - first) * 4);
++		if (previous)
++			memcpy(row_previous + first, src + first, (size_t)(end - first) * 4);
+-	}
+-	darwin_fb.previous_buffer_valid[back] = true;
+-	// A back buffer can already contain the requested frame while the
++	}
++	darwin_fb.previous_buffer_valid[back] = true;
++	// A back buffer can already contain the requested frame while the

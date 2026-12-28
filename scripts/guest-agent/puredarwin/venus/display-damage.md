@@ -31,3 +31,38 @@ The launcher only enables PD_TILES for the exact tested framework pair
 after the Venus presentation probe succeeds. A successful guest boot
 on virtio-gpu-pci alone does not provide Venus. The 2D trial did not
 repaint after the first wheel input. Do not select it as a GL substitute.
+
+## Event-driven SPICE on the GPU test backend
+
+Build the existing Venus runtime first, then build the KVM-only QEMU variant.
+
+```sh
+docker build -t pd-venus:local .
+docker build -f Dockerfile.qemu -t pd-venus:push-10.2.1 .
+bash run-test.sh /path/to/disposable.raw 7 --spice --gpu-local --push-display
+```
+
+The variant uses Ubuntu's patched QEMU source and the same VirGL renderer
+as the base image. PD_SPICE_PUSH is scoped to that image. The regular
+listener still handles polled devices and queued updates. Contiguous
+scroll damage is submitted in one draw command. Small or merged dirty
+regions use QEMU's original comparison path. The SPICE mirror must
+stay current so subsequent partial changes compare against the right image.
+
+This container runs a standalone test. It does not replace the QEMU
+binary inside the LXD snap. Do not mount a live volume into it. Before
+switching a host, verify the LXD-generated memory configuration, EGL
+render node, guest exec and SPICE access, plus V100 release on disconnect.
+
+The guest build now also emits neuswc. Its CPU presenter compares the
+acquired VirtIO RAM mapping directly and keeps the existing shadow path
+for other framebuffer types. Only use the matched kernel and compositor.
+The horizontal copy shortcut preserves the original blend path on every
+row intersecting the cursor.
+
+Measured on Inspur with QEMU 1:10.2.1+ds-1ubuntu3.4, six vCPUs, V100,
+1280 by 800, ten wheel inputs per configuration before changing neuswc.
+The original median was 129.38 ms. Push updates measured 115.73 ms median
+and 170.59 ms maximum. Forcing LZ measured 132.51 ms median and 212.10 ms
+maximum. These are local SPICE client samples. They exclude the network
+and browser paint. All three runs exceeded the 20 ms limit.
