@@ -43,6 +43,7 @@ type Props = { file: File, compact?: boolean, fullscreen?: boolean }
 export default function ModelPreview({ file, compact = false, fullscreen = false }: Props) {
     const host = useRef<HTMLDivElement>(null)
     const sceneRef = useRef<T.Object3D | null>(null)
+    const renderRef = useRef<(() => void) | null>(null)
     const [status, set] = useState('Loading model…')
     const [ready, setReady] = useState(false)
     const [look, setLook] = useState<'original' | 'clay' | 'wireframe'>('original')
@@ -85,6 +86,7 @@ export default function ModelPreview({ file, compact = false, fullscreen = false
             controls.target.copy(bounds.center)
             controls.update()
             const draw = () => view.render(scene, camera)
+            renderRef.current = draw
             controls.addEventListener('change', draw)
             observer = new ResizeObserver(() => {
                 camera.aspect = el.clientWidth / Math.max(1, el.clientHeight)
@@ -102,6 +104,7 @@ export default function ModelPreview({ file, compact = false, fullscreen = false
             disposed = true
             clearTimeout(timer)
             sceneRef.current = null
+            renderRef.current = null
             worker.terminate()
             observer?.disconnect()
             controls?.dispose()
@@ -143,6 +146,7 @@ export default function ModelPreview({ file, compact = false, fullscreen = false
             const multiple = Array.isArray(node.userData.baseMaterials) && node.userData.baseMaterials.length > 1
             node.material = multiple ? next : next[0]
         })
+        renderRef.current?.()
     }, [look, ready])
     return <div className='relative h-full w-full'>
         <div ref={host} aria-label='3D model'
