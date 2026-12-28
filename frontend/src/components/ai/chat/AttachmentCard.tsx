@@ -49,13 +49,14 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
     }, [needed, id, name, mime])
     return <>
         <button ref={button} type='button' disabled={!id} title={name} aria-label={'Preview ' + name}
-            onClick={() => show(true)} className='w-60 max-w-full overflow-hidden rounded-2xl border border-ui-border bg-ui-canvas text-left transition hover:brightness-110'>
-            {type === 'PDF' && (file ? <PdfPages file={file} small/> : <div className='h-36 bg-ui-muted/10'/>)}
-            <span className='flex items-center gap-2.5 p-3'>
-                <Icon size={19} className={type === 'PDF' ? 'shrink-0 text-red-400' : 'shrink-0 text-teal-400'}/>
-                <span className='min-w-0'><span className='block truncate text-xs font-medium'>{name}</span>
-                    <span className='block text-[11px] text-ui-muted'>{type === 'Text' ? 'View as text' : type}</span></span>
-            </span>
+            onClick={() => show(true)} style={{ borderRadius: 16 }}
+            className='relative flex size-24 shrink-0 flex-col items-center justify-center gap-2 overflow-hidden
+                border border-ui-border bg-ui-canvas transition hover:brightness-125'>
+            {type === 'PDF' && file ? <PdfPages file={file} small/> : <>
+                <Icon size={24} strokeWidth={1.6} className={type === 'ZIP' ? 'text-amber-400'
+                    : type === 'Audio' ? 'text-violet-400' : 'text-teal-400'}/>
+                <span className='w-full truncate px-2 text-[11px]'>{name}</span>
+            </>}
         </button>
         {open && <Viewer file={file} name={name} failed={failed} close={() => show(false)}/>}
     </>
@@ -75,9 +76,9 @@ function Viewer({ file, name, failed, close }: { file?: File, name: string, fail
         setTimeout(() => URL.revokeObjectURL(link.href), 60000)
     }
     return <dialog ref={dialog} onClose={close} aria-label='File preview'
-        className='m-auto w-[94vw] max-w-4xl overflow-hidden rounded-2xl border border-ui-border bg-ui-canvas text-inherit backdrop:bg-black/60'>
-        <div className='flex max-h-[88dvh] flex-col'>
-            <header className='flex items-center gap-4 border-b border-ui-border p-4 text-sm'>
+        style={{ borderRadius: 20 }} className='m-auto w-[94vw] max-w-4xl overflow-hidden rounded-2xl border border-ui-border bg-ui-canvas text-inherit backdrop:bg-black/60'>
+        <div className='flex max-h-[85dvh] flex-col'>
+            <header className='flex shrink-0 items-center gap-4 border-b border-ui-border p-4 text-sm'>
                 {!!stack.length && <button aria-label='Back to archive' onClick={() => navigate(stack.slice(0,-1))}><ArrowLeft size={18}/></button>}
                 <strong className='flex-1 truncate'>{current?.name ?? name}</strong>
                 <button disabled={!current} onClick={download} aria-label='Download file'><Download size={18}/></button>

@@ -11,7 +11,7 @@ type ChatAttachment = { type?: unknown, id?: unknown, name?: unknown, uploading?
 
 export function ChatMessageAttachments({ files }: { files: unknown }) {
     if (!Array.isArray(files) || !files.length) return null
-    return <div className='mt-3 flex flex-wrap gap-2' aria-label='Attached files'>
+    return <div className='flex flex-wrap items-start gap-2 [&:not(:last-child)]:mb-3' aria-label='Attached files'>
         {files.map((file: ChatAttachment, index) => {
             const id = typeof file?.id === 'string' ? file.id : ''
             const name = typeof file?.name === 'string' ? file.name : `Image ${index + 1}`
@@ -20,7 +20,7 @@ export function ChatMessageAttachments({ files }: { files: unknown }) {
             }
             const preview = validPreview(file?.preview) ? file.preview : undefined
             return <div key={`${index}-${id}`} className={[
-                'grid h-28 w-36 place-items-center overflow-hidden rounded-lg',
+                'grid size-24 place-items-center overflow-hidden rounded-[16px]',
                 'border border-ui-border bg-ui-canvas',
             ].join(' ')}>
                 {file?.uploading ? <Preview name={name} preview={preview} /> : <Thumbnail id={id} name={name} preview={preview} />}

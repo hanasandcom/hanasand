@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
+import { Sun, Minus, Plus } from 'lucide-react'
 
 export function PdfPages({ file, small = false }: { file: File, small?: boolean }) {
     const [doc, setDoc] = useState<PDFDocumentProxy>()
-    const [page, turn] = useState(1)
+    const [original, toggle] = useState(false)
     const [zoom, scale] = useState(1)
     const [error, fail] = useState(false)
-    const ref = useRef<HTMLCanvasElement>(null)
+
     useEffect(() => {
         let active = true
         let destroy: (() => void) | undefined
@@ -25,35 +25,70 @@ export function PdfPages({ file, small = false }: { file: File, small?: boolean 
         open().catch(() => active && fail(true))
         return () => { active = false; destroy?.() }
     }, [file])
+    if (error) return <span className='p-2 text-xs'>PDF unavailable</span>
+    if (!doc) return <span className='p-2 text-xs'>Loading…</span>
+    if (small) return <Sheet doc={doc} number={1} small/>
+    return <div className='relative min-h-0'>
+        <div className='h-[min(72dvh,calc(85dvh-4rem))] overflow-auto overscroll-contain p-3'
+            tabIndex={0} aria-label='PDF pages'>
+            <div className='mx-auto grid grid-cols-1 gap-3 pb-12' style={{ width: zoom * 100 + '%' }}>
+                {Array.from({ length: doc.numPages }, (_, i) =>
+                    <Sheet key={i} doc={doc} number={i + 1} original={original}/>)}
+            </div>
+        </div>
+        <div className='absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full
+            border border-ui-border bg-ui-canvas/95 px-3 py-1 text-xs tabular-nums shadow-lg'>
+            <button className='p-1' aria-label='Zoom out' disabled={zoom <= .5} onClick={() => scale(zoom - .25)}><Minus size={16}/></button>
+            <button onClick={() => scale(1)} aria-label='Fit width'>{zoom * 100}%</button>
+            <button className='p-1' aria-label='Zoom in' disabled={zoom >= 3} onClick={() => scale(zoom + .25)}><Plus size={16}/></button>
+            <button className='p-1' aria-pressed={original} aria-label='Original paper colors' title='Original paper colors'
+                onClick={() => toggle(!original)}><Sun size={16}/></button>
+        </div>
+    </div>
+}
+
+type SheetProps = { doc: PDFDocumentProxy, number: number, small?: boolean, original?: boolean }
+
+// Keep the layout when a distant page releases its canvas.
+function Sheet({ doc, number, small, original }: SheetProps) {
+    const ref = useRef<HTMLDivElement>(null)
+    const [visible, show] = useState(!!small)
+    const [ratio, resize] = useState(1 / Math.SQRT2)
+    const [error, fail] = useState(false)
     useEffect(() => {
-        if (!doc) return
+        if (small) return
+        const observer = new IntersectionObserver(([entry]) => show(entry.isIntersecting), {
+            root: ref.current!.parentElement!.parentElement, rootMargin: '600px 0px',
+        })
+        observer.observe(ref.current!)
+        return () => observer.disconnect()
+    }, [small])
+    useEffect(() => {
+        if (!visible) return
+        const container = ref.current!
         let active = true
         let cancel: (() => void) | undefined
-        doc.getPage(page).then(async p => {
-            const canvas = ref.current
-            if (!active || !canvas) return
-            const size = p.getViewport({ scale: 1 })
-            const viewport = p.getViewport({ scale: (small ? 540 : 2800) / Math.max(size.width, size.height) })
+        const canvas = document.createElement('canvas')
+        canvas.setAttribute('aria-label', 'Page ' + number)
+        canvas.style.width = '100%'
+        doc.getPage(number).then(async page => {
+            if (!active) return
+            const size = page.getViewport({ scale: 1 })
+            resize(size.width / size.height)
+            const viewport = page.getViewport({ scale: (small ? 400 : 2400) / Math.max(size.width, size.height) })
             canvas.width = viewport.width
             canvas.height = viewport.height
-            const render = p.render({ canvas, viewport })
+            const render = page.render({ canvas, viewport })
             cancel = () => render.cancel()
             await render.promise
-            p.cleanup()
+            if (active) container.appendChild(canvas)
+            page.cleanup()
         }).catch(() => active && fail(true))
-        return () => { active = false; cancel?.() }
-    }, [doc, page, small])
-    if (error) return <span className='p-4 text-xs'>PDF preview unavailable</span>
-    return <div className={small ? 'h-36 overflow-hidden' : 'flex min-h-0 flex-1 flex-col'}>
-        {!small && doc && <div className='flex items-center justify-center gap-3 py-2 text-xs tabular-nums'>
-            <button aria-label='Previous page' disabled={page === 1} onClick={() => turn(page - 1)}><ChevronLeft size={18}/></button>
-            {page} / {doc.numPages}
-            <button aria-label='Next page' disabled={page === doc.numPages} onClick={() => turn(page + 1)}><ChevronRight size={18}/></button>
-            <button aria-label='Zoom out' disabled={zoom <= .5} onClick={() => scale(zoom - .25)}><Minus size={16}/></button>
-            <button aria-label='Zoom in' disabled={zoom >= 3} onClick={() => scale(zoom + .25)}><Plus size={16}/></button>
-        </div>}
-        <div key={page} className={small ? '' : 'overflow-auto bg-black/20 p-2'}>
-            <canvas ref={ref} aria-label={'Page ' + page} className='mx-auto block max-w-none' style={{ width: zoom * 100 + '%' }}/>
-        </div>
+        return () => { active = false; cancel?.(); canvas.remove() }
+    }, [doc, number, small, visible])
+    return <div ref={ref} style={{ aspectRatio: small ? '1' : String(ratio),
+        filter: original ? 'none' : 'var(--pdf-paper, invert(86%) hue-rotate(180deg))' }}
+    className='w-full min-w-0 shrink-0 overflow-hidden rounded-lg bg-white text-black [html[data-theme=light]_&]:[--pdf-paper:brightness(.9)]'>
+        {error && <span className='text-xs'>Page {number} unavailable</span>}
     </div>
 }

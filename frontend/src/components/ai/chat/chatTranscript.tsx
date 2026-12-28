@@ -67,8 +67,8 @@ export function ChatTranscript({
                             : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : 'text-ui-text'
                     return <article key={message.id} aria-label={articleLabel} className={`max-w-3xl ${articleClass}`}>
                         {message.role === 'user' ? <>
-                            {message.content ? <MarkdownBlock content={message.content} /> : null}
                             <ChatMessageAttachments files={message.metadata?.files} />
+                            {message.content ? <MarkdownBlock content={message.content} /> : null}
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
                         </> : message.role === 'tool' && message.metadata?.tool === 'create_project'
                             ? <ProjectActivity message={message} />
