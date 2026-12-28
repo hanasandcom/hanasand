@@ -158,3 +158,14 @@ test('archives extract nested source files and respect entry budgets', async () 
     const overflow = zipSync(Object.fromEntries(Array.from({ length: 151 }, (_, i) => [i + '.txt', strToU8('overflow')])))
     expect(await fileContext([new File([overflow.slice().buffer], 'large.zip')])).not.toContain('overflow')
 })
+
+test('real PDF labels and long timestamped segments retain rare evidence within budget', () => {
+    for (const marker of ['Page 97 of 97\n', '[5280s] ']) {
+        const text = 'Page 1 of 97\n' + 'The log is routine. '.repeat(4000) + '\n' + marker +
+            'The log is routine. '.repeat(500) + 'Quartz beacon identifier is AZ-521.'
+        const selected = selectRelevantSections(text, 'What is the quartz beacon identifier?', 950)
+        expect(selected.length).toBeLessThanOrEqual(950)
+        expect(selected).toContain(marker.trim())
+        expect(selected).toContain('AZ-521')
+    }
+})

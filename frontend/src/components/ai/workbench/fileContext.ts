@@ -65,7 +65,7 @@ export async function fileContext(files: FileList | File[] | null | undefined, i
                 excerpt = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: !complete })
                 if (excerpt.includes('\0')) throw Error('Binary data')
             }
-            complete = complete && excerpt.length <= remaining && !excerpt.includes('Remaining pages omitted')
+            complete = complete && excerpt.length <= remaining && !excerpt.startsWith('[Selected relevant') && !excerpt.includes('Remaining pages omitted')
                 && !excerpt.includes('[Transcript may be incomplete')
             excerpt = excerpt.slice(0, remaining)
             remaining -= excerpt.length
@@ -86,20 +86,40 @@ export async function fileContext(files: FileList | File[] | null | undefined, i
 
 export function selectRelevantSections(text: string, query: string, budget: number) {
     if (text.length <= budget || !query.trim()) return text.slice(0, budget)
-    const chunks = text.split(/(?=Page \d+ of \d+:|\[\d+(?:\.\d+)?s\])/g).filter(Boolean)
-    const terms = query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []
-    const ranked = chunks.map((chunk, index) => ({ chunk, index, score: terms.reduce((score, term) =>
-        score + (chunk.toLowerCase().match(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))?.length || 0), 0),
-    })).sort((a, b) => b.score - a.score || a.index - b.index)
-    const selected = new Set<number>()
-    let used = 0
-    for (const part of ranked) {
-        if (part.score === 0 || used + part.chunk.length > budget) continue
-        selected.add(part.index)
-        used += part.chunk.length
+    const label = /^(Page \d+ of \d+[:\n]|\[\d+(?:\.\d+)?s\])/m
+    const terms = new Set(query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu))
+    const note = '[Selected relevant sections from the full attachment.]\n'
+    const limit = budget - note.length
+    if (limit < 64 || !terms.size) return text.slice(0, budget)
+    const sections = text.split(/(?=^Page \d+ of \d+[:\n]|^\[\d+(?:\.\d+)?s\])/m)
+    const chunks: string[] = []
+    for (const section of sections) {
+        const header = section.match(label)?.[0] || ''
+        const body = section.slice(header.length)
+        const width = Math.min(1800, limit - header.length - 1)
+        if (width < 1) continue
+        for (let start = 0; start < body.length; start += Math.max(1, Math.floor(width * 0.88))) {
+            chunks.push(header + body.slice(start, start + width))
+            if (start + width >= body.length) break
+        }
     }
-    const ordered = [...selected].sort((a, b) => a - b).map(index => chunks[index])
-    if (!ordered.length) return text.slice(0, budget) + '\n[Relevant later sections could not fit in the attachment context.]'
-    return '[Selected relevant sections from the full attachment; page or timestamp labels are preserved.]\n'
-        + ordered.join('\n')
+    const frequencies = new Map<string, number>()
+    const ranked = chunks.map((chunk, index) => {
+        const matches = new Set((chunk.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter(word => terms.has(word)))
+        for (const word of matches) frequencies.set(word, (frequencies.get(word) || 0) + 1)
+        return { index, matches, score: 0 }
+    })
+    for (const part of ranked) {
+        for (const term of part.matches) part.score += Math.log((chunks.length + 1) / (frequencies.get(term)! + 1))
+    }
+    ranked.sort((a, b) => b.score - a.score || a.index - b.index)
+    const selected: number[] = []
+    let remaining = limit
+    for (const part of ranked) {
+        if (!part.score || chunks[part.index].length + 1 > remaining) continue
+        selected.push(part.index)
+        remaining -= chunks[part.index].length + 1
+    }
+    if (!selected.length) return text.slice(0, budget)
+    return note + selected.sort((a, b) => a - b).map(index => chunks[index]).join('\n')
 }
