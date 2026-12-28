@@ -1,4 +1,25 @@
-// Link with airjitd/vulkan/vk.c alone in an Argon guest with the Venus ICD.
+// Keep the executor's private handles accessible only in this standalone probe.
+#include "airjitd/vulkan/vk.c"
+
+static int finish_probe(void) {
+    if (!dev || !inst) return 1;
+#define RESOLVE(name) PFN_##name name = (PFN_##name)gipa(inst, #name); if (!name) return 1
+    RESOLVE(vkDeviceWaitIdle);
+    RESOLVE(vkDestroyFence);
+    RESOLVE(vkDestroyPipelineCache);
+    RESOLVE(vkDestroyCommandPool);
+    RESOLVE(vkDestroyDevice);
+    RESOLVE(vkDestroyInstance);
+#undef RESOLVE
+    VkResult status = vkDeviceWaitIdle(dev);
+    vkDestroyFence(dev, batch_fence, NULL);
+    vkDestroyFence(dev, submit_fence, NULL);
+    vkDestroyPipelineCache(dev, pcache, NULL);
+    vkDestroyCommandPool(dev, pool, NULL);
+    vkDestroyDevice(dev, NULL);
+    vkDestroyInstance(inst, NULL);
+    return status != VK_SUCCESS;
+}
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -29,7 +50,7 @@ int main(void) {
     }
     printf("Executor device: %s\n", name);
     if (present == 0)
-        return handles.device ? 0 : 1;
+        return handles.device ? finish_probe() : 1;
     fprintf(stderr, "%s\n", pd_vk_reason());
     if (handles.device || !strstr(pd_vk_reason(), "without VK_KHR_swapchain"))
         return 1;

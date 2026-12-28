@@ -22,7 +22,7 @@ Build the test on Argon with the tree's Vulkan headers and Darwin SDK. From the
 PureDarwin checkout, set TEST to the absolute path of test-metal-device.c and run
 
 ```sh
-clang -O1 -Wl,-dead_strip -Isrc/Tools "$TEST" src/Tools/airjitd/vulkan/vk.c -o test-metal-device
+clang -O1 -Wl,-dead_strip -Isrc/Tools "$TEST" -o test-metal-device
 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.x86_64.json ./test-metal-device
 ```
 
