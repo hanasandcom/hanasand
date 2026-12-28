@@ -6,8 +6,8 @@ export function projectStages(message: AIConversationMessage): string[] {
 export function projectProgress(message: AIConversationMessage, stage: string, vm?: unknown) {
     const lines = projectStages(message)
     if (lines.at(-1) === stage) return message
-    const projectStages = [...lines.slice(-39), stage]
-    return { ...message, metadata: { ...message.metadata, projectStages, ...(typeof vm === 'string' ? { projectVm: vm } : {}) } }
+    const history = [...lines.slice(-39), stage]
+    return { ...message, metadata: { ...message.metadata, projectStages: history, ...(typeof vm === 'string' ? { projectVm: vm } : {}) } }
 }
 
 // Count observed milestones, never simulate progress from elapsed time.
