@@ -1,10 +1,11 @@
+import { IdleTabs, BrowserHeading } from './browserHeading'
 import { BrowserApproval, BrowserDownloads } from './browserControls'
 import { TabActions, reorder } from './browserTabActions'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserToolbar } from './browserToolbar'
 import { ResearchProgress, pageScroll, Viewport, useViewport, viewportPoint } from './browserViewport'
 export { viewportPoint }
-import { ExternalLink, Globe2, Maximize, Minimize, Minimize2, Plus, RotateCcw, X } from 'lucide-react'
+import { ExternalLink, Globe2, Maximize, Minimize, Minimize2, RotateCcw, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 
 type Props = { pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
@@ -78,13 +79,7 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         setNotice(send(page, input) ? '' : 'This browser is no longer connected.')
     }
     useViewport(screen, expanded, active, page, action)
-    const header = <>
-        {page.favicon ? <img src={page.favicon} width={19} height={19} alt='' /> : <Globe2 size={19} className='shrink-0' />}
-        <span className='min-w-0 flex-1 text-left'>
-            <span className='block truncate text-[13px] font-medium'>{page.title || label}</span>
-            <span className='block truncate text-xs text-ui-muted'>{label}{live ? '' : ' · Closed'}</span>
-        </span>
-    </>
+    const header = <BrowserHeading page={page} label={label} />
     const close = () => {
         if (live) {
             if (page.restore) setClosed(items => [...items.slice(-4), { ...page, frame: undefined }])
@@ -136,24 +131,12 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         className='my-2 flex items-center gap-2 rounded-xl bg-ui-text/5 px-3 py-2 text-xs text-ui-muted hover:text-ui-text'>
         <RotateCcw size={14} />Reopen {label}
     </button>
-    const idle = live && !pending && !pages.some(item => item.approval)
-    if (idle && !expanded && view === 'compact') return <div className='my-3 flex flex-wrap items-center gap-2'>
-        <div role='group' aria-label='Browser tabs' className='flex -space-x-2'>
-            {pages.map(item => <button key={tabKey(item)} type='button' title={item.title || item.host}
-                aria-label={'Open tab ' + item.host} onClick={() => { select(tabKey(item)); setView('open') }}
-                className='relative grid size-9 place-items-center rounded-full border border-ui-border bg-ui-panel shadow-md hover:z-10 hover:border-ui-muted focus-visible:z-10'>
-                {item.favicon ? <img className='size-4 rounded-sm' src={item.favicon} alt='' /> : <Globe2 size={16} />}
-            </button>)}
-        </div>
-        <button type='button' aria-label='New tab' disabled={pages.length >= 5}
-            title={pages.length >= 5 ? 'Five tabs open' : 'New tab'} onClick={() => setView('add')}
-            className='grid size-8 place-items-center rounded-full text-ui-muted hover:bg-ui-text/10 disabled:opacity-40'><Plus size={16} /></button>
-        <ResearchProgress pages={pages} pending={false} />
-    </div>
+    if (!pending && live && !pages.some(item => item.approval) && !expanded && view === 'compact') return <IdleTabs pages={pages} add={() => setView('add')}
+        open={item => { select(tabKey(item)); setView('open') }} />
     return <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
         <div className='mb-2 flex items-center gap-2'>
             {pages.length > 1 ? tabs : header}
-            {idle && <button type='button' aria-label='Collapse tabs' title='Collapse tabs' className='p-1 text-ui-muted'
+            {!pending && live && !pages.some(item => item.approval) && <button type='button' aria-label='Collapse tabs' title='Collapse tabs' className='p-1 text-ui-muted'
                 onClick={() => setView('compact')}><Minimize2 size={15} /></button>}
             {!expanded && menu}
             {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
