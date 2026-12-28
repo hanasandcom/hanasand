@@ -4,14 +4,15 @@ import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { useVmConsoleSession } from '@/components/vms/useVmConsoleSession'
 import { completedStages } from '../workbench/projectProgress'
 
-type ConsoleProps = { vm: string, running: boolean, personal?: boolean }
+type ConsoleProps = { vm: string, running: boolean, owner?: string }
 
 export function ProjectConsole(props: ConsoleProps) {
     const { organizationId, loading, switching, switchOrganization } = useWorkspace()
     const [attempt, retry] = useState(0)
     if (loading || switching) return null
-    if (props.personal && organizationId) return <button type='button' className='text-sm text-ui-muted'
-        onClick={() => void switchOrganization('')}>Open in Personal workspace</button>
+    const owner = props.owner
+    if (owner !== undefined && owner !== organizationId) return <button type='button' className='text-sm text-ui-muted'
+        onClick={() => void switchOrganization(owner)}>Open in {owner ? 'project workspace' : 'Personal workspace'}</button>
     return <Session key={organizationId + ':' + attempt} {...props} retry={() => retry(n => n + 1)} />
 }
 
@@ -47,8 +48,8 @@ export function SetupProgress({ lines, started }: { lines: string[], started: st
     // Initial stage timings from a cold Ubuntu starter. Adjust for the observed pace.
     const expected = [0, 5, 10, 130, 170, 200, 219, 225][stage]
     const pace = expected >= 100 ? Math.min(3, Math.max(0.5, (elapsed + 230) / (expected + 230))) : 1
-    const warm = elapsed < 20 && stage < 3
-    const remaining = warm ? Math.max(1, Math.ceil(10 - elapsed)) : Math.max(1, Math.ceil((230 * pace - elapsed) / 10) * 10)
+    const warm = elapsed < 20 && (stage < 3 || stage >= 6)
+    const remaining = warm ? Math.max(1, Math.ceil(12 - elapsed)) : Math.max(1, Math.ceil((230 * pace - elapsed) / 10) * 10)
     return <div className='grid min-w-0 gap-1 text-xs text-ui-muted'>
         <progress max={8} value={stage} aria-label='Project setup milestones'
             className='h-1 w-full overflow-hidden rounded-full accent-ui-success [&::-webkit-progress-bar]:bg-ui-border

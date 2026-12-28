@@ -13,15 +13,18 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
     const timedOut = message.error
         && message.content.match(/^Created .+ and started VM ([a-z][a-z0-9-]+), but the build is still in progress\./)
     const target = timedOut ? timedOut[1] : null
+    const [owner, setOwner] = useState<string | undefined>()
     const [recovered, setRecovered] = useState<string | null>(null)
     useEffect(() => {
-        if (!target) return
+        const lookup = target || message.metadata?.projectVm
+        if (typeof lookup !== 'string' || !/^[a-z][a-z0-9-]+$/.test(lookup)) return
         let active = true
-        void getVM(target).then(rows => {
+        void getVM(lookup).then(rows => {
+            if (active && rows?.[0]?.name === lookup) setOwner(rows[0].organization_id || '')
             if (active && rows?.[0]?.status?.toLowerCase() === 'running') setRecovered(target)
         })
         return () => { active = false }
-    }, [target])
+    }, [target, message.metadata?.projectVm])
     const vm = message.metadata?.projectVm || recovered
     const failed = message.error && !recovered
     const name = message.metadata?.projectName
@@ -67,7 +70,7 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
                         onClick={() => dialog.current?.close()}><X size={17} /></button>
                 </header>
                 {running && <SetupProgress lines={lines} started={message.createdAt} />}
-                <ProjectConsole personal={Boolean(target)} key={targetVm} vm={targetVm} running={running} />
+                <ProjectConsole owner={owner} key={targetVm} vm={targetVm} running={running} />
             </div>
         </dialog>}
     </div>
