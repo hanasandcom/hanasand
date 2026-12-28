@@ -30,9 +30,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const searchId = useId()
     const searchButton = useRef<HTMLButtonElement>(null)
     const searchInput = useRef<HTMLInputElement>(null)
-    useEffect(() => {
-        if (searchOpen) searchInput.current?.focus()
-    }, [searchOpen])
+    useEffect(() => { if (searchOpen) searchInput.current?.focus() }, [searchOpen])
 
     function closeSearch() {
         if (filters.name) {
@@ -94,11 +92,9 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                         visible={showScheduledDeletions} toggle={() => setShowScheduledDeletions(show => !show)} />}
                     <VmFiltersButton filters={filters} onChange={next => { setSelection([]); setFilters(next) }}
                         editors={editorOptions} diskState={diskState} onOpen={loadDiskMetrics} />
-                    <button
-                        type='button'
+                    <button type='button'
                         aria-label={showCreate ? 'Close VM creation controls' : 'Create VM'}
-                        aria-haspopup='dialog' aria-expanded={showCreate}
-                        aria-controls={createFormId}
+                        aria-haspopup='dialog' aria-expanded={showCreate} aria-controls={createFormId}
                         disabled={creating}
                         onClick={() => setShowCreate(open => !open)}
                         className={[
