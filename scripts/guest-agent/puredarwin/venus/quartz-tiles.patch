@@ -1,0 +1,161 @@
+--- a/src/Frameworks/QuartzCore/CAContext.m
++++ b/src/Frameworks/QuartzCore/CAContext.m
+@@ -10,6 +10,7 @@
+ #import <objc/runtime.h>
+ #include <dlfcn.h>
+ #include <math.h>
++#include <string.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+
+@@ -237,6 +238,27 @@
+     @try {
+         if (restore && binding[0])
+             syncLayerContents(_layer);
++        extern BOOL PDComposeTiles(CALayer *,void *,int,int);
++        void *(*acquire)(void *,int,int,int *)=ws("_windowServerAcquireFrame");
++        int (*commit)(void *,void *,int,int)=ws("_windowServerCommitFrame");
++        void (*cancel)(void *,void *)=ws("_windowServerCancelFrame");
++        const char *tiles = getenv("PD_TILES");
++        if (tiles && !strcmp(tiles, "1") && acquire && commit && cancel &&
++            bounds.size.width<=16384 && bounds.size.height<=16384 &&
++            floor(bounds.size.width)==bounds.size.width && floor(bounds.size.height)==bounds.size.height) {
++            int w=bounds.size.width,h=bounds.size.height,pitch=0;
++            void *data=acquire(_presenter,w,h,&pitch);
++            if(data){
++                BOOL done=NO;
++                @try {
++                    if(pitch==4*w && PDComposeTiles(_layer,data,w,h) && commit(_presenter,data,w,h)==0){
++                        done=YES;
++
++                        return;
++                    }
++                } @finally { if(!done)cancel(_presenter,data); }
++            }
++        }
+         [_renderer setFrame:CGRectMake(0, 0, bounds.size.width, bounds.size.height)];
+         [_renderer render];
+         // a frame drawn on the GPU goes to the compositor as it is
+--- a/src/Frameworks/QuartzCore/CARenderer.m
++++ b/src/Frameworks/QuartzCore/CARenderer.m
+@@ -589,6 +589,109 @@
+    return 0;
+ }
+
++// Compose an integer-aligned tree of premultiplied BGRA tiles into a borrowed frame.
++static BOOL whole(double n) { return fabs(n) < 1000000 && fabs(n-round(n)) < .0001; }
++static BOOL tiles(CALayer *l, uint32_t *dst,int pitch,int height,int ox,int oy,int sign,
++                  int left,int top,int right,int bottom,int depth,BOOL reversed) {
++    if (l.isHidden) return YES;
++    CATransform3D t=l.transform;
++    CATransform3D sub=l.sublayerTransform;
++    double tx=sub.m41,ty=sub.m42;
++    sub.m41=sub.m42=0;
++    // Subtrees with no z offsets are drawn in the xy plane.
++    if(sub.m43==0 && sub.m13==0 && sub.m23==0){
++        sub.m31=sub.m32=sub.m34=0;
++        sub.m33=1;
++    }
++    if(!whole(tx)||!whole(ty)||!CATransform3DIsIdentity(sub)){
++        return NO;
++    }
++    int flip=t.m22==-1?-1:1;
++    t.m22*=flip;
++    double dx=t.m41,dy=t.m42;
++    t.m41=t.m42=0;
++    if(depth>48 || !CATransform3DIsIdentity(t) ||
++       l.mask || l.cornerRadius || l.shadowOpacity || !(l.opacity>=0 && l.opacity<=1) || l.zPosition ||
++       l.borderWidth || [l.animationKeys count] ||
++       [l isKindOfClass:[CALayerHost class]]) return NO;
++    CGRect b=l.bounds;
++    double w=b.size.width,h=b.size.height;
++    double x=l.position.x+dx-l.anchorPoint.x*w,y=l.position.y+dy-flip*l.anchorPoint.y*h;
++    if(b.origin.x || b.origin.y || !whole(x)||!whole(y)||!whole(w)||!whole(h)||w<0||h<0) return NO;
++    int X=ox+(int)round(x),Y=oy+sign*(int)round(y);
++    sign*=flip;
++    if(flip<0)reversed=!reversed;
++    int W=round(w),H=round(h),T=sign<0?Y-H:Y;
++    int x0=MAX(left,X),x1=MIN(right,X+W),y0=MAX(top,T),y1=MIN(bottom,T+H);
++    if(l.backgroundColor && CGColorGetAlpha(l.backgroundColor)>0 && x1>x0 && y1>y0) {
++        const CGFloat *c=CGColorGetComponents(l.backgroundColor);
++        size_t n=CGColorGetNumberOfComponents(l.backgroundColor);
++        if(!c||(n!=2&&n!=4)||c[n-1]!=1||l.opacity!=1)return NO;
++        uint32_t color=0xff000000;
++        for(int k=0;k<3;k++){
++            double v=c[n==2?0:k];
++            if(!(v>=0&&v<=1))return NO;
++            color|=(uint32_t)round(255*v)<<(16-8*k);
++        }
++        for(int j=y0;j<y1;j++)
++            for(int i=x0;i<x1;i++)dst[(size_t)j*pitch+i]=color;
++    }
++    if(l.contents && x1>x0 && y1>y0) {
++        if(!contentsIsSurface(l.contents) || !surfaceAPI.width || !surfaceAPI.height ||
++           !surfaceAPI.pixelFormat || !surfaceAPI.rowBytes || !surfaceAPI.lock ||
++           !surfaceAPI.unlock || !surfaceAPI.base)return NO;
++        CFTypeRef f=(CFTypeRef)l.contents;
++        if(surfaceAPI.pixelFormat(f)!='BGRA')return NO;
++        size_t sw=surfaceAPI.width(f),sh=surfaceAPI.height(f),stride=surfaceAPI.rowBytes(f);
++        CGRect r=l.contentsRect;
++        double sx=r.origin.x*sw,sy=r.origin.y*sh;
++        if(sw>16384 || sh>16384 || stride>2147483647u || (stride&3) || !isfinite(r.size.width) || !isfinite(r.size.height) || !whole(sx)||!whole(sy)||sx<0||sy<0||sx+W>sw+.0001||sy+H>sh+.0001||
++           fabs(r.size.width*sw-W)>.0001||fabs(r.size.height*sh-H)>.0001||stride<sw*4) {
++        return NO;
++        }
++        // Chrome fades the scrollbar by changing the opacity of its leaf tile.
++        if(l.opacity!=1 && [l.sublayers count])return NO;
++        unsigned opacity=round(l.opacity*255);
++        waitForSurfaceWrites(f);
++        if(surfaceAPI.lock(f,1,NULL))return NO;
++        uint8_t *src=surfaceAPI.base(f);
++        if(src)for(int j=y0;j<y1;j++) {
++            uint32_t *out=dst+(size_t)j*pitch+x0;
++            const uint32_t *in=(const uint32_t *)(src+(size_t)((reversed?H-1-(j-T):j-T)+(int)round(sy))*stride)+(x0-X+(int)round(sx));
++            for(int i=0;i<x1-x0;i++){
++                uint32_t a=in[i];
++                if(opacity!=255) {
++                    uint32_t rb=(a&0xff00ff)*opacity+0x800080;
++                    uint32_t ga=((a>>8)&0xff00ff)*opacity+0x800080;
++                    rb+=(rb>>8)&0xff00ff;
++                    ga+=(ga>>8)&0xff00ff;
++                    a=((rb>>8)&0xff00ff)|(ga&0xff00ff00);
++                }
++                unsigned inv=255-(a>>24);
++                if(!inv || !out[i]) out[i]=a;
++                else if(inv<255){
++                   uint32_t d=out[i],rb=(d&0xff00ff)*inv+0x800080,ga=((d>>8)&0xff00ff)*inv+0x800080;
++                   rb+=(rb>>8)&0xff00ff;ga+=(ga>>8)&0xff00ff;
++                   out[i]=a+(((rb>>8)&0xff00ff)|(ga&0xff00ff00));
++                }
++            }
++        }
++        surfaceAPI.unlock(f,1,NULL);
++        if(!src)return NO;
++    }
++    if(l.masksToBounds){left=x0;right=x1;top=y0;bottom=y1;}
++    X+=(int)round(tx);Y+=sign*(int)round(ty);
++    if(l.isGeometryFlipped){Y+=sign*((!depth&&!H)?height:H);sign=-sign;}
++    for(CALayer *child in l.sublayers)
++        if(!tiles(child,dst,pitch,height,X,Y,sign,left,top,right,bottom,depth+1,reversed))return NO;
++    return YES;
++}
++
++BOOL PDComposeTiles(CALayer *root,void *data,int w,int h) {
++    memset(data,0,(size_t)w*h*4);
++    return tiles(root,data,w,h,0,h,-1,0,0,w,h,0,NO);
++}
++
+ static BOOL kindIsYUV(int kind) {
+    return kind>=CASurfaceYUV8Video;
+ }
+--- a/nix/pkgs/apple/quartzcore.nix
++++ b/nix/pkgs/apple/quartzcore.nix
+@@ -65,7 +65,7 @@
+     for source in *.m; do
+       object="''${source%.m}.o"
+       echo "  CC $source"
+-      pcc $cc $cflags -c "$source" -o "$object"
++      pcc $cc $cflags -O2 -c "$source" -o "$object"
+       objects="$objects $object"
+     done
+     pcc_wait

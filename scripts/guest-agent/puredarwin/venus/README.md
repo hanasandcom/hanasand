@@ -137,3 +137,21 @@ The three-vCPU test with the same Chrome flags measured 610.90 ms median.
 Both CPU count and placement changed, so these results cannot isolate the
 effect of NUMA placement. A display flush alone can precede the first changed
 page pixels by hundreds of milliseconds. Use the SPICE stripe measurement.
+
+### Direct tile composition experiment
+
+Build with `./build-venus.sh /path/to/PureDarwin --quartz-tiles`. Install its
+QuartzCore only in a disposable Argon guest and set `PD_TILES=1` in Chrome's
+environment. Without that variable the existing render path stays active.
+This variant is an alternative to --quartz-frame.
+
+The experiment composites integer-aligned BGRA IOSurfaces into a borrowed
+Wayland frame. It supports cropped tiles, rectangular clips, vertical flips,
+solid backgrounds and premultiplied leaf opacity. Unsupported trees cancel
+the borrowed frame and fall back to the existing renderer. Test visual
+equivalence on more than the stripe page before considering any rollout.
+
+On Inspur the ten local SPICE samples with leaf opacity ranged from 192.63
+to 1022.63 ms, median 562.30 ms. All failed the 20 ms target. The variant
+without leaf opacity measured 512.71 ms median. Host load varied. Neither
+run demonstrates a latency improvement. Keep this out of the default image.

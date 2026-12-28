@@ -19,8 +19,8 @@ sed -i '/darling-metal-function-name.patch/a\    (cd $sourceRoot/darling-metal \
 sed -i '/venus-test =/a\    metal-test = s.metalObjcPdNoxBuild.core; metal-llvm = pd.x86_64.llvmDrivers.out;' nix/system/outputs.nix
 sed -i 's/s.packages) perSystem/s.packages \/\/ { venus-test = s.all.venus-test; metal-test = s.all.metal-test; metal-llvm = s.all.metal-llvm; }) perSystem/' flake.nix
 extra=()
-if [[ ${2:-} == --quartz-frame ]]; then
-    patch -p1 < "$here/quartz-frame.patch"
+if [[ ${2:-} == --quartz-frame || ${2:-} == --quartz-tiles ]]; then
+    patch -p1 < "$here/${2#--}.patch"
     sed -i '/metal-test = s.metalObjcPdNoxBuild.core/a\    ca-test = s.quartzcoreBuild;' nix/system/outputs.nix
     sed -i 's/metal-test = s.all.metal-test;/ca-test = s.all.ca-test; metal-test = s.all.metal-test;/' flake.nix
     extra=(.#ca-test)
