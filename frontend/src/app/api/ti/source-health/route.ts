@@ -1,0 +1,34 @@
+import { NextRequest, NextResponse } from 'next/server'
+import requireApiSession from '@/utils/proxy/requireApiSession'
+import { healthTarget } from '@/utils/tiAdmin/healthTarget'
+
+export const dynamic = 'force-dynamic'
+
+export async function GET(request: NextRequest) {
+    const headers = { 'cache-control': 'private, no-store' }
+    if (request.cookies.get('impersonation_token')?.value || request.headers.has('x-impersonation-token')) {
+        return NextResponse.json({ error: 'forbidden' }, { status: 403, headers })
+    }
+    const session = await requireApiSession(request)
+    if ('response' in session) return session.response
+    if (!session.identity.canViewInternalPages) return NextResponse.json({ error: 'forbidden' }, { status: 403, headers })
+    // The upstream validates administrator status and its own single-use proof.
+    const proof = request.headers.get('x-ti-device-proof')
+    const token = request.cookies.get('access_token')?.value
+    if (!proof || !token) return NextResponse.json({ error: 'authentication_required' }, { status: 401, headers })
+    try {
+        const response = await fetch(healthTarget, {
+            headers: { id: session.identity.id, authorization: 'Bearer ' + token, dpop: proof },
+            cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000),
+        })
+        if (response.status === 401 || response.status === 403) {
+            return NextResponse.json({ error: 'forbidden' }, { status: response.status, headers })
+        }
+        if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+            return new NextResponse(response.body, { headers: { ...headers, 'content-type': 'application/json' } })
+        }
+    } catch {
+        // Keep upstream errors private.
+    }
+    return NextResponse.json({ error: 'unavailable' }, { status: 503, headers })
+}

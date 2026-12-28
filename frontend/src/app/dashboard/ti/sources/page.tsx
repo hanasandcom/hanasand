@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Plus, RefreshCcw } from 'lucide-react'
 import { DashboardPage, DashboardPanel } from 'hanasand/dashboard'
 import { getTiAdminOverview } from '@/utils/tiAdmin/ops'
+import SourceHealth from './sourceHealth'
 import SourceRow from './sourceRow'
 import SourceFilters from './sourceFilters'
 import { sourceGridColumns } from './sourceTableLayout'
@@ -14,6 +15,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function TiSourcesPage(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
     const params = await props.searchParams
+    if (value(params?.view) === 'health') return <DashboardPage><SourceHealth /></DashboardPage>
     const page = pageNumber(params?.page)
     const scope = 'global'
     const sort = value(params?.sort) || 'source'
@@ -32,12 +34,13 @@ export default async function TiSourcesPage(props: { searchParams?: Promise<Reco
     return <DashboardPage>
         <DashboardPanel className='flex flex-wrap items-center justify-between gap-3 border-ui-border bg-ui-panel p-4'>
             <div className='text-sm text-ui-muted'>{overview.sourcePage.total} sources · {overview.sourceTotals.executable} executable</div>
+            <Link href='/ti/sources?view=health' className='text-sm font-semibold text-ui-text hover:underline'>Source health &amp; scores →</Link>
         </DashboardPanel>
 
         {unavailable ? <Unavailable /> : <>
             <DashboardPanel className='overflow-hidden border-ui-border bg-ui-panel p-0'>
                 <div className='flex flex-wrap items-center justify-between gap-3 border-b border-ui-border p-4'>
-                    <div><h2 className='text-base font-semibold text-ui-text'>Active and inactive sources</h2><p className='mt-1 text-sm text-ui-muted'>Activate a source to include it in collection, or deactivate it to stop collection.</p></div>
+                    <div><h2 className='text-base font-semibold text-ui-text'>Sources</h2></div>
                     <Link href='/ti/sources?scope=global&available=true' className='inline-flex items-center gap-2 rounded-md border border-ui-border px-3 py-2 text-sm font-semibold text-ui-text hover:bg-ui-raised'><Plus className='h-4 w-4' /> Add source</Link>
                 </div>
                 <SourceFilters />

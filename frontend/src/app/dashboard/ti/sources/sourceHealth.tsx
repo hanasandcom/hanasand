@@ -1,0 +1,133 @@
+'use client'
+
+import { getCookie } from 'hanasand/cookies'
+import { createDeviceProof } from '@/utils/auth/deviceProof'
+import { healthTarget } from '@/utils/tiAdmin/healthTarget'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import { DashboardPanel } from 'hanasand/dashboard'
+
+type Day = { date: string, attempts: number, successes: number }
+type Source = {
+    id: string, name: string, status: string, lastAttemptAt: string | null,
+    lastSuccessAt: string | null, nextAttemptAt: string | null,
+    failureReason: string | null, history: Day[]
+}
+type Score = {
+    metric: string, baseline: number | null, current: number | null,
+    target: number, unit: '%' | 'count', direction: 'min' | 'max', sampleSize: number | null
+}
+type Snapshot = { version: string, generatedAt: string, sources: Source[], scoreboard: Score[] }
+
+const panel = 'overflow-hidden border-ui-border bg-ui-panel p-4 text-sm text-ui-text'
+const input = 'rounded-md border border-ui-border bg-ui-panel px-3 py-2 text-ui-text'
+const table = 'w-full text-left text-sm tabular-nums [&_th]:font-medium [&_th]:text-ui-muted [&_td]:py-3 [&_th]:py-2 [&_td]:pr-4 [&_th]:pr-4 [&_tr]:border-b [&_tr]:border-ui-border'
+const size = 50
+
+function date(value: string | null) {
+    if (!value || !Number.isFinite(Date.parse(value))) return '—'
+    return new Date(value).toISOString().slice(0, 16).replace('T', ' ')
+}
+
+function Scoreboard({ data }: { data: Snapshot }) {
+    return <DashboardPanel className={panel}>
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+            <h2 className='text-base font-semibold'>Quality · {data.version}</h2>
+            <span className='text-ui-muted'>Updated {date(data.generatedAt)} UTC</span>
+        </div>
+        <div className='overflow-x-auto'>
+            <table className={table + ' min-w-[36rem]'}>
+                <thead><tr>{['Metric', 'Baseline', 'Current', 'Target', 'Sample'].map(k => <th key={k}>{k}</th>)}</tr></thead>
+                <tbody>{data.scoreboard.map(row => {
+                    const minimum = row.direction === 'min'
+                    const met = row.current !== null && (minimum ? row.current >= row.target : row.current <= row.target)
+                    const format = (n: number | null) => n === null ? '—' : String(n) + (row.unit === '%' ? '%' : '')
+                    return <tr key={row.metric}>
+                        <td>{row.metric}</td><td>{format(row.baseline)}</td>
+                        <td className={met ? 'font-semibold' : row.current === null ? 'text-ui-muted' : 'text-ui-warning'}>{format(row.current)}</td>
+                        <td>{minimum ? '≥' : '≤'} {format(row.target)}</td><td>{row.sampleSize ?? '—'}</td>
+                    </tr>
+                })}</tbody>
+            </table>
+        </div>
+    </DashboardPanel>
+}
+
+function History({ days }: { days: Day[] }) {
+    const attempts = days.reduce((sum, d) => sum + d.attempts, 0)
+    const successes = days.reduce((sum, d) => sum + d.successes, 0)
+    return <details>
+        <summary className='cursor-pointer whitespace-nowrap'>{successes} / {attempts}</summary>
+        {days.map(d => <div key={d.date} className='mt-1 whitespace-nowrap text-xs text-ui-muted'>{d.date} · {d.successes} / {d.attempts}</div>)}
+    </details>
+}
+
+export function HealthReport({ data }: { data: Snapshot }) {
+    const [query, search] = useState('')
+    const [status, filter] = useState('')
+    const [page, jump] = useState(0)
+    const needle = query.toLowerCase().trim()
+    const rows = data.sources.filter(s => (!status || s.status === status)
+        && [s.name, s.id, s.failureReason].some(v => v?.toLowerCase().includes(needle)))
+    const first = page * size
+    return <>
+        <DashboardPanel className={panel}>
+            <div className='flex flex-wrap items-center gap-3'>
+                <h2 className='mr-auto text-base font-semibold'>Source health · {data.sources.length}</h2>
+                <input className={input} type='search' aria-label='Search sources' placeholder='Source, ID or failure' value={query}
+                    onChange={e => { search(e.target.value); jump(0) }} />
+                <select className={input} aria-label='Status' value={status} onChange={e => { filter(e.target.value); jump(0) }}>
+                    <option value=''>All statuses</option>
+                    {[...new Set(data.sources.map(s => s.status))].sort().map(s => <option key={s}>{s}</option>)}
+                </select>
+            </div>
+            <div className='mt-3 overflow-x-auto'>
+                <table className={table + ' min-w-[68rem]'}>
+                    <thead><tr>{['Source', 'Status', 'Last attempt', 'Last success', 'Next attempt', 'Last failure', '7d OK / total'].map(k => <th key={k}>{k}</th>)}</tr></thead>
+                    <tbody>{rows.slice(first, first + size).map((s, i) => <tr key={s.id + ':' + i}>
+                        <td className='max-w-60 [overflow-wrap:anywhere]'>{s.name}<div className='text-xs text-ui-muted'>{s.id}</div></td>
+                        <td>{s.status}</td>
+                        {[s.lastAttemptAt, s.lastSuccessAt, s.nextAttemptAt].map((at, j) => <td key={j} className='whitespace-nowrap'>{date(at)}</td>)}
+                        <td className='max-w-48 [overflow-wrap:anywhere]'>{s.failureReason || '—'}</td>
+                        <td><History days={s.history} /></td>
+                    </tr>)}</tbody>
+                </table>
+            </div>
+            <div className='mt-3 flex flex-wrap items-center gap-3'>
+                <span className='mr-auto text-ui-muted'>{rows.length ? (first + 1) + '–' + Math.min(first + size, rows.length) + ' of ' + rows.length : 'No matches'} · UTC</span>
+                <button className={input + ' disabled:opacity-50'} disabled={!page} onClick={() => jump(page - 1)}>Previous</button>
+                <button className={input + ' disabled:opacity-50'} disabled={first + size >= rows.length} onClick={() => jump(page + 1)}>Next</button>
+            </div>
+        </DashboardPanel>
+    </>
+}
+
+export default function SourceHealth() {
+    const [data, setData] = useState<Snapshot>()
+    const [error, setError] = useState('')
+    const [refresh, reload] = useState(0)
+    useEffect(() => {
+        const controller = new AbortController()
+        const signal = controller.signal
+        setError('')
+        setData(undefined)
+        createDeviceProof(getCookie('access_token') || '', 'GET', healthTarget).then(async ({ proof }) => {
+            const res = await fetch('/api/ti/source-health', {
+                signal, cache: 'no-store', headers: { 'x-ti-device-proof': proof },
+            })
+            if (res.status === 403 || res.status === 401) return setError('Access denied')
+            if (!res.ok) throw Error()
+            const json = await res.json()
+            if (!Array.isArray(json.sources) || !Array.isArray(json.scoreboard)) throw Error()
+            if (!signal.aborted) setData(json)
+        }).catch(() => { if (!signal.aborted) setError('Source health unavailable') })
+        return () => controller.abort()
+    }, [refresh])
+    return <>
+        <div className='flex items-center justify-between text-sm text-ui-text'>
+            <Link href='/ti/sources'>← Sources</Link>
+            <button onClick={() => reload(refresh + 1)}>Refresh</button>
+        </div>
+        {data ? <><Scoreboard data={data} /><HealthReport data={data} /></> : <p role='status'>{error || 'Loading sources…'}</p>}
+    </>
+}
