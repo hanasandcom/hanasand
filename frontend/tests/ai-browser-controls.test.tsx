@@ -47,3 +47,10 @@ test('compound research preserves the complete prompt and article source links',
     expect(html).toContain('href="https://www.vg.no/a"')
     expect(html).toContain('href="https://www.nrk.no/b"')
 })
+
+test('five publishers and accessible article previews', () => {
+    expect(browserRequest('open VG, NRK, Dagbladet, TV 2, and Aftenposten')?.urls).toHaveLength(5)
+    const html = renderToStaticMarkup(<MarkdownBlock assistant content='[1](https://www.vg.no/a "Headline | Excerpt")' />)
+    expect(html).toContain('role="tooltip"')
+    expect(html).toContain('Excerpt')
+})

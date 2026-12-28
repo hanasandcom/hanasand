@@ -24,17 +24,17 @@ const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserI
 function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrowser['send'] }) {
     const storage = 'browser-selection:' + original[0].assistantMessageId
     const [order, setOrder] = useState<string[]>(() => {
-        try { return JSON.parse(sessionStorage.getItem(storage + ':order') || '[]') } catch { return [] }
+        try { return JSON.parse(localStorage.getItem(storage + ':order') || '[]') } catch { return [] }
     })
     const rank = (item: BrowserPage) => order.includes(tabKey(item)) ? order.indexOf(tabKey(item)) : order.length
     const pages = [...original].sort((a,b) => rank(a) - rank(b))
     const drag = useRef('')
     const [selected, setSelected] = useState(() => {
-        try { return sessionStorage.getItem(storage) || '' } catch { return '' }
+        try { return localStorage.getItem(storage) || '' } catch { return '' }
     })
     const select = (id: string) => {
         setSelected(id)
-        try { sessionStorage.setItem(storage, id) } catch { /* Storage disabled. */ }
+        try { localStorage.setItem(storage, id) } catch { /* Storage disabled. */ }
     }
     const page = pages.find(item => tabKey(item) === selected) ?? pages.find(item => item.live) ?? pages[0]
     const active = tabKey(page)
@@ -122,7 +122,7 @@ function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrows
                 event.preventDefault()
                 const next = reorder(pages.map(tabKey), drag.current, tabKey(item))
                 setOrder(next)
-                try { sessionStorage.setItem(storage + ':order', JSON.stringify(next)) } catch { /* Private browsing. */ }
+                try { localStorage.setItem(storage + ':order', JSON.stringify(next)) } catch { /* Private browsing. */ }
             }}
             title={item.title || item.host} onClick={() => { send(item, { type: 'select' }); select(tabKey(item)); setNotice('') }}
             className={'flex min-w-24 max-w-48 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs '

@@ -1,4 +1,5 @@
 const sites = new Map([
+    ['dagbladet', 'www.dagbladet.no'], ['tv 2', 'www.tv2.no'], ['tv2', 'www.tv2.no'], ['aftenposten', 'www.aftenposten.no'],
     ['vg', 'www.vg.no'], ['nrk', 'www.nrk.no'], ['youtube', 'www.youtube.com'],
     ['google', 'www.google.com'], ['wikipedia', 'www.wikipedia.org'], ['github', 'github.com'],
 ])
@@ -27,7 +28,7 @@ function singleSite(prompt: string, repos: Pick<AIImportedRepo, 'name' | 'fullNa
 }
 
 export function browserRequest(prompt: string, repos: Pick<AIImportedRepo, 'name' | 'fullName'>[] = []) {
-    const parts = prompt.trim().replace(/ in (?:separate |multiple |new )?tabs$/i, '').split(/,\s+| +(?:and|og) +/i)
+    const parts = prompt.trim().replace(/ in (?:separate |multiple |new )?tabs$/i, '').split(/,\s*(?:(?:and|og) +)?| +(?:and|og) +/i)
     if (parts.length === 1) return singleSite(parts[0], repos)
     if (parts.length > 5) return null
     const urls = parts.map((part, i) => singleSite(i ? 'open ' + part : part, repos)?.url)

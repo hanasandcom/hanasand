@@ -59,15 +59,17 @@ export function useViewport(screen: RefObject<HTMLDivElement | null>, expanded: 
 }
 
 export function ResearchProgress({ pages }: { pages: BrowserPage[] }) {
+    const events = pages.flatMap(page => page.timeline || [])
     const active = pages.filter(item => item.live && item.activity && !item.paused)
-    return !active.length ? null :
-        <div role='status' className='mb-2 grid gap-1 px-2 text-xs text-ui-muted'>
-            {active.map(item =>
-                <div key={item.browserId} className='flex items-center gap-2'>
-                    <span className='size-1.5 shrink-0 rounded-full bg-ui-primary motion-safe:animate-pulse' />
-                    <span className='truncate' title={item.activity}>{item.activity}</span>
-                </div>)}
-        </div>
+    if (!events.length) return null
+    return <details className='mb-2 px-2 text-xs text-ui-muted'>
+        <summary className='cursor-pointer truncate py-1 hover:text-ui-text'>
+            <span role='status'>{active.length ? active[0].activity : 'Research history'} · {events.length} steps</span>
+        </summary>
+        <ol className='max-h-40 space-y-2 overflow-auto border-l border-ui-border py-2 pl-3'>
+            {events.map((event, i) => <li key={i}>{event}</li>)}
+        </ol>
+    </details>
 }
 
 export function pageScroll(frame: NonNullable<BrowserPage['frame']>, key: string): BrowserInput {

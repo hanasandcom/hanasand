@@ -70,9 +70,9 @@ export function ChatTranscript({
                         </> : message.role === 'tool' && message.metadata?.tool === 'create_project'
                             ? <ProjectActivity message={message} />
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
-                                {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant /> : null}
+                                {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages} /> : null}
                                 {browser && <BrowserPages browser={browser} conversationId={conversation.id} messageId={message.id} />}
-                                {message.pending ? <div className={message.content ? 'mt-3' : undefined}>
+                                {message.pending && !browser?.pages.some(p => p.assistantMessageId === message.id && p.activity) ? <div className={message.content ? 'mt-3' : undefined}>
                                     <ThinkingIndicator
                                         createdAt={message.createdAt}
                                         working={Boolean(message.content)}

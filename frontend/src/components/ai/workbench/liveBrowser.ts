@@ -11,7 +11,7 @@ type Frame = { image: string, width: number, height: number }
 export type BrowserPage = BrowserControls & {
     conversationId: string, assistantMessageId: string, toolId: string, browserId: string, title: string, host: string,
     url?: string, restore?: string, notice?: string, live: boolean, frame?: Frame, lastUpdate: number, favicon?: string
-    dismissed?: boolean,
+    dismissed?: boolean, timeline?: string[],
     cursor?: { x: number, y: number, clicked: boolean, source: 'ai' | 'user' }
 }
 
@@ -37,7 +37,10 @@ export function applyBrowserEvent(pages: BrowserPage[], event: GptSocketMessage,
         && (cursor.source === 'ai' || cursor.source === 'user')
     const icon = typeof favicon === 'string' && favicon.length <= 32768
         && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(favicon) ? favicon : undefined
+    const activity = browser.activity?.slice(0, 160)
+    const prior = previous?.timeline || []
     const page: BrowserPage = {
+        timeline: activity && activity !== prior.at(-1) ? [...prior.slice(-7), activity] : prior,
         ...browserControls(browser, previous),
         restore: browser.restore || previous?.restore,
         url: typeof browser.url === 'string' ? browser.url.slice(0, 2048) : previous?.url,
@@ -76,9 +79,10 @@ export function useLiveBrowser(state: WorkbenchState) {
         const socket = socketRef.current
         if (!isConnected || !storageKey || !conversationDraftRestored || !activeConversationId || socket?.readyState !== WebSocket.OPEN) return
         try {
-            const entries = JSON.parse(sessionStorage.getItem(storageKey) || '[]')
+            const entries = JSON.parse(localStorage.getItem(storageKey) || '[]')
             if (Array.isArray(entries)) for (const entry of entries.filter(row => row.conversationId === activeConversationId).slice(-5)) {
-                socket.send(JSON.stringify({ ...entry, type: 'browser_resume' }))
+                const { conversationId, assistantMessageId, toolId, browserId, restore } = entry
+                socket.send(JSON.stringify({ conversationId, assistantMessageId, toolId, browserId, restore, type: 'browser_resume' }))
             }
         } catch { /* Session storage may be unavailable. */ }
     }, [isConnected, socketRef, storageKey, activeConversationId, conversationDraftRestored])
@@ -87,10 +91,10 @@ export function useLiveBrowser(state: WorkbenchState) {
     useEffect(() => {
         if (!storageKey || !isConnected || saved === '[]') return
         try {
-            const entries = JSON.parse(sessionStorage.getItem(storageKey) || '[]')
+            const entries = JSON.parse(localStorage.getItem(storageKey) || '[]')
             const updates: BrowserPage[] = JSON.parse(saved)
             const keep = entries.filter((row: BrowserPage) => !updates.some(item => item.browserId === row.browserId))
-            sessionStorage.setItem(storageKey, JSON.stringify([...keep, ...updates].slice(-50)))
+            localStorage.setItem(storageKey, JSON.stringify([...keep, ...updates].slice(-50)))
         } catch { /* Private browsing. */ }
     }, [saved, storageKey, isConnected])
     const receive = useCallback((event: GptSocketMessage) => {
@@ -109,8 +113,8 @@ export function useLiveBrowser(state: WorkbenchState) {
         if (input.type === 'close') {
             setPages(rows => rows.map(row => row.browserId === browserId ? { ...row, live: false, dismissed: true, frame: undefined, lastUpdate: Date.now() } : row))
             if (storageKey) try {
-                const entries = JSON.parse(sessionStorage.getItem(storageKey) || '[]')
-                sessionStorage.setItem(storageKey, JSON.stringify(entries.filter((row: BrowserPage) => row.browserId !== browserId)))
+                const entries = JSON.parse(localStorage.getItem(storageKey) || '[]')
+                localStorage.setItem(storageKey, JSON.stringify(entries.filter((row: BrowserPage) => row.browserId !== browserId)))
             } catch { /* Private browsing. */ }
         }
         socket.send(JSON.stringify({ type: 'browser_input', conversationId, assistantMessageId, toolId, browserId, input }))

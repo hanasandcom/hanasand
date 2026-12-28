@@ -45,7 +45,7 @@ function sentenceBreaks() {
     return visit
 }
 
-export function MarkdownBlock({ content, assistant }: { content: string; assistant?: boolean }) {
+export function MarkdownBlock({ content, assistant, pages }: { content: string; assistant?: boolean; pages?: { host: string, favicon?: string }[] }) {
     // A number followed by a period is otherwise parsed as an empty ordered list.
     if (/^\s*\d+\.\s*$/.test(content)) return <div className={markdownClassName}>{content}</div>
     return <div className={markdownClassName}>
@@ -53,6 +53,25 @@ export function MarkdownBlock({ content, assistant }: { content: string; assista
             remarkPlugins={assistant ? [remarkGfm, sentenceBreaks] : [remarkGfm]}
             skipHtml
             components={{
+                a({ href, title, children }) {
+                    if (!assistant || !title || !href?.startsWith('https://') || !/^\d+$/.test(String(children)) || !URL.canParse(href)) {
+                        return <a href={href} title={title}>{children}</a>
+                    }
+                    const host = new URL(href).hostname
+                    const icon = pages?.find(page => page.host === host)?.favicon
+                    const [headline, passage] = title.split(' | ')
+                    return <a href={href} aria-label={host + ' · ' + headline}
+                        className='group relative inline-flex rounded-full bg-ui-text/10 px-2 text-xs tabular-nums'>
+                        {children}
+                        <span role='tooltip' className='absolute bottom-full left-1/2 z-20 mb-1 hidden w-64 -translate-x-1/2 rounded-xl border border-ui-border bg-ui-raised p-3 text-left leading-5 text-ui-text shadow-xl group-hover:block group-focus:block'>
+                            <span className='flex items-center gap-2 text-ui-muted'>
+                                {icon && <img alt='' src={icon} width={14} height={14} />}{host}
+                            </span>
+                            <strong className='block'>{headline}</strong>
+                            {passage}
+                        </span>
+                    </a>
+                },
                 code({ className, children, ...props }) {
                     const language = /language-([\w-]+)/.exec(className || '')?.[1]
                     return language
