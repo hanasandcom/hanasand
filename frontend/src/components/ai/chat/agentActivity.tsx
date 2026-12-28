@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Clock, Bot, X, Flower2, Orbit, Atom, Hexagon, LoaderCircle } from 'lucide-react'
+import { Clock, Bot, X, Flower2, Orbit, Atom, Hexagon } from 'lucide-react'
 
 import { MarkdownBlock } from './chatMarkdown'
 const time = (ms: number) => new Date(ms).toTimeString().slice(0,8)
@@ -19,7 +19,10 @@ export function groupAgents(rows: unknown) {
         if (!match) continue
         const [, id, phase, value] = match
         const agent: Agent = agents.get(+id) || { number: +id, label: row.label, tools: [] }
-        if (phase === 'start') agent.start = +value
+        if (phase === 'start') {
+            agent.start = +value
+            if (!agent.end && typeof row.reply === 'string') agent.reply = row.reply
+        }
         if (phase === 'end') {
             agent.end = +value
             if (typeof row.reply === 'string') agent.reply = row.reply
@@ -46,6 +49,13 @@ export function agentTranscript(content: string, activities: unknown) {
     return { content: content.slice(0, sections[0].index).trim(), agents }
 }
 
+function TypingDots() {
+    return <span aria-hidden='true' className='inline-flex items-center gap-0.5'>
+        {[0, 1, 2].map(i => <span key={i} className='size-1 rounded-full bg-current motion-safe:animate-bounce'
+            style={{ animationDelay: i * 140 + 'ms', animationDuration: '850ms' }} />)}
+    </span>
+}
+
 const colors = ['text-pink-400','text-teal-400','text-amber-400','text-sky-400','text-violet-400']
 
 export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: boolean }) {
@@ -66,7 +76,7 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
     }, [selected])
     if (!agents.length) return null
     const status = (a: Agent) => a.failed ? 'Failed' : a.end ? 'Finished' : !pending ? 'Interrupted' : a.start ? 'Running' : 'Queued'
-    const elapsed = agent?.start && (agent.end || running) ? (((agent.end || now) - agent.start) / 1000).toFixed(2) : undefined
+    const elapsed = agent?.start && (agent.end || running) ? (Math.max(0, (agent.end || now) - agent.start) / 1000).toFixed(2) : undefined
     return <section aria-label='Agents' className='my-3 text-sm'>
         <div className='flex min-w-0 items-center gap-2'>
             <div role='group' aria-label='Agent profiles' className='isolate flex min-w-0 overflow-x-auto p-1'>
@@ -81,9 +91,9 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                             ring-1 ring-inset ring-white/10 first:ml-0 hover:z-10 hover:ring-current
                             focus-visible:z-20 aria-expanded:z-10 aria-expanded:ring-2 aria-expanded:ring-current
                             ${colors[(a.number - 1) % colors.length]}`}>
-                        <Icon size={19} />
+                        <Icon size={19} className={pending && a.start && !a.end ? '-translate-y-1' : ''} />
                         {a.failed ? <span className='absolute top-0 left-0 size-2 rounded-full bg-ui-danger' />
-                            : pending && a.start && !a.end ? <LoaderCircle size={12} className='absolute top-0 left-0 animate-spin' />
+                            : pending && a.start && !a.end ? <span className='absolute bottom-1.5 flex'><TypingDots /></span>
                                 : null}
                     </button>
                 })}
@@ -102,6 +112,7 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                         className='rounded-full p-2 hover:bg-ui-raised'><X size={18} /></button>
                 </header>
                 {agent.reply && <MarkdownBlock content={agent.reply} assistant />}
+                {running && <span role='status' aria-label='Writing' className='inline-flex py-2 text-ui-muted'><TypingDots /></span>}
                 {elapsed && <button type='button' onClick={() => showTimes(!times)} aria-expanded={times}
                     className='mt-3 flex items-center gap-1.5 text-xs text-ui-muted tabular-nums hover:text-ui-text'>
                     <Clock size={14} /> {elapsed}s

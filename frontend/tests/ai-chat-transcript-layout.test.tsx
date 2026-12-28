@@ -41,3 +41,14 @@ test('legacy agent replies are available only on demand', () => {
     expect(html).not.toContain('Hello')
     expect(agentTranscript('Main answer', [{ ...rows[0], reply: 'Worker answer' }]).agents[0].reply).toBe('Worker answer')
 })
+
+test('live worker previews stay separate and completed answers replace them', () => {
+    const rows = [1,2,3].map(i => ({id: 'agent-' + i + '-start-123', label: 'Write', state: 'running', reply: 'Draft ' + i}))
+    const { agents } = agentTranscript('', rows)
+    expect(agents.map(a => a.reply)).toEqual(['Draft 1','Draft 2','Draft 3'])
+    const html = renderToStaticMarkup(createElement(AgentActivity, { agents, pending: true }))
+    expect(html.match(/motion-safe:animate-bounce/g)?.length).toBe(9)
+    expect(html).not.toContain('Draft 2')
+    const end = {id: 'agent-2-end-456', label: 'Write', state: 'completed', reply: 'Finished'}
+    expect(agentTranscript('', [...rows,end]).agents[1].reply).toBe('Finished')
+})

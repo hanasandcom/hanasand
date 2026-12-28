@@ -1,3 +1,4 @@
+import { probeTurn } from './turnProbe'
 import { useCallback, useEffect, useRef } from 'react'
 import { findRecoverableStaleTurn, type RecoverableStaleTurn } from './staleTurnRecovery'
 import { updateConversationState } from './conversationModel'
@@ -19,7 +20,7 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
         setPendingConversationDraft, queuedPromptsByConversation, clients } = state
     const id = conversation?.id
     const messages = conversation?.messages
-    const retrying = useRef(new Set<string>())
+    const probeAfter = useRef({id: '', at: 0})
     const stopTurn = useCallback((timedOut = false) => {
         const active = conversationsRef.current.find(row => row.id === id)
             ?? (pendingConversationDraftRef.current?.id === id ? pendingConversationDraftRef.current : null)
@@ -60,22 +61,27 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
             if (!turn) return
             const recovery = findRecoverableStaleTurn(active, now)
             const browser = pages.some(page => page.conversationId === id && page.assistantMessageId === turn.id)
-            if (recovery && !browser && !turn.metadata?.retryId &&
-                clients.length && socketRef.current?.readyState === WebSocket.OPEN) {
-                if (!retrying.current.has(turn.id)) {
-                    retrying.current.add(turn.id)
-                    void send(recovery.contextMessages, null, undefined, recovery).finally(() => retrying.current.delete(turn.id))
-                }
-                return
-            }
-            // Only the initial silent attempt has a ten-second deadline.
-            if (stalledTurns(active, pages, now).has(turn.id)) stopTurn(true)
+            const expired = stalledTurns(active, pages, now).has(turn.id)
+            const socket = socketRef.current
+            if ((!recovery || browser) && !expired) return
+            if (!clients.length || socket?.readyState !== WebSocket.OPEN) return
+            if (probeAfter.current.id === turn.id && probeAfter.current.at > now) return
+            probeAfter.current = { id: turn.id, at: now + 10000 }
+            void probeTurn(socket, id, turn.id).then(status => {
+                if (status !== 'missing' || socketRef.current !== socket || state.activeConversationIdRef.current !== id) return
+                const latest = conversationsRef.current.find(row => row.id === id) ?? pendingConversationDraftRef.current
+                const current = latest?.messages.find(m => m.id === turn.id)
+                if (!latest || latest.id !== id || !current?.pending || current.metadata?.retryId !== turn.metadata?.retryId) return
+                const retry = findRecoverableStaleTurn(latest)
+                if (retry && !browser) void send(retry.contextMessages, null, undefined, retry)
+                else if (expired && stalledTurns(latest, pages, Date.now()).has(turn.id)) stopTurn(true)
+            })
         }
         check()
         const timer = setInterval(check, 500)
         return () => clearInterval(timer)
     }, [id, messages, pages, conversationsRef, queuedPromptsByConversation, interruptRef, socketRef,
-        clients, send, stopTurn, pendingConversationDraftRef])
+        clients, send, stopTurn, pendingConversationDraftRef, state.activeConversationIdRef])
     return useCallback(() => stopTurn(), [stopTurn])
 }
 
