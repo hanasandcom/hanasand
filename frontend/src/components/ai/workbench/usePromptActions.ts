@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
 import { buildWorkspaceContext, resolveModelName } from './helpers'
-import { runStarter, starterRequest } from './starterRequest'
+import { runDirect, directRequest } from './starterRequest'
 import { buildPromptMessages } from './promptMessageBuilder'
 import { promptImageTransfer } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
@@ -67,10 +67,11 @@ export function usePromptActions(
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             userMessage.id = messageId
-            const direct = state.isAuthenticated && hasCurrentSession && !recovery && !promptFiles?.length && starterRequest(prompt)
+            const direct = state.isAuthenticated && hasCurrentSession && !recovery && !promptFiles?.length
+                && directRequest(prompt, importedRepos)
             if (direct) {
                 assistantMessage.pending = false
-                assistantMessage.content = 'Setting up a new project and VM.'
+                assistantMessage.content = direct.label
             }
             const workspaceContext = buildWorkspaceContext(conversation,
                 state.isAuthenticated && hasCurrentSession ? importedRepos : [])
@@ -88,7 +89,7 @@ export function usePromptActions(
             if (queuedSubmission && state.activeConversationIdRef.current !== conversation.id) return
             if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
-            const optimisticConversation = {
+            const optimistic = {
                 ...conversation, activeModel: resolvedModel, title: optimisticTitle, updatedAt: new Date().toISOString(),
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
@@ -103,8 +104,8 @@ export function usePromptActions(
                 transfer.published()
             }
             const nextConversations = conversationsRef.current.some((item) => item.id === conversation.id)
-                ? conversationsRef.current.map((item) => item.id === conversation.id ? optimisticConversation : item)
-                : [optimisticConversation, ...conversationsRef.current]
+                ? conversationsRef.current.map((item) => item.id === conversation.id ? optimistic : item)
+                : [optimistic, ...conversationsRef.current]
             const publishOptimisticConversation = () => {
                 conversationsRef.current = nextConversations
                 updateConversationState(conversationsRef, setConversations, () => nextConversations)
@@ -114,7 +115,7 @@ export function usePromptActions(
                     ...previous,
                     [conversation.id]: (previous[conversation.id] || []).filter((item) => item.id !== queuedSubmission.id),
                 }))
-                if (isDraft) setPendingConversationDraft(optimisticConversation)
+                if (isDraft) setPendingConversationDraft(optimistic)
             }
             let promotion: Promise<void> | null = null
             try {
@@ -127,17 +128,16 @@ export function usePromptActions(
                             const response = await aiClientRequest('/ai/conversations', {
                                 method: 'POST',
                                 body: JSON.stringify(toConversationPayload({
-                                    ...optimisticConversation,
+                                    ...optimistic,
                                     title: optimisticTitle,
                                     activeModel: resolvedModel,
                                 })),
                             })
                             if (!response.ok) throw new Error('Couldn’t save the new chat.')
-
                             // The model can answer before the conversation POST completes. Read the
                             // current ref after creation so that response events are included here.
                             const latestConversation = conversationsRef.current.find((item) => item.id === conversation.id)
-                            for (const message of latestConversation?.messages || optimisticConversation.messages) {
+                            for (const message of latestConversation?.messages || optimistic.messages) {
                                 const messageResponse = await aiClientRequest(`/ai/conversations/${conversation.id}/messages`, {
                                     method: 'PUT',
                                     body: JSON.stringify({
@@ -163,7 +163,7 @@ export function usePromptActions(
                 setStatusNotice('The chat connection closed before sending. Your message is saved locally.')
                 return
             }
-            if (direct) return await runStarter(state, optimisticConversation, userMessage, assistantMessage, persistMessage, promotion)
+            if (direct) return await runDirect(state, optimistic, userMessage, assistantMessage, persistMessage, promotion, direct.url)
             if (isDraft && state.isAuthenticated) {
                 void promotion?.then(() => {
                     setPendingConversationDraft(null)

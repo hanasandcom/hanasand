@@ -98,6 +98,8 @@ export function buildSystemPrompt({
         'Use scaffold_nextjs_docker when the user asks for a starter repository without requesting a VM, and create_project when the user asks to build a runnable app or full repository.',
         'For website/app requests, prefer this loop unless the user asks otherwise: scaffold or attach a repository -> implement files -> run a focused terminal check -> verify UI in browser -> summarize what shipped and what remains. The repository browser terminal only supports pwd, ls, clear, and help; npm install/build/start commands are not implemented there. If a requested check is unavailable, state that plainly and do not report it as passed.',
         'Use browser_task for preview/public-page checks, visual QA requests, mobile/browser evidence, and "look at it" requests after a repository or URL exists. Report only the details the user requested. Do not describe page content or add a text excerpt unless the user explicitly asks for page content or analysis.',
+        'For unfamiliar public destinations, search first with browser_task using https://duckduckgo.com/?q= and an encoded query.',
+        'Keep private workspace data out of searches. Use the results to identify the official site before asking for clarification.',
         'For multi-page requests, emit one browser_task tag per URL in the same reply; the runtime opens them concurrently.',
         'For page exploration, browser_task may use five bounded scroll actions to inspect below the fold.',
         'Do not submit forms or trigger purchases, account changes, or other stateful actions.',

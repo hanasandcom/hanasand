@@ -176,7 +176,7 @@ export function useAssistantToolExecution(
             } else {
                 for (const toolCall of toolCalls) await executeToolCall(toolCall)
             }
-            if (toolCalls.length === 1 && toolCalls[0].action === 'create_project') {
+            if (toolCalls.length === 1 && (toolCalls[0].action === 'create_project' || message.metadata?.directBrowser === true)) {
                 state.drainQueuedPromptsRef.current(conversation.id)
                 return
             }
