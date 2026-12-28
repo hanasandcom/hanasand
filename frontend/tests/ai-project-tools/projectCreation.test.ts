@@ -29,6 +29,7 @@ test('creates the repository and runs a Next.js app in an Ubuntu VM', async () =
     const scaffoldCalls: unknown[][] = []
     const vmCalls: unknown[] = []
     const statusCalls: string[] = []
+    const stages: string[] = []
     const result = await runWorkspaceTool({
         id: 'conversation-1', ownerId: 'user-1', title: 'Demo App', preferredModel: null, activeModel: null,
         modelStrategy: 'auto', workspaceId: null, workspaceKind: null, shareIds: [], workspaceMeta: {},
@@ -47,6 +48,7 @@ test('creates the repository and runs a Next.js app in an Ubuntu VM', async () =
             return { status: 201, message: 'Created VM demo-app.' }
         },
         setStatusNotice: (message) => statusCalls.push(message),
+        progress: stage => stages.push(stage),
         getProjectStatus: async () => ({ status: 'running' }),
         getProjectPreview: async () => '3000-demo-app.hanasand.com',
     })
@@ -60,7 +62,8 @@ test('creates the repository and runs a Next.js app in an Ubuntu VM', async () =
         services: ['nodejs'],
         project_files: projectFiles,
     }])
-    expect(statusCalls).toEqual(['Creating demo-app, installing dependencies, building the app, and starting the preview...'])
+    expect(statusCalls).toEqual([])
+    expect(stages).toEqual(['Requesting VM', 'Starting VM', 'Looking up preview address'])
     expect(result?.message).toContain('confirmed the app responds on the VM')
     expect(result?.message).toContain('http://3000-demo-app.hanasand.com')
 })
