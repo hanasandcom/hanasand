@@ -8,8 +8,9 @@ RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.s
     libdrm-dev libegl-dev libslirp-dev libzstd-dev libcap-ng-dev libfdt-dev xz-utils patch \
     python3-setuptools python3-packaging python3-tomli libaio-dev zlib1g-dev dpkg-dev
 WORKDIR /build
-COPY spice-push.patch .
+COPY spice-push.patch egl-damage.patch ./
 RUN apt-get source qemu && cd qemu-*/ && patch --fuzz=0 -p1 < ../spice-push.patch && \
+    patch --fuzz=0 -p1 < ../egl-damage.patch && \
     mkdir out && cd out && ../configure --prefix=/usr --target-list=x86_64-softmmu \
     --disable-install-blobs --disable-tcg --enable-kvm --disable-docs --disable-werror \
     --disable-download --disable-gtk --disable-sdl --enable-opengl --enable-spice \

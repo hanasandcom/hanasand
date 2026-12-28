@@ -14,7 +14,7 @@ test -s "$icd"
 runtime=pd-venus:local
 if [[ ${5:-} == --push-display ]]; then
     [[ ${3:-} == --spice ]] || { echo "Push display needs --spice" >&2; exit 1; }
-    runtime=pd-venus:push-10.2.1
+    runtime=pd-venus:damage-10.2.1
 fi
 display=()
 if [[ ${3:-} == --spice ]]; then

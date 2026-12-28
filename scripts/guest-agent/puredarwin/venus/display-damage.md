@@ -38,7 +38,7 @@ Build the existing Venus runtime first, then build the KVM-only QEMU variant.
 
 ```sh
 docker build -t pd-venus:local .
-docker build -f Dockerfile.qemu -t pd-venus:push-10.2.1 .
+docker build -f Dockerfile.qemu -t pd-venus:damage-10.2.1 .
 bash run-test.sh /path/to/disposable.raw 7 --spice --gpu-local --push-display
 ```
 
@@ -66,3 +66,10 @@ The original median was 129.38 ms. Push updates measured 115.73 ms median
 and 170.59 ms maximum. Forcing LZ measured 132.51 ms median and 212.10 ms
 maximum. These are local SPICE client samples. They exclude the network
 and browser paint. All three runs exceeded the 20 ms limit.
+
+The EGL path reads only the damaged rectangle for matching, unscaled
+framebuffers without a cursor texture or DMA-BUF. Other cases retain
+the original full update. The patched compositor and push path measured
+118.94 ms median. Adding partial EGL readback measured 118.90 ms median
+and 184.51 ms maximum. Most wheel updates covered nearly the entire
+display. This change targets small updates and does not resolve scrolling.

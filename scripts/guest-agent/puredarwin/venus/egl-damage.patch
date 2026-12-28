@@ -1,0 +1,34 @@
+--- a/ui/egl-headless.c
++++ b/ui/egl-headless.c
+@@ -151,4 +151,31 @@
+     assert(surface_format(edpy->ds) == PIXMAN_x8r8g8b8);
+
++    /* Push only the changed area for a 1:1 VirtIO scanout. */
++    if (getenv("PD_SPICE_PUSH") && !edpy->cursor_fb.texture &&
++        !edpy->guest_fb.dmabuf &&
++        edpy->guest_fb.width == surface_width(edpy->ds) &&
++        edpy->guest_fb.height == surface_height(edpy->ds) &&
++        x < edpy->guest_fb.width && w && w <= edpy->guest_fb.width - x &&
++        y < edpy->guest_fb.height && h && h <= edpy->guest_fb.height - y) {
++        egl_fb *src = &edpy->guest_fb;
++        uint8_t *pixels = surface_data(edpy->ds);
++        int stride = surface_stride(edpy->ds);
++
++        glBindFramebuffer(GL_READ_FRAMEBUFFER, src->framebuffer);
++        if (edpy->y_0_top) {
++            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, edpy->blit_fb.framebuffer);
++            glBlitFramebuffer(x, src->height - y, x + w, src->height - y - h,
++                              x, y, x + w, y + h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
++            glBindFramebuffer(GL_READ_FRAMEBUFFER, edpy->blit_fb.framebuffer);
++        }
++        glReadBuffer(GL_COLOR_ATTACHMENT0_EXT);
++        glPixelStorei(GL_PACK_ROW_LENGTH, stride / 4);
++        glReadPixels(x, y, w, h, GL_BGRA, GL_UNSIGNED_BYTE,
++                     pixels + (size_t)y * stride + (size_t)x * 4);
++        glPixelStorei(GL_PACK_ROW_LENGTH, 0);
++        dpy_gfx_update(edpy->dcl.con, x, y, w, h);
++        return;
++    }
++
+     if (edpy->cursor_fb.texture) {
+         /* have cursor -> render using textures */
