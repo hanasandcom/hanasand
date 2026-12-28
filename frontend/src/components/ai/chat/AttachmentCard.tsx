@@ -136,7 +136,7 @@ function Content({ file, depth, select }: { file: File, depth: number, select: (
             entries.length ? entries.map((entry, i) => <button key={i} onClick={() => select(entry)}
                 className='flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-ui-muted/10'>
                 <FileText size={16}/><span className='flex-1 truncate'>{entry.name}</span>
-                <span className='text-xs text-ui-muted'>{(entry.size / 1024).toFixed(1)} KB</span>
+                <span className='text-xs text-ui-muted'>{entry.size < 1024 ? entry.size + ' B' : (entry.size / 1024).toFixed(1) + ' KB'}</span>
             </button>) : 'Archive empty, unsupported or over the preview limit')}
         {mode === 'Audio' && url && <audio controls src={url} className='w-full'/>}
         {mode === 'Video' && url && <video controls src={url} className='max-h-[65vh] w-full'/>}
