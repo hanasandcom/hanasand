@@ -28,7 +28,7 @@ test('prompt portal uses the shared organization session and keeps its worker qu
     expect(chatPane).toContain('<ChatTranscript')
     expect(chatPane).toContain('<ChatComposer')
     expect(chatPane).toContain('provider === \'chatgpt\'')
-    expect(queueTools).toContain('accept=\'image/jpeg,image/png,image/webp,image/gif\'')
+    expect(queueTools).not.toContain('accept=')
     expect(composer).toContain('ChatComposerQueueTools')
     expect(routeFrame).toContain('!isAiWorkbench')
     expect(file).toContain('hanasandOrganizationSession')

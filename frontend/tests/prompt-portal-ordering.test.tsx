@@ -43,7 +43,7 @@ test('ChatGPT queue UI keeps per-thread selection, context, attachments, priorit
     const chatPane = await readFile(new URL('../src/components/ai/chatPane.tsx', import.meta.url), 'utf8')
     const transcript = await readFile(new URL('../src/components/ai/chat/chatTranscript.tsx', import.meta.url), 'utf8')
     expect(chatPane).not.toContain('provider ===')
-    expect(queueTools).toContain('accept=\'image/jpeg,image/png,image/webp,image/gif\'')
+    expect(queueTools).not.toContain('accept=')
     expect(queueTools).toContain('multiple')
     expect(queueControls).toContain('onPriorityChange(\'now\')')
     expect(composer).toContain('ChatComposerAttachments')
