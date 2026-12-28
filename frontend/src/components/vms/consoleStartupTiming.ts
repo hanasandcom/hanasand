@@ -27,7 +27,8 @@ export function startupPathFromStages(stages: string[]): ProjectStartupTiming['s
 }
 
 export function containsStartupPwdMarker(output: string) {
-    return output.includes(STARTUP_PWD_MARKER)
+    const lines = output.split('\n')
+    return lines.some((line, index) => line.trim() === STARTUP_PWD_MARKER && lines[index - 1]?.trim().startsWith('/'))
 }
 
 export type StartupMeasurementOptions = {
@@ -74,7 +75,7 @@ export class ConsoleStartupProbe {
         this.sentAt = Date.now()
         this.outputBuffer = ''
         options.onTiming?.({ pwdProbeSentAt: new Date(this.sentAt).toISOString(), pwdVerified: false })
-        socket.send(JSON.stringify({ type: 'input', data: `pwd; printf '\\n${STARTUP_PWD_MARKER}\\n'\n` }))
+        socket.send(JSON.stringify({ type: 'input', data: `pwd && printf '${STARTUP_PWD_MARKER}\\n'\n` }))
         this.timer = setTimeout(() => {
             if (this.sentAt === undefined) return
             this.sentAt = undefined
@@ -83,7 +84,7 @@ export class ConsoleStartupProbe {
     }
 
     output(data: unknown, options: StartupMeasurementOptions | undefined) {
-        if (this.sentAt === undefined || !options?.verifyPwd) return
+        if (this.sentAt === undefined || !options) return
         this.outputBuffer = (this.outputBuffer + String(data || '')).slice(-4096)
         if (!containsStartupPwdMarker(this.outputBuffer)) return
         const verifiedAt = Date.now()

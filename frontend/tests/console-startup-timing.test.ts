@@ -15,7 +15,7 @@ test('startup path follows the observed setup branch, not an elapsed-time guess'
 })
 
 test('pwd verification requires the exact shell marker', () => {
-    expect(containsStartupPwdMarker(`sandbox\n${STARTUP_PWD_MARKER}\n`)).toBe(true)
+    expect(containsStartupPwdMarker(`/home/sandbox\n${STARTUP_PWD_MARKER}\n`)).toBe(true)
     expect(containsStartupPwdMarker('pwd\n/home/sandbox\n')).toBe(false)
 })
 
@@ -29,10 +29,12 @@ test('opt-in startup probe sends pwd once and records only marker confirmation',
     probe.ready(options, Date.now(), Date.now() - 50, 1, 1, socket)
     probe.ready(options, Date.now(), Date.now() - 50, 2, 2, socket)
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toContain('pwd; printf')
+    expect(sent[0]).toContain('pwd && printf')
+    probe.output(JSON.parse(sent[0]).data, options)
+    expect(events.at(-1)?.pwdVerified).not.toBe(true)
     expect(events[0].createToConsoleReadyMs).toBeGreaterThanOrEqual(0)
-    probe.output('unrelated output\n__HANASAND_STARTUP_', options)
-    probe.output('PWD_OK__\n', options)
+    probe.output('/home/demo\r\n__HANASAND_STARTUP_', options)
+    probe.output('PWD_OK__\r\n', { ...options, verifyPwd: false })
     expect(events.at(-1)?.pwdVerified).toBe(true)
     expect(events.at(-1)?.createToPwdMs).toBeGreaterThanOrEqual(0)
     probe.dispose()

@@ -46,7 +46,7 @@ export function useAssistantToolExecution(
                     metadata: {
                         tool: toolCall.action,
                         toolState: 'running',
-                        ...(toolCall.action === 'create_project' ? { projectName: toolCall.projectName, openTerminal } : {}),
+                        ...(toolCall.action === 'create_project' ? { projectName: toolCall.projectName, openTerminal, submittedAt: message.createdAt } : {}),
                         ...(toolCall.action === 'browser_task' ? { browserUrl: toolCall.url } : {}),
                     },
                 }
@@ -143,7 +143,7 @@ export function useAssistantToolExecution(
                     createdAt: new Date().toISOString(),
                     metadata: {
                         ...runningMessage.metadata,
-                        tool: toolCall.action,
+                        ...conversationsRef.current.find(c => c.id === conversation.id)?.messages.find(m => m.id === toolMessageId)?.metadata,
                         ...(result.projectVm ? { projectVm: result.projectVm, openTerminal } : {}),
                         toolState: result.ok ? 'completed' : 'error',
                         ...(memoryAction ? { memoryAction: true } : {}),

@@ -104,7 +104,7 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
                 </header>
                 {running && <SetupProgress lines={lines} started={message.createdAt} />}
                 <ProjectConsole owner={owner} key={targetVm} vm={targetVm} running={running}
-                    createStartedAt={message.createdAt} hasConsoleReady={Boolean(savedTiming.consoleReadyAt)}
+                    createStartedAt={typeof message.metadata?.submittedAt === 'string' ? message.metadata.submittedAt : message.createdAt} hasConsoleReady={Boolean(savedTiming.consoleReadyAt)}
                     priorReadyCount={savedTiming.readyCount} priorReconnectCount={savedTiming.reconnectCount}
                     verifyPwd={verifyPwd}
                     onTiming={timing => onStartupTiming?.(message.id, { ...timing,
