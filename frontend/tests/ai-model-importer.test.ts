@@ -4,6 +4,7 @@ import assimpjs from 'assimpjs'
 import occtimportjs from 'occt-import-js'
 import { readBlend } from '@arcue/blend'
 import { blendSceneToObject } from '../src/components/ai/chat/blendModelScene'
+import { parseConvertedModel } from '../src/components/ai/chat/ModelPreview'
 import * as T from 'three'
 
 const base = new URL('../node_modules/', import.meta.url)
@@ -42,6 +43,67 @@ test('worker forwards companion files with the selected glTF document', async ()
     expect(worker).toContain('files.AddFile(companion.name.split')
 })
 
+test('textured glTF companions survive conversion and render through the GLB preview path', async () => {
+    const { converted, companions } = await texturedGltfConversion()
+    const originalBitmap = globalThis.createImageBitmap
+    globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} }) as ImageBitmap
+    try {
+        const object = await parseConvertedModel({ glb: converted }, companions)
+        const meshes: T.Mesh[] = []
+        object.traverse(node => { if (node instanceof T.Mesh) meshes.push(node) })
+        expect(meshes).toHaveLength(1)
+        const material = meshes[0].material as T.MeshStandardMaterial
+        expect(material.map?.isTexture).toBe(true)
+        expect((material.map?.image as { width: number }).width).toBe(1)
+        expect(object.userData.previewWarnings).toEqual([])
+    } finally {
+        globalThis.createImageBitmap = originalBitmap
+    }
+})
+
+test('textured GLB inputs retain their companion texture in the interactive scene', async () => {
+    const { converted, companions } = await texturedGltfConversion()
+    const importer = await assimpjs()
+    const source = new importer.FileList()
+    source.AddFile('textured.glb', new Uint8Array(converted))
+    for (const companion of companions) {
+        source.AddFile(companion.name, new Uint8Array(await companion.arrayBuffer()))
+    }
+    const result = importer.ConvertFileList(source, 'glb2')
+    expect(result.IsSuccess()).toBe(true)
+    const originalBitmap = globalThis.createImageBitmap
+    globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} }) as ImageBitmap
+    try {
+        const object = await parseConvertedModel({ glb: result.GetFile(0).GetContent().slice().buffer }, companions)
+        const meshes: T.Mesh[] = []
+        object.traverse(node => { if (node instanceof T.Mesh) meshes.push(node) })
+        expect(meshes).toHaveLength(1)
+        expect((meshes[0].material as T.MeshStandardMaterial).map?.isTexture).toBe(true)
+    } finally {
+        globalThis.createImageBitmap = originalBitmap
+    }
+})
+
+test('a missing glTF texture names the missing companion while retaining geometry', async () => {
+    const { converted } = await texturedGltfConversion()
+    const originalBitmap = globalThis.createImageBitmap
+    const originalWarn = console.warn
+    globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} }) as ImageBitmap
+    console.warn = () => {}
+    try {
+        const object = await parseConvertedModel({ glb: converted })
+        const meshes: T.Mesh[] = []
+        object.traverse(node => { if (node instanceof T.Mesh) meshes.push(node) })
+        expect(meshes).toHaveLength(1)
+        expect(object.userData.previewWarnings).toEqual([
+            'Texture "checker.png" is missing from the uploaded files; the model is shown without it.',
+        ])
+    } finally {
+        globalThis.createImageBitmap = originalBitmap
+        console.warn = originalWarn
+    }
+})
+
 test('Blender 5.3 fixture becomes a renderable Three scene with its object hierarchy', async () => {
     const bytes = new Uint8Array(await readFile(new URL('./fixtures/blend-default-cube.blend', import.meta.url)))
     const parsed = await readBlend(bytes)
@@ -63,3 +125,45 @@ test('Blender files use a module worker and have an app-level size guard', async
     expect(worker).toContain('128 * 1024 * 1024')
     expect(worker).toContain('readBlend(')
 })
+
+async function texturedGltfConversion() {
+    const importer = await assimpjs()
+    const geometry = Buffer.alloc(68)
+    const positions = [-1, -1, 0, 1, -1, 0, 0, 1, 0]
+    const uv = [0, 0, 1, 0, .5, 1]
+    positions.forEach((value, index) => geometry.writeFloatLE(value, index * 4))
+    uv.forEach((value, index) => geometry.writeFloatLE(value, 36 + index * 4))
+    ;[0, 1, 2].forEach((value, index) => geometry.writeUInt16LE(value, 60 + index * 2))
+    const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=',
+        'base64',
+    )
+    const model = {
+        asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material: 0 }] }],
+        materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }],
+        textures: [{ source: 0 }], images: [{ uri: 'checker.png' }],
+        buffers: [{ uri: 'geometry.bin', byteLength: geometry.byteLength }],
+        bufferViews: [
+            { buffer: 0, byteLength: 36 },
+            { buffer: 0, byteOffset: 36, byteLength: 24 },
+            { buffer: 0, byteOffset: 60, byteLength: 6 },
+        ],
+        accessors: [
+            { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [-1, -1, 0], max: [1, 1, 0] },
+            { bufferView: 1, componentType: 5126, count: 3, type: 'VEC2' },
+            { bufferView: 2, componentType: 5123, count: 3, type: 'SCALAR' },
+        ],
+    }
+    const source = new importer.FileList()
+    source.AddFile('model.gltf', Buffer.from(JSON.stringify(model)))
+    source.AddFile('geometry.bin', geometry)
+    source.AddFile('checker.png', png)
+    const result = importer.ConvertFileList(source, 'glb2')
+    expect(result.IsSuccess()).toBe(true)
+    const converted = result.GetFile(0).GetContent().slice().buffer
+    return {
+        converted,
+        companions: [new File([geometry], 'geometry.bin'), new File([png], 'checker.png')],
+    }
+}

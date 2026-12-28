@@ -1,34 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { BlendScene } from '@arcue/blend'
 import { blendSceneToObject } from './blendModelScene'
+import { parseModelGlb } from './modelPreviewResources'
 
 type MeshData = { attributes: { position: { array: number[] } }, index: { array: number[] }, color?: number[] }
-type Converted = { meshes: MeshData[] } | { glb: ArrayBuffer } | { blend: BlendScene } | { error: string }
+export type ModelPreviewConversion = { meshes: MeshData[] } | { glb: ArrayBuffer } | { blend: BlendScene } | { error: string }
 
 async function load(file: File, worker: Worker, companionFiles: File[]) {
-    const manager = new T.LoadingManager()
-    manager.setURLModifier(url => {
-        if (/^(blob:|data:)/.test(url)) return url
-        throw Error('External resources disabled')
-    })
     if (/\.(json|three)$/i.test(file.name)) {
         const json = JSON.parse(await file.text())
         if (json.object) {
             // Import static geometry only. Never run supplied scripts or shaders.
             json.images = json.textures = json.materials = []
-            return new T.ObjectLoader(manager).parse(json)
+            return new T.ObjectLoader().parse(json)
         }
         return new T.Mesh(new T.BufferGeometryLoader().parse(json))
     }
-    const data = await new Promise<Converted>((resolve, reject) => {
+    const data = await new Promise<ModelPreviewConversion>((resolve, reject) => {
         worker.onmessage = event => event.data && !('error' in event.data)
             ? resolve(event.data) : reject(Error(event.data?.error || 'Model import failed.'))
         worker.onerror = reject
         worker.postMessage({ file, companionFiles })
     })
+    return parseConvertedModel(data, companionFiles)
+}
+
+export async function parseConvertedModel(data: ModelPreviewConversion, companionFiles: File[] = []) {
     if ('error' in data) throw Error(data.error)
     if ('blend' in data) {
         const object = await blendSceneToObject(data.blend)
@@ -40,7 +39,7 @@ async function load(file: File, worker: Worker, companionFiles: File[]) {
         }
         return object
     }
-    if ('glb' in data) return (await new GLTFLoader(manager).parseAsync(data.glb, '')).scene
+    if ('glb' in data) return parseModelGlb(data.glb, companionFiles)
     const group = new T.Group()
     for (const mesh of data.meshes) {
         const geo = new T.BufferGeometry()
