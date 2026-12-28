@@ -1,4 +1,12 @@
-{"version":"0.1.25","assets":{"hanasand-darwin-arm64":{"sha256":"cb93a961731f1175e605d69e07a50cc1c6d1a324b30697d2907115cfad7c3b0f","size":5794400},"hanasand-darwin-amd64":{"sha256":"84a735850e9c8ed6029d4aca60a50f586d8a4aca90e0a7b1d578746ba10f6342","size":5660960},"hanasand-linux-arm64":{"sha256":"3faf0fc594e4f3acb09f9667787834f77882e5f0f540c2029394ce756ce992db","size":5462872},"hanasand-linux-amd64":{"sha256":"b75999a030ba1eea8c78ee4577597d4e981c51c0fa24c2e9c44db6ef51ef1ebc","size":6147792},"hanasand-windows-arm64.exe":{"sha256":"8b6f6ae3249aa4199c02685163fbaa518a62fe7fea6400ddce4b3f68b5b88508","size":4851200},"hanasand-windows-amd64.exe":{"sha256":"416cf4af0e5de374a2688a32768d690f17349e87e1e138f0c2409276c80c0f84","size":5245952}},"history":[
+{"version":"0.1.33","assets":{"hanasand-darwin-arm64":{"sha256":"787685920ebe7067dd4304904a5ddd78d936bf07ae2c226006a6e063a5a3dbf2","size":6011696},"hanasand-darwin-amd64":{"sha256":"59933ef2b450e80bab6f0b584ae9993979611cfcaead945083494cb3394c9c14","size":5897352},"hanasand-linux-arm64":{"sha256":"540db1e81867ce79cdf07a7b2c80c5bb3a8a89e6a78f5939999d15f4728786e3","size":5697648},"hanasand-linux-amd64":{"sha256":"4b309243f030eb2431967517f61840e6888da9a1dd95fe1e7f22b7290e37bbfa","size":6407728},"hanasand-windows-arm64.exe":{"sha256":"d393ce14567dab0eb0dd08dbf8bb4c3c9b6ad0dfcf369dff30111d5e200e1fb1","size":5054464},"hanasand-windows-amd64.exe":{"sha256":"5bf5f1447de7229e5a9809263fb3ba6f48f69576ed3d0621a04ac2ae3c937444","size":5469696}},"history":[
+  ["0.1.33", "Defer indexing, cache project matches and reduce streaming overhead."],
+  ["0.1.32", "Connect local MCP servers, custom tools and reusable skills."],
+  ["0.1.31", "Interact with browser pages, inspect console errors and test responsive layouts."],
+  ["0.1.30", "Manage branches, commits, pull requests and merge conflicts."],
+  ["0.1.29", "Compact older turns and include project guidance from AGENTS.md."],
+  ["0.1.28", "Run parallel workers with live logs, pause, resume and cancellation."],
+  ["0.1.27", "Highlight changed lines, edit multiple files, find symbols and undo individual changes."],
+  ["0.1.26", "Retry connections, resume interrupted tasks and verify file changes and command results."],
   ["0.1.25", "Dictate, paste images, attach files and save shortcuts and color preferences."],
   ["0.1.24", "Work over SSH, run remote builds and sync files with push and pull."],
   ["0.1.23", "Import OBJ, STL and glTF, inspect dimensions, edit objects, lighting and materials."],
