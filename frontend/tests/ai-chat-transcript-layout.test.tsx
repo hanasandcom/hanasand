@@ -125,3 +125,15 @@ test('a failed shell receipt and matching broker status count once', () => {
     expect(html).toContain('Exit 1')
     expect(html).not.toContain('Running host command')
 })
+
+import { zipSync, strToU8 } from 'fflate'
+test('archives extract nested source files and respect entry budgets', async () => {
+    const file = new File([zipSync({ 'folder/note.txt': strToU8('orchard'),
+        'inner.zip': zipSync({ 'quantity.csv': strToU8('three') }) }).slice().buffer], 'sample.zip')
+    const context = await fileContext([file])
+    expect(context).toContain('orchard')
+    expect(context).toContain('sample.zip/inner.zip/quantity.csv')
+    expect(context).toContain('three')
+    const overflow = zipSync(Object.fromEntries(Array.from({ length: 151 }, (_, i) => [i + '.txt', strToU8('overflow')])))
+    expect(await fileContext([new File([overflow.slice().buffer], 'large.zip')])).not.toContain('overflow')
+})

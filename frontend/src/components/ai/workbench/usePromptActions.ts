@@ -84,7 +84,7 @@ export function usePromptActions(
             const model = clients.find(client => client.name === resolvedModel)
             const messages = navigation ? [
                 { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
-            ] : buildPromptMessages({ conversation, contextMessages, isDraft, prompt: prompt + await fileContext(promptFiles), workspaceContext, currentPage,
+            ] : buildPromptMessages({ conversation, contextMessages, isDraft, prompt: prompt + await fileContext(promptFiles, imageDataUrls), workspaceContext, currentPage,
                 activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
                 hasAuthenticatedSession: state.isAuthenticated && hasCurrentSession,
                 accountContext, coreMemory, deviceContext, imageDataUrls })

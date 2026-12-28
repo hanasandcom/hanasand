@@ -16,6 +16,10 @@ async function transcribe(blob: Blob, signal: AbortSignal) {
     const audio = await decoder.decodeAudioData(await blob.arrayBuffer())
     if (audio.duration > 60) throw new RangeError()
     const pcm = encodeSpeech(audio.getChannelData(0).subarray(0, 960000))
+    return transcribePcm(pcm, signal)
+}
+
+export async function transcribePcm(pcm: string, signal?: AbortSignal) {
     const response = await aiClientRequest('/ai/voice/transcribe', { method: 'POST', body: JSON.stringify({ pcm }), signal })
     if (!response.ok) throw Error()
     const result = await response.json()
