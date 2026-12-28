@@ -57,3 +57,19 @@ test('job case identity survives changed blockers and separates a shared backend
     expect(needsSystemAutomationAccess({ actionType: 'agent_prompt', targetUrl: job.target_url, organizationId: 'platform', modelName: null })).toBe(true)
     expect(automationReadScope('a', '$1', '$2')).toContain('COALESCE(a.target_url, \'\') NOT LIKE \'system:cron:%\'')
 })
+
+test('shared TI outage produces one observation and preserves genuine job failures', async () => {
+    const rows: string[] = []
+    const jobs = ['one', 'two', 'real'].map(id => ({
+        id, name: id, service: 'ti-scraper', status: id === 'real' ? 'failed' : 'blocked',
+        lastError: id === 'real' ? 'dead letters' : 'TI scraper returned 503',
+    } as UnifiedScheduledJob))
+    const record = async (_s: string, _n: string, r: { checkId?: string, status: string }) => {
+        rows.push(r.checkId + ':' + r.status)
+    }
+    await monitorSystemCronJobs(async () => jobs, record)
+    expect(rows).toEqual(['real:down', 'ti-scraper-availability:down'])
+    rows.length = 0
+    await monitorSystemCronJobs(async () => jobs.map(j => ({ ...j, status: 'enabled' as const, lastError: null })), record)
+    expect(rows).toEqual(['one:up', 'two:up', 'real:up', 'ti-scraper-availability:up'])
+})

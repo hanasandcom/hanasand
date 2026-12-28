@@ -25,7 +25,7 @@ export async function fetchTiJson(path: string): Promise<TiFetchResult> {
         }
         return { ok: response.ok, status: response.status, json, error: response.ok ? null : `TI scraper returned ${response.status}` }
     } catch (error) {
-        return { ok: false, status: 0, json: {}, error: error instanceof Error ? error.message : String(error) }
+        return { ok: false, status: 0, json: {}, error: 'TI scraper unreachable: ' + (error instanceof Error ? error.message : String(error)) }
     }
 }
 
