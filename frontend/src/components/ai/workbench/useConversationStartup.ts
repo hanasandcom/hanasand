@@ -107,6 +107,10 @@ export function useConversationStartup(state: WorkbenchState, startFresh = false
         if (pendingConversationDraftRef.current?.id !== conversation.id) {
             setPendingConversationDraft(conversation)
         }
+        // A new draft must not reload the previous chat’s explicit deep link.
+        if (typeof window !== 'undefined' && /^\/ai\/[^/]+\/?$/.test(window.location.pathname)) {
+            window.history.replaceState(window.history.state, '', '/ai')
+        }
         setActiveConversationId(conversation.id)
         setStatusNotice(null)
     }, [pendingConversationDraftRef, setActiveConversationId, setPendingConversationDraft, setStatusNotice])
