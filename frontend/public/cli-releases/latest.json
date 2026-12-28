@@ -1,4 +1,14 @@
-{"version":"0.1.95","assets":{"hanasand-darwin-arm64":{"sha256":"45dca0ffb6f38f03a5f67d82a8b87fdd0cbddbf6daf0bab78d3b272e27df48db","size":6797456},"hanasand-darwin-amd64":{"sha256":"155be3d990dec0a9941fe335f9e9b04efffdc0c57fd1ab3573d38dc8c016cd2c","size":6718768},"hanasand-linux-arm64":{"sha256":"88e07a0012f615f1f81a202e38d5a1776af4dbb9a42f274ecafe79ad6f42d849","size":6433512},"hanasand-linux-amd64":{"sha256":"9a226f68d9edcd7e6b2b4b86c281686b27a3cea2c1c8b6ef26b48cac8e618047","size":7238704},"hanasand-windows-arm64.exe":{"sha256":"665ff95d5a7e585945cf2fd09b43e514f28205b13aa9b31dd1dcfbb55e438023","size":5779456},"hanasand-windows-amd64.exe":{"sha256":"e26d7ee38b6cee32bd20bfe16e43558950bf36df98d7db2c3688d569593b6ae1","size":6295040}},"history":[
+{"version":"0.1.105","assets":{"hanasand-darwin-arm64":{"sha256":"fda71d5d42a6f8786502b9b4c4846648346e78038866e31f4fc992f770cf8e8a","size":7072096},"hanasand-darwin-amd64":{"sha256":"a01554d5638923089f75ed5aaa74881bdd84b1dd74b144af75c25f7983fbc7fb","size":6996568},"hanasand-linux-arm64":{"sha256":"ac141f471405ab023cd322e810392fb666c8d329b4f2ef90ec4144b6c2f13020","size":6692912},"hanasand-linux-amd64":{"sha256":"4fda9ea5083e8750491eddbe073a69d3749c12553591429a5370fb2d76518b3c","size":7534928},"hanasand-windows-arm64.exe":{"sha256":"bc03d276d5d211cbd828eb5e02bafd292e80be0b573a8c5a99d1babe4d11a672","size":6003200},"hanasand-windows-amd64.exe":{"sha256":"5bd1299bc01b2f52ae0b4d136095611420e918fad8754f74e94ade955fabd61b","size":6553600}},"history":[
+  ["0.1.105", "Deliver projects through verified builds, health monitoring and rollback."],
+  ["0.1.104", "Measure slow tools and compare repeated workloads."],
+  ["0.1.103", "Coordinate workers across local and SSH workspaces."],
+  ["0.1.102", "Inspect request failures, console errors and rendered layout together."],
+  ["0.1.101", "Attach Office documents and dropped file URLs alongside screenshots."],
+  ["0.1.100", "Align the terminal header, fold long diffs and show task totals."],
+  ["0.1.99", "Recover missing locked dependencies and local test environments."],
+  ["0.1.98", "Review substantial source patches in a separate model conversation."],
+  ["0.1.97", "Trace change impact through project dependencies."],
+  ["0.1.96", "Continue interrupted local prompts in detached workers and reconnect on startup."],
   ["0.1.95", "Verify complete task patches and retry repairs before completion."],
   ["0.1.94", "Preserve the active request, plan and diagnostics in long chats."],
   ["0.1.93", "Sync task milestones and continue linked chats across devices."],
