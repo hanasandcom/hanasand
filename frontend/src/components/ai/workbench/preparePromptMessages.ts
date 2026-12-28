@@ -18,9 +18,13 @@ export async function preparePromptMessages(input: {
 }) {
     const { conversation, contextMessages, isDraft, prompt, files, imageDataUrls, uploadedFiles, agentThread,
         simple, importedRepos, isAuthenticated, hasCurrentSession, resolvedModel, clients, conversations } = input
+    // Agent follow-ups receive a thread-specific history seeded with the parent
+    // request's attachments. Use that history for retrieval so other agents' or
+    // parent-only files cannot leak into this thread.
+    const attachmentMessages = agentThread ? contextMessages : conversation.messages
     const retrievalStart = performance.now()
-    const prior = !files?.length && previousPreviewTarget(prompt, previousAttachmentRecords(conversation.messages, agentThread))
-    const source = prior ? await previousConversationFiles(conversation.messages, agentThread) : Array.from(files || [])
+    const prior = !files?.length && previousPreviewTarget(prompt, previousAttachmentRecords(attachmentMessages, agentThread))
+    const source = prior ? await previousConversationFiles(attachmentMessages, agentThread) : Array.from(files || [])
     const target = prior ? source.find(file => (file as File & { attachmentId?: string }).attachmentId === prior.id)
         : previewTarget(prompt, files)
     // Start the viewer immediately, while the rest of prompt preparation runs.
@@ -46,7 +50,7 @@ export async function preparePromptMessages(input: {
         fetchPromptUserContext(hasCurrentSession && !navigation && !agentThread, prompt),
         agentThread ? null : getAiDeviceContext(),
         navigation ? { images: [], text: '', timings: { retrievalMs: 0, extractionMs: 0 } }
-            : buildAttachmentContext(conversation.messages, agentThread, files, imageDataUrls, prompt, uploadedFiles),
+            : buildAttachmentContext(attachmentMessages, agentThread, files, imageDataUrls, prompt, uploadedFiles),
     ])
     const messages = navigation ? [
         { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },

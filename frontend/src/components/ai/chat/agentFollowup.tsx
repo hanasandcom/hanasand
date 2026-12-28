@@ -12,9 +12,16 @@ export type AgentSend = (history: AIConversationMessage[],
 export function agentHistory(agent: Agent, parent: string, messages: AIConversationMessage[]) {
     const thread = JSON.stringify([parent, agent.number])
     const turns = messages.filter(m => m.metadata?.agentThread === thread && m.role !== 'tool')
-    const seed = (role: 'user' | 'assistant', content: string): AIConversationMessage =>
-        ({ role, content, metadata: { agentThread: thread }, id: thread + role, createdAt: new Date(agent.start || 0).toISOString() })
-    return { thread, turns, history: [seed('user', agent.label), seed('assistant', agent.reply || ''), ...turns] }
+    const parentIndex = messages.findIndex(message => message.id === parent)
+    const parentRequest = messages.slice(0, parentIndex < 0 ? messages.length : parentIndex)
+        .findLast(message => message.role === 'user' && !message.metadata?.agentThread)
+    const seed = (role: 'user' | 'assistant', content: string, files?: unknown): AIConversationMessage => ({
+            role, content,
+            metadata: { agentThread: thread, ...(files ? { files } : {}) },
+            id: thread + role, createdAt: new Date(agent.start || 0).toISOString(),
+        })
+    const parentFiles = parentRequest?.metadata?.files
+    return { thread, turns, history: [seed('user', agent.label, parentFiles), seed('assistant', agent.reply || ''), ...turns] }
 }
 
 export function AgentTurns({ turns }: { turns: AIConversationMessage[] }) {
