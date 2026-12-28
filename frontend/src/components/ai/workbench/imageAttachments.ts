@@ -22,31 +22,61 @@ export function validatePromptImages(files: FileList | File[]) {
     return images
 }
 
-export async function uploadChatImage(file: File, destination: 'private' | 'library') {
+export async function uploadChatImage(file: File, destination: 'private' | 'library',
+    onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal) {
     for (let attempt = 0; ; attempt++) {
-        const result = await postFile({ name: file.name, file, type: file.type || 'application/octet-stream', restorePrivate: destination === 'private' })
+        if (signal?.aborted) return null
+        const result = await postFile({ name: file.name, file, type: file.type || 'application/octet-stream',
+            restorePrivate: destination === 'private', onProgress, signal })
         if (result !== 429 || attempt >= 2) return result
-        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1) + Math.random() * 250))
+        await new Promise<void>(resolve => {
+            const timer = setTimeout(resolve, 1000 * (attempt + 1) + Math.random() * 250)
+            signal?.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
+        })
     }
 }
 
 export async function uploadPrivatePromptImages(
     files: FileList | File[],
     onReady?: (index: number, file: { id: string, name: string, type: string }) => void,
-    onProgress?: (completed: number, total: number) => void,
+    onProgress?: (loaded: number, total: number) => void,
+    signal?: AbortSignal,
 ) {
+    type Uploaded = { id: string, name: string, type: string, size: number }
+    const completedUploads = cachedUploads
     const images = Array.from(files)
-    let completed = 0
+    const total = images.reduce((sum, file) => sum + file.size, 0)
+    const loaded = images.map(() => 0)
+    onProgress?.(0, total)
     return mapImages(images, async (file, index) => {
-        const result = await uploadChatImage(file, 'private')
-        if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
-            throw new Error(`Could not upload ${file.name} to this chat.`)
+        const report = (current: number, size: number) => {
+            loaded[index] = Math.min(size, current)
+            onProgress?.(loaded.reduce((sum, value) => sum + value, 0), total)
         }
-        onReady?.(index, { id: result.id, name: file.name, type: file.type || 'application/octet-stream' })
-        onProgress?.(++completed, images.length)
-        return { id: result.id, name: file.name, type: file.type || 'application/octet-stream', size: file.size }
+        let job = completedUploads.get(file)
+        if (!job) {
+            job = uploadChatImage(file, 'private', report, signal).then(result => {
+                if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
+                    throw new Error(`Could not upload ${file.name} to this chat.`)
+                }
+                return { id: result.id, name: file.name, type: file.type || 'application/octet-stream', size: file.size }
+            })
+            completedUploads.set(file, job)
+        } else report(file.size, file.size)
+        let uploaded: Uploaded
+        try { uploaded = await job } catch (error) {
+            completedUploads.delete(file)
+            throw error
+        }
+        if (signal?.aborted) throw new Error('Upload cancelled.')
+        onReady?.(index, { id: uploaded.id, name: file.name, type: uploaded.type })
+        loaded[index] = file.size
+        onProgress?.(loaded.reduce((sum, value) => sum + value, 0), total)
+        return uploaded
     })
 }
+
+const cachedUploads = new WeakMap<File, Promise<{ id: string, name: string, type: string, size: number }>>()
 
 function readAsDataUrl(file: File) {
     return file.arrayBuffer().then((buffer) => {
@@ -64,7 +94,7 @@ export function promptImageTransfer(socket: WebSocket, conversationId: string, m
     const send = (event: object) => socket.send(JSON.stringify({ conversationId, messageId, ...event }))
     return {
         async prepare(files: FileList | File[] | null | undefined, authenticated: boolean,
-            onProgress?: (completed: number, total: number) => void) {
+            onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal) {
             const images = Array.from(files || [])
             const vision = images.filter(visionFile)
             if (!authenticated && vision.length !== images.length) throw new Error('Sign in to attach files privately.')
@@ -82,7 +112,7 @@ export function promptImageTransfer(socket: WebSocket, conversationId: string, m
                 encodePromptImages(vision),
                 authenticated ? uploadPrivatePromptImages(images, (index, file) => {
                     if (active) send({ type: 'image_ready', index, file })
-                }, onProgress) : undefined,
+                }, onProgress, signal) : undefined,
             ])
             return { imageDataUrls, uploadedFiles }
         },

@@ -78,7 +78,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData, star
     const rollbackRelease = useReleaseActions(state)
 
     const {
-        setPreferredModel, setModelStrategy, sendPrompt, attachmentProgress, queuedPrompts,
+        setPreferredModel, setModelStrategy, sendPrompt, attachmentProgress, cancelUpload, queuedPrompts,
         moveQueuedPrompt, editQueuedPrompt, deleteQueuedPrompt, sendQueuedPromptNext,
     } = usePromptActions(state, activeConversation, patchConversation, persistMessage)
 
@@ -151,6 +151,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData, star
         selectShareFile,
         sendPrompt,
         attachmentProgress,
+        cancelUpload,
         setComposer: state.setComposer,
         setImportInput: state.setImportInput,
         setGitHubToken: state.setGitHubToken,

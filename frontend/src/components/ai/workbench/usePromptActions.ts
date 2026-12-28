@@ -27,7 +27,8 @@ export function usePromptActions(
         queuedPromptsByConversation, setQueuedPromptsByConversation,
     } = state
     const sendingRef = useRef(false)
-    const [attachmentProgress, setAttachmentProgress] = useState<{ completed: number, total: number } | null>(null)
+    const [attachmentProgress, setAttachmentProgress] = useState<{ loadedBytes: number, totalBytes: number } | null>(null)
+    const uploadControllerRef = useRef<AbortController | null>(null)
     const draftPromotionsRef = useRef(new Map<string, Promise<void>>())
     const continueAfterToolResults = useToolResultContinuation(state, persistMessage)
     continueAfterToolResultsRef.current = continueAfterToolResults
@@ -61,10 +62,13 @@ export function usePromptActions(
             const hasCurrentSession = Boolean(getCookie('id') && getCookie('access_token'))
             const totalFiles = Array.from(promptFiles || []).length
             const uploadsPrivateFiles = state.isAuthenticated && hasCurrentSession && totalFiles > 0
-            if (uploadsPrivateFiles) setAttachmentProgress({ completed: 0, total: totalFiles })
-            const onProgress = (completed: number, total: number) => setAttachmentProgress({ completed, total })
+            const uploadController = new AbortController()
+            uploadControllerRef.current = uploadController
+            if (uploadsPrivateFiles) setAttachmentProgress({ loadedBytes: 0,
+                totalBytes: Array.from(promptFiles || []).reduce((sum, file) => sum + file.size, 0) })
+            const onProgress = (loadedBytes: number, totalBytes: number) => setAttachmentProgress({ loadedBytes, totalBytes })
             const authenticated = state.isAuthenticated && hasCurrentSession
-            const { imageDataUrls, uploadedFiles } = await transfer.prepare(promptFiles, authenticated, onProgress)
+            const { imageDataUrls, uploadedFiles } = await transfer.prepare(promptFiles, authenticated, onProgress, uploadController.signal)
             const isDraft = pendingConversationDraft?.id === activeConversation.id
             const conversation = activeConversation
             const { userMessage, assistantMessage } = createPromptTurnMessages(
@@ -173,9 +177,12 @@ export function usePromptActions(
                 })
             }
         } catch (error) {
-            setStatusNotice(error instanceof Error ? error.message : 'Could not prepare this message.')
+            if (!uploadControllerRef.current?.signal.aborted) {
+                setStatusNotice(error instanceof Error ? error.message : 'Could not prepare this message.')
+            }
         } finally {
             setAttachmentProgress(null)
+            uploadControllerRef.current = null
             sendingRef.current = false
             transfer.cancel()
         }
@@ -184,5 +191,6 @@ export function usePromptActions(
         socketRef, conversationsRef, pendingConversationDraft,
         setPendingConversationDraft, state.isAuthenticated, state.isConnected, state.isSessionRecoveryPending, state.modelAvailability])
     const queueActions = usePromptQueueActions(state, activeConversation, sendPrompt)
-    return { ...modelActions, sendPrompt, attachmentProgress, ...queueActions }
+    return { ...modelActions, sendPrompt, attachmentProgress,
+        cancelUpload: () => uploadControllerRef.current?.abort(), ...queueActions }
 }

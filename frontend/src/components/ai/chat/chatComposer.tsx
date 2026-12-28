@@ -1,5 +1,5 @@
 import { useCommandSearch } from '@/components/header/siteSearch/CommandSearch'
-import { Pause, ArrowUp, ChevronDown, LoaderCircle } from 'lucide-react'
+import { Pause, ArrowUp, ChevronDown, LoaderCircle, X } from 'lucide-react'
 import ChatComposerAttachments from './chatComposerAttachments'
 import { ComposerStatus } from './ComposerStatus'
 import { useEffect, useRef } from 'react'
@@ -21,6 +21,7 @@ export function ChatComposer({
     isAuthenticated,
     promptFiles,
     attachmentProgress,
+    onCancelUpload,
     queuedPrompts,
     promptBusy,
     promptError,
@@ -45,7 +46,8 @@ export function ChatComposer({
     canUseChatGPT: boolean;
     isAuthenticated: boolean;
     promptFiles: FileList | null;
-    attachmentProgress?: { completed: number, total: number } | null;
+    attachmentProgress?: { loadedBytes: number, totalBytes: number } | null;
+    onCancelUpload?: () => void;
     queuedPrompts: QueuedPromptDisplay[];
     promptBusy: boolean;
     promptError: string;
@@ -161,9 +163,18 @@ export function ChatComposer({
                             onFilesChange={onPromptFilesChange}
                         />
                         {attachmentProgress && <span role='status' aria-live='polite'
-                            className='inline-flex items-center gap-1.5 px-1 text-[11px] text-ui-muted'>
+                            className='inline-flex items-center gap-2 px-1 text-[11px] text-ui-muted'>
                             <LoaderCircle className='size-3 animate-spin'/>
-                            Uploading {attachmentProgress.completed}/{attachmentProgress.total}
+                            <span>Uploading {prettyBytes(attachmentProgress.loadedBytes)} / {
+                                prettyBytes(attachmentProgress.totalBytes)}</span>
+                            <span aria-hidden className='h-1 w-20 overflow-hidden rounded-full bg-ui-muted/20'>
+                                <span className='block h-full rounded-full bg-ui-primary transition-[width]'
+                                    style={{ width: `${progressPercent(attachmentProgress)}%` }}/>
+                            </span>
+                            <button type='button' onClick={onCancelUpload} aria-label='Cancel upload'
+                                className='grid size-5 place-items-center rounded-full hover:bg-ui-muted/15 hover:text-ui-text'>
+                                <X size={13}/>
+                            </button>
                         </span>}
                         {requestControls}
                         <div className='ml-auto flex shrink-0 items-center gap-2'>
@@ -196,4 +207,12 @@ export function ChatComposer({
             </div>
         </div>
     )
+}
+
+function prettyBytes(bytes: number) {
+    return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function progressPercent(progress: { loadedBytes: number, totalBytes: number }) {
+    return progress.totalBytes ? 100 * progress.loadedBytes / progress.totalBytes : 0
 }
