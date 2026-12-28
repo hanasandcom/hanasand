@@ -121,3 +121,22 @@ function waitForBackend(delayMs: number, signal?: AbortSignal | null) {
         }, { once: true })
     })
 }
+
+const failing = { env: { NODE_ENV: 'production', TI_SCRAPER_SERVICE_TOKEN: 'test', TI_SCRAPER_API_BASE: 'http://test.invalid' },
+    fetcher: (async () => { throw new DOMException('deadline', 'TimeoutError') }) as typeof fetch }
+assert.equal((await fetchSharedIncidentFeed(new URLSearchParams('q=filtered'), failing)).status, 503)
+const now = Date.now
+try {
+    const start = now()
+    const first = new URLSearchParams('limit=25')
+    let calls = 0
+    const ok = { ...failing, fetcher: (async () => { calls++; return Response.json({ items: [1] }) }) as typeof fetch }
+    const responses = await Promise.all([fetchSharedIncidentFeed(first, ok), fetchSharedIncidentFeed(first, ok)])
+    assert.equal(calls, 1)
+    for (const result of responses) assert.deepEqual(await result.json(), { items: [1] })
+    Date.now = () => start + 6000
+    assert.deepEqual(await (await fetchSharedIncidentFeed(first, failing)).json(), { items: [1], status: 'stale' })
+    assert.equal((await fetchSharedIncidentFeed(new URLSearchParams('limit=25&q=x'), failing)).status, 503)
+    Date.now = () => start + 130000
+    assert.equal((await fetchSharedIncidentFeed(first, failing)).status, 503)
+} finally { Date.now = now }
