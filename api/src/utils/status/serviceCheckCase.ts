@@ -50,7 +50,19 @@ export async function recordServiceCheckCase(service: string, checkName: string,
         VALUES ($1, $2, $3, $4, $5, $6, $7, 'synthetic-monitor', $8::timestamptz - ($9 * interval '1 millisecond'), $8, $9)
         ON CONFLICT (id) DO NOTHING
     `, [id, automation.id, automation.owner_id, failed ? 'failed' : 'completed', warning, failed ? null : result.message, failed ? result.message : null, result.checkedAt, result.latencyMs])
-    await record(automation, id, failed ? 'failure' : warning ? 'warning' : null, result.message)
+    // Keep every sample. A short scraper restart is not a separate incident for each endpoint.
+    // Confirm transport failures across monitor ticks, even if the API process restarts.
+    const tiTransport = failed && service === 'scheduled-jobs' && result.checkId?.startsWith('ti-')
+        && /TI scraper (?:unreachable:|returned 50[234])/.test(result.message)
+    let confirmed = true
+    if (tiTransport) {
+        const recent = await query(`SELECT id, status, error FROM agent_automation_runs
+            WHERE automation_id=$1 AND completed_at >= $2::timestamptz - interval '5 minutes'
+            ORDER BY completed_at DESC, id DESC LIMIT 3`, [automation.id, result.checkedAt])
+        confirmed = recent.rows.length === 3 && recent.rows[0].id === id
+            && recent.rows.every(row => row.status === 'failed' && /TI scraper (?:unreachable:|returned 50[234])/.test(row.error || ''))
+    }
+    if (confirmed) await record(automation, id, failed ? 'failure' : warning ? 'warning' : null, result.message)
     await query(`
         UPDATE agent_automations SET status = 'active', next_run_at = NULL, paused_reason = NULL,
             last_run_at = $2, last_completed_at = $2, last_status = $3,

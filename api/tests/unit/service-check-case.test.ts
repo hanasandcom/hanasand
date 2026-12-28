@@ -52,3 +52,21 @@ test('scheduled job identity survives display-name changes and uses the system-o
     expect(writes[0][0]).toBe(writes[1][0])
     expect(writes[0][3]).toBe('system:cron:job-a')
 })
+
+test('records every scraper probe but only opens a case on three consecutive transport failures', async () => {
+    const samples: { id: string, status: string, error: string }[] = []
+    const outcomes: unknown[] = []
+    const query = async (sql: string, values: string[]) => {
+        if (sql.includes('INSERT INTO agent_automation_runs')) samples.unshift({ id: values[0], status: values[3], error: values[6] })
+        if (sql.includes('SELECT id, status, error')) return { rows: samples.slice(0, 3) }
+        return { rows: [{ id: values[0], owner_id: 'owner' }] }
+    }
+    for (const status of ['down', 'down', 'up', 'down', 'down', 'down', 'up'] as const) {
+        await recordServiceCheckCase('scheduled-jobs', 'TI scraper monitoring endpoints', {
+            checkId: 'ti-scraper-availability', status, checkedAt: new Date(samples.length * 60000).toISOString(),
+            latencyMs: 0, message: status === 'up' ? 'Ready' : 'TI scraper returned 503 (service_starting)',
+        }, query as never, async (...args) => { outcomes.push(args[2]) })
+    }
+    expect(samples).toHaveLength(7)
+    expect(outcomes).toEqual([null, 'failure', null])
+})
