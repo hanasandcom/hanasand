@@ -127,6 +127,8 @@ async function handler(req: NextRequest, context: Context) {
                 BACKEND_PROXY_TIMEOUT_MS,
                 logsProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS) || 0,
                 browserTaskTimeout,
+                // CPU transcription can use the worker's full 60-second budget.
+                req.method === 'POST' && pathSegments.join('/') === 'ai/voice/transcribe' ? 65_000 : 0,
                 longLogSearch || rulePreview ? 120_000 : 0,
                 vmLifecycleTimeout || 0,
                 vmSetupPlanTimeout || 0,
