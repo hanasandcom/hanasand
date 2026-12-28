@@ -38,7 +38,7 @@ test('VM disk resource filters use latest accessible disk totals and exclude mis
 test('inventory search matches row metadata and combines with status', () => {
     const rows = [{ name: 'one', owner: 'Sindre', organization_name: 'Finance', status: 'RUNNING',
         device_eth0_ipv4_address: '10.119.85.16', device_eth0_ipv6_address: 'fe80::abc' },
-        { name: 'two', created_by: 'Sindre', status: 'STOPPED' }] as unknown as VM[]
+    { name: 'two', created_by: 'Sindre', status: 'STOPPED' }] as unknown as VM[]
     for (const name of [' FINANCE ', '10.119', 'FE80::A', 'sind']) {
         assert.deepEqual(filterVms(rows, { ...defaultVmFilters, name, status: 'running' }), [rows[0]])
     }
