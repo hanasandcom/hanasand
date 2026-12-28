@@ -71,7 +71,7 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
     drainQueuedPromptsRef.current = drainQueuedPrompts
     useEffect(() => {
         if (activeConversation) drainQueuedPromptsRef.current(activeConversation.id)
-    }, [activeConversation, queuedPromptsByConversation, state.queueReady, state.clients, state.isConnected,
+    }, [activeConversation, queuedPromptsByConversation, state.queueReady, state.clients, state.isConnected, state.modelAvailability,
         state.conversationDraftRestored, state.isSessionRecoveryPending, drainQueuedPromptsRef])
     return { queuedPrompts, moveQueuedPrompt, editQueuedPrompt, deleteQueuedPrompt, sendQueuedPromptNext }
 }

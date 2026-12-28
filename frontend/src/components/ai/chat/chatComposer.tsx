@@ -57,7 +57,8 @@ export function ChatComposer({
     onSendQueuedPromptNext: (id: string) => void;
 }) {
     const textareaRef = useRef<HTMLTextAreaElement>(null)
-    const blocked = Boolean(blockedReason) || !modelAvailable
+    const queueOnly = !modelAvailable && !readOnly && !blockedReason
+    const blocked = readOnly || Boolean(blockedReason)
     const showModelStarting = modelAvailability?.state === 'starting' || modelAvailability?.state === 'unavailable'
     const search = useCommandSearch(value, Boolean(promptFiles?.length), onSend, blocked || promptBusy, () => onChange(''))
     useEffect(() => {
@@ -95,7 +96,7 @@ export function ChatComposer({
                         </p>
                     )
                     : null}
-                <ComposerStatus blockedReason={blockedReason} availability={modelAvailability} />
+                <ComposerStatus blockedReason={queueOnly ? 'Reconnecting… Messages will queue.' : blockedReason} availability={modelAvailability} />
                 <QueuedPromptList
                     queuedPrompts={queuedPrompts}
                     onMove={onMoveQueuedPrompt}
@@ -138,16 +139,12 @@ export function ChatComposer({
                             className='mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ui-text text-ui-canvas'>
                             <Pause className='size-4 fill-current' />
                         </button> : <button
-                            type='button' aria-label={search.checking ? 'Checking search' : awaitingResponse ? 'Queue message' : 'Send'}
+                            type='button' aria-label={search.checking ? 'Checking search' : queueOnly || awaitingResponse ? 'Queue message' : 'Send'}
                             aria-describedby={showModelStarting
                                 ? 'ai-model-availability'
-                                : blockedReason ? 'ai-composer-blocked-reason' : undefined}
+                                : blockedReason || queueOnly ? 'ai-composer-blocked-reason' : undefined}
                             title={
-                                blockedReason || (showModelStarting
-                                    ? 'AI is temporarily unavailable while the model starts'
-                                    : !modelAvailable
-                                        ? 'Reconnecting…'
-                                        : awaitingResponse ? 'Add message to queue' : 'Send (Enter)')
+                                blockedReason || (queueOnly || awaitingResponse ? 'Add message to queue' : 'Send (Enter)')
                             }
                             disabled={search.checking || blocked || promptBusy || (!value.trim() && !promptFiles?.length)}
                             onClick={search.submit}

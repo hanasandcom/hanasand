@@ -3,7 +3,7 @@ export function resolveChatRequestAdapterState(
     usingChatGPT: boolean,
     connected: boolean,
     clientCount: number,
-    statusNotice: string | null = null,
+    _statusNotice: string | null = null,
     isSessionRecoveryPending = false,
     modelAvailability: AIModelAvailability | null = null,
 ) {
@@ -13,20 +13,9 @@ export function resolveChatRequestAdapterState(
     // Runtime health/model status can change during background polling. Only a
     // pending response to this conversation should show a user-facing spinner.
     const isThinking = waiting
-    const hasReadyModel = usingChatGPT || connected && clientCount > 0
+    const hasReadyModel = usingChatGPT || connected && clientCount > 0 && !isSessionRecoveryPending && modelAvailability?.state !== 'starting' && modelAvailability?.state !== 'unavailable'
     const readOnly = conversation?.collaboration?.role === 'reviewer'
-    const connectionBlockedReason = isSessionRecoveryPending
-        ? null
-        : statusNotice === 'Connection lost. Reconnecting…'
-            ? 'Disconnected from Hanasand GPT. Reconnecting…'
-            : statusNotice ? null : 'Connecting to Hanasand GPT…'
-    const blockedReason = readOnly
-        ? 'Reviewer mode: you can inspect this repository but cannot send prompts.'
-        : !usingChatGPT && !connected
-            ? connectionBlockedReason
-            : !usingChatGPT && clientCount === 0 && !modelAvailability
-                ? 'Connected, waiting for a Hanasand GPT model…'
-                : null
+    const blockedReason = readOnly ? 'Reviewer mode: you can inspect this repository but cannot send prompts.' : null
     return {
         composerAwaitingResponse: !usingChatGPT && waiting, isThinking, hasReadyModel,
         modelAvailable: hasReadyModel, readOnly, blockedReason,

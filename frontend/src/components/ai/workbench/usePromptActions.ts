@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
-import { appendError, buildWorkspaceContext, resolveModelName } from './helpers'
+import { buildWorkspaceContext, resolveModelName } from './helpers'
 import { buildPromptMessages } from './promptMessageBuilder'
 import { promptImageTransfer } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
@@ -43,23 +43,18 @@ export function usePromptActions(
         const prompt = (queuedSubmission?.prompt || recovery?.userMessage.content || composer).trim()
         const promptFiles = queuedSubmission?.files || files
         if ((!prompt && !promptFiles?.length) || !activeConversation) return
-        if (!queuedSubmission && !recovery && (sendingRef.current || hasPendingWork(activeConversation))) {
+        if (activeConversation.collaboration?.role === 'reviewer') return
+        const socket = socketRef.current
+        const resolvedModel = resolveModelName(activeConversation, clients)
+        const offline = !state.isConnected || state.isSessionRecoveryPending || !clients.length ||
+            state.modelAvailability?.state === 'starting' || state.modelAvailability?.state === 'unavailable'
+        if (!queuedSubmission && !recovery && (offline || !resolvedModel || socket?.readyState !== WebSocket.OPEN ||
+            sendingRef.current || hasPendingWork(activeConversation) || queuedPromptsByConversation[activeConversation.id]?.length)) {
             enqueuePrompt(state, activeConversation, prompt, promptFiles, onSubmitted)
             return
         }
-        if (sendingRef.current) return
+        if (offline || sendingRef.current || !socket || socket.readyState !== WebSocket.OPEN || !resolvedModel) return
         if (hasPendingWork(activeConversation) && !recovery) return
-        const socket = socketRef.current
-        const resolvedModel = resolveModelName(activeConversation, clients)
-        if (!socket || socket.readyState !== WebSocket.OPEN || !resolvedModel) {
-            if (pendingConversationDraft?.id !== activeConversation.id) {
-                setConversations((prev) => prev.map((conversation) => conversation.id === activeConversation.id
-                    ? appendError(conversation, 'No live model client is connected.')
-                    : conversation))
-            }
-            setStatusNotice('No live model client is connected. Your draft is still here.')
-            return
-        }
         const messageId = recovery?.userMessage.id || queuedSubmission?.id || crypto.randomUUID()
         const transfer = promptImageTransfer(socket, activeConversation.id, messageId)
         sendingRef.current = true
@@ -189,7 +184,7 @@ export function usePromptActions(
     }, [activeConversation, composer, clients, importedRepos, patchConversation, persistMessage, setComposer,
         setConversations, queuedPromptsByConversation, setQueuedPromptsByConversation, setStatusNotice,
         socketRef, conversationsRef, pendingConversationDraft,
-        setPendingConversationDraft, state.isAuthenticated])
+        setPendingConversationDraft, state.isAuthenticated, state.isConnected, state.isSessionRecoveryPending, state.modelAvailability])
 
     const queueActions = usePromptQueueActions(state, activeConversation, sendPrompt)
     return { ...modelActions, sendPrompt, ...queueActions }

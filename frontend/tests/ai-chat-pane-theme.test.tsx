@@ -198,3 +198,10 @@ test('transcript keeps errored messages on the danger theme', () => {
     expect(html).toContain('rounded-xl border border-ui-danger/30')
     expect(html).toContain('Request failed')
 })
+
+test('messages can be queued during a disconnect or model restart', () => {
+    const html = renderComposer({value:'hei',modelAvailable:false})
+    expect(html).toContain('aria-label="Queue message"')
+    expect(html).not.toMatch(/aria-label="Queue message"[^>]* disabled=""/)
+    expect(renderComposer({value:'hei',modelAvailable:false,readOnly:true})).toMatch(/aria-label="Send"[^>]* disabled=""/)
+})

@@ -64,7 +64,7 @@ export default function AIPageClient({
             if (await portal.submit(ai.composer.trim())) { ai.setComposer(''); shortcut?.onSubmitted() }
             return
         }
-        if (!adapterState.modelAvailable) return
+        if (adapterState.readOnly) return
         return ai.sendPrompt(visibleConversation?.messages, portal.files, () => { portal.setFiles(null); shortcut?.onSubmitted() })
     }
     useShortcutPrompt(shortcut, ai, adapterState.modelAvailable && !adapterState.blockedReason, sendPrompt)
