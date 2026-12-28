@@ -1,3 +1,4 @@
+import { registerLiveTerminal } from './ws/liveTerminal.ts'
 import fp from 'fastify-plugin'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import registerSystemStream from '../handlers/metrics/systemStream.ts'
@@ -18,6 +19,7 @@ import { deviceProofFromWebSocket } from '#utils/auth/deviceProofRequest.ts'
 export { testClients, shareClients, pendingUpdates }
 
 export default fp(async function wsPlugin(fastify: FastifyInstance) {
+    registerLiveTerminal(fastify)
     registerVmConsole(fastify)
     registerInternalVmConsole(fastify)
     registerHostConsole(fastify)

@@ -1,3 +1,4 @@
+import { watch } from './liveTerminal.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 import WebSocket from 'ws'
@@ -37,6 +38,7 @@ export async function handleShareTerminalMessage(connection: WebSocket, terminal
     const commands = content.split('\n').map(command => command.trim()).filter(Boolean)
 
     for (const command of commands) {
+        if (watch(connection, command)) continue
         const output = await runShareTerminalCommand(terminal, command)
         sendTerminalUpdate(connection, `${command}\r\n${output}${terminal.prompt}`)
     }
@@ -73,7 +75,7 @@ async function runShareTerminalCommand(terminal: ShareTerminal, command: string)
         case 'clear':
             return '\u001Bc'
         case 'help':
-            return 'Available commands: pwd, ls, clear, help\r\n'
+            return 'Available commands: pwd, ls, clear, watch CODE, unwatch, help\r\n'
         default:
             return `${program}: command is not available in this browser terminal\r\n`
     }
