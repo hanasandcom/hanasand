@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Clock, Bot, X, Flower2, Orbit, Atom, Hexagon } from 'lucide-react'
 
+import { JumpToLatest } from './jumpToLatest'
 import { MarkdownBlock } from './chatMarkdown'
 const time = (ms: number) => new Date(ms).toTimeString().slice(0,8)
 
@@ -59,6 +60,7 @@ function TypingDots() {
 const colors = ['text-pink-400','text-teal-400','text-amber-400','text-sky-400','text-violet-400']
 
 export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: boolean }) {
+    const transcript = useRef<HTMLDivElement>(null)
     const dialog = useRef<HTMLDialogElement>(null)
     const [times, showTimes] = useState(false)
     const [selected, select] = useState<number>()
@@ -111,20 +113,28 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                     <button type='button' aria-label='Close agent details' onClick={() => dialog.current?.close()}
                         className='rounded-full p-2 hover:bg-ui-raised'><X size={18} /></button>
                 </header>
-                {agent.reply && <MarkdownBlock content={agent.reply} assistant />}
-                {running && <span role='status' aria-label='Writing' className='inline-flex py-2 text-ui-muted'><TypingDots /></span>}
                 {elapsed && <button type='button' onClick={() => showTimes(!times)} aria-expanded={times}
                     className='mt-3 flex items-center gap-1.5 text-xs text-ui-muted tabular-nums hover:text-ui-text'>
                     <Clock size={14} /> {elapsed}s
                     {times && agent.start && <span>{time(agent.start)} → {agent.end ? time(agent.end) : 'Now'}</span>}
                 </button>}
-                <div className='mt-4 border-t border-ui-border pt-3'>
-                    <div className='mb-1 text-xs text-ui-muted'>Assignment</div>
-                    <p className='wrap-break-word'>{agent.label}</p>
+                <div className='relative mt-4 border-t border-ui-border'>
+                    <div ref={transcript} className='max-h-[55dvh] overflow-y-auto overscroll-contain'>
+                        <div className='space-y-6 py-4 pr-2'>
+                            <article aria-label='Main agent' className='ml-auto w-fit max-w-[85%] rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text'>
+                                <p className='whitespace-pre-wrap wrap-break-word'>{agent.label}</p>
+                            </article>
+                            {agent.tools.map((tool,i) => <div key={i} className='flex justify-between gap-3 text-xs text-ui-muted'>
+                                <span>{tool.label}</span><span>{tool.state}</span>
+                            </div>)}
+                            <article aria-label={`Agent ${agent.number}`} className='mr-auto text-left text-ui-text'>
+                                {agent.reply && <MarkdownBlock content={agent.reply} assistant />}
+                                {running && <span role='status' aria-label='Writing' className='inline-flex py-2 text-ui-muted'><TypingDots /></span>}
+                            </article>
+                        </div>
+                    </div>
+                    <JumpToLatest container={transcript} conversationId={String(agent.number)} />
                 </div>
-                {agent.tools.map((tool,i) => <div key={i} className='mt-3 flex justify-between gap-3 border-t border-ui-border pt-2'>
-                    <span>{tool.label}</span><span className='text-ui-muted'>{tool.state}</span>
-                </div>)}
             </div>
         </dialog>}
     </section>
