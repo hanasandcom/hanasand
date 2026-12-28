@@ -40,6 +40,19 @@ test('browser card renders the live runner JPEG frame inline', () => {
     expect(html).toContain('Page preview after scrolling example.com')
 })
 
+test('browser research cards show first-interactive and five-site batch timings', () => {
+    const html = renderToStaticMarkup(<ToolMessage message={{
+        id: 'browser-timed', role: 'tool', content: 'Tool browser_task executed for URL: https://example.com/',
+        createdAt: '2026-12-12T12:00:00Z', metadata: {
+            tool: 'browser_task', toolState: 'completed', browserUrl: 'https://example.com/',
+            browserTitle: 'Example', browserFirstInteractiveMs: 1840, toolDurationMs: 4200, browserBatchDurationMs: 6100,
+        },
+    }} artifacts={[]} />)
+    expect(html).toContain('Interactive 1.8s')
+    expect(html).toContain('Page 4.2s')
+    expect(html).toContain('Batch 6.1s')
+})
+
 test('concurrent browser tasks render separate live page frames and site labels', () => {
     const cards = [
         { id: 'browser-one', url: 'https://example.com/', host: 'example.com', image: 'ZmFrZTE=' },

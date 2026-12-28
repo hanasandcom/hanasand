@@ -4,8 +4,8 @@ import { resolveAssistantToolCalls } from './toolTags'
 import { updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
 import type { AiMemoryChange } from './aiToolTypes'
-import { browserHostForUrl, isBrowserFrame, isCoreMemoryAction, withoutTransientBrowserFrame } from './assistantToolMessages'
-
+import { isCoreMemoryAction, withoutTransientBrowserFrame } from './assistantToolMessages'
+import { browserProgressMessage } from './browserProgressMessage'
 export function useAssistantToolExecution(
     state: WorkbenchState,
     persistMessage: (conversationId: string, message: AIConversationMessage) => Promise<void>
@@ -34,6 +34,8 @@ export function useAssistantToolExecution(
                     : null
                 const request = conversation.messages.findLast(item => item.role === 'user')?.content ?? ''
                 const openTerminal = /\b(open|show|launch)\b.{0,40}\b(terminal|console|shell)\b/i.test(request)
+                const startedAt = Date.now()
+                let browserFirstInteractiveMs: number | undefined
                 let runningMessage: AIConversationMessage = {
                     id: toolMessageId,
                     role: 'tool',
@@ -120,20 +122,9 @@ export function useAssistantToolExecution(
                             return
                         }
                         if (toolCall.action !== 'browser_task') return
-                        const eventUrl = typeof event.url === 'string'
-                            ? event.url
-                            : typeof event.target === 'string' ? event.target : undefined
-                        const host = eventUrl ? browserHostForUrl(eventUrl) : browserHost
-                        runningMessage = {
-                            ...runningMessage,
-                            content: `Browsing ${host || 'page'}…`,
-                            metadata: {
-                                ...runningMessage.metadata,
-                                ...(eventUrl ? { browserUrl: eventUrl } : {}),
-                                ...(typeof event.title === 'string' ? { browserTitle: event.title } : {}),
-                                ...(isBrowserFrame(event.screenshot) ? { browserFrame: event.screenshot } : {}),
-                            },
-                        }
+                        const update = browserProgressMessage(runningMessage, event, startedAt, browserFirstInteractiveMs)
+                        browserFirstInteractiveMs = update.firstInteractiveMs
+                        runningMessage = update.message
                         updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => entry.id === conversation.id
                             ? { ...entry, updatedAt: new Date().toISOString(), messages: entry.messages.map((item) => item.id === toolMessageId ? runningMessage : item) }
                             : entry))
@@ -158,6 +149,8 @@ export function useAssistantToolExecution(
                         ...(memoryAction ? { memoryAction: true } : {}),
                         ...(result.memoryChange ? { memoryChange: result.memoryChange } : {}),
                         ...(result.artifacts ? { artifacts: result.artifacts } : {}),
+                        toolDurationMs: Math.max(0, Date.now() - startedAt),
+                        ...(browserFirstInteractiveMs !== undefined ? { browserFirstInteractiveMs } : {}),
                     },
                 }
                 updateConversationState(conversationsRef, setConversations, (prev) => prev.map((entry) => {
@@ -170,9 +163,19 @@ export function useAssistantToolExecution(
                 void queuePersist(withoutTransientBrowserFrame(toolMessage))
                 results.push({ action: toolCall.action, ok: result.ok, message: result.message,
                     ...(result.memoryChange ? { memoryChange: result.memoryChange } : {}) })
+                return toolMessage
             }
             if (toolCalls.length > 1 && toolCalls.every((toolCall) => toolCall.action === 'browser_task')) {
-                await Promise.all(toolCalls.map(executeToolCall))
+                const batchStartedAt = Date.now()
+                const browserMessages = await Promise.all(toolCalls.map(executeToolCall))
+                const batchDurationMs = Date.now() - batchStartedAt
+                for (const browserMessage of browserMessages) {
+                    if (!browserMessage) continue
+                    const measured = { ...browserMessage, metadata: { ...browserMessage.metadata, browserBatchDurationMs: batchDurationMs } }
+                    updateConversationState(conversationsRef, setConversations, previous => previous.map(entry => entry.id !== conversation.id
+                        ? entry : { ...entry, messages: entry.messages.map(item => item.id === measured.id ? measured : item) }))
+                    await persistMessage(conversation.id, withoutTransientBrowserFrame(measured))
+                }
             } else {
                 for (const toolCall of toolCalls) await executeToolCall(toolCall)
             }

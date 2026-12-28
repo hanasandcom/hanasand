@@ -43,6 +43,9 @@ export function ToolMessage({
         let host = ''
         try { host = url ? new URL(url).hostname : '' } catch { /* Old messages may omit the site. */ }
         const activity = message.metadata?.browserActivity
+        const firstInteractive = duration(message.metadata?.browserFirstInteractiveMs)
+        const taskDuration = duration(message.metadata?.toolDurationMs)
+        const batchDuration = duration(message.metadata?.browserBatchDurationMs)
         return <div className='max-w-xl' aria-label={frame && host ? 'Browsing ' + host : undefined}
             title={frame && typeof activity === 'string' ? activity.slice(0, 160) : undefined}>
             <div className='overflow-hidden rounded-2xl border border-ui-border bg-ui-panel shadow-sm'>
@@ -56,6 +59,13 @@ export function ToolMessage({
                 <div className='min-w-0 p-3'>
                     <div className='truncate text-sm font-semibold text-ui-text'>{title || 'Browser task'}</div>
                     {url ? <a href={url} target='_blank' rel='noopener noreferrer' className='mt-0.5 block truncate text-xs text-ui-muted hover:underline'>{url}</a> : null}
+                    {firstInteractive || batchDuration ? <div className='mt-1 text-[11px] tabular-nums text-ui-muted'>
+                        {firstInteractive ? `Interactive ${firstInteractive}` : null}
+                        {firstInteractive && taskDuration ? ' · ' : null}
+                        {taskDuration ? `Page ${taskDuration}` : null}
+                        {(firstInteractive || taskDuration) && batchDuration ? ' · ' : null}
+                        {batchDuration ? `Batch ${batchDuration}` : null}
+                    </div> : null}
                 </div>
             </div>
         </div>
@@ -79,6 +89,11 @@ export function ToolMessage({
             </details> : null}
         </div>
     )
+}
+
+function duration(value: unknown) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null
+    return value < 1000 ? `${Math.round(value)}ms` : `${(value / 1000).toFixed(1)}s`
 }
 
 function readBrowserFrame(value: unknown): { image: string; width: number; height: number } | null {
