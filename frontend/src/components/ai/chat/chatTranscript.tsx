@@ -77,15 +77,15 @@ export function ChatTranscript({
                                 {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
                                 <ChatActivityResults activities={message.metadata?.toolActivities} pending={message.pending}
                                     onSelectSuggestion={onSelectSuggestion}>
-                                {message.pending && !browser?.pages.some(p => p.assistantMessageId === message.id && p.activity) ? <div className={message.content ? 'mt-3' : undefined}>
-                                    <ThinkingIndicator
-                                        createdAt={message.createdAt}
-                                        working={Boolean(message.content)}
-                                        activity={stream?.activity}
-                                        label={typeof message.metadata?.toolProgressLabel === 'string'
-                                            ? message.metadata.toolProgressLabel : undefined}
-                                    />
-                                </div> : null}
+                                    {message.pending && !browser?.pages.some(p => p.assistantMessageId === message.id && p.activity) ? <div className={message.content ? 'mt-3' : undefined}>
+                                        <ThinkingIndicator
+                                            createdAt={message.createdAt}
+                                            working={Boolean(message.content)}
+                                            activity={stream?.activity}
+                                            label={typeof message.metadata?.toolProgressLabel === 'string'
+                                                ? message.metadata.toolProgressLabel : undefined}
+                                        />
+                                    </div> : null}
                                 </ChatActivityResults>
                                 <AgentActivity agents={agents} pending={message.pending} parent={message.id} stop={stopAgent}
                                     messages={conversation.messages} send={agentSend} busy={hasPendingAssistant || isThinking} />
