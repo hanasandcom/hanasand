@@ -12,6 +12,7 @@ class ChromeLauncher(unittest.TestCase):
         with patch.dict(os.environ, HOME="/nonexistent"), patch("os.execv") as launch, \
                 patch("builtins.open"), patch("hashlib.file_digest") as digest, \
                 patch("subprocess.run") as probe, patch("sys.argv", ["Chrome", "--example"]):
+            os.environ.pop("PD_SCROLLER_STYLE", None)
             drivers = runpy.run_path(str(path))["DRIVERS"]
             digest.return_value.hexdigest.side_effect = drivers.values()
             if isinstance(code, Exception):
@@ -19,6 +20,7 @@ class ChromeLauncher(unittest.TestCase):
             else:
                 probe.return_value.returncode = code
             runpy.run_path(str(path), run_name="__main__")
+            self.assertEqual(os.environ["PD_SCROLLER_STYLE"], "legacy")
             args = launch.call_args.args[1]
             self.assertEqual(args[-2:], ["--", "--example"])
             return args

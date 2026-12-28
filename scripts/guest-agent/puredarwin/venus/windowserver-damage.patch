@@ -1,0 +1,92 @@
+--- a/src/Frameworks/WindowServer/rpc_wayland.c
++++ b/src/Frameworks/WindowServer/rpc_wayland.c
+@@ -85,4 +85,5 @@
+     int shmFd;
+     struct wsFrame frames[WS_FRAMES];
++    struct wsFrame *lastPresented;
+     struct wsFrame *front;
+     // a GPU buffer the window shows instead of the frames above, made once from the window's dma-buf
+@@ -1421,11 +1422,15 @@
+         for (int i = 0; i < WS_FRAMES && pick == NULL; i++) {
+             struct wsFrame *frame = &window->frames[i];
+-            if (!frame->busy && frame->buffer != NULL && frame->w == w && frame->h == h)
++            if (frame != window->lastPresented && !frame->busy && frame->buffer != NULL && frame->w == w && frame->h == h)
+                 pick = frame;
+         }
+         for (int i = 0; i < WS_FRAMES && pick == NULL; i++) {
+-            if (!window->frames[i].busy)
++            if (&window->frames[i] != window->lastPresented && !window->frames[i].busy)
+                 pick = &window->frames[i];
+         }
++        if (!pick && window->lastPresented && !window->lastPresented->busy)
++            pick = window->lastPresented;
++        if (pick == window->lastPresented)
++            window->lastPresented = NULL;
+         if (pick != NULL || !ws.dispatchRunning)
+             break;
+@@ -3947,7 +3952,33 @@
+         }
+     }
++    // Damage is relative to the last attachment, not the older recycled slot.
++    pthread_mutex_lock(&ws.queueLock);
++    struct wsFrame *last = presenter->lastPresented;
+     wl_surface_attach(presenter->surface, frame->buffer, 0, 0);
+-    wl_surface_damage(presenter->surface, 0, 0, width, height);
++    if (!last || last->w != width || last->h != height) {
++        wl_surface_damage(presenter->surface, 0, 0, width, height);
++    } else {
++        // Merge adjacent changed tiles within each band to bound Wayland traffic.
++        for (int y = 0; y < height; y += 32) {
++            int rows = height - y < 32 ? height - y : 32;
++            int start = -1, end = 0;
++            for (int x = 0; x < width; x += 64) {
++                int cols = width - x < 64 ? width - x : 64;
++                for (int r = 0; r < rows; r++) {
++                    size_t off = ((size_t)(y + r) * width + x) * 4;
++                    if (memcmp((char *)pixels + off, (char *)last->pixels + off, cols * 4)) {
++                        if (start < 0) start = x;
++                        end = x + cols;
++                        break;
++                    }
++                }
++            }
++            if (start >= 0)
++                wl_surface_damage(presenter->surface, start, y, end - start, rows);
++        }
++    }
+     wl_surface_commit(presenter->surface);
++    presenter->lastPresented = frame;
++    pthread_mutex_unlock(&ws.queueLock);
+     return wl_display_flush(ws.display) < 0 && errno != EAGAIN ? -1 : 0;
+ }
+@@ -4180,4 +4211,7 @@
+         getenv("PD_WL_NODMABUF") != NULL)
+         return 0;
++    pthread_mutex_lock(&ws.queueLock);
++    presenter->lastPresented = NULL;
++    pthread_mutex_unlock(&ws.queueLock);
+     return wsPresentDMABufOn(presenter, fd, width, height, stride, fourcc, modifier, bufferID, 0, 0, width, height, 1);
+ }
+@@ -4199,6 +4233,11 @@
+     void *destination = _windowServerAcquireFrame(handle, width, height, &dst_pitch);
+     if (!destination) return -1;
+-    for (int y = 0; y < height; y++)
+-        memcpy((char *)destination + (size_t)y * dst_pitch, (const char *)pixels + (size_t)y * pitch, (size_t)width * 4);
++    for (int y = 0; y < height; y++) {
++        char *dst = (char *)destination + (size_t)y * dst_pitch;
++        const char *src = (const char *)pixels + (size_t)y * pitch;
++        size_t bytes = (size_t)width * 4;
++        if (memcmp(dst, src, bytes))
++            memcpy(dst, src, bytes);
++    }
+     int rc = _windowServerCommitFrame(handle, destination, width, height);
+     if (rc) _windowServerCancelFrame(handle, destination);
+--- a/nix/pkgs/apple/windowserver.nix
++++ b/nix/pkgs/apple/windowserver.nix
+@@ -108,5 +108,5 @@
+
+     # the Wayland and X11 backends define the same entry points, rpc_select.c exports them and picks one at run time
+-    $cc $cflags -DWS_BACKEND_WAYLAND -include rpc_backend.h -c rpc_wayland.c -o rpc_wayland.o
++    $cc $cflags -O2 -DWS_BACKEND_WAYLAND -include rpc_backend.h -c rpc_wayland.c -o rpc_wayland.o
+     $cc $cflags -DWS_BACKEND_X11 -include rpc_backend.h -c rpc_x11.c -o rpc_x11.o
+     $cc $cflags -c rpc_select.c -o rpc_select.o

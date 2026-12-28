@@ -44,7 +44,7 @@ def kernel_from_collection(layout, collection):
     return data[:last]
 
 
-def build(builder, base, plugins, driver, output):
+def build(builder, base, plugins, driver, output, gpu_driver=None, installed=None):
     base = Path(base).resolve()
     original = (base / 'original.kc').read_bytes()
     with tempfile.TemporaryDirectory() as temp:
@@ -61,6 +61,21 @@ def build(builder, base, plugins, driver, output):
         subprocess.run(command + [baseline], check=True)
         if baseline.read_bytes() != original:
             raise ValueError('Unmodified collection did not reproduce the release')
+        if gpu_driver is not None:
+            if installed is None:
+                raise ValueError('Supply the original guest EFI kernel with the GPU driver')
+            current = root / 'current.kc'
+            subprocess.run(command + [current, '--driver', driver], check=True)
+            if current.read_bytes() != Path(installed).read_bytes():
+                raise ValueError('Installed kernel does not match this release and vsock driver')
+            extensions = root / 'Extensions'
+            extensions.unlink()
+            extensions.mkdir()
+            for path in (base / 'Extensions').iterdir():
+                source = Path(gpu_driver).resolve(strict=True) if path.name == 'IOVirtIOGPU.kext' else path
+                (extensions / path.name).symlink_to(source)
+            if not (extensions / 'IOVirtIOGPU.kext').is_dir():
+                raise ValueError('Missing IOVirtIOGPU extension')
         subprocess.run(command + [output, '--driver', driver], check=True)
 
 
