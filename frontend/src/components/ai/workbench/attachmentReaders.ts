@@ -40,12 +40,42 @@ export async function audioText(file: File, limit = Number.POSITIVE_INFINITY) {
         for (let i = 0; i < channel.length; i++) channel[i] += other[i]
     }
     if (audio.numberOfChannels > 1) for (let i = 0; i < channel.length; i++) channel[i] /= audio.numberOfChannels
-    let text = ''
-    for (let offset = 0; offset < channel.length; offset += 55 * 16000) {
-        const segment = channel.subarray(offset, offset + 55 * 16000)
-        const words = await transcribePcm(encodeSpeech(segment))
-        text += '[' + offset / 16000 + 's] ' + (words || 'No speech detected') + '\n'
+    return transcribeSegments(channel, segment => transcribePcm(encodeSpeech(segment)), limit)
+}
+
+// Keep base64 requests below 1 MB, including the JSON envelope. Prefer a pause
+// before the boundary so words are not split between independent decodes.
+export async function transcribeSegments(channel: Float32Array, recognize: (samples: Float32Array) => Promise<string>,
+    limit = Number.POSITIVE_INFINITY) {
+    const rate = 16000
+    const lines: string[] = []
+    let length = 0
+    for (let offset = 0; offset < channel.length;) {
+        const previousEnd = offset
+        while (offset < channel.length && Math.abs(channel[offset]) < .002) offset++
+        if (offset >= channel.length) break
+        const start = Math.max(previousEnd, offset - 1600)
+        let end = Math.min(channel.length, start + 20 * rate)
+        if (end < channel.length) {
+            let silence = 0
+            for (let i = end - 1; i >= start + 12 * rate; i--) {
+                silence = Math.abs(channel[i]) < .002 ? silence + 1 : 0
+                if (silence >= 2400) { end = i + 1200; break }
+            }
+        }
+        offset = end
+        while (end > start && Math.abs(channel[end - 1]) < .002) end--
+        const chunk = channel.slice(start, Math.min(offset, end + 1600))
+        const samples = chunk.length >= 3200 ? chunk : new Float32Array(3200)
+        if (samples !== chunk) samples.set(chunk)
+        const words = await recognize(samples)
+        const line = '[' + Number((start / rate).toFixed(2)) + 's] ' + (words || 'No speech detected')
+        lines.push(line)
+        length += line.length
+        if (length >= limit && offset < channel.length) {
+            lines.push('[Transcript may be incomplete due to the context limit.]')
+            break
+        }
     }
-    if (text.length >= limit && channel.length > 0) text += '[Transcript may be incomplete due to the context limit.]'
-    return text
+    return lines.join('\n') || 'No speech detected'
 }

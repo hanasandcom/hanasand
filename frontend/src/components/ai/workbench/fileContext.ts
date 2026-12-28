@@ -9,7 +9,7 @@ async function extract(file: File, mode: 'pdf' | 'audio') {
     const cached = extracted.get(file)
     if (cached) return cached
     const id = (file as File & { attachmentId?: string }).attachmentId
-    const key = id ? `${id}:${file.size}:${mode}` : ''
+    const key = id ? `${id}:${file.size}:${mode === 'audio' ? 'audio-v2' : mode}` : ''
     const job = (async () => {
         if (key) {
             const persisted = await readAttachmentExtraction(key)
