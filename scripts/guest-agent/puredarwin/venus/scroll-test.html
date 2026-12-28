@@ -1,0 +1,12 @@
+<!doctype html><style>body{margin:0;height:15000px;background:repeating-linear-gradient(#2b6179 0 67px,#9db523 67px 149px)}canvas{position:fixed;top:5px;left:5px}pre{position:fixed;top:100px;background:white;color:black;font-size:18px}</style>
+<canvas width="210" height="90"></canvas><pre></pre><script>
+let gl=document.querySelector('canvas').getContext('webgl',{preserveDrawingBuffer:true});
+if(gl){let e=gl.getExtension('WEBGL_debug_renderer_info');document.querySelector('pre').textContent=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown';gl.clearColor(1,.2,.6,1);gl.clear(gl.COLOR_BUFFER_BIT)}
+let p=document.querySelector("pre"),label=p.textContent; function show(){p.textContent=label+" y="+scrollY+" wheel="+w}; let w=0;addEventListener("wheel",()=>{w++;show()},{passive:true}); addEventListener("scroll",show); show();
+let timings=[],start=0;const metrics=document.createElement('pre');metrics.style.top='150px';document.body.appendChild(metrics);
+addEventListener('wheel',e=>{start=performance.now();},{passive:true});
+addEventListener('scroll',()=>{if(!start)return;const t=start;start=0;let dy=Math.round(performance.now()-t);requestAnimationFrame(()=>{timings.push(dy+'/'+Math.round(performance.now()-t));metrics.textContent=timings.join(' ');});});
+
+addEventListener('wheel',e=>console.log("WHEEL",Date.now(),e.timeStamp,performance.now()),{passive:true});
+addEventListener('scroll',()=>{console.log("SCROLL",Date.now(),scrollY);requestAnimationFrame(()=>console.log("RAF",Date.now()))});
+</script>

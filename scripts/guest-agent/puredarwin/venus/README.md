@@ -71,3 +71,16 @@ context loss and unrecognized selectors, then check the visible canvas
 against known pixels. Use the VirtIO tablet and keyboard for scroll tests.
 The test viewer copies frames through a local Unix socket. Wall-clock
 input-to-pixel samples include capture overhead and exclude WAN latency.
+
+## Console regression test
+
+Record free GPU MiB before boot. Use the disposable 1280x800 guest with
+VirtIO tablet, Chrome displaying scroll-test.html at 100% zoom and a private
+Unix VNC socket. From a scratch directory run
+`bash /path/to/check-console.sh GPU_INDEX BASELINE_FREE_MIB QEMU_PID SOCKET`.
+The test clicks the center, sends ten scrolls and saves scroll-frame.ppm.
+It checks for pink canvas pixels and measures the first changed stripe.
+Capture time is included. A slow VNC sampler cannot establish sub-20 ms
+guest performance. The memory check requires QEMU to remain alive and
+assumes stable unrelated GPU allocations. Verify per-process ownership
+separately on shared hardware.
