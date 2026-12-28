@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
 import { buildWorkspaceContext, resolveModelName } from './helpers'
-import { starterRequest } from './starterRequest'
+import { runStarter, starterRequest } from './starterRequest'
 import { buildPromptMessages } from './promptMessageBuilder'
 import { promptImageTransfer } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
@@ -163,18 +163,7 @@ export function usePromptActions(
                 setStatusNotice('The chat connection closed before sending. Your message is saved locally.')
                 return
             }
-            if (direct) {
-                await promotion
-                if (isDraft) setPendingConversationDraft(null)
-                else await Promise.all([persistMessage(conversation.id, userMessage), persistMessage(conversation.id, assistantMessage)])
-                if (state.activeConversationIdRef.current !== conversation.id) return
-                const projectName = 'sandbox-' + crypto.randomUUID().slice(0, 6)
-                const payload = JSON.stringify({ action: 'create_project', projectName })
-                await state.executeAssistantToolsRef.current(optimisticConversation, {
-                    ...assistantMessage, content: '<hanasand-tool>' + payload + '</hanasand-tool>',
-                })
-                return
-            }
+            if (direct) return await runStarter(state, optimisticConversation, userMessage, assistantMessage, persistMessage, promotion)
             if (isDraft && state.isAuthenticated) {
                 void promotion?.then(() => {
                     setPendingConversationDraft(null)
