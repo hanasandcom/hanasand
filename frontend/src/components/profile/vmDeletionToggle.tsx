@@ -19,7 +19,7 @@ export default function VmDeletionToggle({ count, visible, toggle }: { count: nu
     return <button type='button' aria-pressed={visible} onClick={toggle}
         aria-label={`${count} virtual machines scheduled for deletion, ${visible ? 'visible' : 'hidden'}`}
         title={`${visible ? 'Hide' : 'Show'} scheduled deletions (${count})`}
-        className={'inline-flex h-9 min-w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border '
+        className={'inline-flex h-9 min-w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border '
             + 'text-xs font-medium text-ui-danger transition-colors hover:bg-ui-danger/20 focus-visible:outline-ui-danger '
             + (visible ? 'border-ui-danger/70 bg-ui-danger/15' : 'border-ui-danger/35 bg-ui-danger/10')}>
         {length > 0 && <span aria-hidden className='pl-2.5'>{label.slice(0, length)}</span>}

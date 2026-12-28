@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronDown, Plus, Search, X } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import VmDeletionToggle from './vmDeletionToggle'
 import VMRow from './vm'
 import VmGroupActions from './vmGroupActions'
@@ -26,6 +26,23 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const router = useRouter()
     const [showMissing, setShowMissing] = useState(false)
     const [showCreate, setShowCreate] = useState(false)
+    const [searchOpen, setSearchOpen] = useState(false)
+    const searchId = useId()
+    const searchButton = useRef<HTMLButtonElement>(null)
+    const searchInput = useRef<HTMLInputElement>(null)
+    useEffect(() => {
+        if (searchOpen) searchInput.current?.focus()
+    }, [searchOpen])
+
+    function closeSearch() {
+        if (filters.name) {
+            setFilters(previous => ({ ...previous, name: '' }))
+            setSelection([])
+        }
+        setSearchOpen(false)
+        searchButton.current?.focus()
+    }
+
     const createFormId = useId()
     const [creating, setCreating] = useState(false)
     const [filters, setFilters] = useState<VmFilters>(defaultVmFilters)
@@ -66,7 +83,13 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                             : visibleVms.length === vms.length ? `${vms.length} virtual machine${vms.length === 1 ? '' : 's'}`
                                 : `${visibleVms.length} of ${vms.length} virtual machines`}</p>
                 </div>
-                <div className='flex shrink-0 items-center gap-2'>
+                <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
+                    <button ref={searchButton} type='button' aria-label={searchOpen ? 'Close VM search' : 'Search virtual machines'}
+                        aria-controls={searchId} aria-expanded={searchOpen}
+                        onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}
+                        className='inline-flex size-9 items-center justify-center rounded-full border border-ui-border bg-ui-panel text-ui-muted transition hover:bg-ui-raised hover:text-ui-text focus-visible:outline-ui-primary'>
+                        {searchOpen ? <X aria-hidden className='size-4' /> : <Search aria-hidden className='size-4' />}
+                    </button>
                     {scheduledDeletionCount > 0 && <VmDeletionToggle count={scheduledDeletionCount}
                         visible={showScheduledDeletions} toggle={() => setShowScheduledDeletions(show => !show)} />}
                     <VmFiltersButton filters={filters} onChange={next => { setSelection([]); setFilters(next) }}
@@ -79,7 +102,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                         disabled={creating}
                         onClick={() => setShowCreate(open => !open)}
                         className={[
-                            'flex h-9 w-9 items-center justify-center rounded-lg border border-ui-border',
+                            'flex h-9 w-9 items-center justify-center rounded-full border border-ui-border',
                             'bg-ui-panel text-ui-muted transition hover:bg-ui-raised hover:text-ui-text',
                             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary',
                             'disabled:cursor-not-allowed disabled:opacity-50',
@@ -107,9 +130,15 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                 <button type='button' onClick={() => void update()} className='font-medium text-ui-primary hover:underline'>Try again</button>
             </div>}
             {checkingEmptyInventory && <p role='status' className='text-sm text-ui-muted'>Refreshing the VM inventory…</p>}
-            <label className='relative block'>
+            <label hidden={!searchOpen} className='relative'>
                 <Search aria-hidden='true' className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ui-muted' />
-                <input type='search' aria-label='Search virtual machines' placeholder='Search by name, IP, owner or organization'
+                <input ref={searchInput} id={searchId} type='search'
+                    onKeyDown={event => {
+                        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+                            event.preventDefault()
+                            closeSearch()
+                        }
+                    }} aria-label='Search virtual machines' placeholder='Search by name, IP, owner or organization'
                     value={filters.name} onChange={event => {
                         setSelection([])
                         setFilters({ ...filters, name: event.target.value })

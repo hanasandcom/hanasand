@@ -150,7 +150,7 @@ export default function VMRow({ vm, update, now, onFeedback, onPowerChanged, sel
                         showDeletion={showDeletion} toggle={() => setShowDeletion(!showDeletion)} restore={handleRestore} />}
                     {!deleted && !vm.instance_missing && <div className='ml-auto flex items-center justify-end gap-1 @2xl:w-40
                         @max-[290px]:w-[72px] @max-[290px]:flex-wrap
-                        @max-md:[&_button]:size-8 @max-md:[&_a]:size-8'>
+                        [&_button]:rounded-full [&_a]:rounded-full @max-md:[&_button]:size-8 @max-md:[&_a]:size-8'>
                         <Link prefetch={false} href={`/vms/${encodeURIComponent(name)}/console`}
                             aria-label={`Open ${name} console`} title='Open console' className={action}>
                             <TerminalSquare className='size-4' />
