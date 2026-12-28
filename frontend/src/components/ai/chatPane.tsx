@@ -82,7 +82,7 @@ export default function ChatPane({
             <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
                 <div className='relative grid min-h-0 min-w-0'>
                     <ChatTranscript browser={browser} stopAgent={onStop}
-                        agentSend={isAuthenticated && !readOnly && provider === 'hanasand' ? agentSend : undefined}
+                        agentSend={isAuthenticated && !readOnly ? agentSend : undefined}
                         conversation={activeConversation}
                         scrollRef={scrollRef}
                         isThinking={isThinking}

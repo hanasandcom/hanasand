@@ -121,7 +121,7 @@ export default function AIPageClient({
                         onStop={ai.stopTurn}
                         onSendQueuedPromptNext={queueActions.sendNext}
                         onSend={sendPrompt}
-                        agentSend={(history, prompt, files, agentThread, done) =>
+                        agentSend={usingChatGPT ? undefined : (history, prompt, files, agentThread, done) =>
                             ai.sendPrompt(history, null, done, undefined, { id: crypto.randomUUID(), files, prompt, agentThread })}
                     />
                     {showWorkspaceRail ? (
