@@ -69,7 +69,7 @@ export default function Header({
                 className='site-chrome fixed left-0 top-0 z-1000 w-full border-b border-ui-border bg-ui-panel text-ui-text px-4 sm:px-6'
             >
                 <SharedHeader
-                    brandHref={token ? '/dashboard' : '/'}
+                    brandHref='/'
                     logoSrc='/hanasand-logo-transparent.png'
                     links={[]}
                     className='mx-auto h-14 w-full justify-between gap-3'
@@ -105,7 +105,7 @@ export default function Header({
             ].join(' ')}
         >
             <SharedHeader
-                brandHref={token ? '/dashboard' : '/'}
+                brandHref='/'
                 logoSrc='/hanasand-logo-transparent.png'
                 links={[]}
                 className={[
