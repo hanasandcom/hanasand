@@ -50,12 +50,12 @@ export default function HomepageExamples({ scene, progress, onSelect }: Props) {
     }, [])
 
     return (
-        <div className='relative grid min-h-12 grid-cols-[10%_80%_10%] border-t border-white/10 font-sans text-sm'>
+        <div style={{ gridTemplateColumns: '13% 74% 13%' }} className='relative grid min-h-12 border-t border-white/10 font-sans text-sm'>
             <span role='progressbar' className='sr-only' aria-label={scenes[scene].label + ' progress'} aria-valuenow={Math.round(progress * 100)} />
             <button type='button' aria-label='Previous examples' title={scenes[wrap(first - 1)].label}
                 onClick={() => move(-1)}
-                className='flex items-center justify-end overflow-hidden pr-1 text-xs text-zinc-300 [mask-image:linear-gradient(to_right,transparent,black_85%)] hover:bg-white/10'>
-                <span className='shrink-0'>{scenes[wrap(first - 1)].label}</span>
+                className='flex items-center justify-end overflow-hidden bg-linear-to-r from-white/10 to-transparent text-xs text-zinc-300 hover:bg-white/5 hover:text-white'>
+                <span className='shrink-0 px-1' style={{ maskImage: 'linear-gradient(to right, transparent, black 95%)' }}>{scenes[wrap(first - 1)].label}</span>
             </button>
             <div ref={rail} role='group' aria-label='Browse examples'
                 className='relative touch-pan-y select-none overflow-clip [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]'
@@ -100,8 +100,8 @@ export default function HomepageExamples({ scene, progress, onSelect }: Props) {
             </div>
             <button type='button' aria-label='Next examples' title={scenes[wrap(first + 3)].label}
                 onClick={() => move(1)}
-                className='flex items-center overflow-hidden pl-1 text-xs text-zinc-300 [mask-image:linear-gradient(to_left,transparent,black_85%)] hover:bg-white/10'>
-                <span className='shrink-0'>{scenes[wrap(first + 3)].label}</span>
+                className='flex items-center justify-start overflow-hidden bg-linear-to-l from-white/10 to-transparent text-xs text-zinc-300 hover:bg-white/5 hover:text-white'>
+                <span className='shrink-0 px-1' style={{ maskImage: 'linear-gradient(to left, transparent, black 95%)' }}>{scenes[wrap(first + 3)].label}</span>
             </button>
         </div>
     )
