@@ -22,6 +22,24 @@ test('bundled Assimp converts an STL fixture to renderable GLB', async () => {
     }
 })
 
+test('uploaded tetrahedron OBJ imports into renderable geometry', async () => {
+    const importer = await assimpjs()
+    const source = new importer.FileList()
+    source.AddFile('tetrahedron.obj', Buffer.from([
+        'v 1 1 1', 'v -1 -1 1', 'v -1 1 -1', 'v 1 -1 -1',
+        'f 1 3 2', 'f 1 2 4', 'f 1 4 3', 'f 2 3 4', '',
+    ].join('\n')))
+    const result = importer.ConvertFileList(source, 'glb2')
+    expect(result.IsSuccess()).toBe(true)
+    expect(result.FileCount()).toBeGreaterThan(0)
+    const object = await parseConvertedModel({ glb: result.GetFile(0).GetContent().slice().buffer })
+    const meshes: T.Mesh[] = []
+    object.traverse(node => { if (node instanceof T.Mesh) meshes.push(node) })
+    expect(meshes).toHaveLength(1)
+    expect(meshes[0].geometry.getAttribute('position').count).toBeGreaterThanOrEqual(12)
+    expect(meshes[0].geometry.index?.count).toBeGreaterThanOrEqual(12)
+})
+
 test('OCCT converts STEP and IGES fixtures into meshes', async () => {
     const cad = await occtimportjs()
     const cases = [
