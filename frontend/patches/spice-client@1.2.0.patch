@@ -1,17 +1,48 @@
 diff --git a/dist/esm/index.js b/dist/esm/index.js
-index f2a1a2c5ee411822ede235305ce2b70a998e5852..33e41fba87e123b956e3df69acc2aedfd8db1040 100644
 --- a/dist/esm/index.js
 +++ b/dist/esm/index.js
-@@ -4239,7 +4239,7 @@ class Z {
-   constructor(t) {
+@@ -4240,5 +4240,5 @@
      if (t === void 0 || t.uri === void 0 || !t.uri)
        throw new Error("You must specify a uri");
 -    if (this.ws = new WebSocket(t.uri, "binary"), !this.ws.binaryType)
 +    if (this.ws = t.uri.openChannel(), !this.ws.binaryType)
        throw new Error("WebSocket doesn't support binaryType.  Try a different browser.");
      if (this.connection_id = t.connection_id !== void 0 ? t.connection_id : 0, this.type = t.type !== void 0 ? t.type : o.SPICE_CHANNEL_MAIN, this.chan_id = t.chan_id !== void 0 ? t.chan_id : 0, t.parent !== void 0 && (this.parent = t.parent, this.message_id = t.parent.message_id, this.password = t.parent.password), t.screen_id !== void 0 && (this.screen_id = t.screen_id), t.dump_id !== void 0 && (this.dump_id = t.dump_id), t.message_id !== void 0 && (this.message_id = t.message_id), t.password !== void 0 && (this.password = t.password), t.onerror !== void 0 && (this.onerror = t.onerror), t.onsuccess !== void 0 && (this.onsuccess = t.onsuccess), t.onagent !== void 0 && (this.onagent = t.onagent), t.scale_view !== void 0 ? this.scale_view = t.scale_view : this.scale_view = !0, this.state = "connecting", this.ws.parent = this, this.wire_reader = new nr(this, this.process_inbound.bind(this)), this.messages_sent = 0, this.warnings = [], this.event_handlers = /* @__PURE__ */ new Map(), this.emit("connection_status", "connecting"), this.ws.addEventListener("open", function(e) {
-       this.parent.send_hdr(), this.parent.wire_reader.request(ve.prototype.buffer_size()), this.parent.state = "start", this.parent.emit("connection_status", "connecting");
-@@ -4939,6 +4939,6 @@
+@@ -4559,4 +4559,17 @@
+ }
+ function Nt(r) {
++  r.preventDefault();
++  if (!r.deltaY) return;
++  // SPICE only has discrete scroll buttons. Send the first tick immediately,
++  // then accumulate high-resolution trackpad movement without queuing momentum.
++  const direction = Math.sign(r.deltaY);
++  if (r.deltaMode === 0 && Math.abs(r.deltaY) < 40) {
++    const fresh = this.wheelDirection !== direction || r.timeStamp - this.wheelTime > 120;
++    this.wheelTime = r.timeStamp;
++    this.wheelDirection = direction;
++    this.wheelPixels = fresh ? 0 : this.wheelPixels + Math.abs(r.deltaY);
++    if (!fresh && this.wheelPixels < 40) return;
++    this.wheelPixels %= 40;
++  } else this.wheelDirection = 0;
+   const t = new Te(), e = new _s();
+   r.deltaY < 0 ? t.button = e.button = o.SPICE_MOUSE_BUTTON_UP : t.button = e.button = o.SPICE_MOUSE_BUTTON_DOWN, t.buttons_state = 0, e.buttons_state = 0;
+@@ -4869,11 +4882,8 @@
+       let n = s.width - e.src_pos.x, _ = s.height - e.src_pos.y;
+       n > e.base.box.right - e.base.box.left && (n = e.base.box.right - e.base.box.left), _ > e.base.box.bottom - e.base.box.top && (_ = e.base.box.bottom - e.base.box.top);
+-      const h = i.getImageData(
+-        e.src_pos.x,
+-        e.src_pos.y,
+-        n,
+-        _
+-      );
+-      return vt(i, h, e.base.box.left, e.base.box.top), this.surfaces[e.base.surface_id].draw_count++, !0;
++      // Canvas snapshots overlapping source pixels before copying. Avoid CPU readback.
++      if (n > 0 && _ > 0) i.drawImage(s, e.src_pos.x, e.src_pos.y, n, _, e.base.box.left, e.base.box.top, n, _);
++      this.surfaces[e.base.surface_id].draw_count++;
++      return !0;
+     }
+     if (t.type == o.SPICE_MSG_DISPLAY_INVAL_ALL_PIXMAPS)
+@@ -4939,6 +4949,6 @@
    }
    delete_surface(t) {
 -    const e = document.getElementById("spice_surface_" + t);

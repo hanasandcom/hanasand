@@ -6,6 +6,7 @@ const icons = deps('lucide-react')
 const {createElement} = deps('react')
 const {renderToStaticMarkup} = deps('react-dom/server')
 const palette = {
+  spotlight: ['Search','3ac9ff','2554cc'],
   files: ['FolderOpen','66dafa','1665da'], web: ['Globe','a98afa','5230cd'],
   calculator: ['Calculator','ffbb54','ea580c'], settings: ['Settings','94a3b8','334155'],
   terminal: ['Terminal','374455','10121b','90ffcd'], texteditor: ['FilePenLine','4dd8cc','087e89'],

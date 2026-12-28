@@ -10,6 +10,7 @@ from pathlib import Path
 import os, zipfile
 apps = {
     'files': '/System/Library/CoreServices/Finder',
+    'spotlight': 'Spotlight',
     'web': 'Ladybird', 'imageviewer': 'Image Viewer', 'texteditor': 'Text Editor',
     'calculator': 'Calculator', 'settings': 'Settings',
     **{name.lower(): 'Utilities/' + name for name in
@@ -23,7 +24,7 @@ with zipfile.ZipFile('/var/root/hanasand-icons.zip') as bundle:
         if key in apps:
             paths.append(Path('/Applications') / (apps[key]+'.app/Contents/Resources/AppIcon.png'))
         for path in paths:
-            if path.is_file() and path.read_bytes() != data:
+            if (path.is_file() and path.read_bytes() != data) or (key == "spotlight" and path.name == "AppIcon.png" and not path.exists()):
                 tmp = path.with_suffix('.hanasand-new')
                 with tmp.open('xb') as f:
                     f.write(data)
