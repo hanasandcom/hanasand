@@ -19,3 +19,19 @@ test('messages can be queued during a disconnect or model restart', () => {
     expect(html).not.toMatch(/aria-label="Queue message"[^>]* disabled=""/)
     expect(renderComposer({value:'hei',modelAvailable:false,readOnly:true})).toMatch(/aria-label="Send"[^>]* disabled=""/)
 })
+
+test('thirty overlapping submissions retain their order and distinct IDs', async () => {
+    const { enqueuePrompt } = await import('../src/components/ai/workbench/usePromptQueueActions')
+    type Queue = Record<string, import('../src/components/ai/workbench/promptQueue').QueuedPrompt[]>
+    let saved: Queue = {}
+    const updates: Array<(queue: Queue) => Queue> = []
+    const state = { setComposer() {}, queuedPromptsByConversation: saved,
+        setQueuedPromptsByConversation: (update: typeof updates[number]) => updates.push(update),
+    } as unknown as Parameters<typeof enqueuePrompt>[0]
+    const prompts = Array.from({length: 30}, (_, i) => 'Instruction ' + i)
+    for (const prompt of prompts) enqueuePrompt(state, { id: 'thread' } as AIConversation, prompt, null)
+    for (const update of updates) saved = update(saved)
+    const restored = structuredClone(saved.thread)
+    expect(restored.map(item => item.prompt)).toEqual(prompts)
+    expect(new Set(restored.map(item => item.id)).size).toBe(30)
+})

@@ -91,11 +91,6 @@ export function hasPendingWork(conversation: AIConversation, sender?: string | n
 
 export function enqueuePrompt(state: WorkbenchState, conversation: AIConversation, prompt: string,
     files: FileList | File[] | null, onSubmitted?: () => void) {
-    const queue = state.queuedPromptsByConversation[conversation.id] || []
-    if (queue.length >= 20) {
-        state.setStatusNotice('The message queue is full. Send or remove a queued message first.')
-        return
-    }
     const id = crypto.randomUUID()
     const attachments = Array.from(files || [])
     state.setQueuedPromptsByConversation((previous) => ({

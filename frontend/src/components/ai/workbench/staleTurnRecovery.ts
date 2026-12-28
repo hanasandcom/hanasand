@@ -36,7 +36,7 @@ export function findRecoverableStaleTurn(
 export function isTimeout(message?: AIConversationMessage) {
     return Boolean(message?.role === 'assistant' && message.error && !message.metadata?.retryId &&
         !message.metadata?.stopped && !message.metadata?.promptPortalId &&
-        /^(?:No update received for two minutes\.|The response timed out\.|Hanasand AI timed out while working on this request\.)/.test(message.content))
+        /^(?:Could not complete the browser request|The AI tool service disconnected before this request started|Could not verify the earlier action without repeating it|No update received for two minutes\.|The response timed out\.|Hanasand AI timed out while working on this request\.)/.test(message.content))
 }
 
 export function stillSilent(state: import('./useWorkbenchState').WorkbenchState, id: string, turn: string) {

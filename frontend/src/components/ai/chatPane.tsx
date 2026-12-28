@@ -33,6 +33,7 @@ type ChatPaneProps = {
     onDeleteQueuedPrompt: (id: string) => void
     onSendQueuedPromptNext: (id: string) => void
     agentSend?: import('./chat/agentFollowup').AgentSend
+    onRetry?: (prompt: string) => void
     onSend: () => void
     provider: 'hanasand' | 'chatgpt'
     canUseChatGPT: boolean
@@ -59,7 +60,7 @@ export default function ChatPane({
     onStop, composerAwaitingResponse, isThinking, blockedReason, modelAvailable, modelAvailability, promptFiles, promptBusy,
     promptError, attachmentProgress, onCancelUpload, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
     onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
-    onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend, agentSend,
+    onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend, onRetry, agentSend,
     onMoveQueuedPrompt, onEditQueuedPrompt, onDeleteQueuedPrompt, onSendQueuedPromptNext, onProjectStartupTiming,
 }: ChatPaneProps) {
     const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -84,7 +85,7 @@ export default function ChatPane({
             />
             <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
                 <div className='relative grid min-h-0 min-w-0'>
-                    <ChatTranscript browser={browser} stopAgent={onStop}
+                    <ChatTranscript onRetry={readOnly ? undefined : onRetry} browser={browser} stopAgent={onStop}
                         agentSend={isAuthenticated && !readOnly ? agentSend : undefined}
                         conversation={activeConversation}
                         scrollRef={scrollRef}

@@ -47,7 +47,7 @@ export function useStoredQueue(id: string | null, owner: string | null, notice: 
                 items = await storedQueue(key, update)
                 if (change && activeKey.current === key) channel.current?.postMessage(key)
             } catch {
-                items = snapshot?.key === key ? snapshot.queue[id] : []
+                items = memory.current.get(key) ?? (snapshot?.key === key ? snapshot.queue[id] : [])
                 memory.current.set(key, items)
                 notice('Browser storage unavailable. Queued messages will only stay in this tab.')
             }

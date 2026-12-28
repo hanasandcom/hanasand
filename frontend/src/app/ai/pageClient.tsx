@@ -119,6 +119,8 @@ export default function AIPageClient({
                         onStop={ai.stopTurn}
                         onSendQueuedPromptNext={queueActions.sendNext}
                         onSend={sendPrompt}
+                        onRetry={usingChatGPT ? undefined : prompt =>
+                            ai.sendPrompt(visibleConversation?.messages, null, undefined, undefined, { id: crypto.randomUUID(), files: [], prompt })}
                         agentSend={usingChatGPT ? undefined : (history, prompt, files, agentThread, done) =>
                             ai.sendPrompt(history, null, done, undefined, { id: crypto.randomUUID(), files, prompt, agentThread })}
                     />

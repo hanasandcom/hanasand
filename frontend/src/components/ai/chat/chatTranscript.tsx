@@ -1,3 +1,4 @@
+import { ReplyActions } from './ReplyActions'
 import { ProjectActivity } from './ProjectActivity'
 import { streamingTool } from './streamingTool'
 import { AgentActivity, agentTranscript } from './agentActivity'
@@ -21,9 +22,10 @@ import type { InferenceTiming } from '../workbench/inferenceTiming'
 import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
 
 export function ChatTranscript({
-    browser, agentSend, stopAgent, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
+    browser, agentSend, stopAgent, onRetry, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
     onEditPrompt, onDeletePrompt, onMovePrompt, onPreview, onProjectStartupTiming,
 }: {
+    onRetry?: (prompt: string) => void
     stopAgent?: () => void
     agentSend?: import('./agentFollowup').AgentSend
     browser?: import('../workbench/liveBrowser').LiveBrowser
@@ -72,7 +74,7 @@ export function ChatTranscript({
                         : message.role === 'tool'
                             ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted'
                             : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : 'text-ui-text'
-                    return <article key={message.id} aria-label={articleLabel} className={`max-w-3xl ${articleClass}`}>
+                    return <article key={message.id} aria-label={articleLabel} className={`group/reply max-w-3xl ${articleClass}`}>
                         {message.role === 'user' ? <>
                             {author && <div className='mb-1.5 text-right text-xs font-medium text-ui-muted'>{author}</div>}
                             <ChatMessageAttachments files={message.metadata?.files} reference={attachmentReference} />
@@ -112,6 +114,8 @@ export function ChatTranscript({
                                 <NavigationArtifacts artifacts={artifacts} />
                                 <ArtifactList artifacts={standardArtifacts} onPreview={onPreview} />
                             </>}
+                        {message.role === 'assistant' && !message.pending && <ReplyActions chat={conversation} message={message}
+                            retry={hasPendingAssistant ? undefined : onRetry} />}
                     </article>
                 })}
             {isThinking && !hasPendingAssistant ? <article aria-label='Assistant' className='max-w-3xl text-ui-text'><div className='text-sm text-ui-muted'><ThinkingIndicator /></div></article> : null}
