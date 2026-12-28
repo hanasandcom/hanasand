@@ -8,7 +8,8 @@ export function createPromptTurnMessages(
     recovery?: RecoverableStaleTurn,
     uploadedFiles?: Array<{ id: string, name: string, type: string, size: number }>
 ) {
-    const now = new Date().toISOString()
+    const turnTime = Date.now()
+    const now = new Date(turnTime).toISOString()
     const userMessage: AIConversationMessage = recovery?.userMessage || {
         id: crypto.randomUUID(),
         role: 'user',
@@ -30,7 +31,7 @@ export function createPromptTurnMessages(
         role: 'assistant',
         content: '',
         pending: true,
-        createdAt: now,
+        createdAt: new Date(turnTime + 1).toISOString(),
         modelName,
     }
     return { userMessage, assistantMessage }

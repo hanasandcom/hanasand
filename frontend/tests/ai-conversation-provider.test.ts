@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { mergeConversationMessages, parseConversationProviderPreferences, setConversationProvider } from '../src/components/ai/workbench/providerSelection'
+import { createPromptTurnMessages } from '../src/components/ai/workbench/promptTurnMessages'
 import { serializePromptContext } from '../src/utils/promptPortal/context'
 
 test('assistant provider preference is isolated by conversation and can be restored from storage', () => {
@@ -18,6 +19,12 @@ test('provider choice merges into the same chronological conversation transcript
 
     expect(mergeConversationMessages(hanasand, chatgpt).map(message => message.id)).toEqual(['h-1', 'c-1'])
     expect(mergeConversationMessages(hanasand, chatgpt)).toHaveLength(2)
+})
+
+test('new prompt and assistant messages have distinct chronological timestamps', () => {
+    const { userMessage, assistantMessage } = createPromptTurnMessages('conversation-one', 'Question', 'model-one', null)
+
+    expect(Date.parse(assistantMessage.createdAt)).toBeGreaterThan(Date.parse(userMessage.createdAt))
 })
 
 test('ChatGPT context includes completed messages from both providers and skips pending reply placeholders', () => {
