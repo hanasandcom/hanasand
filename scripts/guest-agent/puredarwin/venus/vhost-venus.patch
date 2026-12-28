@@ -1,0 +1,20 @@
+--- a/hw/virtio/vhost.c
++++ b/hw/virtio/vhost.c
+@@ -566,6 +566,17 @@
+ static bool vhost_section(struct vhost_dev *dev, MemoryRegionSection *section)
+ {
+     MemoryRegion *mr = section->mr;
++    Object *owner = memory_region_owner(mr);
++
++    /*
++     * PureDarwin places network and vsock queues in system RAM. Do not
++     * register transient Venus PCI BAR mappings as kernel vhost RAM.
++     * These can exhaust the host's 64 memory slots while scrolling.
++     */
++    if (dev->vhost_ops == &kernel_ops && owner &&
++        object_dynamic_cast(owner, "virtio-gpu-virgl-hostmem-region")) {
++        return false;
++    }
+
+     if (memory_region_is_ram(mr) && !memory_region_is_rom(mr)) {
+         uint8_t dirty_mask = memory_region_get_dirty_log_mask(mr);
