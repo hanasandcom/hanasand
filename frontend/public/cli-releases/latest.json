@@ -1,4 +1,14 @@
-{"version":"0.1.53","assets":{"hanasand-darwin-arm64":{"sha256":"5b15c8e4140716987f035df5b4f0e1d43a0e7ffdbb0a7c1c10de746f4eb8fe85","size":6511600},"hanasand-darwin-amd64":{"sha256":"ae4b37a2e7c44b487d2568782a61b2aa16f07a74306dc8f0a8acc8b28520b9ce","size":6405968},"hanasand-linux-arm64":{"sha256":"d733381a7f5959c5c583ab4927b958de8908dc65864e9ee7b4e28585af54c155","size":6150416},"hanasand-linux-amd64":{"sha256":"3e5d8170261094415fe139ae1b8c1332a6093f26562697c1d98d82650bfbf064","size":6918640},"hanasand-windows-arm64.exe":{"sha256":"bb7b49efb9dd246bc7969e9e5b6bc078f7b7ddfa847e4c5ed646ce278663a277","size":5504000},"hanasand-windows-amd64.exe":{"sha256":"fae8208be33011485461a9c0cc5bbe765507d2b105040e291fbe13e50b705912","size":5967872}},"history":[
+{"version":"0.1.63","assets":{"hanasand-darwin-arm64":{"sha256":"a0440d8cc183078d72a6f51bc4570eb77170ff13952222ff34c190f92d42b605","size":6597744},"hanasand-darwin-amd64":{"sha256":"7a6f977cc90dd3070dde865bf4f27cd040c1b764ada0690038d601a8ddc69b4b","size":6495760},"hanasand-linux-arm64":{"sha256":"7bfabbfa0bdbf9002afd150b3eb7b0b58713b39696e20a2240bb385f192ccfa7","size":6239472},"hanasand-linux-amd64":{"sha256":"f88c1f9a72e532b392ed083dc44a702856157e0ab909244c2f160e2f3fc1cc00","size":7011376},"hanasand-windows-arm64.exe":{"sha256":"54c33854f1e6b665e6d92d06aedf3734116d1731b2deccad8537bf90a069499d","size":5580800},"hanasand-windows-amd64.exe":{"sha256":"0aa1a0684e660baa685c5f88ffcf204a5341dbbdba7ea24d6f1c1d9fbde565be","size":6056960}},"history":[
+  ["0.1.63", "Reconnect interrupted text streams and recover unfinished turns."],
+  ["0.1.62", "Transfer background task context between local and SSH workspaces."],
+  ["0.1.61", "Refresh web, Markdown, flowchart and 3D previews in the terminal."],
+  ["0.1.60", "Combine dragged files, screenshots and typed prompts."],
+  ["0.1.59", "Snapshot Git workspaces before turns and support reversible rewind."],
+  ["0.1.58", "Diagnose failed checks and retry repairs within the turn."],
+  ["0.1.57", "Show live tool progress and expandable activity."],
+  ["0.1.56", "Run parallel agents in Git worktrees and merge clean patches."],
+  ["0.1.55", "Organize project memory by architecture, conventions and preferences."],
+  ["0.1.54", "Rank relevant project locations before editing."],
   ["0.1.53", "Test release reliability and optimize startup and streaming."],
   ["0.1.52", "Search local docs and code with semantic indexing."],
   ["0.1.51", "Debug programs with breakpoints and runtime inspection."],
