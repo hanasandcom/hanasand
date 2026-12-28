@@ -11,10 +11,14 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
         ? assistant.metadata.toolActivities.filter(isSafeToolActivity)
         : []
     const activityIndex = activities.findIndex((entry) => entry.id === toolId)
+    const worker = /^agent-([1-9]|1\d|20)-start-\d+$/.test(toolId)
+    const previous = activities[activityIndex]
     const activity = {
         id: toolId,
         ...(typeof message.agentReply === 'string' ? { reply: message.agentReply } : {}),
-        label: sanitizeProgressLabel(message.toolProgressLabel) || activities[activityIndex]?.label || 'Working on your request',
+        ...(worker && typeof message.agentDelta === 'string'
+            ? { reply: (previous?.reply || '') + message.agentDelta } : {}),
+        label: sanitizeProgressLabel(message.toolProgressLabel, worker ? 800 : 120) || activities[activityIndex]?.label || 'Working on your request',
         state: message.toolState || 'running',
         ...(message.toolTargets?.length ? { targets: message.toolTargets.map((target) => ({
             id: target.id,
@@ -50,14 +54,15 @@ export function findAssistantMessageIndex(messages: AIConversationMessage[], eve
     return findLatestAssistantIndex(messages)
 }
 
-function sanitizeProgressLabel(value?: string) {
+function sanitizeProgressLabel(value?: string, limit = 120) {
     return typeof value === 'string'
-        ? value.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+        ? value.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, limit)
         : ''
 }
 
 function isSafeToolActivity(value: unknown): value is {
     id: string
+    reply?: string
     label: string
     state: 'running' | 'completed' | 'error'
     targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, owner?: string; organization?: string; os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>

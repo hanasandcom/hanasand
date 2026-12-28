@@ -22,6 +22,7 @@ export function groupAgents(rows: unknown) {
         const agent: Agent = agents.get(+id) || { number: +id, label: row.label, tools: [] }
         if (phase === 'start') {
             agent.start = +value
+            agent.label = row.label
             if (!agent.end && typeof row.reply === 'string') agent.reply = row.reply
         }
         if (phase === 'end') {
@@ -128,7 +129,9 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                                 <span>{tool.label}</span><span>{tool.state}</span>
                             </div>)}
                             <article aria-label={`Agent ${agent.number}`} className='mr-auto text-left text-ui-text'>
-                                {agent.reply && <MarkdownBlock content={agent.reply} assistant />}
+                                {agent.reply && (running
+                                    ? <p className='whitespace-pre-wrap wrap-break-word text-[15px] leading-7'>{agent.reply}</p>
+                                    : <MarkdownBlock content={agent.reply} assistant />)}
                                 {running && <span role='status' aria-label='Writing' className='inline-flex py-2 text-ui-muted'><TypingDots /></span>}
                             </article>
                         </div>

@@ -52,3 +52,15 @@ test('live worker previews stay separate and completed answers replace them', ()
     const end = {id: 'agent-2-end-456', label: 'Write', state: 'completed', reply: 'Finished'}
     expect(agentTranscript('', [...rows,end]).agents[1].reply).toBe('Finished')
 })
+
+import { applyToolProgress } from '../src/components/ai/workbench/toolProgressMessages'
+
+test('interleaved agent deltas appear immediately in the right conversation', () => {
+    let chat = { messages: [{ id:'a', role:'assistant', content:'', pending:true }] } as AIConversation
+    for (const [id, text] of [[1,'First'],[2,'Second'],[1,' sentence.']] as const) {
+        chat = applyToolProgress(chat, {type:'prompt_tool', assistantMessageId:'a', toolState:'running',
+            toolId:'agent-' + id + '-start-123', agentDelta:text } as GptSocketMessage)
+        expect(agentTranscript('',chat.messages[0].metadata?.toolActivities).agents[id-1].reply).toEndWith(text)
+    }
+    expect(agentTranscript('',chat.messages[0].metadata?.toolActivities).agents.map(a=>a.reply)).toEqual(['First sentence.', 'Second'])
+})
