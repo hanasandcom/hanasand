@@ -31,9 +31,9 @@ def available():
 if __name__ == "__main__":
     import sys
     args = [CHROME, "--no-first-run", "--disable-smooth-scrolling"]
-    # Avoid overlay animation frames delaying page movement on PureDarwin.
-    os.environ.setdefault("PD_SCROLLER_STYLE", "legacy")
     if available():
+        # Avoid overlay animation frames delaying page movement on PureDarwin.
+        os.environ.setdefault("PD_SCROLLER_STYLE", "legacy")
         os.environ.update(VENUS)
         args.extend(["--disable-mac-overlays", "--disable-gpu-vsync", "--disable-frame-rate-limit",
                      "--disable-gpu-rasterization", "--enable-gpu", "--use-angle=metal"])

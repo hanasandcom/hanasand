@@ -14,3 +14,6 @@ The script pins both builds to release sources. Measure wheel to changed
 page pixels over local SPICE, ignoring invalidations outside the page stripe.
 The median stayed near 559 ms until switching Chrome to persistent scrollbars
 (215 ms). The launcher change is independent of the driver and WindowServer.
+
+Apply persistent scrollbars only when the Venus presentation probe succeeds.
+The software renderer failed to repaint reliably in two isolated tests.

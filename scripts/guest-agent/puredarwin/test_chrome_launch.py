@@ -20,7 +20,7 @@ class ChromeLauncher(unittest.TestCase):
             else:
                 probe.return_value.returncode = code
             runpy.run_path(str(path), run_name="__main__")
-            self.assertEqual(os.environ["PD_SCROLLER_STYLE"], "legacy")
+            self.assertEqual(os.environ.get("PD_SCROLLER_STYLE"), "legacy" if code == 0 else None)
             args = launch.call_args.args[1]
             self.assertEqual(args[-2:], ["--", "--example"])
             return args
