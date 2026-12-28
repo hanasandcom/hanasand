@@ -1,3 +1,4 @@
+import { verifyRelease } from './verifyRelease'
 import { createHash } from 'node:crypto'
 import { webStorage } from '../../utils/webStorage'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
@@ -90,7 +91,14 @@ export class ReleaseStore {
 }
 
 async function validate(dir: string, previous: Release) {
-    const manifest: Release = JSON.parse(await readFile(join(dir, 'latest.json'), 'utf8'))
+    const signed = await readFile(join(dir, 'latest.json'), 'utf8')
+    const installers = await Promise.all(roots.map(name => readFile(join(dir, name))))
+    let manifest: Release
+    try {
+        manifest = verifyRelease(signed, installers)
+    } catch (error) {
+        throw new ReleaseError(error instanceof Error ? error.message : 'Invalid release.')
+    }
     const { version, assets, history } = manifest
     if (typeof version !== 'string' || !versionPattern.test(version) || newer(version, previous.version) <= 0) {
         throw new ReleaseError('Choose a newer version.')
