@@ -89,7 +89,7 @@ export function ChatComposer({
                     className='mb-2 rounded-xl border border-ui-danger/30 bg-ui-panel px-4 py-2 text-sm text-ui-text'>
                     {promptError}
                 </p>}
-                <ComposerStatus blockedReason={queueOnly ? 'Reconnecting… Messages will queue.' : blockedReason} availability={modelAvailability} />
+                <ComposerStatus blockedReason={blockedReason} reconnecting={queueOnly} availability={modelAvailability} />
                 <QueuedPromptList
                     queuedPrompts={queuedPrompts}
                     onMove={onMoveQueuedPrompt}

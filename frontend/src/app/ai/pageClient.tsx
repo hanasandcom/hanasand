@@ -16,7 +16,6 @@ import { usePromptPortal } from '@/components/ai/workbench/usePromptPortal'
 import { useChatGPTToolExecution } from '@/components/ai/workbench/useChatGPTToolExecution'
 import { useConversationProvider } from '@/components/ai/workbench/useConversationProvider'
 import { mergeConversationMessages } from '@/components/ai/workbench/providerSelection'
-import { useAiReconnectSignal } from '@/components/ai/workbench/useAiReconnectSignal'
 import { useAIWorkspaceLoader } from './useAIWorkspaceLoader'
 import { useAIPageQueueActions } from './useAIPageQueueActions'
 import { useAIPageNavigation } from './useAIPageNavigation'
@@ -52,7 +51,6 @@ export default function AIPageClient({
         ? portal.queueOrder.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length }))
         : ai.queuedPrompts.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length })),
     [ai.queuedPrompts, portal.queueOrder, usingChatGPT])
-    useAiReconnectSignal(ai.statusNotice)
     useAIWorkspaceLoader({
         isAuthenticated, initialWorkspaceLoaded: initialData.initialWorkspaceLoaded,
         initialSessionExpired: initialData.initialSessionExpired, pathname, router,

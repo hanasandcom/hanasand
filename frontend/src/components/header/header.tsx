@@ -17,7 +17,6 @@ import { isAppSurfacePath } from '@/components/layout/appSurface'
 import { readRecentUsers, type RecentUser, rememberCurrentUser } from '@/utils/auth/savedProfiles'
 import { getCookie, removeCookie } from '@/utils/cookies/cookies'
 import { Header as SharedHeader } from 'hanasand'
-import { AIReconnectStatus } from './aiReconnectStatus'
 
 export default function Header({
     token,
@@ -33,7 +32,6 @@ export default function Header({
     const mobile = useMobileNavigation()
     const pathname = usePathname() || serverPath
     const [recentUsers, setRecentUsers] = useState<RecentUser[]>([])
-    const [aiReconnecting, setAiReconnecting] = useState(false)
     const [showRecentSignIn, setShowRecentSignIn] = useState(false)
     const isAiWorkbench = pathname.startsWith('/ai') && pathname !== '/ai/window'
     const isAppSurface = isAppSurfacePath(pathname, {
@@ -56,12 +54,6 @@ export default function Header({
         return () => window.removeEventListener('hanasand:ai-signin-prompt', showPrompt)
     }, [id, token])
 
-    useEffect(() => {
-        const update = (event: Event) => setAiReconnecting((event as CustomEvent<boolean>).detail === true)
-        window.addEventListener('hanasand:ai-reconnecting', update)
-        return () => window.removeEventListener('hanasand:ai-reconnecting', update)
-    }, [])
-
     if (isAiWorkbench) {
         return (
             <div
@@ -79,7 +71,6 @@ export default function Header({
                                 <OrganizationSwitcher />
                             </div>}
                             <ThemeSwitch />
-                            <AIReconnectStatus active={aiReconnecting} />
                             <SiteSearch id={id} token={token} />
                             <AccountMenu
                                 token={token}
