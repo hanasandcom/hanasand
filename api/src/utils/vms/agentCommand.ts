@@ -11,6 +11,12 @@ import { sessionCommand } from './agentShell.ts'
 import { lookupExecutable, wakeForGuest } from './guestReadiness.ts'
 import { machineScript } from './machineScript.ts'
 
+function safeTranscript(text: string) {
+    return redactAgentText(text.replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*/g, '[redacted]'))
+        .replace(/((?:password|token|secret|private[_ -]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1[redacted]')
+        .replace(/(postgres(?:ql)?:\/\/[^:\s]+:)[^@\s]+@/gi, '$1[redacted]@')
+}
+
 function supported(value: unknown): value is HostConsoleName {
     return typeof value === 'string' && hostConsoleNames.some(name => value === name)
 }
@@ -43,7 +49,7 @@ export async function runAgentCommand(req: FastifyRequest, res: FastifyReply, ac
                     { timeoutMs: 100000, maxOutputBytes: 65536 }))
                 : await sessionCommand(body.sessionId, body.startSession === true, actorId, machine, vm, command,
                     body.commandId, body.poll === true)
-            if (result.pending) return res.send({ pending: true })
+            if (result.pending) return res.send({ pending: true, output: safeTranscript(result.output || ''), displayCommand: safeTranscript(command) })
             if (result.closed) return res.status(409).send({ error: 'Shell unavailable or expired. Start a new debugging turn.' })
             if (result.unavailable) return res.status(409).send({ error: 'A unique running VM is required.' })
             if (!Number.isInteger(result.exitCode) || typeof result.output !== 'string') throw new Error('Invalid receipt')
@@ -53,10 +59,8 @@ export async function runAgentCommand(req: FastifyRequest, res: FastifyReply, ac
             const truncated = result.truncated === true
             await recordSystemEvent(req, { ...target, actionType: 'ai.command.finished', outcome: ok ? 'success' : 'failed',
                 context: { exitCode, timedOut, truncated } })
-            const output = redactAgentText(result.output)
-                .replace(/((?:password|token|secret|private[_ -]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1[redacted]')
-                .replace(/(postgres(?:ql)?:\/\/[^:\s]+:)[^@\s]+@/gi, '$1[redacted]@')
-            return res.send({ ok, exitCode, output, truncated, timedOut })
+            const output = safeTranscript(result.output)
+            return res.send({ ok, exitCode, output, truncated, timedOut, displayCommand: safeTranscript(command) })
         } catch {
             await recordSystemEvent(req, { ...target, actionType: 'ai.command.unverified', outcome: 'failed' })
             return res.status(502).send({ error: 'Command outcome unknown. Check the target before retrying.' })

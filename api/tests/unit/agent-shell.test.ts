@@ -34,3 +34,14 @@ test('supervisor forwards commands, strips lease markers and ends background pro
         expect(() => process.kill(pid, 0)).toThrow()
     } finally { shell.close() }
 })
+
+test('live snapshots exclude partial lines and shell framing', async () => {
+    const shell = persistentShell(spawn('sh', ['-s']), () => {})
+    try {
+        const receipt = shell.run('echo first; printf second; sleep 0.5')
+        for (let i = 0; i < 30 && !shell.snapshot(); i++) await Bun.sleep(10)
+        expect(shell.snapshot()).toBe('first\n')
+        expect((await receipt).output).toBe('first\nsecond')
+        expect(shell.snapshot()).toBe('')
+    } finally { shell.close() }
+})

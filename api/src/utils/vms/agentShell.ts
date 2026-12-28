@@ -83,7 +83,9 @@ export function persistentShell(child: ChildProcessWithoutNullStreams, ended: ()
         const quoted = command.replaceAll('\'', '\'\\\'\'')
         child.stdin.write(`eval '${quoted}' </dev/null; printf '${marker}%s\\n' "$?"\n`)
     })
-    return { run, close, touch }
+    // Do not stream partial lines, framing bytes or a partial secret after buffer rollover.
+    const snapshot = () => waiting && !truncated ? output.slice(0, output.lastIndexOf('\n') + 1) : ''
+    return { run, close, touch, snapshot }
 }
 
 export async function sessionCommand(id: unknown, start: boolean, actor: string, machine: HostConsoleName,
@@ -116,8 +118,8 @@ export async function sessionCommand(id: unknown, start: boolean, actor: string,
     const job = session.job
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
-        const pending = new Promise<{ pending: true }>(resolve => {
-            timer = setTimeout(() => resolve({ pending: true }), legacy ? 115000 : 12000)
+        const pending = new Promise<{ pending: true, output: string }>(resolve => {
+            timer = setTimeout(() => resolve({ pending: true, output: session.shell.snapshot() }), legacy ? 115000 : 1000)
         })
         const result = await Promise.race([job.result, pending])
         if ('pending' in result && legacy) {
