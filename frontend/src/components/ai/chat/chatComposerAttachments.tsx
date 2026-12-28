@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { GalleryHorizontalEnd, Image, LoaderCircle, X } from 'lucide-react'
-import { MAX_PROMPT_IMAGE_COUNT, uploadChatImage } from '../workbench/imageAttachments'
+import { GalleryHorizontalEnd, Paperclip, LoaderCircle, X } from 'lucide-react'
+import { visionFile } from '../workbench/fileContext'
+import { uploadChatImage } from '../workbench/imageAttachments'
 import { mapImages, preparePreview } from '../workbench/imagePreview'
 import Link from 'next/link'
 
@@ -61,16 +62,15 @@ export default function ChatComposerAttachments(props: Props) {
             <button
                 type='button'
                 onClick={() => fileInput.current?.click()}
-                aria-label='Attach images'
-                title={`Attach up to ${MAX_PROMPT_IMAGE_COUNT} images`}
+                aria-label='Attach files'
+                title='Attach files'
                 className={roundButton}
             >
-                <Image className='h-4 w-4' />
+                <Paperclip className='h-4 w-4' />
             </button>
             <input
                 ref={fileInput}
                 type='file'
-                accept='image/jpeg,image/png,image/webp,image/gif'
                 multiple
                 onChange={(event) => props.onFilesChange(event.target.files)}
                 className='sr-only'
@@ -81,9 +81,11 @@ export default function ChatComposerAttachments(props: Props) {
                         {previews.map(({ file, url }, index) => (
                             <div
                                 key={`${file.name}-${file.lastModified}`}
-                                className='relative h-14 w-14 overflow-hidden rounded-lg border border-ui-border bg-ui-raised'
+                                className={'relative h-14 overflow-hidden rounded-lg border border-ui-border bg-ui-raised ' + (visionFile(file) ? 'w-14' : 'max-w-48')}
                             >
-                                <button
+                                {!visionFile(file) ? <span title={file.name} className='flex h-full items-center gap-2 pl-3 pr-7 text-xs'>
+                                    <Paperclip className='shrink-0' size={14} /><span className='truncate'>{file.name}</span>
+                                </span> : <button
                                     type='button'
                                     aria-label={`Preview ${file.name}`}
                                     title={`Preview ${file.name}`}
@@ -91,7 +93,7 @@ export default function ChatComposerAttachments(props: Props) {
                                     className='block h-full w-full cursor-zoom-in'
                                 >
                                     <img src={url} alt={`Attached image: ${file.name}`} className='h-full w-full object-cover' />
-                                </button>
+                                </button>}
                                 <button
                                     type='button'
                                     aria-label={`Remove ${file.name}`}
@@ -109,9 +111,9 @@ export default function ChatComposerAttachments(props: Props) {
                 )
                 : null}
             {previews.length ? <span className='w-full text-[11px] text-ui-muted'>
-                {previews.length}/{MAX_PROMPT_IMAGE_COUNT} images · 4 MB each · 8 MB total
+                {previews.length} {previews.length === 1 ? 'file' : 'files'}
             </span> : null}
-            {previews.length && props.isAuthenticated ? <div className='flex w-full flex-wrap items-center gap-2'>
+            {previews.length && previews.every(item => visionFile(item.file)) && props.isAuthenticated ? <div className='flex w-full flex-wrap items-center gap-2'>
                 <button
                     type='button'
                     disabled={savingToLibrary}

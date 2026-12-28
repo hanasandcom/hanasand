@@ -15,7 +15,12 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
     const previous = activities[activityIndex]
     const update = sanitizeProgressLabel(message.toolProgressLabel, worker ? 800 : 120)
     const steps = previous?.steps || []
+    const timing = message.execution
+    const now = Date.now()
     const activity = {
+        startedAt: timing?.startedAt || previous?.startedAt || now,
+        endedAt: message.toolState === 'running' ? undefined : timing?.endedAt || now,
+        ...(timing ? { execution: { ...previous?.execution, ...timing } } : {}),
         id: toolId,
         ...(typeof message.agentReply === 'string' ? { reply: message.agentReply } : {}),
         ...(worker && typeof message.agentDelta === 'string'
@@ -65,6 +70,8 @@ function sanitizeProgressLabel(value?: string, limit = 120) {
 
 function isSafeToolActivity(value: unknown): value is {
     id: string
+    startedAt?: number
+    execution?: GptSocketMessage['execution']
     reply?: string
     steps?: string[]
     label: string

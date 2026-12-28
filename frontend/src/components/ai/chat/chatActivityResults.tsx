@@ -108,6 +108,9 @@ export type SafeToolActivity = {
     id: string
     label: string
     state: string
+    startedAt?: number
+    endedAt?: number
+    execution?: GptSocketMessage['execution']
     steps?: unknown
     targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, owner?: string; organization?: string; os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
 }

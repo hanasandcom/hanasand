@@ -76,11 +76,39 @@ test('tool details keep distinct progress updates through completion without exp
             activities: [...chat.messages[0].metadata?.toolActivities as object[], {id:'agent-2',label:'private worker',state:'completed'}],
             pending: label !== 'Read files', onSelectSuggestion: () => {},
         }))
-        expect(html).toContain('<details')
+        expect(html).toContain('aria-expanded="false"')
         expect(html).not.toContain('private worker')
         if (label === 'Read files') {
             expect(html.match(/Checking files/g)).toHaveLength(1)
             expect(html).toContain('Read files')
         }
     }
+})
+
+import { fileContext } from '../src/components/ai/workbench/fileContext'
+
+test('arbitrary extensions have bounded context without treating binary data as images', async () => {
+    const context = await fileContext([new File(['amber-482'], 'project.hanasand'),
+        new File(['\0opaque-data'], 'voice.mp3'), new File(['%PDF-example'], 'test.pdf'),
+        new File(['custom'], 'notes.myrandomfileending'), new File(['PK\0'], 'files.zip')])
+    expect(context).toContain('amber-482')
+    expect(context).toContain('custom')
+    expect(context).toContain('files.zip')
+    expect(context).not.toContain('opaque-data')
+    expect(context).not.toContain('%PDF-example')
+})
+
+test('persisted command snapshots group and show exit status and wall time', () => {
+    let chat = { messages: [{ id:'a', role:'assistant', content:'', pending:true }] } as AIConversation
+    for (const index of [1,2,3]) {
+        for (const state of ['running', index === 3 ? 'error' : 'completed']) {
+            chat = applyToolProgress(chat, { type:'prompt_tool', assistantMessageId:'a', toolId:'shell-' + index,
+                toolState: state, toolProgressLabel:'Inspect host', execution: { command:'echo hello', output:'line-' + index,
+                    startedAt: index * 1000, endedAt: index * 1000 + 500, exitCode: index === 3 ? 2 : 0 } } as GptSocketMessage)
+        }
+    }
+    const html = renderToStaticMarkup(createElement(ChatActivityResults, {
+        activities: JSON.parse(JSON.stringify(chat.messages[0].metadata?.toolActivities)), onSelectSuggestion: () => {},
+    }))
+    for (const text of ['Ran 3 commands','line-3','Exit 2','Copy command','500 ms','2.5s']) expect(html).toContain(text)
 })

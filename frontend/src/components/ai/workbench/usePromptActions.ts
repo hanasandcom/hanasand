@@ -5,6 +5,7 @@ import { buildWorkspaceContext, resolveModelName } from './helpers'
 import { browserRequest, navigationContext } from './browserRequest'
 import { starterRequest } from './starterRequest'
 import { buildPromptMessages } from './promptMessageBuilder'
+import { fileContext } from './fileContext'
 import { promptImageTransfer } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
 import { fetchPromptUserContext } from './promptUserContext'
@@ -83,7 +84,7 @@ export function usePromptActions(
             const model = clients.find(client => client.name === resolvedModel)
             const messages = navigation ? [
                 { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
-            ] : buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
+            ] : buildPromptMessages({ conversation, contextMessages, isDraft, prompt: prompt + await fileContext(promptFiles), workspaceContext, currentPage,
                 activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
                 hasAuthenticatedSession: state.isAuthenticated && hasCurrentSession,
                 accountContext, coreMemory, deviceContext, imageDataUrls })
@@ -197,4 +198,3 @@ export function usePromptActions(
     const queueActions = usePromptQueueActions(state, activeConversation, sendPrompt)
     return { ...modelActions, sendPrompt, ...queueActions }
 }
-

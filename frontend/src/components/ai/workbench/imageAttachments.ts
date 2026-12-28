@@ -1,3 +1,4 @@
+import { visionFile } from './fileContext'
 import { mapImages, preparePreview } from './imagePreview'
 import { postFile } from '@/utils/files/post'
 
@@ -23,7 +24,7 @@ export function validatePromptImages(files: FileList | File[]) {
 
 export async function uploadChatImage(file: File, destination: 'private' | 'library') {
     for (let attempt = 0; ; attempt++) {
-        const result = await postFile({ name: file.name, file, type: file.type, restorePrivate: destination === 'private' })
+        const result = await postFile({ name: file.name, file, type: file.type || 'application/octet-stream', restorePrivate: destination === 'private' })
         if (result !== 429 || attempt >= 2) return result
         await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1) + Math.random() * 250))
     }
@@ -33,14 +34,14 @@ export async function uploadPrivatePromptImages(
     files: FileList | File[],
     onReady?: (index: number, file: { id: string, name: string, type: string }) => void
 ) {
-    const images = validatePromptImages(files)
+    const images = Array.from(files)
     return mapImages(images, async (file, index) => {
         const result = await uploadChatImage(file, 'private')
         if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
             throw new Error(`Could not upload ${file.name} to this chat.`)
         }
-        onReady?.(index, { id: result.id, name: file.name, type: file.type })
-        return { id: result.id, name: file.name, type: file.type, size: file.size }
+        onReady?.(index, { id: result.id, name: file.name, type: file.type || 'application/octet-stream' })
+        return { id: result.id, name: file.name, type: file.type || 'application/octet-stream', size: file.size }
     })
 }
 
@@ -60,9 +61,12 @@ export function promptImageTransfer(socket: WebSocket, conversationId: string, m
     const send = (event: object) => socket.send(JSON.stringify({ conversationId, messageId, ...event }))
     return {
         async prepare(files: FileList | File[] | null | undefined, authenticated: boolean) {
-            const images = validatePromptImages(files || [])
+            const images = Array.from(files || [])
+            const vision = images.filter(visionFile)
+            if (!authenticated && vision.length !== images.length) throw new Error('Sign in to attach files privately.')
+            validatePromptImages(vision)
             if (!images.length) return { imageDataUrls: [], uploadedFiles: undefined }
-            if (authenticated) {
+            if (authenticated && vision.length === images.length) {
                 send({ type: 'image_slots', count: images.length })
                 active = true
                 void mapImages(images, async (file, index) => {
@@ -71,7 +75,7 @@ export function promptImageTransfer(socket: WebSocket, conversationId: string, m
                 }).catch(() => { /* Originals still use the authenticated CDN. */ })
             }
             const [imageDataUrls, uploadedFiles] = await Promise.all([
-                encodePromptImages(images),
+                encodePromptImages(vision),
                 authenticated ? uploadPrivatePromptImages(images, (index, file) => {
                     if (active) send({ type: 'image_ready', index, file })
                 }) : undefined,
