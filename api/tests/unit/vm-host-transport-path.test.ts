@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test'
-import { internalHostAuthorizationCandidates, internalHostRequestHeaders, internalHostWebSocketTarget, pinnedHostLookup, supportedVmHostPath } from '../../src/utils/vms/hostTransport.ts'
+import { hostJson, internalHostAuthorizationCandidates, internalHostRequestHeaders, internalHostWebSocketTarget, pinnedHostLookup, supportedVmHostPath } from '../../src/utils/vms/hostTransport.ts'
 
 test('internal host auth preserves the current token and provides a distinct rotation-overlap fallback', () => {
     expect(internalHostAuthorizationCandidates('current token', 'previous token')).toEqual([
@@ -73,4 +73,23 @@ test('host transport rejects paths outside its VM route allowlist', () => {
     expect(supportedVmHostPath('/vms/internal/a%2Fadmin/console')).toBe(false)
     expect(supportedVmHostPath('/vms/internal/a%2Fadmin/status')).toBe(false)
     expect(supportedVmHostPath('/vms/internal/remote-vm/status/extra')).toBe(false)
+})
+
+test('local password retrieval authenticates directly to the VM service', async () => {
+    const { default: config } = await import('#constants')
+    const { vm_host_id, internal_api, vm_api_token } = config
+    const original = globalThis.fetch
+    try {
+        Object.assign(config, { vm_host_id: 'inspur', internal_api: 'https://internal.hanasand.com/api', vm_api_token: 'test' })
+        globalThis.fetch = Object.assign(async (url: unknown, init?: RequestInit) => {
+            expect(String(url)).toBe('http://internal:8200/api/vm/pd-test/sudo-password')
+            expect(new Headers(init?.headers).get('authorization')).toBe('Bearer test')
+            expect(init?.redirect).toBe('error')
+            return Response.json({ password: 'fixture' })
+        }, original)
+        expect(await hostJson('inspur', 'pd-test', '/sudo-password', {})).toEqual({ password: 'fixture' })
+    } finally {
+        globalThis.fetch = original
+        Object.assign(config, { vm_host_id, internal_api, vm_api_token })
+    }
 })

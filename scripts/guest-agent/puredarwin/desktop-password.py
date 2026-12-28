@@ -30,10 +30,14 @@ def request(**fields):
 
 with open('/var/db/dslocal/nodes/Default/users/user.plist', 'rb') as f:
     account = plistlib.load(f)
-if 'passwd' in account or 'ShadowHashData' in account:
-    sys.exit(2)
-request(op=b'passwd', user=b'user', new=password)
+if 'passwd' not in account and 'ShadowHashData' not in account:
+    request(op=b'passwd', user=b'user', new=password)
 request(op=b'verify_password', user=b'user', password=password)
+marker = '/var/db/.AppleSetupDone'
+if os.path.exists(marker):
+    sys.exit(0)
+with open(marker, 'xb'):
+    pass
 # Refresh only the initial setup prompt. argon-session respawns it.
 for row in subprocess.check_output(['ps','-axo','pid=,comm=']).splitlines():
     parts = row.split(None, 1)

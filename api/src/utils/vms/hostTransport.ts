@@ -59,12 +59,23 @@ export async function internalHostFetch(host: string, path: string, options: Req
     const url = new URL('https://internal.hanasand.com/api' + path)
     const headers = Object.fromEntries(new Headers(options.headers).entries())
     const authorizations = internalHostAuthorizationCandidates(config.vm_api_token, process.env.VM_API_TOKEN_PREVIOUS)
-    const response = await requestPinnedHost(url, addresses[host], options, headers, authorizations[0] || 'Bearer ')
+    // The local public proxy sends password requests back to the browser-authenticated handler.
+    const localPassword = host === config.vm_host_id && options.method === 'POST'
+        && /^\/vm\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}\/sudo-password$/.test(path)
+    const request = (authorization: string) => {
+        if (!localPassword) return requestPinnedHost(url, addresses[host], options, headers, authorization)
+        const base = config.internal_api === 'https://internal.hanasand.com/api' ? 'http://internal:8200/api' : config.internal_api
+        return fetch(base + path, {
+            ...options, redirect: 'error', signal: options.signal ?? AbortSignal.timeout(15000),
+            headers: internalHostRequestHeaders(headers, authorization),
+        })
+    }
+    const response = await request(authorizations[0] || 'Bearer ')
     const fallbackAuthorization = authorizations[1]
     if (response.status !== 401 || !fallbackAuthorization || options.body instanceof ReadableStream) return response
     // Other host APIs may still accept the previous token while a rotation is in progress.
     await response.body?.cancel().catch(() => {})
-    return requestPinnedHost(url, addresses[host], options, headers, fallbackAuthorization)
+    return request(fallbackAuthorization)
 }
 
 function requestPinnedHost(url: URL, address: string, options: RequestInit, headers: Record<string, string>, authorization: string) {
