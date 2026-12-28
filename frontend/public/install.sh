@@ -14,12 +14,12 @@ install_hanasand() {
         *) echo 'Hanasand CLI requires ARM64 or x86-64.' >&2; exit 1 ;;
     esac
     case "$os-$arch" in
-        darwin-arm64) expected=aecd83c9928892e19b3ca4e4b13b1820cafc015056b35e43c98a996519502f16 ;;
-        darwin-amd64) expected=1e26c775ad1c24f6f87bf91a33698d7ab73bf6f0cd9310e19aa9bb636a8331a3 ;;
-        linux-arm64) expected=119e4d48def324c383efde91174847d07d3ed450766308495a494cbb268e27a6 ;;
-        linux-amd64) expected=10f7c17de7c9bc1e03703c79cf97828489af2395502c0981f6e3746afbbc7aea ;;
+        darwin-arm64) expected=f8fd75233900adad00584425ab54821a7a795e0c24543727703f4bd0e37a5677 ;;
+        darwin-amd64) expected=f306a31d9d1722db7ca6325502663b3a35cec4024f4caf37008058f7b0ab2bb1 ;;
+        linux-arm64) expected=03b85710af7c15c72ce1db8dc9a7d06c4887ee3a5d9705755accd9086d9d8f7a ;;
+        linux-amd64) expected=482461d7207d4afd3b8463742f4d0f4221be168b54285bca13bc4a667dd43240 ;;
     esac
-    url="https://hanasand.com/cli-releases/0.1.1/hanasand-$os-$arch"
+    url="https://hanasand.com/cli-releases/0.1.2/hanasand-$os-$arch"
     dir="$HOME/.local/bin"
     mkdir -p "$dir"
     tmp=$(mktemp "$dir/.hanasand.XXXXXXXX")
@@ -48,11 +48,29 @@ install_hanasand() {
     chmod 755 "$tmp"
     mv -f "$tmp" "$dir/hanasand"
     trap - EXIT
-    echo "Installed Hanasand CLI 0.1.1 in $dir"
+    if [ ! -e "$dir/chat" ] && [ ! -L "$dir/chat" ]; then
+        ln -s hanasand "$dir/chat"
+    elif [ ! "$dir/chat" -ef "$dir/hanasand" ]; then
+        echo "Existing $dir/chat preserved. Use hanasand to start." >&2
+    fi
+    echo "Installed Hanasand CLI 0.1.2 in $dir"
     case ":$PATH:" in
         *":$dir:"*) ;;
         *)
-            echo 'To use hanasand in future sessions, add $HOME/.local/bin to your PATH.'
+            profile=
+            case "${SHELL:-}" in
+                */zsh) profile="${ZDOTDIR:-$HOME}/.zshrc" ;;
+                */bash) profile="$HOME/.bashrc" ;;
+            esac
+            setting='export PATH="$HOME/.local/bin:$PATH"'
+            if [ -n "$profile" ] && [ ! -L "$profile" ] && command -v grep >/dev/null; then
+                if ! grep -Fqx "$setting" "$profile" 2>/dev/null; then
+                    printf '\n# Hanasand CLI\n%s\n' "$setting" >> "$profile" || echo "$setting"
+                fi
+                echo "Open a new terminal to use hanasand or chat."
+            else
+                echo "To start later, run $dir/hanasand or add $dir to PATH."
+            fi
             export PATH="$dir:$PATH"
             ;;
     esac
