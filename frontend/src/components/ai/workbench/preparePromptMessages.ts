@@ -26,7 +26,7 @@ export async function preparePromptMessages(input: {
     const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession && !navigation && !agentThread, prompt)
     const deviceContext = agentThread ? null : await getAiDeviceContext()
     const model = clients.find(client => client.name === resolvedModel)
-    const attachment = navigation ? { images: [], text: '' }
+    const attachment = navigation ? { images: [], text: '', timings: { retrievalMs: 0, extractionMs: 0 } }
         : await buildAttachmentContext(conversation.messages, agentThread, files, imageDataUrls, prompt, uploadedFiles)
     const messages = navigation ? [
         { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
@@ -43,5 +43,5 @@ export async function preparePromptMessages(input: {
     }
     if (simple && starterRequest(prompt)) messages.unshift({ role: 'system', content:
         'Use <hanasand-tool>{"action":"create_project"}</hanasand-tool> with no files for the prebuilt starter.' })
-    return messages
+    return { messages, attachmentTimings: attachment.timings }
 }

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { applyImageEvent, type ImageBatches } from './imageSlots'
 import normalizeClient from '@/components/gpt/normalizeClient'
 import { updateConversationState } from './conversationModel'
+import { markInferenceProgress, markInferenceStarted, type InferenceTiming } from './inferenceTiming'
 import { sanitizeRemoteUserMessage, applyToolProgress, findAssistantMessageIndex } from './toolProgressMessages'
 import type { WorkbenchState } from './useWorkbenchState'
 
@@ -76,6 +77,7 @@ export function useSocketMessageHandler(
                 if (conversation.id !== message.conversationId) return conversation
                 if (message.type === 'prompt_started') {
                     const eventId = message.assistantMessageId || message.turnId
+                    const startedAt = Date.now()
                     const alreadyHasTurn = eventId && conversation.messages.some((entry) => entry.id === eventId)
                     const messages = [...conversation.messages]
                     const remoteUserMessage = sanitizeRemoteUserMessage(message.userMessage)
@@ -93,6 +95,13 @@ export function useSocketMessageHandler(
                         createdAt: new Date().toISOString(),
                         modelName: message.clientName || conversation.activeModel,
                     })
+                    const assistantIndex = eventId ? messages.findIndex(entry => entry.id === eventId) : -1
+                    if (assistantIndex >= 0) {
+                        const assistant = messages[assistantIndex]
+                        const timing = assistant.metadata?.inferenceTiming as InferenceTiming | undefined
+                        messages[assistantIndex] = { ...assistant,
+                            metadata: { ...assistant.metadata, inferenceTiming: markInferenceStarted(timing, startedAt) } }
+                    }
                     return {
                         ...conversation,
                         activeModel: message.clientName || conversation.activeModel,
@@ -127,8 +136,10 @@ export function useSocketMessageHandler(
 function applyAssistantProgress(conversation: AIConversation, message: GptSocketMessage) {
     const messages = [...conversation.messages]
     const assistantIndex = findAssistantMessageIndex(messages, message)
+    const now = Date.now()
     if (assistantIndex >= 0) {
         const assistant = messages[assistantIndex]
+        const timing = assistant.metadata?.inferenceTiming as InferenceTiming | undefined
         messages[assistantIndex] = {
             ...assistant,
             modelName: message.clientName || assistant.modelName || conversation.activeModel,
@@ -136,7 +147,8 @@ function applyAssistantProgress(conversation: AIConversation, message: GptSocket
             pending: message.type === 'prompt_delta',
             error: false,
             metadata: {
-                ...(assistant.metadata || {}), lastProgressAt: Date.now(), interrupted: false,
+                ...(assistant.metadata || {}), lastProgressAt: now, interrupted: false,
+                inferenceTiming: markInferenceProgress(timing, now, message.type === 'prompt_complete'),
                 artifacts: message.artifacts || (assistant.metadata?.artifacts as AIArtifact[] | undefined) || [],
                 ...(message.type === 'prompt_complete' || message.type === 'prompt_error' ? { toolProgressLabel: null } : {}),
             },

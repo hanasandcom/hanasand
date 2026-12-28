@@ -16,6 +16,8 @@ import { ChatMessageAttachments } from './chatMessageAttachments'
 import { MailArtifacts } from './mailArtifacts'
 import { NavigationArtifacts } from './navigationArtifacts'
 import type { AttachmentReference } from './attachmentCitation'
+import { InferenceTimingDetails } from './InferenceTimingDetails'
+import type { InferenceTiming } from '../workbench/inferenceTiming'
 
 export function ChatTranscript({
     browser, agentSend, stopAgent, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
@@ -79,6 +81,7 @@ export function ChatTranscript({
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                                 {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
                                     onAttachmentReference={setAttachmentReference}/> : null}
+                                <InferenceTimingDetails timing={message.metadata?.inferenceTiming as InferenceTiming | undefined}/>
                                 {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
                                 <ChatActivityResults activities={message.metadata?.toolActivities} pending={message.pending}
                                     onSelectSuggestion={onSelectSuggestion}>

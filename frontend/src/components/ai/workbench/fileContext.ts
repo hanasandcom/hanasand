@@ -1,5 +1,6 @@
 import { archiveFiles } from './archiveReader'
 import { audioText, pdfText } from './attachmentReaders'
+import { readAttachmentExtraction, writeAttachmentExtraction } from './attachmentExtractionCache'
 
 export const visionFile = (file: { type: string }) => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)
 const extracted = new WeakMap<File, Promise<{ text: string, images: string[] }>>()
@@ -7,10 +8,18 @@ const extracted = new WeakMap<File, Promise<{ text: string, images: string[] }>>
 async function extract(file: File, mode: 'pdf' | 'audio') {
     const cached = extracted.get(file)
     if (cached) return cached
+    const id = (file as File & { attachmentId?: string }).attachmentId
+    const key = id ? `${id}:${file.size}:${mode}` : ''
     const job = (async () => {
+        if (key) {
+            const persisted = await readAttachmentExtraction(key)
+            if (persisted) return persisted
+        }
         const images: string[] = []
         const text = mode === 'pdf' ? await pdfText(file, images) : await audioText(file)
-        return { text, images }
+        const result = { text, images }
+        if (key) await writeAttachmentExtraction(key, result)
+        return result
     })()
     extracted.set(file, job)
     try { return await job } catch (error) { extracted.delete(file); throw error }

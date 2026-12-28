@@ -78,7 +78,7 @@ export function usePromptActions(
             const agentThread = typeof threadValue === 'string' ? threadValue : undefined
             if (agentThread) for (const m of [userMessage, assistantMessage]) m.metadata = { ...m.metadata, agentThread }
             const simple = !agentThread && !recovery && !promptFiles?.length
-            const messages = await preparePromptMessages({ conversation, contextMessages, isDraft, prompt, files: promptFiles,
+            const prepared = await preparePromptMessages({ conversation, contextMessages, isDraft, prompt, files: promptFiles,
                 imageDataUrls, uploadedFiles, agentThread, simple, importedRepos, isAuthenticated: state.isAuthenticated, hasCurrentSession,
                 resolvedModel, clients, conversations: conversationsRef.current })
             if (queuedSubmission && state.activeConversationIdRef.current !== conversation.id) return
@@ -89,10 +89,14 @@ export function usePromptActions(
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {
+                assistantMessage.metadata = { ...assistantMessage.metadata, inferenceTiming: {
+                    submittedAt: Date.now(), attachmentRetrievalMs: prepared.attachmentTimings.retrievalMs,
+                    attachmentExtractionMs: prepared.attachmentTimings.extractionMs,
+                } }
                 originatingTurnIdsRef.current.add(assistantMessage.id)
                 socket.send(JSON.stringify(buildPromptSocketRequest({
                     conversationId: conversation.id, assistantMessageId: assistantMessage.id,
-                    userMessage, requestId: recovery?.requestId, clientName: resolvedModel, messages,
+                    userMessage, requestId: recovery?.requestId, clientName: resolvedModel, messages: prepared.messages,
                     priority: state.isAuthenticated ? 'instant' : 'normal',
                 })))
                 transfer.published()

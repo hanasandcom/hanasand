@@ -8,7 +8,9 @@ export async function buildAttachmentContext(
     query = '',
     uploadedFiles: Array<{ id: string, name: string, type: string, size: number }> = [],
 ) {
+    const retrievalStart = performance.now()
     const previous = await previousConversationFiles(messages, thread)
+    const retrievalMs = performance.now() - retrievalStart
     const current = Array.from(currentFiles || [])
     const unused = new Set(current)
     for (const item of uploadedFiles) {
@@ -28,6 +30,8 @@ export async function buildAttachmentContext(
     }).reverse()
     const priorData = priorImages.length ? await encodePromptImages(priorImages).catch(() => []) : []
     const images = [...currentImages, ...priorData]
+    const extractionStart = performance.now()
     const text = await fileContext([...previous, ...current], images, query)
-    return { images, text }
+    const extractionMs = performance.now() - extractionStart
+    return { images, text, timings: { retrievalMs, extractionMs } }
 }
