@@ -1,3 +1,4 @@
+import { ChevronDown, History, Globe2 } from 'lucide-react'
 import { useEffect, useEffectEvent, type RefObject } from 'react'
 import { BrowserPointer } from './browserPointer'
 import type { BrowserInput, BrowserPage } from '../workbench/liveBrowser'
@@ -58,17 +59,30 @@ export function useViewport(screen: RefObject<HTMLDivElement | null>, expanded: 
     }, [expanded, width, height, live, active, screen])
 }
 
-export function ResearchProgress({ pages }: { pages: BrowserPage[] }) {
-    const events = pages.flatMap(page => page.timeline || [])
-    const active = pages.filter(item => item.live && item.activity && !item.paused)
-    if (!events.length) return null
-    return <details className='mb-2 px-2 text-xs text-ui-muted'>
-        <summary className='cursor-pointer truncate py-1 hover:text-ui-text'>
-            <span role='status'>{active.length ? active[0].activity : 'Research history'} · {events.length} steps</span>
+export function ResearchProgress({ pages, pending }: { pages: BrowserPage[], pending: boolean }) {
+    const count = pages.reduce((sum, page) => sum + (page.timeline?.length || 0), 0)
+    const active = pending && pages.find(item => item.live && item.activity && !item.paused)
+    if (!count) return null
+    return <details className='group min-w-0 flex-1 text-xs text-ui-muted open:basis-full'>
+        <summary className='flex cursor-pointer list-none items-center gap-2 rounded-full px-2 py-1.5 hover:bg-ui-text/5 hover:text-ui-text [&::-webkit-details-marker]:hidden'>
+            <History size={14} className='shrink-0' />
+            <span className='truncate'>{active && active.activity || 'Research history'}</span>
+            <span className='rounded-full bg-ui-text/10 px-1.5 tabular-nums'>{count}</span>
+            <ChevronDown size={13} className='shrink-0 transition-transform group-open:rotate-180' />
         </summary>
-        <ol className='max-h-40 space-y-2 overflow-auto border-l border-ui-border py-2 pl-3'>
-            {events.map((event, i) => <li key={i}>{event}</li>)}
-        </ol>
+        <div className='my-2 max-h-64 space-y-3 overflow-y-auto rounded-xl bg-ui-text/5 p-3'>
+            {pages.map(page => page.timeline?.length ? <section key={page.browserId}>
+                <h4 className='flex items-center gap-2 font-medium text-ui-text'>
+                    {page.favicon ? <img className='size-3.5 rounded-sm' src={page.favicon} alt='' /> : <Globe2 size={14} />}
+                    {page.host.replace(/^www\./, '')}
+                </h4>
+                <ol className='ml-1.5 mt-1 space-y-1 border-l border-ui-border pl-4 leading-5'>
+                    {page.timeline.map((event, i) => <li key={i} className='break-words'>
+                        {event.replace(page.host + ' · ', '').replace('Reading ' + page.host + ' headlines…', 'Reading headlines')}
+                    </li>)}
+                </ol>
+            </section> : null)}
+        </div>
     </details>
 }
 

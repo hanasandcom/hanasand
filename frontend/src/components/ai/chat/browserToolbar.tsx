@@ -12,10 +12,10 @@ export function addressTarget(value: string) {
     } catch { return }
 }
 
-type Props = { page: BrowserPage, send: LiveBrowser['send'], full: boolean, onAdd: () => void }
-export function BrowserToolbar({ page, send, full, onAdd }: Props) {
-    const [adding, setAdding] = useState(false)
-    const [draft, edit] = useState<string>()
+type Props = { startAdding: boolean, onStarted: () => void, page: BrowserPage, send: LiveBrowser['send'], full: boolean, onAdd: () => void }
+export function BrowserToolbar({ startAdding, onStarted, page, send, full, onAdd }: Props) {
+    const [adding, setAdding] = useState(startAdding)
+    const [draft, edit] = useState<string | undefined>(startAdding ? '' : undefined)
     const [error, setError] = useState('')
     const address = useRef<HTMLInputElement>(null)
     const reset = () => { setAdding(false); edit(undefined); setError('') }
@@ -34,9 +34,9 @@ export function BrowserToolbar({ page, send, full, onAdd }: Props) {
             {!adding && navigation.map(([type, label, Icon]) =>
                 <button key={type} type='button' title={label} aria-label={label} className={style}
                     onClick={() => { reset(); send(page, { type }) }}><Icon size={15} /></button>)}
-            <input ref={address} type='text' inputMode='url' autoComplete='off' spellCheck={false}
+            <input autoFocus={startAdding} ref={address} type='text' inputMode='url' autoComplete='off' spellCheck={false}
                 aria-label={adding ? 'New tab address' : 'Address'} placeholder='Enter a website address'
-                onFocus={event => event.target.select()} onChange={event => edit(event.target.value)}
+                onFocus={event => { if (startAdding) onStarted(); event.target.select() }} onChange={event => edit(event.target.value)}
                 value={draft ?? page.url ?? page.host} onKeyDown={event => {
                     if (event.key !== 'Escape') return
                     event.preventDefault()

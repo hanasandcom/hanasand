@@ -4,24 +4,24 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserToolbar } from './browserToolbar'
 import { ResearchProgress, pageScroll, Viewport, useViewport, viewportPoint } from './browserViewport'
 export { viewportPoint }
-import { ExternalLink, Globe2, Maximize, Minimize, Minimize2, RotateCcw, X } from 'lucide-react'
+import { ExternalLink, Globe2, Maximize, Minimize, Minimize2, Plus, RotateCcw, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 
-type Props = { browser: LiveBrowser, conversationId: string, messageId: string }
+type Props = { pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
 
-export function BrowserPages({ browser, conversationId, messageId }: Props) {
+export function BrowserPages({ pending, browser, conversationId, messageId }: Props) {
     const pages = browser.pages.filter(page => page.conversationId === conversationId && page.assistantMessageId === messageId)
     if (!pages.length) return null
     const live = pages.filter(page => page.live)
     const idle = pages.filter(page => !page.dismissed)
     return <>
-        <Page key={messageId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
+        <Page pending={pending} key={messageId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
         <BrowserDownloads pages={pages} />
     </>
 }
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
 
-function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrowser['send'] }) {
+function Page({ pages: original, send, pending }: { pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
     const storage = 'browser-selection:' + original[0].assistantMessageId
     const [order, setOrder] = useState<string[]>(() => {
         try { return JSON.parse(localStorage.getItem(storage + ':order') || '[]') } catch { return [] }
@@ -62,8 +62,9 @@ function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrows
     }
     const menu = pages.length < 5 && page.live && <TabActions duplicate={page.url ? duplicate : undefined}
         reopen={closed.length ? reopen : undefined} />
-    const toolbar = page.live && <BrowserToolbar key={active} page={page} send={send} full={pages.length >= 5}
-        onAdd={() => { adding.current = new Set(pages.map(tabKey)) }} />
+    const [view, setView] = useState<'compact' | 'open' | 'add'>('compact')
+    const toolbar = page.live && <BrowserToolbar startAdding={view === 'add'} onStarted={() => setView('open')} key={active} page={page} send={send} full={pages.length >= 5}
+        onAdd={() => { setView('open'); adding.current = new Set(pages.map(tabKey)) }} />
     const [notice, setNotice] = useState('')
     const [expanded, setExpanded] = useState(false)
     const dialog = useRef<HTMLDialogElement>(null)
@@ -112,7 +113,7 @@ function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrows
         event.preventDefault()
         event.stopPropagation()
     }
-    const tabs = <div role='group' aria-label='Browser tabs' className='flex min-w-0 flex-1 gap-1 overflow-x-auto'>
+    const tabs = <div role='group' aria-label='Browser tabs' className='flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
         {pages.map(item => <button key={tabKey(item)} type='button' aria-pressed={item === page}
             draggable onDragStart={event => {
                 drag.current = tabKey(item)
@@ -135,15 +136,31 @@ function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrows
         className='my-2 flex items-center gap-2 rounded-xl bg-ui-text/5 px-3 py-2 text-xs text-ui-muted hover:text-ui-text'>
         <RotateCcw size={14} />Reopen {label}
     </button>
+    const idle = live && !pending && !pages.some(item => item.approval)
+    if (idle && !expanded && view === 'compact') return <div className='my-3 flex flex-wrap items-center gap-2'>
+        <div role='group' aria-label='Browser tabs' className='flex -space-x-2'>
+            {pages.map(item => <button key={tabKey(item)} type='button' title={item.title || item.host}
+                aria-label={'Open tab ' + item.host} onClick={() => { select(tabKey(item)); setView('open') }}
+                className='relative grid size-9 place-items-center rounded-full border border-ui-border bg-ui-panel shadow-md hover:z-10 hover:border-ui-muted focus-visible:z-10'>
+                {item.favicon ? <img className='size-4 rounded-sm' src={item.favicon} alt='' /> : <Globe2 size={16} />}
+            </button>)}
+        </div>
+        <button type='button' aria-label='New tab' disabled={pages.length >= 5}
+            title={pages.length >= 5 ? 'Five tabs open' : 'New tab'} onClick={() => setView('add')}
+            className='grid size-8 place-items-center rounded-full text-ui-muted hover:bg-ui-text/10 disabled:opacity-40'><Plus size={16} /></button>
+        <ResearchProgress pages={pages} pending={false} />
+    </div>
     return <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
         <div className='mb-2 flex items-center gap-2'>
             {pages.length > 1 ? tabs : header}
+            {idle && <button type='button' aria-label='Collapse tabs' title='Collapse tabs' className='p-1 text-ui-muted'
+                onClick={() => setView('compact')}><Minimize2 size={15} /></button>}
             {!expanded && menu}
             {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
                 className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
         </div>
         {!expanded && toolbar}
-        {!expanded && <ResearchProgress pages={pages} />}
+        {!expanded && <ResearchProgress pages={pages} pending={pending} />}
         <button type='button' aria-label={'Open browser preview for ' + label}
             className='relative block w-full overflow-hidden rounded-xl bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
             onClick={() => { send(page, { type: 'select' }); setExpanded(true); dialog.current?.showModal() }}>

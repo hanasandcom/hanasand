@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { BrowserPages } from '../src/components/ai/chat/browserPages'
 import { BrowserApproval, BrowserControl, BrowserDownloads } from '../src/components/ai/chat/browserControls'
 import { applyBrowserEvent } from '../src/components/ai/workbench/liveBrowser'
 import { buildPromptSocketRequest, createPromptTurnMessages } from '../src/components/ai/workbench/promptTurnMessages'
@@ -49,8 +50,23 @@ test('compound research preserves the complete prompt and article source links',
 })
 
 test('five publishers and accessible article previews', () => {
-    expect(browserRequest('open VG, NRK, Dagbladet, TV 2, and Aftenposten')?.urls).toHaveLength(5)
+    const request = browserRequest('open VG, NRK, Dagbladet, TV 2, and Aftenposten')
+    expect(request && 'urls' in request ? request.urls : []).toHaveLength(5)
     const html = renderToStaticMarkup(<MarkdownBlock assistant content='[1](https://www.vg.no/a "Headline | Excerpt")' />)
     expect(html).toContain('role="tooltip"')
     expect(html).toContain('Excerpt')
+})
+
+test('idle live tabs collapse without hiding research or pending approvals', () => {
+    const [page] = applyBrowserEvent([], { ...event, browser })
+    const render = (pending: boolean, review = false) => renderToStaticMarkup(<BrowserPages pending={pending}
+        conversationId='c' messageId='a' browser={{ receive: () => {}, send: () => false,
+            pages: [{ ...page, timeline: ['Reading headlines'], approval: review ? approval : undefined }] }} />)
+    const compact = render(false)
+    expect(compact).toContain('Open tab example.org')
+    expect(compact).toContain('New tab')
+    expect(compact).toContain('Research history')
+    expect(compact).not.toContain('Open browser preview')
+    expect(render(true)).toContain('Open browser preview')
+    expect(render(false, true)).toContain('Open browser preview')
 })

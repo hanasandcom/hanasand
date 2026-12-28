@@ -13,7 +13,7 @@ test('horizontal tabs with one preview display the real site icons and cursor fo
     const one = applyBrowserEvent([], event)
     const pages = applyBrowserEvent(one, { ...event, browser: { ...browser, id: 'two', host: 'example.org', favicon: 'https://test' } })
     const stream = { pages, receive() {}, send: () => false }
-    const html = renderToStaticMarkup(<BrowserPages browser={stream} conversationId='c' messageId='a' />)
+    const html = renderToStaticMarkup(<BrowserPages pending browser={stream} conversationId='c' messageId='a' />)
     expect(html.match(/Open browser preview/g)).toHaveLength(1)
     expect(html).toContain('Browser tabs')
     expect(html).toContain('example.org')
@@ -29,7 +29,7 @@ test('horizontal tabs with one preview display the real site icons and cursor fo
     expect(new Set(gradients).size).toBe(1)
     for (const id of gradients) expect(html).toContain('fill="url(#' + id + ')"')
     expect(html).not.toContain('role="application"')
-    expect(renderToStaticMarkup(<BrowserPages browser={stream} conversationId='other' messageId='a' />)).toBe('')
+    expect(renderToStaticMarkup(<BrowserPages pending browser={stream} conversationId='other' messageId='a' />)).toBe('')
     expect(applyBrowserEvent(pages, { ...event, browser: { ...browser, state: 'closed', frame: undefined } })[0]?.live).toBe(false)
     expect(applyBrowserEvent(pages, { ...event, browser: { ...browser, frame: { ...frame, width: 0 } } })).toBe(pages)
     expect(viewportPoint(frame, { left: 10, top: 10, width: 600, height: 300 } as DOMRect, 310, 160)).toEqual({ x: 600, y: 300 })
@@ -49,7 +49,7 @@ test('address bar handles public hostnames and rejects credentials and scripts',
     expect(addressTarget('javascript:alert(1)')).toBeUndefined()
     expect(addressTarget('https://name:password@example.org')).toBeUndefined()
     const pages = applyBrowserEvent([], event)
-    const html = renderToStaticMarkup(<BrowserPages browser={{ pages, receive() {}, send: () => true }} conversationId='c' messageId='a' />)
+    const html = renderToStaticMarkup(<BrowserPages pending browser={{ pages, receive() {}, send: () => true }} conversationId='c' messageId='a' />)
     for (const label of ['New tab', 'Address', 'Back', 'Forward', 'Reload']) expect(html).toContain('aria-label="' + label + '"')
 })
 
@@ -64,7 +64,7 @@ test('drag moves only the dragged tab and ignores foreign drops', () => {
 test('research shows activity on background tabs without another preview', () => {
     const pages = applyBrowserEvent(applyBrowserEvent([], event), { ...event,
         browser: { ...browser, id: 'two', host: 'example.org', activity: 'Reading second story' } })
-    const html = renderToStaticMarkup(<BrowserPages browser={{ pages, receive() {}, send: () => false }}
+    const html = renderToStaticMarkup(<BrowserPages pending browser={{ pages, receive() {}, send: () => false }}
         conversationId='c' messageId='a' />)
     expect(html).toContain('Reading second story')
     expect(html.match(/Open browser preview/g)).toHaveLength(1)

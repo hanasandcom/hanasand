@@ -71,7 +71,7 @@ export function ChatTranscript({
                             ? <ProjectActivity message={message} />
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                                 {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages} /> : null}
-                                {browser && <BrowserPages browser={browser} conversationId={conversation.id} messageId={message.id} />}
+                                {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
                                 {message.pending && !browser?.pages.some(p => p.assistantMessageId === message.id && p.activity) ? <div className={message.content ? 'mt-3' : undefined}>
                                     <ThinkingIndicator
                                         createdAt={message.createdAt}
