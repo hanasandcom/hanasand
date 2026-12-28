@@ -20,7 +20,7 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
     const id = conversation?.id
     const messages = conversation?.messages
     const retrying = useRef(new Set<string>())
-    const stopTurn = useCallback(() => {
+    const stopTurn = useCallback((timedOut = false) => {
         const active = conversationsRef.current.find(row => row.id === id)
             ?? (pendingConversationDraftRef.current?.id === id ? pendingConversationDraftRef.current : null)
         if (!active) return
@@ -29,7 +29,9 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
             if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify({
                 type: 'prompt_cancel', conversationId: active.id, assistantMessageId: m.id,
             }))
-            const stopped = { ...m, pending: false, metadata: { ...m.metadata, stopped: true, toolProgressLabel: null } }
+            const stopped = { ...m, pending: false,
+                ...(timedOut && !m.content.trim() ? { error: true, content: 'The response timed out. Please try again.' } : {}),
+                metadata: { ...m.metadata, stopped: true, toolProgressLabel: null } }
             if (pendingConversationDraftRef.current?.id !== active.id) void persist(active.id, stopped).catch(() => undefined)
             return stopped
         })
@@ -66,16 +68,15 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
                 }
                 return
             }
-            const silentRetry = turn.metadata?.retryId && !turn.content && !turn.metadata.toolActivities && !browser &&
-                now - Number(turn.metadata.lastProgressAt) >= 10000
-            if (silentRetry || stalledTurns(active, pages, now).has(turn.id)) stopTurn()
+            // Only the initial silent attempt has a ten-second deadline.
+            if (stalledTurns(active, pages, now).has(turn.id)) stopTurn(true)
         }
         check()
         const timer = setInterval(check, 500)
         return () => clearInterval(timer)
     }, [id, messages, pages, conversationsRef, queuedPromptsByConversation, interruptRef, socketRef,
         clients, send, stopTurn, pendingConversationDraftRef])
-    return stopTurn
+    return useCallback(() => stopTurn(), [stopTurn])
 }
 
 export function stalledTurns(conversation: AIConversation, pages: BrowserPage[], now: number) {
