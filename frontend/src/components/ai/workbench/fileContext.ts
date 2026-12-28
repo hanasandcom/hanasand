@@ -69,7 +69,7 @@ export async function fileContext(files: FileList | File[] | null | undefined, i
         + 'Report missing or truncated content when relevant.\n' + JSON.stringify(entries)
 }
 
-function selectRelevantSections(text: string, query: string, budget: number) {
+export function selectRelevantSections(text: string, query: string, budget: number) {
     if (text.length <= budget || !query.trim()) return text.slice(0, budget)
     const chunks = text.split(/(?=Page \d+ of \d+:|\[\d+(?:\.\d+)?s\])/g).filter(Boolean)
     const terms = query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []

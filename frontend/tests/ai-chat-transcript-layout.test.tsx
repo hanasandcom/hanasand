@@ -85,7 +85,17 @@ test('tool details keep distinct progress updates through completion without exp
     }
 })
 
-import { fileContext } from '../src/components/ai/workbench/fileContext'
+import { fileContext, selectRelevantSections } from '../src/components/ai/workbench/fileContext'
+
+test('long attachment follow-ups retain matching sections from the end of the source', () => {
+    const pages = Array.from({ length: 520 }, (_, index) =>
+        `Page ${index + 1} of 520: ${'Routine observation. '.repeat(10)}`)
+    pages[519] = 'Page 520 of 520: The final calibration code is xylophone-731.'
+    const selected = selectRelevantSections(pages.join('\n'), 'What is the xylophone calibration code?', 1200)
+    expect(selected).toContain('Page 520 of 520')
+    expect(selected).toContain('xylophone-731')
+    expect(selected).not.toContain('Page 1 of 520')
+})
 
 test('arbitrary extensions have bounded context without treating binary data as images', async () => {
     const context = await fileContext([new File(['amber-482'], 'project.hanasand'),

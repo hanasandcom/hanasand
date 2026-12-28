@@ -5,7 +5,7 @@ import occtimportjs from 'occt-import-js'
 
 const base = new URL('../node_modules/', import.meta.url)
 
-test('bundled Assimp converts Blender and STL fixtures to renderable GLB', async () => {
+test('bundled Assimp converts an STL fixture to renderable GLB', async () => {
     const importer = await assimpjs()
     for (const fixture of ['occt-import-js/test/testfiles/cube-10x10mm/Cube 10x10.stl']) {
         const bytes = await readFile(new URL(fixture, base))
