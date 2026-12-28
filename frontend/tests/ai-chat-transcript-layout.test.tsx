@@ -114,3 +114,14 @@ test('persisted command snapshots group and show exit status and wall time', () 
     expect(html).not.toContain('Running host command')
     for (const text of ['Ran 3 commands','line-3','Exit 2','Copy command','500 ms','2.5s']) expect(html).toContain(text)
 })
+
+test('a failed shell receipt and matching broker status count once', () => {
+    const html = renderToStaticMarkup(createElement(ChatActivityResults, {
+        activities: [{ id:'generic', label:'Running host command', state:'error' },
+            { id:'shell-test', label:'Command failed on test', state:'error', execution:{ command:'false', exitCode:1 } }],
+        onSelectSuggestion: () => {},
+    }))
+    expect(html).toContain('1 failed')
+    expect(html).toContain('Exit 1')
+    expect(html).not.toContain('Running host command')
+})
