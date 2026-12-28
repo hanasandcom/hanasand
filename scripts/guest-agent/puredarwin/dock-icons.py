@@ -7,7 +7,7 @@ import zipfile
 
 GUEST = """
 from pathlib import Path
-import os, zipfile
+import os, struct, zipfile
 apps = {
     'files': '/System/Library/CoreServices/Finder',
     'spotlight': 'Spotlight',
@@ -20,6 +20,10 @@ dock = Path('/System/Library/CoreServices/Dock.app/Contents/Resources')
 with zipfile.ZipFile('/var/root/hanasand-icons.zip') as bundle:
     for key in [*apps, 'maps', 'trash']:
         data = bundle.read(key+'.png')
+        if key == "spotlight":
+            icon = Path("/Applications/Spotlight.app/Contents/Resources/AppIcon.icns")
+            icon.write_bytes(struct.pack(">4sI4sI", b"icns", len(data)+16, b"ic08", len(data)+8) + data)
+            icon.chmod(0o644)
         paths = [dock / (key+'.png')]
         if key in apps:
             paths.append(Path('/Applications') / (apps[key]+'.app/Contents/Resources/AppIcon.png'))

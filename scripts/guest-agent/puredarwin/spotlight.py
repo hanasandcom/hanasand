@@ -12,7 +12,7 @@ exe.parent.mkdir(parents=True, exist_ok=True)
 (contents / 'Info.plist').write_bytes(plistlib.dumps(dict(
     CFBundleName='Spotlight', CFBundleExecutable='Spotlight',
     CFBundleIdentifier='com.hanasand.Spotlight', CFBundlePackageType='APPL',
-    CFBundleIconFile='AppIcon.png')))
+    CFBundleIconFile='AppIcon.icns')))
 exe.write_text("""#!/usr/bin/python3
 import ctypes
 ctypes.CDLL(None).notify_post(b'org.puredarwin.lookout.toggle')
