@@ -9,12 +9,15 @@ const browser = { id: 'one', title: 'Example Domain', host: 'example.com', frame
     cursor: { x: 40, y: 30, source: 'ai' as const, clicked: true }, favicon: 'data:image/png;base64,AAAA' }
 const event = { type: 'prompt_browser', toolId: 't', assistantMessageId: 'a', conversationId: 'c', browser }
 
-test('separate view-only cards display the real site icons and cursor for this turn only', () => {
+test('horizontal tabs with one preview display the real site icons and cursor for this turn only', () => {
     const one = applyBrowserEvent([], event)
     const pages = applyBrowserEvent(one, { ...event, browser: { ...browser, id: 'two', host: 'example.org', favicon: 'https://test' } })
     const stream = { pages, receive() {}, send: () => false }
     const html = renderToStaticMarkup(<BrowserPages browser={stream} conversationId='c' messageId='a' />)
-    expect(html.match(/Open browser preview/g)).toHaveLength(2)
+    expect(html.match(/Open browser preview/g)).toHaveLength(1)
+    expect(html).toContain('Browser tabs')
+    expect(html).toContain('example.org')
+    expect(html.match(/aria-pressed=/g)).toHaveLength(2)
     expect(html).toContain('data:image/png;base64,AAAA')
     expect(html).not.toContain('https://test')
     expect(html).toContain('AI pointer')
@@ -23,7 +26,7 @@ test('separate view-only cards display the real site icons and cursor for this t
     expect(html).toContain('left:3.333')
     expect(html).toContain('top:5%')
     const gradients = Array.from(html.matchAll(/<linearGradient id="([^"]+)"/g), match => match[1])
-    expect(new Set(gradients).size).toBe(2)
+    expect(new Set(gradients).size).toBe(1)
     for (const id of gradients) expect(html).toContain('fill="url(#' + id + ')"')
     expect(html).not.toContain('role="application"')
     expect(renderToStaticMarkup(<BrowserPages browser={stream} conversationId='other' messageId='a' />)).toBe('')

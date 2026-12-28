@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserPointer } from './browserPointer'
 import { ExternalLink, Globe2, Minimize2, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
@@ -8,9 +8,7 @@ type Props = { browser: LiveBrowser, conversationId: string, messageId: string }
 export function BrowserPages({ browser, conversationId, messageId }: Props) {
     const pages = browser.pages.filter(page => page.conversationId === conversationId && page.assistantMessageId === messageId)
     if (!pages.length) return null
-    return <div className='my-3 flex flex-wrap gap-3'>
-        {pages.map(page => <Page key={page.toolId + ':' + page.browserId} page={page} send={browser.send} />)}
-    </div>
+    return <Page pages={pages} send={browser.send} />
 }
 
 export function viewportPoint(frame: { width: number, height: number }, rect: DOMRect, x: number, y: number) {
@@ -30,7 +28,12 @@ function Viewport({ page, expanded = false }: { page: BrowserPage, expanded?: bo
     </>
 }
 
-function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) {
+const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
+
+function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send'] }) {
+    const [selected, select] = useState('')
+    const page = pages.find(item => tabKey(item) === selected) ?? pages.find(item => item.live) ?? pages[0]
+    const active = tabKey(page)
     const [notice, setNotice] = useState('')
     const [expanded, setExpanded] = useState(false)
     const dialog = useRef<HTMLDialogElement>(null)
@@ -43,17 +46,35 @@ function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) 
         if (!live || !dialog.current?.open) return
         setNotice(send(page, input) ? '' : 'This browser is no longer connected.')
     }
+    const wheel = useEffectEvent((input: BrowserInput) => action(input))
+    const width = frame?.width, height = frame?.height
     useEffect(() => {
         const element = screen.current
-        if (!expanded || !element || !frame || !live) return
+        if (!expanded || !element || !width || !height || !live) return
+        let timer: number | undefined, pending = 0, point = { x: 0, y: 0 }
+        const flush = () => {
+            timer = undefined
+            const deltaY = Math.max(-2000, Math.min(2000, Math.round(pending)))
+            pending -= deltaY
+            if (deltaY) wheel({ type: 'scroll', ...point, deltaY })
+            if (Math.abs(pending) >= 1) timer = window.setTimeout(flush, 32)
+        }
         const scroll = (event: WheelEvent) => {
             event.preventDefault()
-            const point = viewportPoint(frame, element.getBoundingClientRect(), event.clientX, event.clientY)
-            send(page, { type: 'scroll', ...point, deltaY: Math.max(-1000, Math.min(1000, Math.round(event.deltaY))) })
+            event.stopPropagation()
+            const rect = element.getBoundingClientRect()
+            if (!rect.height || !rect.width) return
+            point = viewportPoint({ width, height }, rect, event.clientX, event.clientY)
+            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1
+            pending += event.deltaY * unit * height / rect.height
+            if (timer === undefined) timer = window.setTimeout(flush, 24)
         }
         element.addEventListener('wheel', scroll, { passive: false })
-        return () => element.removeEventListener('wheel', scroll)
-    }, [expanded, frame, live, page, send])
+        return () => {
+            window.clearTimeout(timer)
+            element.removeEventListener('wheel', scroll)
+        }
+    }, [expanded, width, height, live, active])
     const header = <>
         {page.favicon ? <img src={page.favicon} width={19} height={19} alt='' /> : <Globe2 size={19} className='shrink-0' />}
         <span className='min-w-0 flex-1 text-left'>
@@ -63,28 +84,40 @@ function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) 
     </>
     const close = () => {
         if (live) send(page, { type: 'close' })
-        dialog.current?.close()
+        const next = pages.find(item => item !== page && item.live)
+        if (next) select(tabKey(next))
+        else dialog.current?.close()
     }
-    return <div className='relative w-full max-w-[324px]'>
-        {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
-            className='absolute right-2 top-2 z-10 rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
+    const tabs = <div role='group' aria-label='Browser tabs' className='flex min-w-0 flex-1 gap-1 overflow-x-auto'>
+        {pages.map(item => <button key={tabKey(item)} type='button' aria-pressed={item === page}
+            title={item.title || item.host} onClick={() => { select(tabKey(item)); setNotice('') }}
+            className={'flex min-w-24 max-w-48 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs '
+                + (item === page ? 'bg-ui-text/10 text-ui-text' : 'text-ui-muted hover:bg-ui-text/5')}>
+            {item.favicon ? <img src={item.favicon} width={15} height={15} alt='' /> : <Globe2 size={15} />}
+            <span className='truncate'>{item.host.replace(/^www\./, '')}{item.live ? '' : ' · Closed'}</span>
+        </button>)}
+    </div>
+    return <div className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
+        <div className='mb-2 flex items-center gap-2'>
+            {pages.length > 1 ? tabs : header}
+            {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
+                className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
+        </div>
         <button type='button' aria-label={'Open browser preview for ' + label}
-            className={'w-full max-w-[324px] rounded-2xl border border-ui-border bg-ui-text/10 p-2.5 text-ui-text '
-                + 'transition hover:bg-ui-text/15 focus-visible:ring-2 focus-visible:ring-ui-primary'}
+            className='relative block w-full overflow-hidden rounded-xl bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
             onClick={() => { setExpanded(true); dialog.current?.showModal() }}>
-            <span className='mb-2.5 flex items-center gap-3 pl-1 pr-9'>{header}</span>
-            <span className='relative block overflow-hidden rounded-xl bg-ui-canvas'><Viewport page={page} /></span>
+            <Viewport page={page} />
         </button>
         <dialog ref={dialog} onClose={() => { setExpanded(false); setNotice('') }} aria-label={'Browser · ' + label}
             className='m-auto max-h-[96dvh] w-[95vw] max-w-6xl overflow-auto rounded-2xl bg-ui-panel p-3 text-ui-text backdrop:bg-black/75'>
             {expanded && <>
-                <header className='mb-3 flex items-center gap-3'>{header}
+                <header className='mb-3 flex items-center gap-3'>{pages.length > 1 ? tabs : header}
                     {homepage && <a href={homepage} target='_blank' rel='noopener noreferrer'
                         aria-label={'Open homepage of ' + label} title={'Open ' + label + ' in a new tab'}
                         className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas hover:text-ui-text'>
                         <ExternalLink size={17} />
                     </a>}
-                    {live && <button aria-label='Minimize browser' title='Minimize' onClick={() => dialog.current?.close()}>
+                    {(live || pages.length > 1) && <button aria-label='Minimize browser' title='Minimize' onClick={() => dialog.current?.close()}>
                         <Minimize2 size={17} />
                     </button>}
                     <button aria-label='Close browser preview' title='Close tab' onClick={close}><X size={20} /></button>

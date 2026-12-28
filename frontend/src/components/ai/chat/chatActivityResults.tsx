@@ -40,7 +40,7 @@ export function ChatActivityResults({ activities, onSelectSuggestion }: {
         .map((target) => [`${target.type}-${target.id}`, target])).values())
     // Completed transcripts can contain a stale running event from an earlier client.
     const labels = safe.filter(activity => !activity.id.startsWith('agent-') && !(activity.id === 'team-plan' && activity.state === 'completed')).filter(activity => activity.state === 'error' ||
-        (activity.state === 'completed' && !/^working on (?:your|the) request[.…]*$/i.test(activity.label.trim())))
+        (activity.state === 'completed' && !/^(?:working on (?:your|the) request|using browser)[.…]*$/i.test(activity.label.trim())))
     if (!labels.length && !targets.length) return null
     return <div className='mt-4 space-y-2'>
         {labels.map((activity) => <div key={activity.id} className='text-xs text-ui-muted'>
