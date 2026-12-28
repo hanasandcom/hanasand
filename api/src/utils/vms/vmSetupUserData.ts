@@ -712,12 +712,12 @@ function nextjsProjectSetup(name: string) {
 project_dir='/home/${name}/project'
 install -d -o '${name}' -g '${name}' "$project_dir"
 chown -R '${name}:${name}' "$project_dir"
-if ! timeout --signal=TERM --kill-after=15s 600s runuser --user '${name}' -- bash -lc 'cd /home/${name}/project && /usr/local/bin/npm install --ignore-scripts --no-audit --no-fund' > /var/log/hanasand-nextjs-install.log 2>&1; then
+if ! timeout --signal=TERM --kill-after=15s 600s runuser --user '${name}' -- bash -lc 'cd /home/${name}/project && /usr/local/bin/npm install --ignore-scripts --no-audit --no-fund' 2>&1 | tee /var/log/hanasand-nextjs-install.log; then
   tail -n 20 /var/log/hanasand-nextjs-install.log >&2 || true
   false
 fi
 set_stage 'Building Next.js application'
-if ! timeout --signal=TERM --kill-after=15s 600s runuser --user '${name}' -- bash -lc 'cd /home/${name}/project && /usr/local/bin/npm run build' > /var/log/hanasand-nextjs-build.log 2>&1; then
+if ! timeout --signal=TERM --kill-after=15s 600s runuser --user '${name}' -- bash -lc 'cd /home/${name}/project && /usr/local/bin/npm run build' 2>&1 | tee /var/log/hanasand-nextjs-build.log; then
   tail -n 20 /var/log/hanasand-nextjs-build.log >&2 || true
   false
 fi

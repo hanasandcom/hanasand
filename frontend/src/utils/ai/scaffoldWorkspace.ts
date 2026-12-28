@@ -29,6 +29,9 @@ export async function scaffoldNextjsDockerWorkspace({
     projectFiles,
 }: ScaffoldNextjsDockerWorkspaceProps): Promise<ScaffoldedWorkspace> {
     const template = buildNextjsDockerTemplate(projectName)
+    if (!projectFiles?.length && /^sandbox-[a-f0-9]{6}$/.test(template.rootName)) {
+        template.files = buildNextjsDockerTemplate('sandbox').files
+    }
     if (projectFiles?.length) template.files = mergeNextjsDockerProjectFiles(template.files, projectFiles)
     const rootId = shareId || randomId(12)
 

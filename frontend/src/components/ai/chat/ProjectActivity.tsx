@@ -39,7 +39,7 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
                     activity={{ label: 'Setting up', name: String(name || 'project'), project: true, files: undefined }} />
             </div> : <>
                 {failed ? <CircleAlert size={16} className='shrink-0 text-ui-danger' /> : <FolderCheck size={16} />}
-                <span className='wrap-anywhere'>{failed ? message.content : String(name || vm || 'Project') + ' ready'}</span>
+                <span className='wrap-anywhere'>{failed ? message.content : String(name || vm || 'Project')}</span>
             </>}
             {targetVm && <button type='button' onClick={() => setOpened(!opened)} aria-expanded={opened}
                 className='inline-flex items-center gap-1 rounded-full bg-ui-raised px-3 py-1 text-xs hover:text-ui-text'>
@@ -47,6 +47,6 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
             </button>}
         </div>
         {running && <SetupProgress lines={lines} started={message.createdAt} />}
-        {opened && targetVm && <ProjectConsole key={targetVm} vm={targetVm} running={running} />}
+        {opened && targetVm && <ProjectConsole personal={Boolean(target)} key={targetVm} vm={targetVm} running={running} />}
     </div>
 }

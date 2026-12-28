@@ -97,14 +97,15 @@ export async function runWorkspaceTool(
             return vm?.status ? { status: String(vm.status).toLowerCase(), reason: vm.status_reason } : null
         })
         progress?.('Starting VM', vmName)
-        const deadline = Date.now() + 15 * 60_000
+        const startedAt = Date.now()
+        const deadline = startedAt + 15 * 60_000
         let state: { status: string, reason?: string } | null
         do {
             state = await getProjectStatus(vmName).catch(() => null)
             const normalized = state?.status.toLowerCase()
             if (normalized === 'running' || normalized === 'error') break
             if (state?.reason) progress?.(state.reason)
-            if (Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5000))
+            if (Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, Date.now() - startedAt < 20_000 ? 750 : 5000))
         } while (Date.now() < deadline)
 
         if (state?.status.toLowerCase() === 'running') {
