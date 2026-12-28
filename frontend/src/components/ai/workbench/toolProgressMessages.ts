@@ -13,12 +13,15 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
     const activityIndex = activities.findIndex((entry) => entry.id === toolId)
     const worker = /^agent-([1-9]|1\d|20)-start-\d+$/.test(toolId)
     const previous = activities[activityIndex]
+    const update = sanitizeProgressLabel(message.toolProgressLabel, worker ? 800 : 120)
+    const steps = previous?.steps || []
     const activity = {
         id: toolId,
         ...(typeof message.agentReply === 'string' ? { reply: message.agentReply } : {}),
         ...(worker && typeof message.agentDelta === 'string'
             ? { reply: (previous?.reply || '') + message.agentDelta } : {}),
-        label: sanitizeProgressLabel(message.toolProgressLabel, worker ? 800 : 120) || activities[activityIndex]?.label || 'Working on your request',
+        ...(!worker && update && update !== steps.at(-1) ? { steps: [...steps.slice(-11), update] } : {}),
+        label: update || previous?.label || 'Working on your request',
         state: message.toolState || 'running',
         ...(message.toolTargets?.length ? { targets: message.toolTargets.map((target) => ({
             id: target.id,
@@ -63,6 +66,7 @@ function sanitizeProgressLabel(value?: string, limit = 120) {
 function isSafeToolActivity(value: unknown): value is {
     id: string
     reply?: string
+    steps?: string[]
     label: string
     state: 'running' | 'completed' | 'error'
     targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, owner?: string; organization?: string; os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
@@ -71,6 +75,7 @@ function isSafeToolActivity(value: unknown): value is {
     const row = value as Record<string, unknown>
     if (typeof row.id !== 'string' || typeof row.label !== 'string'
         || !['running', 'completed', 'error'].includes(String(row.state))) return false
+    if (row.steps !== undefined && (!Array.isArray(row.steps) || row.steps.some(step => typeof step !== 'string'))) return false
     if (row.targets !== undefined) {
         if (!Array.isArray(row.targets) || row.targets.some((target) => {
             if (!target || typeof target !== 'object') return true

@@ -75,6 +75,8 @@ export function ChatTranscript({
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                                 {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages} /> : null}
                                 {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
+                                <ChatActivityResults activities={message.metadata?.toolActivities} pending={message.pending}
+                                    onSelectSuggestion={onSelectSuggestion}>
                                 {message.pending && !browser?.pages.some(p => p.assistantMessageId === message.id && p.activity) ? <div className={message.content ? 'mt-3' : undefined}>
                                     <ThinkingIndicator
                                         createdAt={message.createdAt}
@@ -84,12 +86,9 @@ export function ChatTranscript({
                                             ? message.metadata.toolProgressLabel : undefined}
                                     />
                                 </div> : null}
+                                </ChatActivityResults>
                                 <AgentActivity agents={agents} pending={message.pending} parent={message.id} stop={stopAgent}
                                     messages={conversation.messages} send={agentSend} busy={hasPendingAssistant || isThinking} />
-                                {!message.pending ? <ChatActivityResults
-                                    activities={message.metadata?.toolActivities}
-                                    onSelectSuggestion={onSelectSuggestion}
-                                /> : null}
                                 <MemoryNotice changes={message.metadata?.memoryChanges} />
                             </>}
                         {isBrowserTask

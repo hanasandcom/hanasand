@@ -75,7 +75,7 @@ export function ToolMessage({
             </div>
             {detail ? <details className='group ml-6 text-xs text-ui-muted'>
                 <summary className='w-fit cursor-pointer list-none rounded px-1 py-0.5 hover:bg-ui-raised hover:text-ui-text [&::-webkit-details-marker]:hidden'>Details</summary>
-                <div className='mt-1 whitespace-pre-wrap wrap-break-word border-l border-ui-border pl-3 leading-5'>{detail}</div>
+                <div className='mt-2 max-h-72 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-xl border border-ui-border bg-ui-raised p-3 font-mono leading-5'>{detail}</div>
             </details> : null}
         </div>
     )

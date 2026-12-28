@@ -5,7 +5,7 @@ import Link from 'next/link'
 import RestartButtons from '../../vms/restartButtons'
 import VmResourcePills from '../../vms/vmResourcePills'
 import { vmActionStyle } from '../../vms/actionStyle'
-import { ChevronDown, Terminal, Search, UserRound } from 'lucide-react'
+import { Check, CircleAlert, LoaderCircle, Wrench, ChevronDown, Terminal, Search, UserRound } from 'lucide-react'
 
 function PowerDot({ state = 'Unknown' }: { state?: string }) {
     const color = state.toLowerCase() === 'running' ? 'bg-ui-success'
@@ -13,11 +13,13 @@ function PowerDot({ state = 'Unknown' }: { state?: string }) {
     return <span role='img' aria-label={state} title={state} className={`inline-block h-2 w-2 shrink-0 rounded-full ${color}`} />
 }
 
-export function ChatActivityResults({ activities, onSelectSuggestion }: {
+export function ChatActivityResults({ activities, onSelectSuggestion, pending, children }: {
+    pending?: boolean
+    children?: React.ReactNode
     activities: unknown
     onSelectSuggestion: (suggestion: string) => void
 }) {
-    if (!Array.isArray(activities)) return null
+    if (!Array.isArray(activities)) return children ?? null
     const safe = activities.filter((activity): activity is SafeToolActivity => {
         if (!activity || typeof activity !== 'object') return false
         const item = activity as Record<string, unknown>
@@ -35,20 +37,42 @@ export function ChatActivityResults({ activities, onSelectSuggestion }: {
                     && (row.state === undefined || typeof row.state === 'string')
             })))
     })
-    if (!safe.length) return null
+    if (!safe.length) return children ?? null
     const targets = Array.from(new Map(safe.flatMap((activity) => activity.targets || [])
         .map((target) => [`${target.type}-${target.id}`, target])).values())
     // Completed transcripts can contain a stale running event from an earlier client.
-    const labels = safe.filter(activity => !activity.id.startsWith('agent-') && !(activity.id === 'team-plan' && activity.state === 'completed')).filter(activity => activity.state === 'error' ||
-        (activity.state === 'completed' && !/^(?:working on (?:your|the) request|using browser)[.…]*$/i.test(activity.label.trim())))
-    if (!labels.length && !targets.length) return null
-    return <div className='mt-4 space-y-2'>
-        {labels.map((activity) => <div key={activity.id} className='text-xs text-ui-muted'>
-            <span>{activity.state === 'error' && /^working on (?:your|the) request[.…]*$/i.test(activity.label.trim())
-                ? 'Tool failed' : activity.label}</span>
-            {activity.state === 'error' ? <span className='ml-2 text-ui-warning'>Needs attention</span> : null}
-        </div>)}
-        {targets.length ? <TargetResultList full={safe.some(item => item.id === 'inventory-units')} targets={targets} onSelectSuggestion={onSelectSuggestion} /> : null}
+    const labels = safe.filter(item => !item.id.startsWith('agent-') && item.id !== 'team-plan'
+        && (item.state === 'error' || ((pending || item.state === 'completed')
+            && !/^(?:working on (?:your|the) request|using browser)[.…]*$/i.test(item.label.trim()))))
+    if (!labels.length && (pending || !targets.length)) return children ?? null
+    const failed = labels.filter(item => item.state === 'error').length
+    return <div className='mt-3 space-y-2'>
+        {labels.length ? <details className='group/history text-xs text-ui-muted'>
+            <summary className='flex cursor-pointer list-none items-center gap-2 py-1 hover:text-ui-text [&::-webkit-details-marker]:hidden'>
+                {children || <><Wrench size={14} />{labels.length} tool {labels.length === 1 ? 'call' : 'calls'}</>}
+                {failed > 0 && <span className='shrink-0 text-ui-warning'>{failed} failed</span>}
+                <ChevronDown size={14} className='shrink-0 motion-safe:transition-transform group-open/history:rotate-180' />
+            </summary>
+            <div className='ml-1.5 mt-2 space-y-1 border-l border-ui-border pl-3'>
+                {labels.map(item => {
+                    const Icon = item.state === 'error' ? CircleAlert : item.state === 'running' ? LoaderCircle : Check
+                    const steps = Array.isArray(item.steps) ? item.steps.filter(step => typeof step === 'string').slice(-12) : []
+                    return <details key={item.id} className='group/call'>
+                        <summary className='flex cursor-pointer list-none items-center gap-2 py-1 hover:text-ui-text [&::-webkit-details-marker]:hidden'>
+                            <Icon size={14} aria-label={item.state} className={item.state === 'running' ? 'motion-safe:animate-spin' : item.state === 'error' ? 'text-ui-warning' : 'text-ui-success'} />
+                            <span className='truncate'>{item.label}</span>
+                            <ChevronDown size={12} className='shrink-0 group-open/call:rotate-180' />
+                        </summary>
+                        <div className='my-2 max-h-60 overflow-auto rounded-xl border border-ui-border bg-ui-raised p-3 leading-5 wrap-anywhere'>
+                            {(steps.length ? steps : [item.label]).map((step, index) => <div key={index}>{step}</div>)}
+                            {item.targets?.map(target => <div key={target.id} className='font-mono'>{target.name} {target.state}</div>)}
+                            <div className='mt-1 text-right capitalize'>{item.state}</div>
+                        </div>
+                    </details>
+                })}
+            </div>
+        </details> : children}
+        {!pending && targets.length ? <TargetResultList full={safe.some(item => item.id === 'inventory-units')} targets={targets} onSelectSuggestion={onSelectSuggestion} /> : null}
     </div>
 }
 
@@ -108,6 +132,7 @@ type SafeToolActivity = {
     id: string
     label: string
     state: string
+    steps?: unknown
     targets?: Array<{ id: string, name: string, type: 'vm' | 'host' | 'repository', state?: string, owner?: string; organization?: string; os?: string; cpu?: string; memory?: string; services?: string[]; installed?: string[], canManage?: boolean }>
 }
 

@@ -64,3 +64,23 @@ test('interleaved agent deltas appear immediately in the right conversation', ()
     }
     expect(agentTranscript('',chat.messages[0].metadata?.toolActivities).agents.map(a=>a.reply)).toEqual(['First sentence.', 'Second'])
 })
+
+import { ChatActivityResults } from '../src/components/ai/chat/chatActivityResults'
+
+test('tool details keep distinct progress updates through completion without exposing agent replies', () => {
+    let chat = { messages: [{ id:'a', role:'assistant', content:'', pending:true }] } as AIConversation
+    for (const label of ['Checking files', 'Checking files', 'Read files']) {
+        chat = applyToolProgress(chat, {type:'prompt_tool', assistantMessageId:'a', toolId:'files',
+            toolState: label === 'Read files' ? 'completed' : 'running', toolProgressLabel:label } as GptSocketMessage)
+        const html = renderToStaticMarkup(createElement(ChatActivityResults, {
+            activities: [...chat.messages[0].metadata?.toolActivities as object[], {id:'agent-2',label:'private worker',state:'completed'}],
+            pending: label !== 'Read files', onSelectSuggestion: () => {},
+        }))
+        expect(html).toContain('<details')
+        expect(html).not.toContain('private worker')
+        if (label === 'Read files') {
+            expect(html.match(/Checking files/g)).toHaveLength(1)
+            expect(html).toContain('Read files')
+        }
+    }
+})
