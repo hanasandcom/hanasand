@@ -1,0 +1,39 @@
+--- a/src/Frameworks/CoreVideo/CVDisplayLink.m
++++ b/src/Frameworks/CoreVideo/CVDisplayLink.m
+@@ -9,10 +9,10 @@
+ extern CGDirectDisplayID CGMainDisplayID(void);
+
+-// the callback runs on the link's own thread at 60 Hz, as on macOS, so an app may block its main thread
+-// (MoltenVK's vkcube renders from it). Times are host time and a 60 Hz video clock
++// the callback runs on the link's own thread at 120 Hz, as on macOS, so an app may block its main thread
++// (MoltenVK's vkcube renders from it). Times are host time and a 120 Hz video clock
+
+ enum {
+     pdTimeScale = 6000,
+-    pdRefreshPeriod = 100,
++    pdRefreshPeriod = 50,
+     pdTimeStampValid = (1 << 0) | (1 << 1) | (1 << 3) | (1 << 4),
+ };
+@@ -49,5 +49,5 @@
+     mach_timebase_info_data_t timebase;
+     mach_timebase_info(&timebase);
+-    return (uint64_t)(1e9 / 60.0 * timebase.denom / timebase.numer);
++    return (uint64_t)(1e9 * pdRefreshPeriod / pdTimeScale * timebase.denom / timebase.numer);
+ }
+
+@@ -71,4 +71,8 @@
+         CVOptionFlags flagsOut = 0;
+
++        // Skip missed ticks instead of replaying callbacks after a slow frame.
++        uint64_t current = mach_absolute_time();
++        if (current > frameTime)
++            frameTime = current / period * period;
+         frameTime += period;
+         mach_wait_until(frameTime);
+@@ -146,5 +150,5 @@
+     if (result == NULL)
+         return kCVReturnInvalidArgument;
+-    // every display runs off the one 60 Hz clock
++    // every display runs off the one 120 Hz clock
+     if (displayID != CGMainDisplayID()) {
+         *result = nil;

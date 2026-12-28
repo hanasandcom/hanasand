@@ -94,3 +94,24 @@ backend measured 103.41 ms median and 515.65 ms maximum across ten local
 SPICE wheel inputs. The median time to the first large flush was 89.8 ms.
 The guest test invoked the Chrome close script on a timer, independently
 of the console watcher. Check disconnect separately with a real LXD VM.
+
+## CoreVideo clock experiment
+
+Run `bash build-corevideo-clock.sh /path/to/prepared-venus-tree` with
+GNU patch, tar and Nix. Use the same prepared source tree as the guest.
+The output is a Nix store path. Only substitute the CoreVideo executable
+in a disposable image. This changes the display link clock for all guest
+applications and skips callbacks for past deadlines.
+
+Inspur, ten local SPICE scrolls per boot, same disk and Chrome launcher,
+six vCPUs, Q35 PCIe profile, 1280 by 800, December 28, 2026.
+
+| Clock | Median | Maximum |
+| --- | ---: | ---: |
+| 120 Hz with missed ticks skipped | 93.09 ms | 300.73 ms |
+| Original 60 Hz | 100.38 ms | 262.36 ms |
+
+Host load varied across boots. Neither run passed the 20 ms threshold.
+The patched build still took a median 79.6 ms from QEMU wheel input to
+the first large display flush. The display clock alone cannot account
+for that interval. Keep this test out of the image provisioning path.
