@@ -19,7 +19,7 @@ test('both providers use the same composer, attachment state, validation, and me
     expect(page).toContain('portal.submit(ai.composer.trim())')
     expect(pane).toContain('<ChatComposer')
     expect(transcript.match(/<MarkdownBlock content=\{message\.content\}/g)).toHaveLength(2)
-    expect(prompt).toContain('validatePromptImages(files || [])')
+    expect(prompt).toContain('validatePromptImages(Array.from(files || []).filter(visionFile))')
     expect(server).toContain('validatePromptImages(uploadedFiles)')
     expect(images).toContain('MAX_PROMPT_IMAGE_COUNT = 25')
     expect(toolRunner).toContain('runInfrastructureTool(toolCall, conversation.id, onProgress, isAuthenticated)')
