@@ -1,4 +1,3 @@
-import { Database } from 'bun:sqlite'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 
@@ -68,20 +67,11 @@ function readBatch(repository, entries) {
     })
 }
 
-export function syncFiles(repository, database, revision) {
+export async function syncFiles(repository, db, revision) {
     if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(revision)) throw new Error('Expected a Git commit ID')
-    const db = new Database(database, { create: true })
-    try {
-        db.exec(`PRAGMA busy_timeout=5000;
-            CREATE TABLE IF NOT EXISTS checkpoint (id INTEGER PRIMARY KEY CHECK(id=1), revision TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, content TEXT NOT NULL, sha256 TEXT NOT NULL,
-                review_hash TEXT NOT NULL, revision TEXT NOT NULL, deleted INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS review_versions (
-                review_hash TEXT PRIMARY KEY, path TEXT NOT NULL, sha256 TEXT NOT NULL,
-                revision TEXT NOT NULL, deleted INTEGER NOT NULL, content TEXT NOT NULL);
-            CREATE INDEX IF NOT EXISTS files_summary ON files(path,sha256,review_hash,revision,deleted);`)
-        const head = db.query('SELECT revision FROM checkpoint WHERE id=1')
-        const previous = head.get()?.revision
+    return db.begin(async tx => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext('review-index'))`
+        const previous = (await tx`SELECT revision FROM web_assets.checkpoint WHERE id=1`)[0]?.revision
         if (previous === revision) return 0
         const git = (...args) => execFileSync('git', ['--git-dir=' + repository, ...args], {
             encoding: 'utf8', maxBuffer: 128 * 1024 * 1024,
@@ -89,26 +79,21 @@ export function syncFiles(repository, database, revision) {
         const entries = [...changedFiles(git, previous, revision)]
         // Archive every version that was visible to reviewers before replacing it.
         // This also covers approvals made while a new revision is being indexed.
-        const archive = db.prepare(`INSERT OR IGNORE INTO review_versions
-            SELECT review_hash,path,sha256,revision,deleted,content FROM files WHERE path=?`)
-        const replace = db.prepare('INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?, ?)')
-        const remove = db.prepare('DELETE FROM files WHERE path=?')
-        db.transaction(() => {
-            if (head.get()?.revision !== previous) throw new Error('Concurrent review sync')
-            for (let i = 0; i < entries.length; i += 256) {
-                for (const row of readBatch(repository, entries.slice(i, i + 256))) {
-                    archive.run(row.file)
-                    if (row.content === undefined) remove.run(row.file)
-                    else replace.run(row.file, row.content, row.hash, row.review, row.revision, row.deleted)
-                }
-            }
-            db.prepare('INSERT OR REPLACE INTO checkpoint VALUES (1, ?)').run(revision)
-        }).immediate()
+        for (let i = 0; i < entries.length; i += 256) {
+            const rows = readBatch(repository, entries.slice(i, i + 256))
+            const paths = rows.map(row => row.file)
+            await tx`INSERT INTO web_assets.review_versions (review_hash,path,sha256,revision,deleted,content)
+                SELECT review_hash,path,sha256,revision,deleted,content FROM web_assets.files
+                WHERE path IN ${tx(paths)} ON CONFLICT DO NOTHING`
+            await tx`DELETE FROM web_assets.files WHERE path IN ${tx(paths)}`
+            const values = rows.filter(row => row.content !== undefined).map(row => ({
+                path: row.file, content: row.content, sha256: row.hash, review_hash: row.review,
+                revision: row.revision, deleted: row.deleted,
+            }))
+            if (values.length) await tx`INSERT INTO web_assets.files ${tx(values)}`
+        }
+        await tx`INSERT INTO web_assets.checkpoint VALUES (1, ${revision})
+            ON CONFLICT (id) DO UPDATE SET revision=excluded.revision`
         return entries.length
-    } finally { db.close() }
-}
-
-if (import.meta.main) {
-    const [, , repository, database, revision] = process.argv
-    console.log('Updated paths:', syncFiles(repository, database, revision))
+    })
 }

@@ -21,6 +21,7 @@ services:
     image: hanasand_app_staging_frontend:${HANASAND_RELEASE_COMMIT:?set HANASAND_RELEASE_COMMIT}
     env_file: !override []
     environment:
+      WEB_STORAGE_PASSWORD: ${WEB_STORAGE_PASSWORD:-}
       FRONTEND_AUTH_API: http://hanasand_identity_staging_primary:8081/api
       FRONTEND_IDENTITY_API: http://hanasand_identity_staging_primary:8081/api
       FRONTEND_LOGS_API_URL: http://logs_staging_api:8090/api

@@ -41,12 +41,14 @@ async function latest() {
     }
     return { revision, warning: failed.length ? 'Could not check ' + failed.join(' and ') + '. Retrying automatically.' : undefined }
 }
+const storage = process.env.REVIEW_TEST_DATABASE_URL ? new Bun.SQL(process.env.REVIEW_TEST_DATABASE_URL) : new Bun.SQL({ hostname: '127.0.0.1', port: 3002, database: 'hanasand',
+    username: 'review_indexer', password: process.env.REVIEW_PG_PASSWORD, max: 1 })
 async function scan() {
     const { revision, warning } = await latest()
     if (revision !== commitsRevision) {
         await write('status.json', { phase: 'indexing', revision, checkedAt: new Date().toISOString(), warning })
     }
-    syncFiles(repository, path.join(output, 'files.db'), revision)
+    await syncFiles(repository, storage, revision)
     if (revision !== commitsRevision) {
         const range = commitsRevision && await isAncestor(commitsRevision, revision) ? `${commitsRevision}..${revision}` : revision
         const fields = (await git('log', '-z', '--format=%H%x00%an%x00%cI%x00%s', range)).stdout.split('\0')

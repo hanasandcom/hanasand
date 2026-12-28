@@ -27,3 +27,11 @@ frontend/**/node_modules
 **/.env
 **/.env.*
 **/*.tsbuildinfo
+
+# Historical installers are served from the read-only archive at runtime.
+frontend/public/cli-releases
+frontend/public/cli-releases/**
+
+frontend/public/install.sh
+frontend/public/install.ps1
+frontend/public/hanasand-cli.tar.gz

@@ -85,7 +85,7 @@ test('Git pushes update the open page and preserve age-based review priority', a
         )).toBe(true)
     } finally {
         if (worker && worker.exitCode === null && worker.signalCode === null) { worker.kill('SIGTERM'); await new Promise(resolve => worker!.once('exit', resolve)) }
-        for (const file of ['files.db', 'status.json', 'commits.json']) {
+        for (const file of ['status.json', 'commits.json']) {
             await fs.rm(path.join(published, file), { force: true })
         }
         await fs.rm(directory, { recursive: true, force: true })

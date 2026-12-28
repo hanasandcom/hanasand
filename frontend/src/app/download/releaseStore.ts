@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { webStorage } from '../../utils/webStorage'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { chunkSize, files, roots, targets, versionPattern, type Release } from './releaseFiles'
@@ -12,28 +12,25 @@ function newer(a: string, b: string) {
 export class ReleaseError extends Error {}
 
 export class ReleaseStore {
-    constructor(private root: string, private bundled: string) {}
-
-    private async current() {
-        const versions = existsSync(this.root) ? await readdir(this.root) : []
-        return versions.filter(name => versionPattern.test(name)).sort(newer).at(-1)
-    }
+    constructor(private root: string, private connect = webStorage) {}
 
     async resolve(parts: string[]) {
         const [path, version, name] = parts
-        if (parts.length === 3 && path === 'cli-releases' && versionPattern.test(version) && targets.includes(name)) {
-            const directory = join(this.root, version)
-            return existsSync(directory) ? join(directory, name) : join(this.bundled, path, version, name)
-        }
+        const binary = parts.length === 3 && path === 'cli-releases' && versionPattern.test(version) && targets.includes(name)
         const manifest = parts.length === 2 && path === 'cli-releases' && version === 'latest.json'
-        if (!manifest && !(parts.length === 1 && roots.includes(path))) return null
-        const current = await this.current()
-        return current ? join(this.root, current, manifest ? version : path) : join(this.bundled, ...parts)
+        if (!binary && !manifest && !(parts.length === 1 && roots.includes(path))) return null
+        const sql = this.connect()
+        const [row] = binary
+            ? await sql`SELECT data FROM web_assets.cli WHERE version=${version} AND name=${name}`
+            : await sql`SELECT data FROM web_assets.cli WHERE name=${manifest ? version : path}
+                ORDER BY string_to_array(version,'.')::integer[] DESC LIMIT 1`
+        return row ? Buffer.from(row.data) : null
     }
 
     async latest(): Promise<Release> {
-        const path = await this.resolve(['cli-releases', 'latest.json'])
-        return JSON.parse(await readFile(path!, 'utf8'))
+        const data = await this.resolve(['cli-releases', 'latest.json'])
+        if (!data) throw new ReleaseError('Missing manifest.')
+        return JSON.parse(data.toString())
     }
 
     async start() {
@@ -74,7 +71,16 @@ export class ReleaseStore {
             }
             if (parts.size) throw new ReleaseError('Incomplete upload.')
             const release = await validate(output, await this.latest())
-            await rename(output, join(this.root, release.version))
+            await this.connect().begin(async tx => {
+                await tx`SELECT pg_advisory_xact_lock(hashtext('cli-publish'))`
+                const [current] = await tx`SELECT version FROM web_assets.cli WHERE name='latest.json'
+                    ORDER BY string_to_array(version,'.')::integer[] DESC LIMIT 1`
+                if (newer(release.version, current.version) <= 0) throw new ReleaseError('Choose a newer version.')
+                for (const file of files) {
+                    const bytes = await readFile(join(output, file))
+                    await tx`INSERT INTO web_assets.cli(version,name,data) VALUES(${release.version},${file},${bytes})`
+                }
+            })
             return release.version
         } finally {
             await rm(output, { force: true, recursive: true })
@@ -112,4 +118,4 @@ async function validate(dir: string, previous: Release) {
     return manifest
 }
 
-export const store = new ReleaseStore('/var/lib/hanasand-cli', join(process.cwd(), 'public'))
+export const store = new ReleaseStore('/var/lib/hanasand-cli')

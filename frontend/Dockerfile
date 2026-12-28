@@ -75,7 +75,7 @@ ENV NODE_ENV=production
 RUN apk add --no-cache varnish
 COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
-COPY frontend/public /app/public
+# Serve a single copy of static assets from the standalone application.
 ARG HANASAND_STAGE_BUILD=0
 ARG HANASAND_RELEASE_COMMIT=unknown
 ARG FRONTEND_INTERNAL_API=http://api:8080/api
@@ -106,7 +106,8 @@ RUN --mount=type=tmpfs,target=/build \
     if test -d "$img/sharp-linuxmusl-$arch" && test -d "$img/sharp-libvips-linuxmusl-$arch"; then \
         rm -rf "$img/sharp-linux-$arch" "$img/sharp-libvips-linux-$arch"; \
     fi && \
-    cp -a .next/types /bundle-types && cp -a .next/standalone/. /app/ && cp -a .next/static /app/frontend/.next/static
+    cp -a .next/types /bundle-types && cp -a .next/standalone/. /app/ && cp -a .next/static /app/frontend/.next/static && \
+    mkdir -p /app/frontend/public && cp -a public/. /app/frontend/public/ && ln -s frontend/public /app/public
 
 RUN --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/typed \
     --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \

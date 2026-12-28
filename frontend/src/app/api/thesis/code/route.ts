@@ -16,8 +16,8 @@ async function inventory(id?: string, versionOnly = false) {
     const directory = process.env.CODE_REVIEW_DIRECTORY || '/app/code-review'
     const status = await readFile(path.join(/* turbopackIgnore: true */ directory, 'status.json'), 'utf8')
     const sync = JSON.parse(status) as NonNullable<CodeInventory['sync']> & { revision?: string }
-    source ??= openReviewFiles(path.join(directory, 'files.db'))
-    const data = source.read(id, versionOnly)
+    source ??= openReviewFiles()
+    const data = await source.read(id, versionOnly)
     const checked = Date.parse(sync.checkedAt || '')
     if (!Number.isFinite(checked) || Math.abs(Date.now() - checked) > 120000 || sync.revision !== data.revision) {
         sync.error = 'Git synchronization is behind. Showing the last indexed version.'
@@ -56,7 +56,9 @@ export async function GET(request: NextRequest) {
             const before = request.nextUrl.searchParams.get('before')
             const history = await reviews(access.session, '?' + new URLSearchParams({ id, ...(before ? { before } : {}) }), undefined, internal)
             const latest = (history as ReviewEvent[])[0]
-            const diff = !before && source ? approvedDiff(item, latest, source.previous) : undefined
+            const base = !before && latest?.approved && latest.review_hash !== item.reviewHash
+                ? await source?.previous(item.file, latest.review_hash) : undefined
+            const diff = !before ? approvedDiff(item, latest, () => base) : undefined
             return json({ item, history, diff })
         }
         const events = await reviews(access.session, '', undefined, internal) as ReviewEvent[]

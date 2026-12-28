@@ -12,7 +12,7 @@ done
 # Start the cache while preparing the public asset links.
 varnishd -a :3000 -f /etc/varnish/default.vcl -s malloc,256m -p thread_pool_min=50 -p thread_pool_max=4000 &
 
-for public_root in /app/public /app/frontend/public; do
+for public_root in /app/frontend/public; do
   mkdir -p "$public_root"
   for asset_set in buildings characters enemy-structures villages; do
     rm -rf "$public_root/$asset_set"
