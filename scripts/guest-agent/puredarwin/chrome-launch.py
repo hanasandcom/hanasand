@@ -18,7 +18,10 @@ TILE_LIBRARIES = {
         "ff7ab4854f84827e3500eec12cea8517db3db117a943397c91ae2d4778cd19d8",
     "/usr/lib/libWindowServer.dylib": "37ea4e9a2a35b36840d183f1de340dff6a7aa46a5abbfe34a45293d5976fc4d3",
 }
-VENUS = dict(VK_DRIVER_FILES="/usr/share/vulkan/icd.d/virtio_icd.x86_64.json", PDMTL_PACE="0")
+# Keep the short-lived probe and Chrome on the same Venus submission path.
+# Multiple rings with asynchronous fence feedback produced renderer CS errors.
+VENUS = dict(VN_PERF="no_fence_feedback,no_multi_ring",
+             VK_DRIVER_FILES="/usr/share/vulkan/icd.d/virtio_icd.x86_64.json", PDMTL_PACE="0")
 
 
 def matches(libraries):

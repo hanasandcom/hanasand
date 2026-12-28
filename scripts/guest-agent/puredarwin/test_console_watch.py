@@ -14,6 +14,14 @@ class ConsoleWatch(unittest.TestCase):
                 watch()
         return reconcile.call_args_list
 
+    def test_container_viewer(self):
+        mod = runpy.run_path(str(Path(__file__).with_name("console-watch.py")))
+        row = f"0: 03 0 0 01 03 12 {mod['ROOT']}/logs/desktop/qemu.spice"
+        with patch("subprocess.run", return_value=Mock(returncode=0, stdout="123")), \
+                patch.object(Path, "read_text", side_effect=["", row, "", ""]):
+            self.assertEqual(mod["connected"](), {"desktop"})
+            self.assertEqual(mod["connected"](), set())
+
     def test_retry_close(self):
         self.assertEqual(self.simulate([{"vm"}, set(), set()]), [
             call("vm", "open"), call("vm", "close"), call("vm", "close")])

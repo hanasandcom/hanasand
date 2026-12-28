@@ -26,6 +26,10 @@ class ChromeLauncher(unittest.TestCase):
             runpy.run_path(str(path), run_name="__main__")
             self.assertEqual(os.environ.get("PD_SCROLLER_STYLE"), "legacy" if code == 0 else None)
             self.assertEqual(os.environ.get("PD_TILES"), "1" if code == 0 and tiles else None)
+            if probe.called:
+                self.assertEqual(probe.call_args.kwargs["env"]["VN_PERF"], "no_fence_feedback,no_multi_ring")
+                if code == 0:
+                    self.assertEqual(os.environ["VN_PERF"], probe.call_args.kwargs["env"]["VN_PERF"])
             args = launch.call_args.args[1]
             self.assertEqual(args[-2:], ["--", "--example"])
             return args

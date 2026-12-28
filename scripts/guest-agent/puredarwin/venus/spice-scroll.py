@@ -1,7 +1,8 @@
-"""Measure actual SPICE wheel-to-pixel time against scroll-test.html in a disposable VM."""
+"""Measure actual SPICE wheel-to-pixel time against scroll-test.html over a local socket."""
+import argparse
 import ctypes
+import math
 import statistics
-import sys
 import time
 
 import gi
@@ -11,7 +12,9 @@ from gi.repository import GLib, GObject, SpiceClientGLib as Spice
 
 
 class Probe:
-    def __init__(self, path):
+    def __init__(self, path, count=10, interval=600):
+        self.count = count
+        self.interval = interval
         self.loop = GLib.MainLoop()
         self.session = Spice.Session()
         self.session.props.unix_path = path
@@ -64,8 +67,9 @@ class Probe:
         self.unchanged.clear()
         self.before = self.stripe()
         self.start = time.monotonic()
-        self.inputs.button_press(5, 0)
-        self.inputs.button_release(5, 0)
+        button = 5 if len(self.samples) // 20 % 2 == 0 else 4
+        self.inputs.button_press(button, 0)
+        self.inputs.button_release(button, 0)
         return False
 
     def invalidate(self, channel, x, y, width, height):
@@ -81,23 +85,32 @@ class Probe:
         self.start = None
         self.samples.append(elapsed)
         print(f"Scroll {len(self.samples)}: {elapsed:.2f} ms", flush=True)
-        if len(self.samples) == 10:
+        if len(self.samples) == self.count:
             self.loop.quit()
         else:
-            GLib.timeout_add(600, self.wheel)
+            GLib.timeout_add(self.interval, self.wheel)
 
     def run(self):
         self.session.connect()
         GLib.timeout_add(500, self.ready)
-        GLib.timeout_add_seconds(110, self.loop.quit)
+        GLib.timeout_add_seconds(110 + math.ceil(self.count * (self.interval / 1000 + 1)), self.loop.quit)
         self.loop.run()
         self.session.disconnect()
-        if len(self.samples) != 10:
+        if len(self.samples) != self.count:
             raise SystemExit("Incomplete scroll test")
+        p95 = sorted(self.samples)[math.ceil(self.count * .95) - 1]
+        print(f"P95 {p95:.2f} ms")
         print(f"Median {statistics.median(self.samples):.2f} ms, max {max(self.samples):.2f} ms", flush=True)
         if max(self.samples) >= 20:
             raise SystemExit("Scroll latency exceeded the 20 ms budget")
 
 
 if __name__ == "__main__":
-    Probe(sys.argv[1]).run()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("socket")
+    parser.add_argument("--samples", type=int, default=10)
+    parser.add_argument("--interval", type=int, default=600, help="Milliseconds after each changed frame")
+    args = parser.parse_args()
+    if args.samples < 1 or args.interval < 0:
+        parser.error("Provide a positive sample count and nonnegative interval")
+    Probe(args.socket, args.samples, args.interval).run()

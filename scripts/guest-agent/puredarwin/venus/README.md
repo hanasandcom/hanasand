@@ -177,3 +177,21 @@ a small rectangle or part of a single frame. The unchanged count measures
 notifications before the stripe changes, not frames. A run passes only if
 all ten wheel events change the test stripe in under 20 ms. This measures
 through SPICE decoding and excludes browser painting and network transit.
+
+### Sustained scrolling and GPU release
+
+With Chrome focused on the test page and no other console users, run
+`python3 spice-scroll.py /path/to/qemu.spice --samples 240 --interval 190`
+on the host or inside a local SPICE client container. The test alternates
+direction every 20 wheel events. It waits for a changed stripe before
+starting the interval for the next event. Times include Chrome, guest
+compositing and local SPICE delivery, excluding WAN and client display.
+A complete run still exits nonzero if any sample exceeds 20 ms.
+
+The watcher checks the host and the network namespace of hanasand_api.
+For a separate test container, temporarily include both container names in
+the space-separated PD_CONSOLE_CLIENTS service environment. Compare the
+QEMU PID and virgl renderer children with NVIDIA process accounting during
+the run and after the final client disconnects. The watcher closes the
+managed Chrome profile after a three-second grace period and restores the
+session on reconnect. Other profiles and applications are left alone.

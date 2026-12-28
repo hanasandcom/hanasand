@@ -24,7 +24,23 @@ def viewers(rows):
 
 
 def connected():
-    return viewers(Path('/proc/net/unix').read_text().splitlines())
+    active = viewers(Path('/proc/net/unix').read_text().splitlines())
+    # Accepted Unix streams are listed in the connecting client's network
+    # namespace. Resolve the API PID again after container replacements.
+    names = os.getenv('PD_CONSOLE_CLIENTS', 'hanasand_api').split()
+    for name in names:
+        result = subprocess.run(['docker', 'inspect', '--type', 'container',
+                                 '--format', '{{.State.Pid}}', name],
+                                capture_output=True, text=True, timeout=3)
+        if result.returncode:
+            if 'No such' in result.stderr:
+                continue
+            raise RuntimeError('Cannot resolve console namespace')
+        pid = int(result.stdout)
+        if pid > 0:
+            table = Path(f'/proc/{pid}/net/unix')
+            active.update(viewers(table.read_text().splitlines()))
+    return active
 
 
 def lxd(path, body=None):
@@ -66,7 +82,12 @@ def watch():
     retries = {}
     retry_at = {}
     while True:
-        active = connected()
+        try:
+            active = connected()
+        except (subprocess.SubprocessError, RuntimeError, OSError, ValueError):
+            # An unreadable namespace is not evidence of a disconnect.
+            time.sleep(1)
+            continue
         for name in active | set(seen):
             try:
                 if name in active:
