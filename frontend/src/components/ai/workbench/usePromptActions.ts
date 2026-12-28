@@ -78,8 +78,8 @@ export function usePromptActions(
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
             }
-            const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession && !navigation, prompt)
-            const deviceContext = await getAiDeviceContext()
+            const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession && !navigation && !agentThread, prompt)
+            const deviceContext = agentThread ? null : await getAiDeviceContext()
             const model = clients.find(client => client.name === resolvedModel)
             const messages = navigation ? [
                 { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
