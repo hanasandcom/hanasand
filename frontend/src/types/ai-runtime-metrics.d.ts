@@ -52,6 +52,7 @@ type GptSocketMessage = {
     agentReply?: string
     agentDelta?: string
     execution?: { command?: string, output?: string, startedAt: number, endedAt?: number, exitCode?: number, timedOut?: boolean, truncated?: boolean }
+    toolLabel?: string
     toolProgressLabel?: string
     toolState?: 'running' | 'completed' | 'error'
     toolTargets?: Array<{
