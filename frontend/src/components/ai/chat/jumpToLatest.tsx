@@ -10,10 +10,16 @@ export function JumpToLatest({ container, conversationId }: {
         const node = container.current
         if (!node) return
         let following = true
+        let previousTop = node.scrollTop
+        let distance = 0
+        let threshold = 0
+        setVisible(false)
         const measure = () => {
-            // Scroll heights are integers, but scrollTop can be fractional.
-            following = Math.round(node.scrollTop) >= node.scrollHeight - node.clientHeight
-            setVisible(!following)
+            const top = Math.max(0, node.scrollTop)
+            following = Math.round(top) >= node.scrollHeight - node.clientHeight
+            distance = following ? 0 : Math.max(0, distance + previousTop - top)
+            previousTop = top
+            setVisible(distance > 0 && distance >= threshold)
         }
         const resize = () => {
             if (following) {
@@ -22,7 +28,19 @@ export function JumpToLatest({ container, conversationId }: {
                     ? node.scrollTop + card.getBoundingClientRect().top - node.getBoundingClientRect().top - 16
                     : node.scrollHeight
             }
-            measure()
+            // Layout changes and automatic positioning don't count as reading back.
+            previousTop = node.scrollTop
+            const thirdLast = node.firstElementChild?.querySelector(':scope > article:nth-last-of-type(3)')
+            const height = thirdLast
+                ? node.getBoundingClientRect().top + node.scrollHeight - node.scrollTop - thirdLast.getBoundingClientRect().top
+                : node.clientHeight
+            // A single long answer can span several screens.
+            threshold = Math.min(node.clientHeight, Math.max(120, height))
+            if (Math.round(previousTop) >= node.scrollHeight - node.clientHeight) {
+                following = true
+                distance = 0
+                setVisible(false)
+            }
         }
         resize()
         node.addEventListener('scroll', measure, { passive: true })
