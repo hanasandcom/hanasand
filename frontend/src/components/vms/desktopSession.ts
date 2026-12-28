@@ -40,7 +40,7 @@ export function desktopSession(panel: HTMLElement, socket: WebSocket, connected:
             offsetY: { value: pixel(event.clientY - rect.top, rect.height, canvas.height) },
         })
     }
-    for (const type of ['mousemove', 'mousedown', 'mouseup']) panel.addEventListener(type, mapPointer, true)
+    for (const type of ['mousemove', 'mousedown', 'mouseup'] as const) panel.addEventListener(type, mapPointer, true)
     panel.replaceChildren()
     const session = new SpiceMainConn({ uri, screen_id: panel.id, password: '', scale_view: true,
         onsuccess: connected, onerror: () => { if (!disposed) socket.close() } })
@@ -60,7 +60,7 @@ export function desktopSession(panel: HTMLElement, socket: WebSocket, connected:
         },
         close() {
             disposed = true
-            for (const type of ['mousemove', 'mousedown', 'mouseup']) panel.removeEventListener(type, mapPointer, true)
+            for (const type of ['mousemove', 'mousedown', 'mouseup'] as const) panel.removeEventListener(type, mapPointer, true)
             session.stop()
             panel.replaceChildren()
         },
