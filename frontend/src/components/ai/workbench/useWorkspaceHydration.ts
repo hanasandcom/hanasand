@@ -1,3 +1,4 @@
+import { missingWorkspaceContent } from './missingWorkspaceContent'
 import { useEffect } from 'react'
 import type { WorkbenchState } from './useWorkbenchState'
 import { readWorkspaceMetadata } from './workspaceMetadata'
@@ -10,7 +11,7 @@ export function useWorkspaceHydration(state: WorkbenchState, activeConversation:
         if (!activeConversation?.shareIds?.length) return
         const timer = setTimeout(() => {
             for (const shareId of activeConversation.shareIds) {
-                if (!shareContents[shareId]) void hydrateShareRef.current(shareId)
+                if (missingWorkspaceContent(shareContents, shareId)) void hydrateShareRef.current(shareId)
             }
         }, 0)
         return () => clearTimeout(timer)
@@ -21,7 +22,7 @@ export function useWorkspaceHydration(state: WorkbenchState, activeConversation:
         if (!workspaceId || !selectedPath) return
         const key = `${workspaceId}:${selectedPath}`
         const timer = setTimeout(() => {
-            if (!shareFileContents[key]) void hydrateShareFileRef.current(workspaceId, selectedPath)
+            if (missingWorkspaceContent(shareFileContents, key)) void hydrateShareFileRef.current(workspaceId, selectedPath)
         }, 0)
         return () => clearTimeout(timer)
     }, [activeConversation, hydrateShareFileRef, shareFileContents])
