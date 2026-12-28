@@ -44,8 +44,8 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
             </div> : <>
                 {failed ? <CircleAlert size={16} className='shrink-0 text-ui-danger' /> :
                     <span className='grid size-8 shrink-0 place-items-center rounded-xl bg-ui-success/10 text-ui-success'>
-                    <FolderCheck size={17} />
-                </span>}
+                        <FolderCheck size={17} />
+                    </span>}
                 <span className='min-w-0 wrap-anywhere font-medium text-ui-text'>
                     {failed ? message.content : String(name || vm || 'Project')}</span>
             </>}
