@@ -14,13 +14,15 @@ install_hanasand() {
         *) echo 'Hanasand CLI requires ARM64 or x86-64.' >&2; exit 1 ;;
     esac
     case "$os-$arch" in
-        darwin-arm64) expected=a6f8fabd8257c59563e785c37906ecae6d7a8c87051a6b899492c7888cb9b38b ;;
-        darwin-amd64) expected=7d0eaa053e7433f66b004d8ea02efc647a2931ed0cf3e78db593a7e04bbc668e ;;
-        linux-arm64) expected=0398604caaf0e292c5c65a1e3890878a44d5717ab51c8ba1048f93090ee1af5d ;;
-        linux-amd64) expected=41a6a41a7342c7ed98389da19c324b14a12ee16d125bc0376e6c4edc4e020d00 ;;
+        darwin-arm64) expected=2df898c4e358293001b1093c1a39ee4b3ac7de720ebd60244c1ed8b759f9860b ;;
+        darwin-amd64) expected=aa129569ef8d099599f9fd4eadb3466f7bab3e143946211a7b98907c941ab87d ;;
+        linux-arm64) expected=4e077f88e8e1b31eb3a0f87a7f2f18a92710b8bed96cfecf605d137fcd793f11 ;;
+        linux-amd64) expected=29fe17544898da07f95e9de308e80f09955baae3a94cdea6f0c2a3f7a59f294f ;;
     esac
-    url="https://hanasand.com/cli-releases/0.1.9/hanasand-$os-$arch"
+    url="https://hanasand.com/cli-releases/0.1.10/hanasand-$os-$arch"
     dir="$HOME/.local/bin"
+    set -- setup
+    if [ -x "$dir/hanasand" ]; then set --; fi
     mkdir -p "$dir"
     tmp=$(mktemp "$dir/.hanasand.XXXXXXXX")
     trap 'rm -f "$tmp"' EXIT
@@ -53,7 +55,6 @@ install_hanasand() {
     elif [ ! "$dir/chat" -ef "$dir/hanasand" ]; then
         echo "Existing $dir/chat preserved. Use hanasand to start." >&2
     fi
-    echo "Installed Hanasand CLI 0.1.9 in $dir"
     case ":$PATH:" in
         *":$dir:"*) ;;
         *)
@@ -79,12 +80,12 @@ install_hanasand() {
     if [ "$os" = darwin ]; then
         { device=$(tty <&3 2>/dev/null) || device=; } 3>&1
         case "$device" in
-            /dev/tty?*) exec "$dir/hanasand" setup <"$device" ;;
+            /dev/tty?*) exec "$dir/hanasand" "$@" <"$device" ;;
         esac
     elif ( : </dev/tty ) 2>/dev/null; then
-        exec "$dir/hanasand" setup </dev/tty
+        exec "$dir/hanasand" "$@" </dev/tty
     fi
-    echo "Run \"$dir/hanasand\" setup in a terminal to sign in."
+    echo "Installed Hanasand CLI 0.1.10. Run $dir/hanasand $* in a terminal."
 }
 
 install_hanasand
