@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowDown } from 'lucide-react'
 
 export function JumpToLatest({ container, conversationId }: {
@@ -6,6 +6,7 @@ export function JumpToLatest({ container, conversationId }: {
     conversationId?: string
 }) {
     const [visible, setVisible] = useState(false)
+    const animation = useRef<number | null>(null)
     useLayoutEffect(() => {
         const node = container.current
         if (!node) return
@@ -42,12 +43,20 @@ export function JumpToLatest({ container, conversationId }: {
                 setVisible(false)
             }
         }
+        const cancelScroll = () => {
+            if (animation.current !== null) cancelAnimationFrame(animation.current)
+            animation.current = null
+        }
+        const interrupts = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+        interrupts.forEach(event => node.addEventListener(event, cancelScroll, { passive: true }))
         resize()
         node.addEventListener('scroll', measure, { passive: true })
         const observer = new ResizeObserver(resize)
         observer.observe(node)
         if (node.firstElementChild) observer.observe(node.firstElementChild)
         return () => {
+            cancelScroll()
+            interrupts.forEach(event => node.removeEventListener(event, cancelScroll))
             node.removeEventListener('scroll', measure)
             observer.disconnect()
         }
@@ -57,7 +66,21 @@ export function JumpToLatest({ container, conversationId }: {
     return <button type='button' aria-label='Jump to latest message' title='Jump to latest message'
         onClick={() => {
             const node = container.current
-            if (node) node.scrollTop = node.scrollHeight
+            if (!node || animation.current !== null) return
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                node.scrollTop = node.scrollHeight
+                return
+            }
+            const start = node.scrollTop
+            const startedAt = performance.now()
+            const step = (now: number) => {
+                const progress = Math.min(1, Math.max(0, now - startedAt) / 360)
+                // Track the latest message as streamed text changes its height.
+                const bottom = node.scrollHeight - node.clientHeight
+                node.scrollTop = start + (bottom - start) * (1 - (1 - progress) ** 3)
+                animation.current = progress < 1 ? requestAnimationFrame(step) : null
+            }
+            animation.current = requestAnimationFrame(step)
         }}
         className='absolute bottom-3 left-1/2 z-10 flex size-9 -translate-x-1/2 items-center justify-center
             rounded-full border border-ui-border bg-ui-raised text-ui-text shadow-lg hover:border-current
