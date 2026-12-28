@@ -74,3 +74,11 @@ The watcher allows 12 seconds for reconnects. It signals only the default
 desktop browser as UID 501. A marker requests tab restoration on the next
 connection. Custom profiles are excluded. Browser session restore may lose
 unsaved edits. GPU release additionally requires the idle-aware Venus runtime.
+
+For Chrome provisioning, install chrome-launch.py beside chrome.py and
+configure-desktop.sh. Install the compiled venus/test-metal-device.c as
+hanasand-venus-check there for Venus guests. Keep these files root-owned.
+The launcher verifies all three tested libraries and requires the V100 probe
+to return zero. Missing drivers, failed presentation and probe timeouts select
+software rendering. A new driver release requires revalidating the guest and
+updating the hashes. This launcher does not attach GPUs or replace QEMU.

@@ -1,4 +1,4 @@
-"""Configure the trusted Argon desktop for Chrome with software rendering."""
+"""Configure the trusted Argon desktop for Chrome with automatic renderer selection."""
 import ctypes as c
 from hashlib import sha256
 import os
@@ -45,11 +45,7 @@ identifier = b'com.hanasand.Chrome'
     CFBundleName='Chrome', CFBundleExecutable='Chrome', CFBundleIconFile='app.icns',
     CFBundleIdentifier=identifier.decode(), CFBundlePackageType='APPL',
     CFBundleURLTypes=[dict(CFBundleURLSchemes=['http', 'https'])])))
-exe.write_text("""#!/bin/sh
-restore=
-if [ -f "$HOME/Library/Caches/.hanasand-restore-chrome" ]; then restore=--restore-last-session; fi
-exec "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --disable-gpu --disable-gpu-compositing --disable-smooth-scrolling $restore -- "$@"
-""")
+exe.write_bytes(Path('/usr/local/bin/hanasand-chrome-launch').read_bytes())
 exe.chmod(0o755)
 os.setgroups([])
 os.setgid(20)

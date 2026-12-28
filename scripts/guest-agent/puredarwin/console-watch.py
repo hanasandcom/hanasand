@@ -51,19 +51,32 @@ def reconcile(name, action):
 
 def watch():
     seen = {}
+    retries = {}
     while True:
         active = connected()
         for name in active | set(seen):
             try:
                 if name in active:
-                    if name not in seen:
+                    if name not in seen or name in retries:
                         reconcile(name, 'open')
+                    retries.pop(name, None)
                     seen[name] = time.monotonic()
                 elif time.monotonic() - seen[name] >= GRACE:
-                    del seen[name]
                     reconcile(name, 'close')
+                    del seen[name]
+                    retries.pop(name, None)
             except (subprocess.SubprocessError, RuntimeError, OSError, ValueError) as error:
                 print(name, error, flush=True)
+                if name not in active:
+                    # A lost exec acknowledgement can mean Chrome already closed.
+                    # Retry idempotently and restore tabs if the viewer returns.
+                    attempts = retries.get(name, 0) + 1
+                    if attempts >= 4:
+                        retries.pop(name, None)
+                        del seen[name]
+                    else:
+                        retries[name] = attempts
+                        seen[name] = time.monotonic()
         time.sleep(2)
 
 
