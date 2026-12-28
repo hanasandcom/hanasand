@@ -1,0 +1,52 @@
+--- a/src/Tools/airjitd/vulkan/vk.c
++++ b/src/Tools/airjitd/vulkan/vk.c
+@@ -89,6 +89,7 @@
+ static int state;  // 0 not tried, 1 ready, -1 unavailable
+ static int software_device;
+ static char reason[256];
++static int swapchain_enabled;
+ static jmp_buf job_fail;
+
+ static VkInstance inst;
+@@ -1144,12 +1145,28 @@
+   dci.pNext = &f2, dci.queueCreateInfoCount = 1, dci.pQueueCreateInfos = &qci;
+   if (lim.bresenham)
+     dev_ext[ndev_ext++] = VK_KHR_LINE_RASTERIZATION_EXTENSION_NAME;
++  swapchain_enabled = 0;
+   for (unsigned i = 0; i < nwant_dev && ndev_ext < 17; i++) {
+     dev_ext[ndev_ext++] = want_dev[i];
+   }
+   dci.enabledExtensionCount = ndev_ext, dci.ppEnabledExtensionNames = dev_ext;
+-  if (vkCreateDevice(phys, &dci, 0, &dev) != VK_SUCCESS) {
+-    snprintf(reason, sizeof(reason), "device creation failed");
++  VkResult created = vkCreateDevice(phys, &dci, 0, &dev);
++  // Keep Metal compute and offscreen rendering available on render-only Venus devices.
++  // Never hand a presenter a device without an enabled swapchain.
++  for (uint32_t i = 0; i < ndev_ext; ++i) {
++    if (strcmp(dev_ext[i], VK_KHR_SWAPCHAIN_EXTENSION_NAME))
++      continue;
++    if (created == VK_ERROR_EXTENSION_NOT_PRESENT) {
++      dev_ext[i] = dev_ext[--ndev_ext];
++      dci.enabledExtensionCount = ndev_ext;
++      created = vkCreateDevice(phys, &dci, 0, &dev);
++    } else {
++      swapchain_enabled = created == VK_SUCCESS;
++    }
++    break;
++  }
++  if (created != VK_SUCCESS) {
++    snprintf(reason, sizeof(reason), "device creation failed (%d)", (int)created);
+     return -1;
+   }
+ #define VK_LOAD_DEVICE(f) f = (PFN_##f)vkGetDeviceProcAddr(dev, #f);
+@@ -1201,6 +1218,10 @@
+ int pd_vk_start(struct pd_vk_handles *h) {
+   if (!ready())
+     return -1;
++  if (!swapchain_enabled) {
++    snprintf(reason, sizeof(reason), "Vulkan device initialized without VK_KHR_swapchain");
++    return -1;
++  }
+   h->gipa = (void *)gipa, h->instance = inst, h->physical = phys, h->device = dev, h->queue = queue;
+   h->queue_family = qfamily;
+   return 0;

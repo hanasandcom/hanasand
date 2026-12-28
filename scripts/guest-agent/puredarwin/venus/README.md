@@ -9,3 +9,23 @@ Build pdvktri from the PureDarwin revision in the parent README. Generate the he
 The first host blob (135168 bytes) returns EINVAL with a broken pipe when the renderer server is missing. The QEMU device and kernel can still advertise Venus. Installing virgl-server alongside the matching libvirglrenderer resolves the failure. Verify the guest render even when vulkaninfo lists the GPU.
 
 A successful offscreen triangle does not demonstrate hardware compositing in Chrome, SPICE display support, LXD guest management or GPU release on console disconnect. Do not replace the production VM with this test launcher.
+
+## Metal executor test
+
+Apply `metal-offscreen.patch` with `git apply` at the root of PureDarwin revision
+`88ed6a6069b28f8f06aabf3e61f2d757389d65d1`. This patch is for test builds.
+The Metal executor requests a swapchain even when initializing for offscreen work.
+If Vulkan rejects the extension list, the patch retries once without the swapchain
+and keeps presentation handles unavailable on that path.
+
+Build the test on Argon with the tree's Vulkan headers and Darwin SDK. From the
+PureDarwin checkout, set TEST to the absolute path of test-metal-device.c and run
+
+```sh
+clang -O1 -Wl,-dead_strip -Isrc/Tools "$TEST" src/Tools/airjitd/vulkan/vk.c -o test-metal-device
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.x86_64.json ./test-metal-device
+```
+
+Exit 1 indicates failure. Exit 2 means only the offscreen executor initialized.
+Exit 0 means a V100 device was created with the swapchain extension enabled.
+Even exit 0 requires a separate window presentation test and a Chrome test.
