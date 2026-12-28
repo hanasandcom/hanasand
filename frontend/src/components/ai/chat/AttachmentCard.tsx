@@ -17,6 +17,7 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
     const [open, show] = useState(false)
     const [visible, setVisible] = useState(false)
     const [file, setFile] = useState<File>()
+    const [companionFiles, setCompanionFiles] = useState<File[]>([])
     const [failed, setFailed] = useState(false)
     const [playing, setPlaying] = useState(false)
     const [menu, setMenu] = useState(false)
@@ -44,7 +45,33 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
         }).then(async response => {
             if (!response.ok) throw Error()
             const blob = await response.blob()
-            if (!controller.signal.aborted) setFile(new File([blob], name, { type: mime }))
+            if (!controller.signal.aborted) {
+                const content = new File([blob], name, { type: mime })
+                setFile(content)
+                if (/\.gltf$/i.test(name)) {
+                    try {
+                        const manifest = JSON.parse(await content.text()) as {
+                            buffers?: { uri?: string }[], images?: { uri?: string }[],
+                        }
+                        const refs = [...(manifest.buffers || []), ...(manifest.images || [])]
+                            .map(item => item.uri).filter((uri): uri is string => Boolean(uri && !/^(data:|https?:|blob:)/i.test(uri)))
+                        const siblings = await Promise.all(refs.map(async uri => {
+                            const siblingName = uri.split('/').pop() || uri
+                            const sibling = await fetch(config.url.cdn + '/files/' + encodeURIComponent(id + '/' + siblingName), {
+                                credentials: 'include', cache: 'no-store', signal: controller.signal,
+                                headers: { id: String(getCookie('id')) },
+                            })
+                            if (!sibling.ok) throw Error('Missing glTF companion file: ' + siblingName)
+                            return new File([await sibling.blob()], siblingName)
+                        }))
+                        if (!controller.signal.aborted) setCompanionFiles(siblings)
+                    } catch (error) {
+                        if (!controller.signal.aborted) setCompanionFiles([new File([
+                            error instanceof Error ? error.message : 'Unable to load glTF companion files.',
+                        ], 'companion-file-error.txt')])
+                    }
+                }
+            }
         }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
         return () => controller.abort()
     }, [needed, id, name, mime])
@@ -95,7 +122,7 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
         {open && <AttachmentViewer file={file} name={name} failed={failed} storageKey={id} close={() => {
             window.clearTimeout(closeTimer.current)
             closeTimer.current = window.setTimeout(() => show(false), 220)
-        }}/ >}
+        }} companionFiles={companionFiles}/ >}
     </>
 }
 

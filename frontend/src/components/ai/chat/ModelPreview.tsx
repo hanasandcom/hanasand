@@ -4,9 +4,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 type MeshData = { attributes: { position: { array: number[] } }, index: { array: number[] }, color?: number[] }
-type Converted = { meshes: MeshData[] } | { glb: ArrayBuffer }
+type Converted = { meshes: MeshData[] } | { glb: ArrayBuffer } | { error: string }
 
-async function load(file: File, worker: Worker) {
+async function load(file: File, worker: Worker, companionFiles: File[]) {
     const manager = new T.LoadingManager()
     manager.setURLModifier(url => {
         if (/^(blob:|data:)/.test(url)) return url
@@ -22,10 +22,12 @@ async function load(file: File, worker: Worker) {
         return new T.Mesh(new T.BufferGeometryLoader().parse(json))
     }
     const data = await new Promise<Converted>((resolve, reject) => {
-        worker.onmessage = event => event.data ? resolve(event.data) : reject()
+        worker.onmessage = event => event.data && !('error' in event.data)
+            ? resolve(event.data) : reject(Error(event.data?.error || 'Model import failed.'))
         worker.onerror = reject
-        worker.postMessage(file)
+        worker.postMessage({ file, companionFiles })
     })
+    if ('error' in data) throw Error(data.error)
     if ('glb' in data) return (await new GLTFLoader(manager).parseAsync(data.glb, '')).scene
     const group = new T.Group()
     for (const mesh of data.meshes) {
@@ -38,9 +40,9 @@ async function load(file: File, worker: Worker) {
     return group
 }
 
-type Props = { onFrame?: (result: string) => void, file: File, compact?: boolean, fullscreen?: boolean }
+type Props = { onFrame?: (result: string) => void, file: File, companionFiles?: File[], compact?: boolean, fullscreen?: boolean }
 
-export default function ModelPreview({ file, onFrame, compact = false, fullscreen = false }: Props) {
+export default function ModelPreview({ file, companionFiles = [], onFrame, compact = false, fullscreen = false }: Props) {
     const host = useRef<HTMLDivElement>(null)
     const sceneRef = useRef<T.Object3D | null>(null)
     const renderRef = useRef<(() => void) | null>(null)
@@ -65,7 +67,7 @@ export default function ModelPreview({ file, onFrame, compact = false, fullscree
         let renderer: T.WebGLRenderer | undefined
         let controls: OrbitControls | undefined
         let observer: ResizeObserver | undefined
-        load(file, worker).then(object => {
+        load(file, worker, companionFiles).then(object => {
             if (disposed) return
             sceneRef.current = object
             scene.add(object)
@@ -100,9 +102,10 @@ export default function ModelPreview({ file, onFrame, compact = false, fullscree
             onFrame?.('Rendered in the interactive viewer. Triangles drawn: ' + view.info.render.triangles)
             setReady(true)
             set('')
-        }).catch(() => { if (!disposed) {
-            set('Unable to render this model or file version.')
-            onFrame?.('The viewer could not render the uploaded model.')
+        }).catch(error => { if (!disposed) {
+            const message = error instanceof Error ? error.message : 'Model import failed.'
+            set(message)
+            onFrame?.('The viewer could not render the uploaded model: ' + message)
         } })
             .finally(() => { clearTimeout(timer); worker.terminate() })
         return () => {
@@ -126,7 +129,7 @@ export default function ModelPreview({ file, onFrame, compact = false, fullscree
             renderer?.domElement.remove()
             renderer?.dispose()
         }
-    }, [compact, file, onFrame])
+    }, [compact, file, onFrame, companionFiles])
     useEffect(() => {
         const root = ready ? sceneRef.current : null
         if (!root) return

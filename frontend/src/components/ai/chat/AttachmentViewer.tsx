@@ -7,8 +7,9 @@ import { attachmentKind } from './attachmentTypes'
 import { archiveFiles } from '../workbench/archiveReader'
 
 const Model = lazy(() => import('./ModelPreview'))
-export function AttachmentViewer({ file, name, failed, storageKey, close, onFrame }: {
-    onFrame?: (result: string) => void, file?: File, name: string, failed: boolean, storageKey: string, close: () => void,
+export function AttachmentViewer({ file, name, failed, storageKey, close, onFrame, companionFiles = [] }: {
+    onFrame?: (result: string) => void, companionFiles?: File[], file?: File, name: string,
+    failed: boolean, storageKey: string, close: () => void,
 }) {
     const dialog = useRef<HTMLDialogElement>(null)
     const [stack, navigate] = useState<File[]>([])
@@ -52,15 +53,17 @@ export function AttachmentViewer({ file, name, failed, storageKey, close, onFram
                 <button onClick={() => dialog.current?.close()} aria-label='Close preview'><X size={18}/></button>
             </header>
             {current ? <section className='min-h-0 flex-1 overflow-auto'>
-                <Content onFrame={onFrame} key={stack.length} file={current} depth={stack.length} storageKey={storageKey} fullscreen={fullscreen}
+                <Content onFrame={onFrame} companionFiles={stack.length ? [] : companionFiles} key={stack.length}
+                    file={current} depth={stack.length} storageKey={storageKey} fullscreen={fullscreen}
                     select={item => navigate([...stack, item])}/>
             </section> : <p className='p-6'>{failed ? 'File unavailable' : 'Loading…'}</p>}
         </div>
     </dialog>
 }
 
-function Content({ file, depth, storageKey, select, fullscreen, onFrame }: {
-    onFrame?: (result: string) => void, file: File, depth: number, storageKey: string, select: (file: File) => void, fullscreen?: boolean,
+function Content({ file, depth, storageKey, select, fullscreen, onFrame, companionFiles = [] }: {
+    onFrame?: (result: string) => void, companionFiles?: File[], file: File, depth: number,
+    storageKey: string, select: (file: File) => void, fullscreen?: boolean,
 }) {
     const [mode, change] = useState(attachmentKind(file.name, file.type))
     const [url, setUrl] = useState('')
@@ -110,7 +113,8 @@ function Content({ file, depth, storageKey, select, fullscreen, onFrame }: {
         {mode === 'Audio' && <WavePlayer file={file}/>}
         {mode === 'Video' && url && <video controls src={url} className='max-h-[65vh] w-full'/>}
         {mode === 'Image' && url && <img src={url} alt={file.name} className='mx-auto max-h-[65vh]'/>}
-        {mode === '3D' && <Suspense fallback='Loading model…'><Model onFrame={onFrame} file={file} fullscreen={fullscreen}/></Suspense>}
+        {mode === '3D' && <Suspense fallback='Loading model…'><Model onFrame={onFrame} file={file}
+            companionFiles={companionFiles} fullscreen={fullscreen}/></Suspense>}
         <button className='mt-4 text-xs text-ui-muted' onClick={() => change('Text')}>View as text</button>
     </div>
 }
