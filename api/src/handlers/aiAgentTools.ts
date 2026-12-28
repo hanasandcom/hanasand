@@ -1,3 +1,4 @@
+import { hostCapacity } from '#utils/hostCapacity.ts'
 import { vmCatalog } from '#utils/vms/catalog.ts'
 import { runAgentProject } from '#utils/vms/agentProject.ts'
 import { runAgentCommand } from '#utils/vms/agentCommand.ts'
@@ -237,8 +238,11 @@ export default async function handleAiAgentTools(req: FastifyRequest, res: Fasti
     }
 
     if (action === 'inspect_host') {
-        const { id, name, status, hostname, operatingSystem } = await inspectHost(host as typeof hostConsoleNames[number])
-        return res.send({ host: { id, name, status, hostname, operatingSystem } })
+        const target = host as typeof hostConsoleNames[number]
+        const [{ id, name, status, hostname, operatingSystem }, capacity] = await Promise.all([
+            inspectHost(target), hostCapacity(target).catch(() => null),
+        ])
+        return res.send({ host: { id, name, status, hostname, operatingSystem, capacity } })
     }
     if (action === 'power_host') {
         if (body.hostAction !== 'poweroff' && body.hostAction !== 'reboot') return res.status(400).send({ error: 'Choose power off or reboot.' })
