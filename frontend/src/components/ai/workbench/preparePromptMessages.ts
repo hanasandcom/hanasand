@@ -7,7 +7,7 @@ import { starterRequest } from './starterRequest'
 import { fetchPromptUserContext } from './promptUserContext'
 import { getAiDeviceContext } from './browserSessionContext'
 import { buildAttachmentContext } from './attachmentContext'
-import { modelPreviewInstruction } from './modelPreviewInstruction'
+import { modelPreviewInstruction, viewerStatusOnly } from './modelPreviewInstruction'
 
 export async function preparePromptMessages(input: {
     conversation: AIConversation, contextMessages: AIConversationMessage[], isDraft: boolean, prompt: string,
@@ -18,6 +18,7 @@ export async function preparePromptMessages(input: {
 }) {
     const { conversation, contextMessages, isDraft, prompt, files, imageDataUrls, uploadedFiles, agentThread,
         simple, importedRepos, isAuthenticated, hasCurrentSession, resolvedModel, clients, conversations } = input
+    const retrievalStart = performance.now()
     const prior = !files?.length && previousPreviewTarget(prompt, previousAttachmentRecords(conversation.messages, agentThread))
     const source = prior ? await previousConversationFiles(conversation.messages, agentThread) : Array.from(files || [])
     const target = prior ? source.find(file => (file as File & { attachmentId?: string }).attachmentId === prior.id)
@@ -27,6 +28,14 @@ export async function preparePromptMessages(input: {
     // it can claim the preview failed even when the client rendered it successfully.
     const companions = source.filter(file => file !== target)
     const previewJob = target ? openModelPreview(target, companions) : null
+    if (target && previewJob && viewerStatusOnly(prompt)) {
+        const started = performance.now()
+        const result = await previewJob
+        return { messages: [
+            { role: 'system' as const, content: modelPreviewInstruction(target.name, result) },
+            { role: 'user' as const, content: prompt + '\n\nThe viewer already ran. Answer only from this observed result: ' + JSON.stringify(result) },
+        ], attachmentTimings: { retrievalMs: started - retrievalStart, extractionMs: performance.now() - started } }
+    }
     const navigation = !target && simple && browserRequest(prompt, importedRepos)
     const workspaceContext = buildWorkspaceContext(conversation, isAuthenticated && hasCurrentSession ? importedRepos : [])
     const currentPage = typeof window === 'undefined' ? null : {
