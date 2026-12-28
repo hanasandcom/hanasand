@@ -19,3 +19,10 @@ test('local requests stay out of public searches', () => {
     }
     expect(browserRequest('open demo', [{ name: 'demo', fullName: 'alice/demo' }])).toBeNull()
 })
+
+test('browse and parallel site requests still go through the model', () => {
+    expect(browserRequest('browse vg')?.url).toBe('https://www.vg.no/')
+    const route = browserRequest('open vg and nrk in separate tabs')
+    expect(navigationContext(route!)).toContain('["https://www.vg.no/","https://www.nrk.no/"]')
+    expect(browserRequest('open vg and my terminal')).toBeNull()
+})

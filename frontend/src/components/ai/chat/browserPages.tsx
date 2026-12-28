@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BrowserPointer } from './browserPointer'
-import { ExternalLink, Globe2, X } from 'lucide-react'
+import { ExternalLink, Globe2, Minimize2, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 
 type Props = { browser: LiveBrowser, conversationId: string, messageId: string }
@@ -61,12 +61,18 @@ function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) 
             <span className='block truncate text-xs text-ui-muted'>{label}{live ? '' : ' · Closed'}</span>
         </span>
     </>
-    return <>
+    const close = () => {
+        if (live) send(page, { type: 'close' })
+        dialog.current?.close()
+    }
+    return <div className='relative w-full max-w-[324px]'>
+        {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
+            className='absolute right-2 top-2 z-10 rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
         <button type='button' aria-label={'Open browser preview for ' + label}
             className={'w-full max-w-[324px] rounded-2xl border border-ui-border bg-ui-text/10 p-2.5 text-ui-text '
                 + 'transition hover:bg-ui-text/15 focus-visible:ring-2 focus-visible:ring-ui-primary'}
             onClick={() => { setExpanded(true); dialog.current?.showModal() }}>
-            <span className='mb-2.5 flex items-center gap-3 px-1'>{header}</span>
+            <span className='mb-2.5 flex items-center gap-3 pl-1 pr-9'>{header}</span>
             <span className='relative block overflow-hidden rounded-xl bg-ui-canvas'><Viewport page={page} /></span>
         </button>
         <dialog ref={dialog} onClose={() => { setExpanded(false); setNotice('') }} aria-label={'Browser · ' + label}
@@ -78,7 +84,10 @@ function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) 
                         className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas hover:text-ui-text'>
                         <ExternalLink size={17} />
                     </a>}
-                    <button aria-label='Close browser preview' onClick={() => dialog.current?.close()}><X size={20} /></button>
+                    {live && <button aria-label='Minimize browser' title='Minimize' onClick={() => dialog.current?.close()}>
+                        <Minimize2 size={17} />
+                    </button>}
+                    <button aria-label='Close browser preview' title='Close tab' onClick={close}><X size={20} /></button>
                 </header>
                 <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
                     className='relative mx-auto overflow-hidden rounded-lg bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
@@ -107,5 +116,5 @@ function Page({ page, send }: { page: BrowserPage, send: LiveBrowser['send'] }) 
                 {notice && <p role='alert'>{notice}</p>}
             </>}
         </dialog>
-    </>
+    </div>
 }

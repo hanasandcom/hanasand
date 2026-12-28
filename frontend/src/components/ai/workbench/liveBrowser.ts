@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { WorkbenchState } from './useWorkbenchState'
 
-export type BrowserInput = { type: 'click' | 'move', x: number, y: number } | { type: 'scroll', x: number, y: number, deltaY: number }
+export type BrowserInput = { type: 'close' }
+    | { type: 'click' | 'move', x: number, y: number } | { type: 'scroll', x: number, y: number, deltaY: number }
     | { type: 'key', key: string } | { type: 'text', text: string }
 type Frame = { image: string, width: number, height: number }
 export type BrowserPage = {
@@ -52,7 +53,8 @@ export function useLiveBrowser(state: WorkbenchState) {
     useEffect(() => {
         const id = setInterval(() => {
             const cutoff = Date.now() - 120000
-            setPages(rows => rows.some(page => page.lastUpdate < cutoff) ? rows.filter(page => page.lastUpdate >= cutoff) : rows)
+            setPages(rows => rows.some(page => !page.live && page.lastUpdate < cutoff)
+                ? rows.filter(page => page.live || page.lastUpdate >= cutoff) : rows)
         }, 10000)
         return () => clearInterval(id)
     }, [])
