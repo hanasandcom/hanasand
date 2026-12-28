@@ -17,7 +17,7 @@ export function ChatMessageAttachments({ files, reference }: { files: unknown, r
             const id = typeof file?.id === 'string' ? file.id : ''
             const name = typeof file?.name === 'string' ? file.name : `Image ${index + 1}`
             if (typeof file.type === 'string' && !visionFile({ type: file.type })) {
-                return <AttachmentCard mime={file.type} key={id || index} id={id} name={name} reference={reference}/>
+                return <AttachmentCard siblings={files} mime={file.type} key={id || index} id={id} name={name} reference={reference}/>
             }
             const preview = validPreview(file?.preview) ? file.preview : undefined
             return <div key={`${index}-${id}`} className={[

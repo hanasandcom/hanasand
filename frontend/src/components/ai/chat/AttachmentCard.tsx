@@ -1,3 +1,4 @@
+import { modelCompanions } from './modelCompanions'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Box, FileArchive, FileText, Headphones, MoreHorizontal } from 'lucide-react'
 import config from '@/config'
@@ -10,8 +11,8 @@ import { AttachmentViewer } from './AttachmentViewer'
 import type { AttachmentReference } from './attachmentCitation'
 
 const Model = lazy(() => import('./ModelPreview'))
-export function AttachmentCard({ id, name, mime, reference, draft }: {
-    id: string, name: string, mime: string, draft?: File, reference?: AttachmentReference,
+export function AttachmentCard({ id, name, mime, reference, draft, siblings, localFiles }: {
+    id: string, name: string, mime: string, draft?: File, siblings?: Array<{ id?: unknown, name?: unknown }>, localFiles?: FileList | null, reference?: AttachmentReference,
 }) {
     const type = attachmentKind(name, mime)
     const Icon = type === 'ZIP' ? FileArchive : type === 'Audio' ? Headphones : type === '3D' ? Box : FileText
@@ -45,7 +46,11 @@ export function AttachmentCard({ id, name, mime, reference, draft }: {
         return () => observer.disconnect()
     }, [type])
     useEffect(() => {
-        if (draft) { setFile(draft); return }
+        if (draft) {
+            setFile(draft)
+            setCompanionFiles(/\.gltf$/i.test(name) ? Array.from(localFiles || []).filter(item => item !== draft) : [])
+            return
+        }
         if (!needed || !id) { setFile(undefined); return }
         setFailed(false)
         const controller = new AbortController()
@@ -57,34 +62,22 @@ export function AttachmentCard({ id, name, mime, reference, draft }: {
             const blob = await response.blob()
             if (!controller.signal.aborted) {
                 const content = new File([blob], name, { type: mime })
-                setFile(content)
-                if (/\.gltf$/i.test(name)) {
-                    try {
-                        const manifest = JSON.parse(await content.text()) as {
-                            buffers?: { uri?: string }[], images?: { uri?: string }[],
-                        }
-                        const refs = [...(manifest.buffers || []), ...(manifest.images || [])]
-                            .map(item => item.uri).filter((uri): uri is string => Boolean(uri && !/^(data:|https?:|blob:)/i.test(uri)))
-                        const siblings = await Promise.all(refs.map(async uri => {
-                            const siblingName = uri.split('/').pop() || uri
-                            const sibling = await fetch(config.url.cdn + '/files/' + encodeURIComponent(id + '/' + siblingName), {
-                                credentials: 'include', cache: 'no-store', signal: controller.signal,
-                                headers: { id: String(getCookie('id')) },
-                            })
-                            if (!sibling.ok) throw Error('Missing glTF companion file: ' + siblingName)
-                            return new File([await sibling.blob()], siblingName)
-                        }))
-                        if (!controller.signal.aborted) setCompanionFiles(siblings)
-                    } catch (error) {
-                        if (!controller.signal.aborted) setCompanionFiles([new File([
-                            error instanceof Error ? error.message : 'Unable to load glTF companion files.',
-                        ], 'companion-file-error.txt')])
-                    }
+                const companions = await modelCompanions(content, siblings || [], async (key, filename) => {
+                    const sibling = await fetch(config.url.cdn + '/files/' + encodeURIComponent(key), {
+                        credentials: 'include', cache: 'no-store', signal: controller.signal,
+                        headers: { Authorization: 'Bearer ' + getCookie('access_token'), id: String(getCookie('id')) },
+                    })
+                    if (!sibling.ok) throw Error('Missing companion')
+                    return new File([await sibling.blob()], filename)
+                }).catch(() => [])
+                if (!controller.signal.aborted) {
+                    setCompanionFiles(companions)
+                    setFile(content)
                 }
             }
         }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
         return () => controller.abort()
-    }, [needed, id, name, mime, draft])
+    }, [needed, id, name, mime, draft, siblings, localFiles])
     useEffect(() => {
         if (type !== 'ZIP' || !visible || !file) { setEntries(undefined); return }
         let active = true

@@ -58,6 +58,7 @@ export default function ModelPreview({ file, companionFiles = emptyCompanions, o
     const host = useRef<HTMLDivElement>(null)
     const sceneRef = useRef<T.Object3D | null>(null)
     const renderRef = useRef<(() => void) | null>(null)
+    const [warning, setWarning] = useState('')
     const [status, set] = useState('Loading model…')
     const [ready, setReady] = useState(false)
     const [look, setLook] = useState<'original' | 'clay' | 'wireframe'>('original')
@@ -120,6 +121,7 @@ export default function ModelPreview({ file, companionFiles = emptyCompanions, o
             draw()
             const warnings = object.userData.previewWarnings as string[] | undefined
             const note = warnings?.length ? ' Preview notes: ' + [...new Set(warnings)].join(' ') : ''
+            setWarning(note)
             onFrame?.('Rendered in the interactive viewer. Triangles drawn: ' + view.info.render.triangles + '.' + note)
             setReady(true)
             set('')
@@ -191,9 +193,8 @@ export default function ModelPreview({ file, companionFiles = emptyCompanions, o
                 <option value='wireframe'>Wireframe</option>
             </select>
         </div>}
-        {!compact && !status && <span className={helpClass}>
-            Drag to rotate · Scroll to zoom
-        </span>}
+        {!compact && !status && !warning && <span className={helpClass}>Drag to rotate · Scroll to zoom</span>}
+        {!compact && !status && warning && <div role='status' className='absolute inset-x-2 bottom-2 rounded-lg bg-ui-panel/90 p-2 text-xs'>{warning}</div>}
         {status && <div className='absolute inset-0 grid place-items-center text-xs text-ui-muted'>{status}</div>}
     </div>
 }

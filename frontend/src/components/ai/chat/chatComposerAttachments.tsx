@@ -84,7 +84,7 @@ export default function ChatComposerAttachments(props: Props) {
                                 key={`${file.name}-${file.lastModified}`}
                                 className='relative size-32'
                             >
-                                {!visionFile(file) ? <AttachmentCard id='' draft={file} mime={file.type} name={file.name} /> : <button
+                                {!visionFile(file) ? <AttachmentCard id='' draft={file} localFiles={props.files} mime={file.type} name={file.name} /> : <button
                                     type='button'
                                     aria-label={`Preview ${file.name}`}
                                     title={`Preview ${file.name}`}
