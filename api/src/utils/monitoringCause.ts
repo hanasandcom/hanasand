@@ -12,6 +12,7 @@ export function monitoringCause(raw: string) {
         .replace(/\d+(?:\.\d+)?% used/i, '<usage> used')
         .replace(/^Collection problems: .+/, 'Collection problems')
         .trim()
+    if (/^\d+ TI checks unavailable\. TI scraper (?:unreachable:|returned 50[234]\b)/.test(message)) return 'transport:ti-scraper'
     if (/ECONNREFUSED|connection refused/i.test(message)) return 'transport:refused'
     if (/ETIMEDOUT|timed out|timeout exceeded/i.test(message)) return 'transport:timeout'
     if (/EHOSTUNREACH|ENETUNREACH/i.test(message)) return 'transport:unreachable'

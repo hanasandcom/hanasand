@@ -62,6 +62,15 @@ export async function recordServiceCheckCase(service: string, checkName: string,
         confirmed = recent.rows.length === 3 && recent.rows[0].id === id
             && recent.rows.every(row => row.status === 'failed' && /TI scraper (?:unreachable:|returned 50[234])/.test(row.error || ''))
     }
+    if (confirmed && tiTransport) {
+        // Match the observation time, even if the rollout finishes while the
+        // monitor is recording its result. Never resolve an existing incident here.
+        const window = await query(`SELECT 1 AS deploying FROM monitoring_json_snapshots
+            WHERE id LIKE 'deploy:ti-scraper:%'
+              AND sampled_at <= $1::timestamptz AND $1::timestamptz < expires_at
+              AND expires_at <= sampled_at + interval '5 minutes' LIMIT 1`, [result.checkedAt])
+        if (window.rows[0]?.deploying === 1) confirmed = false
+    }
     if (confirmed) await record(automation, id, failed ? 'failure' : warning ? 'warning' : null, result.message)
     await query(`
         UPDATE agent_automations SET status = 'active', next_run_at = NULL, paused_reason = NULL,

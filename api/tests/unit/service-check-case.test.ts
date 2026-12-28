@@ -70,3 +70,30 @@ test('records every scraper probe but only opens a case on three consecutive tra
     expect(samples).toHaveLength(7)
     expect(outcomes).toEqual([null, 'failure', null])
 })
+
+test('a scraper deployment defers transport cases only, retaining evidence, real failures and recovery', async () => {
+    const outcomes: unknown[] = []
+    let deploying = true
+    let writes = 0
+    const query = async (sql: string, values: string[]) => {
+        if (sql.includes('INSERT INTO agent_automation_runs')) writes++
+        if (sql.includes('SELECT id, status, error')) return { rows: Array(3).fill({ id: values[0] + ':' + values[1], status: 'failed', error: 'TI scraper returned 503' }) }
+        if (sql.includes('monitoring_json_snapshots')) return { rows: deploying ? [{ deploying: 1 }] : [] }
+        return { rows: [{ id: values[0], owner_id: 'owner' }] }
+    }
+    for (const message of ['TI scraper unreachable: timeout', 'TI scraper returned 503 (service_starting)', 'worker stopped', 'Ready', 'TI scraper returned 503']) {
+        await recordServiceCheckCase('scheduled-jobs', 'TI scraper monitoring endpoints', {
+            checkId: 'ti-scraper-availability', status: message === 'Ready' ? 'up' : 'down',
+            checkedAt: new Date(writes * 60000).toISOString(), latencyMs: 0, message,
+        }, query as never, async (...args) => { outcomes.push(args[2]) })
+        if (message === 'Ready') deploying = false
+    }
+    expect(writes).toBe(5)
+    expect(outcomes).toEqual(['failure', null, 'failure'])
+})
+
+test('one scraper outage keeps its identity as the response changes', async () => {
+    const { monitoringCause } = await import('../../src/utils/monitoringCause.ts')
+    expect(monitoringCause('9 TI checks unavailable. TI scraper unreachable: timed out')).toBe(
+        monitoringCause('8 TI checks unavailable. TI scraper returned 503 (service_starting) Jobs: Public TI'))
+})
