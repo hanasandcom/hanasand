@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import HomepageAgents from './homepageAgents'
 import { Check, LoaderCircle, Pause, Play, Terminal } from 'lucide-react'
 
+import styles from './bakeryDesktop.module.css'
 import HomepageBakery from './homepageBakery'
 import HomepageExamples from './homepageExamples'
 import { durations, scenes, sequences } from './homepageScenes'
@@ -75,57 +76,66 @@ export default function HomepageTerminal() {
                     {playing ? <Pause size={16} /> : <Play size={16} />}
                 </button>
             </div>
-            {frame.preview && !log ? (
-                <HomepageBakery pause={hold} showLog={() => setLog(true)} />
-            ) : (
-                <div className='min-h-72 p-4 leading-6 sm:min-h-80 sm:p-6'>
-                    <div className='flex flex-wrap items-center gap-2'>
-                        <span className='text-emerald-300'>Hanasand AI</span>
-                        {frame.command && <span>{frame.command}{!frame.rows && cursor}</span>}
-                        {frame.command === current.command && (busy && playing
-                            ? <LoaderCircle aria-label='Running' size={14} className='motion-safe:animate-spin' />
-                            : !busy && <Check aria-label='Complete' size={15} className='text-emerald-300' />)}
-                    </div>
-                    {current.label === 'Subagents' ? (
-                        <HomepageAgents count={frame.rows} done={frame.done} selected={agent} playing={playing}
-                            onSelect={index => {
-                                setAgent(index)
-                                hold()
-                                setPosition({ scene, elapsed: durations[scene] })
-                            }} />
-                    ) : !current.columns ? (
-                        <ol aria-label={current.label} className='mt-3 space-y-2 text-xs leading-5 sm:text-[13px]'>
-                            {current.rows.slice(0, frame.rows).map(([line, output], index) => (
-                                <li key={line}>
-                                    <div className='flex gap-2'>
-                                        {index < frame.done
-                                            ? <Check aria-hidden size={14} className='mt-0.5 shrink-0 text-emerald-300' />
-                                            : <span className='text-emerald-300'>$</span>}
-                                        <span>{index < frame.done ? line : <>{frame.line}{cursor}</>}</span>
-                                    </div>
-                                    {index === frame.done - 1 &&
+            <div className={styles.stage}>
+                <div className={current.label === 'Bakery' && !log ? styles.split : undefined}>
+                    <div className='min-h-72 p-4 leading-6 sm:min-h-80 sm:p-6'>
+                        <div className='flex flex-wrap items-center gap-2'>
+                            <span className='text-emerald-300'>Hanasand AI</span>
+                            {frame.command && <span>{frame.command}{!frame.rows && cursor}</span>}
+                            {frame.command === current.command && (busy && playing
+                                ? <LoaderCircle aria-label='Running' size={14} className='motion-safe:animate-spin' />
+                                : !busy && <Check aria-label='Complete' size={15} className='text-emerald-300' />)}
+                        </div>
+                        {current.label === 'Subagents' ? (
+                            <HomepageAgents count={frame.rows} done={frame.done} selected={agent} playing={playing}
+                                onSelect={index => {
+                                    setAgent(index)
+                                    hold()
+                                    setPosition({ scene, elapsed: durations[scene] })
+                                }} />
+                        ) : !current.columns ? (
+                            <ol aria-label={current.label} className='mt-3 space-y-2 text-xs leading-5 sm:text-[13px]'>
+                                {current.rows.slice(0, frame.rows).map(([line, output], index) => (
+                                    <li key={line}>
+                                        <div className='flex gap-2'>
+                                            {index < frame.done
+                                                ? <Check aria-hidden size={14} className='mt-0.5 shrink-0 text-emerald-300' />
+                                                : <span className='text-emerald-300'>$</span>}
+                                            <span>{index < frame.done ? line : <>{frame.line}{cursor}</>}</span>
+                                        </div>
+                                        {index === frame.done - 1 &&
                                         <div className='pl-5 text-emerald-300'>{output}</div>}
-                                </li>
-                            ))}
-                        </ol>
-                    ) : frame.rows > 0 && (
-                        <table aria-label={current.label} className='mt-4 w-full text-left text-xs sm:text-sm'>
-                            <thead><tr>{current.columns.map(column => (
-                                <th key={column} scope='col' className='pb-2 font-normal text-zinc-400 last:text-right'>{column}</th>
-                            ))}</tr></thead>
-                            <tbody>{current.rows.slice(0, frame.rows).map(([name, task, result], index) => (
-                                <tr key={name} className='border-t border-white/10'>
-                                    <td className='py-2'>{name}</td>
-                                    <td>{task}</td>
-                                    <td className='text-right text-emerald-300'>{index < frame.done ? result : 'Working…'}</td>
-                                </tr>
-                            ))}</tbody>
-                        </table>
-                    )}
-                    {agent === null && frame.answer && <p className='mt-4 text-zinc-200'>{frame.answer}{cursor}</p>}
-                    {log && frame.preview && <button className='mt-2 text-emerald-300 underline' onClick={() => { setLog(false); hold() }}>Show preview</button>}
+                                    </li>
+                                ))}
+                            </ol>
+                        ) : frame.rows > 0 && (
+                            <table aria-label={current.label} className='mt-4 w-full text-left text-xs sm:text-sm'>
+                                <thead><tr>{current.columns.map(column => (
+                                    <th key={column} scope='col' className='pb-2 font-normal text-zinc-400 last:text-right'>{column}</th>
+                                ))}</tr></thead>
+                                <tbody>{current.rows.slice(0, frame.rows).map(([name, task, result], index) => (
+                                    <tr key={name} className='border-t border-white/10'>
+                                        <td className='py-2'>{name}</td>
+                                        <td>{task}</td>
+                                        <td className='text-right text-emerald-300'>{index < frame.done ? result : 'Working…'}</td>
+                                    </tr>
+                                ))}</tbody>
+                            </table>
+                        )}
+                        {agent === null && frame.answer && <p className='mt-4 text-zinc-200'>{frame.answer}{cursor}</p>}
+                        {log && frame.preview && <button className='mt-2 text-emerald-300 underline' onClick={() => { setLog(false); hold() }}>Show preview</button>}
+                    </div>
+                    {current.label === 'Bakery' && !log && <div className={styles.desktop}>
+                        <div className={styles.monitor}>
+                            <div className={styles.screen}>
+                                {frame.preview ? <HomepageBakery pause={hold} showLog={() => setLog(true)} /> :
+                                    <span className={styles.boot}>web-01<span className='motion-safe:animate-pulse'>_</span></span>}
+                            </div>
+                        </div>
+                        <div className={styles.stand} />
+                    </div>}
                 </div>
-            )}
+            </div>
             <HomepageExamples scene={scene} progress={elapsed / durations[scene]} onSelect={index => {
                 setInteraction(0)
                 setLog(false)

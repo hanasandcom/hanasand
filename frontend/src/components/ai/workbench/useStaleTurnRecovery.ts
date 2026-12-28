@@ -16,7 +16,7 @@ type Send = (context: AIConversationMessage[], files: null, submitted: undefined
 
 export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConversation | null, pages: BrowserPage[],
     send: Send, persist: (id: string, message: AIConversationMessage) => Promise<void>) {
-    const { conversationsRef, setConversations, socketRef, interruptRef, pendingConversationDraftRef,
+    const { currentUserId, conversationsRef, setConversations, socketRef, interruptRef, pendingConversationDraftRef,
         setPendingConversationDraft, queuedPromptsByConversation, clients } = state
     const id = conversation?.id
     const messages = conversation?.messages
@@ -26,6 +26,7 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
             ?? (pendingConversationDraftRef.current?.id === id ? pendingConversationDraftRef.current : null)
         if (!active) return
         const messages = active.messages.map(m => {
+            if (active.isGroup && (!currentUserId || m.authorId !== currentUserId)) return m
             if (!m.pending || m.role !== 'assistant' || m.metadata?.promptPortalId) return m
             if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify({
                 type: 'prompt_cancel', conversationId: active.id, assistantMessageId: m.id,
@@ -39,7 +40,7 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
         const updated = { ...active, messages, updatedAt: new Date().toISOString() }
         updateConversationState(conversationsRef, setConversations, rows => rows.map(row => row.id === active.id ? updated : row))
         if (pendingConversationDraftRef.current?.id === active.id) setPendingConversationDraft(updated)
-    }, [id, conversationsRef, setConversations, socketRef, pendingConversationDraftRef, setPendingConversationDraft, persist])
+    }, [currentUserId, id, conversationsRef, setConversations, socketRef, pendingConversationDraftRef, setPendingConversationDraft, persist])
 
     useEffect(() => {
         if (!id || !messages?.some(m => m.pending) && !isTimeout(messages?.at(-1)) && !interruptRef.current) return
@@ -59,8 +60,8 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
                     return
                 }
             }
-            if (!turn) return
-            const recovery = findRecoverableStaleTurn(active, now)
+            if (!turn || (active.isGroup && (!currentUserId || turn.authorId !== currentUserId))) return
+            const recovery = findRecoverableStaleTurn(active, now, 10000, false, currentUserId)
             const browser = pages.some(page => page.conversationId === id && page.assistantMessageId === turn.id)
             const expired = isTimeout(turn) || stalledTurns(active, pages, now).has(turn.id)
             const socket = socketRef.current
@@ -73,15 +74,15 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
                 const latest = conversationsRef.current.find(row => row.id === id) ?? pendingConversationDraftRef.current
                 const current = latest?.messages.find(m => m.id === turn.id)
                 if (!latest || latest.id !== id || !current || (!current.pending && !isTimeout(current)) || current.metadata?.retryId !== turn.metadata?.retryId) return
-                const retry = findRecoverableStaleTurn(latest, Date.now(), 10000, expired)
-                if (retry && (!browser || expired)) void send(retry.contextMessages, null, undefined, retry)
+                const retry = findRecoverableStaleTurn(latest, Date.now(), 10000, expired, currentUserId)
+                if (retry && retry.assistantMessage.id === turn.id && (!browser || expired)) void send(retry.contextMessages, null, undefined, retry)
                 else if (expired && stalledTurns(latest, pages, Date.now()).has(turn.id)) stopTurn(true)
             })
         }
         check()
         const timer = setInterval(check, 500)
         return () => clearInterval(timer)
-    }, [id, messages, pages, conversationsRef, queuedPromptsByConversation, interruptRef, socketRef,
+    }, [currentUserId, id, messages, pages, conversationsRef, queuedPromptsByConversation, interruptRef, socketRef,
         clients, send, stopTurn, pendingConversationDraftRef, state.activeConversationIdRef])
     return useCallback(() => stopTurn(), [stopTurn])
 }

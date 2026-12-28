@@ -68,7 +68,7 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
             state.socketRef.current?.readyState !== WebSocket.OPEN || !activeConversation ||
             activeConversation.id !== conversationId || !resolveModelName(activeConversation, state.clients)) return
         const conversation = conversationsRef.current.find((entry) => entry.id === conversationId) ?? activeConversation
-        if (!conversation || hasPendingWork(conversation)) return
+        if (!conversation || hasPendingWork(conversation, state.currentUserId)) return
         const next = queuedPromptsByConversation[conversationId]?.[0]
         if (next && conversation.messages.some(message => message.id === next.id)) {
             deleteQueuedPrompt(next.id)
@@ -84,9 +84,9 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
     return { queuedPrompts, moveQueuedPrompt, editQueuedPrompt, deleteQueuedPrompt, sendQueuedPromptNext }
 }
 
-export function hasPendingWork(conversation: AIConversation) {
-    return conversation.messages.some((message) => message.pending
-        || message.role === 'tool' && message.metadata?.toolState === 'running')
+export function hasPendingWork(conversation: AIConversation, sender?: string | null) {
+    return conversation.messages.some((message) => (!conversation.isGroup || message.authorId === sender) && (message.pending
+        || message.role === 'tool' && message.metadata?.toolState === 'running'))
 }
 
 export function enqueuePrompt(state: WorkbenchState, conversation: AIConversation, prompt: string,

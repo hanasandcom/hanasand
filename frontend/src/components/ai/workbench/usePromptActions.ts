@@ -49,12 +49,12 @@ export function usePromptActions(
         const offline = !state.isConnected || state.isSessionRecoveryPending || !clients.length ||
             state.modelAvailability?.state === 'starting' || state.modelAvailability?.state === 'unavailable'
         if (!queuedSubmission && !recovery && (offline || !resolvedModel || socket?.readyState !== WebSocket.OPEN ||
-            sendingRef.current || hasPendingWork(activeConversation) || queuedPromptsByConversation[activeConversation.id]?.length)) {
+            sendingRef.current || hasPendingWork(activeConversation, state.currentUserId) || queuedPromptsByConversation[activeConversation.id]?.length)) {
             enqueuePrompt(state, activeConversation, prompt, promptFiles, onSubmitted)
             return
         }
         if (offline || sendingRef.current || !socket || socket.readyState !== WebSocket.OPEN || !resolvedModel) return
-        if (hasPendingWork(activeConversation) && !recovery) return
+        if (hasPendingWork(activeConversation, state.currentUserId) && !recovery) return
         const messageId = recovery?.userMessage.id || queuedSubmission?.id || crypto.randomUUID()
         const transfer = promptImageTransfer(socket, activeConversation.id, messageId)
         sendingRef.current = true
@@ -69,11 +69,11 @@ export function usePromptActions(
             const onProgress = (loadedBytes: number, totalBytes: number) => setAttachmentProgress({ loadedBytes, totalBytes })
             const authenticated = state.isAuthenticated && hasCurrentSession
             const { imageDataUrls, uploadedFiles } = await transfer.prepare(promptFiles, authenticated, onProgress, uploadController.signal)
-            const isDraft = pendingConversationDraft?.id === activeConversation.id
-            const conversation = activeConversation
+            const conversation = activeConversation, isDraft = pendingConversationDraft?.id === conversation.id
             const { userMessage, assistantMessage } = createPromptTurnMessages(conversation.id, prompt, resolvedModel,
                 promptFiles, recovery, uploadedFiles)
             Object.assign(userMessage, { id: messageId, authorId: recovery ? userMessage.authorId : state.currentUserId || undefined })
+            if (!recovery && conversation.isGroup) assistantMessage.authorId = state.currentUserId || undefined
             const threadValue = queuedSubmission?.agentThread || recovery?.userMessage.metadata?.agentThread
             const agentThread = typeof threadValue === 'string' ? threadValue : undefined
             if (agentThread) for (const m of [userMessage, assistantMessage]) m.metadata = { ...m.metadata, agentThread }

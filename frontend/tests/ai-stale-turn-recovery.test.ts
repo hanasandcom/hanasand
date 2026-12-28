@@ -69,3 +69,15 @@ test('a missing connection never replays a delegated prompt as a new solo turn',
     conversation.messages[1].metadata = {toolActivities: [{id:'agent-1-start-123', state:'running', reply:'Chapter one'}]}
     expect(findRecoverableStaleTurn(conversation, Date.now(), 10000, true)).toBeNull()
 })
+
+test('only the sender can recover a shared turn, and interleaved senders never pair', () => {
+    const chat = oldTurn()
+    chat.isGroup = true
+    for (const message of chat.messages) message.authorId = 'member'
+    const recover = (id: string) => findRecoverableStaleTurn(chat, Date.now(), 10000, true, id)
+    expect(recover('member')).toBeTruthy()
+    expect(recover('owner')).toBeNull()
+    chat.messages[0].authorId = 'owner'
+    expect(recover('member')).toBeNull()
+    expect(recover('owner')).toBeNull()
+})
