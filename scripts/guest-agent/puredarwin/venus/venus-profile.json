@@ -1,7 +1,7 @@
 {
   "config": {
     "raw.apparmor": "/snap/lxd/41630/lib/** mr,\n/var/snap/lxd/common/hanasand-venus/539826d8b214414d752556d27aa9b1a106f99e10eaf74b67fb573ed58f27750c/lib/** mr,\n/var/snap/lxd/common/hanasand-venus/539826d8b214414d752556d27aa9b1a106f99e10eaf74b67fb573ed58f27750c/lib/ld-linux-x86-64.so.2 ix,\n/var/snap/lxd/common/hanasand-venus/539826d8b214414d752556d27aa9b1a106f99e10eaf74b67fb573ed58f27750c/bin/{venus-qemu,virgl_render_server} mrix,\n/var/snap/lxd/common/hanasand-venus/539826d8b214414d752556d27aa9b1a106f99e10eaf74b67fb573ed58f27750c/bin/qemu-system-x86_64 mr,\n/var/snap/lxd/common/hanasand-venus/539826d8b214414d752556d27aa9b1a106f99e10eaf74b67fb573ed58f27750c/share/** r,\n/dev/dri/renderD135 rw,\n/dev/nvidia{7,ctl,-uvm} rw,\n/dev/udmabuf rw,\n/proc/driver/nvidia/** r,\n/usr/bin/{dash,dirname,readlink} mrix,",
-    "raw.qemu": "-cpu host -display egl-headless,rendernode=/dev/dri/renderD135",
+    "raw.qemu": "-cpu host -display egl-headless,rendernode=/dev/dri/renderD135 -device usb-tablet,bus=qemu_usb.0 -device usb-kbd,bus=qemu_usb.0",
     "raw.qemu.conf": "[device \"qemu_gpu\"]\ndriver = \"virtio-gpu-gl-pci\"\nvenus = \"on\"\nblob = \"on\"\nhostmem = \"1G\"\n[object \"mem0\"]\nshare = \"on\"\npolicy = \"\"\nhost-nodes.0 = \"\"\n[device \"qemu_spice-usb1\"]\n[chardev \"qemu_spice-usb-chardev1\"]\n[device \"qemu_spice-usb2\"]\n[chardev \"qemu_spice-usb-chardev2\"]\n[device \"qemu_spice-usb3\"]\n[chardev \"qemu_spice-usb-chardev3\"]"
   },
   "devices": {
