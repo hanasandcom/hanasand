@@ -15,7 +15,17 @@ display=()
 if [[ ${3:-} == --spice ]]; then
     display=(-e PD_SPICE=1)
 fi
-exec docker run "${display[@]}" --rm --network none --cpus=3 --memory=5g --pids-limit=192 \
+cpu=(--cpus=3 -e PD_VCPUS=4)
+if [[ ${4:-} == --gpu-local ]]; then
+    numa=$(cat "/sys/class/drm/${node##*/}/device/numa_node")
+    [[ $numa =~ ^[0-9]+$ ]] || { echo "GPU has no NUMA node" >&2; exit 1; }
+    # Pick one thread per physical core without reserving cores from other workloads.
+    cores=$(lscpu -p=CPU,CORE,NODE | awk -F, -v n="$numa" '
+        !/^#/ && $3 == n && !seen[$2]++ {printf "%s%s", sep, $1; sep=","; count++}
+        END {if (count < 6) exit 1}') || { echo "Need six local cores" >&2; exit 1; }
+    cpu=(--cpuset-cpus="$cores" --cpuset-mems="$numa" --cpu-period=5000 --cpu-quota=30000 -e PD_VCPUS=6)
+fi
+exec docker run "${display[@]}" "${cpu[@]}" --rm --network none --memory=5g --pids-limit=192 \
     --gpus "device=$gpu" --device /dev/kvm --device /dev/udmabuf --device "$node" \
     -e LP_NUM_THREADS=1 -e __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
     -e NVIDIA_DRIVER_CAPABILITIES=graphics,compute,utility -e VK_DRIVER_FILES=/tmp/venus-nvidia.json \
@@ -34,7 +44,7 @@ exec docker run "${display[@]}" --rm --network none --cpus=3 --memory=5g --pids-
         shift
         timeout -k 5 155 qemu-system-x86_64 \
             -object memory-backend-memfd,id=mem,size=4096M,share=on \
-            -machine q35,accel=kvm,memory-backend=mem -m 4096 -cpu host -smp 4 \
+            -machine q35,accel=kvm,memory-backend=mem -m 4096 -cpu host -smp "$PD_VCPUS" \
             -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
             -drive if=pflash,format=raw,file=/tmp/vars -vga none \
             -display "egl-headless,rendernode=$rendernode" "$@" \

@@ -123,3 +123,17 @@ Install only on a disposable guest. On Inspur, ten local SPICE wheel events
 on the test page measured 850.52 ms median with this build. The traced baseline
 was 820.95 ms. Neither run passed the 20 ms requirement. Keep this experiment
 out of the default image.
+
+### GPU-local CPU comparison
+
+Use `./run-test.sh /path/to/disposable.raw 7 --spice --gpu-local` to run with
+six vCPUs, a six-core CPU quota, and memory on the GPU's NUMA node. The test
+uses one hardware thread per physical core in that node. This changes only the
+test container. The guest disk must already contain the browser and test page.
+
+On Inspur, the six-vCPU test with ANGLE Metal, software rasterization, GPU
+vsync off and Mac overlays off measured 253.37–710.62 ms (481.55 ms median).
+The three-vCPU test with the same Chrome flags measured 610.90 ms median.
+Both CPU count and placement changed, so these results cannot isolate the
+effect of NUMA placement. A display flush alone can precede the first changed
+page pixels by hundreds of milliseconds. Use the SPICE stripe measurement.
