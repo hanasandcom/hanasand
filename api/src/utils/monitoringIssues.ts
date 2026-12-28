@@ -72,6 +72,12 @@ export async function recordMonitoringOutcome(automation: AutomationRow, runId: 
         await query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [monitoringScope(automation)])
         const check = (await query('SELECT issue_id FROM agent_automation_runs WHERE id = $1 FOR UPDATE', [runId])).rows[0]
         if (!check) throw new Error('Monitoring run was not found.')
+        if (!kind && automation.id === 'monitor-ai-inference') {
+            const previous = await query(`SELECT status, warning FROM agent_automation_runs
+                WHERE automation_id=$1 AND id<>$2 AND status IN ('completed','failed')
+                ORDER BY started_at DESC, id DESC LIMIT 1`, [automation.id, runId])
+            if (previous.rows[0]?.status !== 'completed' || previous.rows[0].warning) return null
+        }
         if (kind !== 'failure') {
             await query(`UPDATE monitoring_issue_checks c SET active=false FROM monitoring_issues i
                 WHERE c.issue_id=i.id AND c.automation_id=$1 AND ($2::text IS NULL OR i.kind='failure')`, [automation.id, kind])
@@ -122,7 +128,7 @@ export async function notifyMonitoringOutcome(automation: AutomationRow, runId: 
     const history = await run(`SELECT id, status, warning, completed_at FROM agent_automation_runs
         WHERE automation_id = $1 AND status IN ('completed', 'failed')
         ORDER BY started_at DESC, id DESC LIMIT 100`, [automation.id])
-    if (history.rows[0]?.id !== runId || !monitoringAlertReady(history.rows, kind!)) return
+    if (history.rows[0]?.id !== runId || !monitoringAlertReady(history.rows, kind!, automation.id)) return
     const preferences = await run('SELECT notifications_enabled, kind, summary, occurrences, first_seen_at, last_seen_at, resolved_at, severity_override, status_override FROM monitoring_issues WHERE id = $1', [issue])
     const details = preferences.rows[0]
     if (!details || details.notifications_enabled === false) return

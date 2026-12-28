@@ -24,3 +24,10 @@ test('warnings get the same grace period without advancing the failure timer', (
     expect(monitoringAlertReady(history([59, 'warning'], [0, 'warning']), 'warning')).toBe(false)
     expect(monitoringAlertReady(history([60, 'failure'], [0, 'warning']), 'failure')).toBe(false)
 })
+
+test('inference requires three consecutive failed runs before paging', () => {
+    const ready = (...entries: Parameters<typeof history>) => monitoringAlertReady(history(...entries), 'failure', 'monitor-ai-inference')
+    expect(ready([60, 'failure'], [0, 'failure'])).toBe(false)
+    expect(ready([180, 'failure'], [120, 'healthy'], [60, 'failure'], [0, 'failure'])).toBe(false)
+    expect(ready([120, 'failure'], [60, 'failure'], [0, 'failure'])).toBe(true)
+})
