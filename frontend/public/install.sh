@@ -14,12 +14,12 @@ install_hanasand() {
         *) echo 'Hanasand CLI requires ARM64 or x86-64.' >&2; exit 1 ;;
     esac
     case "$os-$arch" in
-        darwin-arm64) expected=f8fd75233900adad00584425ab54821a7a795e0c24543727703f4bd0e37a5677 ;;
-        darwin-amd64) expected=f306a31d9d1722db7ca6325502663b3a35cec4024f4caf37008058f7b0ab2bb1 ;;
-        linux-arm64) expected=03b85710af7c15c72ce1db8dc9a7d06c4887ee3a5d9705755accd9086d9d8f7a ;;
-        linux-amd64) expected=482461d7207d4afd3b8463742f4d0f4221be168b54285bca13bc4a667dd43240 ;;
+        darwin-arm64) expected=9c37eac4c44e1a992ce59438726552b0cb45cc7076e0de8cb06720c0aebac4c4 ;;
+        darwin-amd64) expected=85f47e5cc99465ca3a61a6c908a1ae2cc02ea1cc2cd577d869ef76ec6f5ea3f5 ;;
+        linux-arm64) expected=5d0b1dacd6b36e2ab568c9774f5e69f0d68a6847933501d12c772f01b79bf283 ;;
+        linux-amd64) expected=14645e292ffd140be3f082fb7374de168cd8a112de474dd5bef3980cf8638e62 ;;
     esac
-    url="https://hanasand.com/cli-releases/0.1.2/hanasand-$os-$arch"
+    url="https://hanasand.com/cli-releases/0.1.3/hanasand-$os-$arch"
     dir="$HOME/.local/bin"
     mkdir -p "$dir"
     tmp=$(mktemp "$dir/.hanasand.XXXXXXXX")
@@ -53,7 +53,7 @@ install_hanasand() {
     elif [ ! "$dir/chat" -ef "$dir/hanasand" ]; then
         echo "Existing $dir/chat preserved. Use hanasand to start." >&2
     fi
-    echo "Installed Hanasand CLI 0.1.2 in $dir"
+    echo "Installed Hanasand CLI 0.1.3 in $dir"
     case ":$PATH:" in
         *":$dir:"*) ;;
         *)
