@@ -30,6 +30,15 @@ async function load(id: string, name: string, type: string) {
 
 /** Reload previously shared files from the private CDN for a follow-up turn. */
 export async function previousConversationFiles(messages: AIConversationMessage[], thread?: string) {
+    const ordered = previousAttachmentRecords(messages, thread)
+    const files: Array<File | null> = []
+    for (let start = 0; start < ordered.length; start += 3) {
+        files.push(...await Promise.all(ordered.slice(start, start + 3).map(item => load(item.id, item.name, item.type))))
+    }
+    return files.filter((file): file is File => typeof File !== 'undefined' && file instanceof File)
+}
+
+export function previousAttachmentRecords(messages: AIConversationMessage[], thread?: string) {
     const records: Array<{ id: string, name: string, type: string, size: number }> = []
     const seen = new Set<string>()
     for (const message of messages as MessageRecord[]) {
@@ -58,10 +67,5 @@ export async function previousConversationFiles(messages: AIConversationMessage[
         selected.push(record)
         bytes += record.size
     }
-    const ordered = selected.reverse()
-    const files: Array<File | null> = []
-    for (let start = 0; start < ordered.length; start += 3) {
-        files.push(...await Promise.all(ordered.slice(start, start + 3).map(item => load(item.id, item.name, item.type))))
-    }
-    return files.filter((file): file is File => typeof File !== 'undefined' && file instanceof File)
+    return selected.reverse()
 }

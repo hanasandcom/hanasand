@@ -5,6 +5,7 @@ import { attachmentReferenceUrl, parseAttachmentReference } from '../src/compone
 import { MarkdownBlock } from '../src/components/ai/chat/chatMarkdown'
 import { fileContext } from '../src/components/ai/workbench/fileContext'
 import { strToU8, zipSync } from 'fflate'
+import { previousAttachmentRecords } from '../src/components/ai/workbench/previousAttachments'
 
 test('attachment citations preserve PDF page, audio time, and ZIP paths', () => {
     const reference = { id: 'f-123', page: 7, time: 14.5, path: 'reports/final.txt' }
@@ -27,4 +28,15 @@ test('attachment context gives ZIP members the parent ID and a clickable member 
     const context = await fileContext([file], [], 'What is the final reading?')
     expect(context).toContain('"id":"zip-123"')
     expect(context).toContain('"path":"reports/final.txt"')
+})
+
+test('agent follow-ups recover only attachments from their own thread after refresh', () => {
+    const message = (thread: string | undefined, id: string): AIConversationMessage => ({
+        id, role: 'user', content: 'Inspect this file', createdAt: '',
+        metadata: { ...(thread ? { agentThread: thread } : {}), files: [{ id, name: `${id}.pdf`, type: 'application/pdf', size: 12 }] },
+    })
+    const history = [message(undefined, 'parent-file'), message('agent-one', 'one-file'), message('agent-two', 'two-file')]
+    expect(previousAttachmentRecords(history, 'agent-one').map(file => file.id)).toEqual(['one-file'])
+    expect(previousAttachmentRecords(history, 'agent-two').map(file => file.id)).toEqual(['two-file'])
+    expect(previousAttachmentRecords(history).map(file => file.id)).toEqual(['parent-file'])
 })
