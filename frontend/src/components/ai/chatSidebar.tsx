@@ -1,11 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { GroupChatControls } from './chat/GroupChatControls'
 import Link from 'next/link'
 import { MessageSquarePlus, PanelLeftClose, Search, SquareArrowOutUpRight } from 'lucide-react'
 import { ConversationList } from './chat/chatConversationList'
 
 type ChatSidebarProps = {
+    authenticated?: boolean
     activeConversationId: string | null
     archivedConversations: AIConversation[]
     conversations: AIConversation[]
@@ -72,6 +74,7 @@ export default function ChatSidebar(props: ChatSidebarProps) {
                 </div>
             </div>
 
+            {props.authenticated && <GroupChatControls active={allConversations.find(chat => chat.id === activeConversationId)} />}
             {searchOpen ? (
                 <label className='relative mb-3 block'>
                     <Search className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ui-muted' />

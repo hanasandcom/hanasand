@@ -1,6 +1,8 @@
 type AIWorkspaceKind = 'share' | 'repo'
 
 type AIConversationMessage = {
+    authorId?: string
+    authorUsername?: string
     id: string
     role: 'user' | 'assistant' | 'tool'
     content: string
@@ -25,6 +27,8 @@ type AIArtifact = {
 }
 
 type AIConversation = {
+    isGroup?: boolean
+    organizationIds?: string[]
     id: string
     ownerId: string
     title: string

@@ -74,6 +74,7 @@ export function usePromptActions(
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             userMessage.id = messageId
+            if (conversation.isGroup && !recovery) userMessage.authorId = state.currentUserId || undefined
             const threadValue = queuedSubmission?.agentThread || recovery?.userMessage.metadata?.agentThread
             const agentThread = typeof threadValue === 'string' ? threadValue : undefined
             if (agentThread) for (const m of [userMessage, assistantMessage]) m.metadata = { ...m.metadata, agentThread }
@@ -83,7 +84,7 @@ export function usePromptActions(
                 resolvedModel, clients, conversations: conversationsRef.current })
             if (queuedSubmission && state.activeConversationIdRef.current !== conversation.id) return
             if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return
-            const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
+            const optimisticTitle = conversation.isGroup || conversation.messages.length ? conversation.title : prompt.slice(0, 72)
             const optimistic = {
                 ...conversation, activeModel: resolvedModel, title: optimisticTitle, updatedAt: new Date().toISOString(),
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),

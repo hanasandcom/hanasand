@@ -1,5 +1,7 @@
 'use client'
 
+import { UsersRound } from 'lucide-react'
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Archive, ArchiveRestore, Copy, ExternalLink, Eye, EyeOff, FolderOpen, GitBranch, List, Pencil, Pin, PinOff, Share2, Trash2 } from 'lucide-react'
 import { ChatContextMenu, type ChatContextMenuItem } from './chatContextMenu'
@@ -170,7 +172,7 @@ export function ChatConversationRow({
                     }}
                     className='min-w-0 flex-1 truncate rounded-md py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ui-primary'
                 >
-                    <span className='block truncate'>{title}</span>
+                    <span className='block truncate'>{conversation.isGroup || conversation.collaboration?.seatCount ? <UsersRound aria-label='Group chat' className='mr-2 inline size-4' /> : null}{title}</span>
                 </button>}
                 {isUnread ? <span aria-label='Unread' title='Unread' className='h-2 w-2 shrink-0 rounded-full bg-ui-primary' /> : null}
             </div>
@@ -191,6 +193,6 @@ export function ChatConversationRow({
 
 function formatTranscript(conversation: AIConversation) {
     return conversation.messages
-        .map((message) => `${message.role === 'user' ? 'You' : message.role === 'assistant' ? 'Assistant' : 'Tool'}:\n${message.content}`)
+        .map((message) => `${message.role === 'user' ? message.authorUsername || 'You' : message.role === 'assistant' ? 'Assistant' : 'Tool'}:\n${message.content}`)
         .join('\n\n')
 }

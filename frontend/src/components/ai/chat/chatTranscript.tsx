@@ -63,7 +63,8 @@ export function ChatTranscript({
                     const standardArtifacts = nonMailArtifacts.filter(artifact => (
                         ['screenshot', 'link', 'file', 'diff'].includes(artifact.kind)
                     ))
-                    const articleLabel = message.role === 'user' ? 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'
+                    const author = conversation.isGroup && message.role === 'user' ? message.authorUsername || (message.authorId ? 'You' : 'Unknown author') : null
+                    const articleLabel = message.role === 'user' ? author || 'You' : message.role === 'tool' ? 'Activity' : 'Assistant'
                     const isBrowserTask = message.role === 'tool'
                         && (message.metadata?.tool === 'browser_task' || message.content.includes('Tool browser_task executed'))
                     const articleClass = message.role === 'user'
@@ -73,6 +74,7 @@ export function ChatTranscript({
                             : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : 'text-ui-text'
                     return <article key={message.id} aria-label={articleLabel} className={`max-w-3xl ${articleClass}`}>
                         {message.role === 'user' ? <>
+                            {author && <div className='mb-1.5 text-right text-xs font-medium text-ui-muted'>{author}</div>}
                             <ChatMessageAttachments files={message.metadata?.files} reference={attachmentReference} />
                             {message.content ? <div className='ml-auto w-fit max-w-full rounded-3xl bg-ui-raised px-4 py-3'>
                                 <MarkdownBlock content={message.content} />

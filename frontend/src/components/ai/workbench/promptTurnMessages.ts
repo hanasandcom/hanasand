@@ -27,7 +27,7 @@ export function createPromptTurnMessages(
         pending: true,
         modelName,
     } : {
-        id: `${conversationId}-assistant-${Date.now()}`,
+        id: `${conversationId}-assistant-${crypto.randomUUID()}`,
         role: 'assistant',
         content: '',
         pending: true,

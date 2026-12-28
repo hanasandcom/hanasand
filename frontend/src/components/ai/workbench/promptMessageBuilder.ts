@@ -57,7 +57,7 @@ export function buildPromptMessages({
 }) {
     const asksAboutHistory = /\b(earlier|before|previous|history|other chats|last time|what did i ask|hva spurte jeg|i sta|tidligere|forrige samtale)\b/i.test(prompt)
     const verifiedOwnerId = accountContext?.identity.id
-    const priorChatHistory = asksAboutHistory && verifiedOwnerId
+    const priorChatHistory = !conversation.isGroup && asksAboutHistory && verifiedOwnerId
         ? conversations.filter(item => item.id !== conversation.id && item.ownerId === verifiedOwnerId)
             .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt)).slice(0, 5)
             .map(item => `${item.title}: ${chatHistory(item.messages).slice(-4).map(message => `${message.role}: ${message.content.slice(0, 400)}`).join(' | ')}`)
@@ -70,10 +70,12 @@ export function buildPromptMessages({
             conversation, workspaceContext, currentPage, activeModel, priorChatHistory,
             accountContext,
             hasAuthenticatedSession,
-            coreMemory, deviceContext,
+            coreMemory: conversation.isGroup ? [] : coreMemory, deviceContext,
         }) },
         ...(thread ? [{ role: 'system' as const, content: 'Continue this agent thread directly. The first task is yours.' }] : []),
-        ...chatHistory(history, prompt),
+        ...chatHistory(conversation.isGroup ? history.map(message => message.role === 'user' && message.authorUsername
+            ? { ...message, content: JSON.stringify({ speaker: message.authorUsername, text: message.content }) }
+            : message) : history, prompt),
         { role: 'user' as const, content: imageDataUrls?.length
             ? [{ type: 'text' as const, text: prompt || 'Please describe these images.' }, ...imageDataUrls.map(url => ({ type: 'image_url' as const, image_url: { url } }))]
             : prompt },

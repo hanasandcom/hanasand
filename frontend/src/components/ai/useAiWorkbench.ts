@@ -1,5 +1,6 @@
 'use client'
 
+import { useGroupSync } from './workbench/useGroupSync'
 import { useCallback } from 'react'
 import type { AIWorkbenchInitialData } from './workbench/initialData'
 import { useConversationView } from './workbench/useConversationView'
@@ -59,6 +60,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData, star
         selectedRepoFilePath, activeShareTree, selectedShareFileContent,
         selectedShareContent, runtimeState,
     } = useConversationView(state, createNewConversation)
+    useGroupSync(activeConversation, state)
     useWorkspaceHydration(state, activeConversation)
     const runTerminalCommandOnShare = useCallback(
         (shareId: string, command: string, timeoutMs?: number) => executeTerminalCommand(state.shares, shareId, command, timeoutMs),

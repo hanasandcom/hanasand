@@ -19,6 +19,7 @@ export function PageChatSidebar({
     onClose?: () => void
 }) {
     return <ChatSidebar
+        authenticated={ai.isAuthenticated}
         activeConversationId={ai.activeConversationId}
         archivedConversations={ai.archivedConversations}
         conversations={ai.filteredConversations}
