@@ -14,12 +14,12 @@ install_hanasand() {
         *) echo 'Hanasand CLI requires ARM64 or x86-64.' >&2; exit 1 ;;
     esac
     case "$os-$arch" in
-        darwin-arm64) expected=8d67c795c9e6eb86c9e488dc02d89283b7a69524cdd695d0d5820c00e30cc67a ;;
-        darwin-amd64) expected=3d40045015f9e88c84d7cc3cb5539d9c50a9825fba22fb47fa291069a035a7dc ;;
-        linux-arm64) expected=f05e95e7fec3d312675dee432626fbebf3720694aa684bc6394c2240f0c8a6f5 ;;
-        linux-amd64) expected=7067999081c1b10dd6668d993a64b02c843e4fb042ddedd08477a1175870304a ;;
+        darwin-arm64) expected=a6f8fabd8257c59563e785c37906ecae6d7a8c87051a6b899492c7888cb9b38b ;;
+        darwin-amd64) expected=7d0eaa053e7433f66b004d8ea02efc647a2931ed0cf3e78db593a7e04bbc668e ;;
+        linux-arm64) expected=0398604caaf0e292c5c65a1e3890878a44d5717ab51c8ba1048f93090ee1af5d ;;
+        linux-amd64) expected=41a6a41a7342c7ed98389da19c324b14a12ee16d125bc0376e6c4edc4e020d00 ;;
     esac
-    url="https://hanasand.com/cli-releases/0.1.8/hanasand-$os-$arch"
+    url="https://hanasand.com/cli-releases/0.1.9/hanasand-$os-$arch"
     dir="$HOME/.local/bin"
     mkdir -p "$dir"
     tmp=$(mktemp "$dir/.hanasand.XXXXXXXX")
@@ -53,7 +53,7 @@ install_hanasand() {
     elif [ ! "$dir/chat" -ef "$dir/hanasand" ]; then
         echo "Existing $dir/chat preserved. Use hanasand to start." >&2
     fi
-    echo "Installed Hanasand CLI 0.1.8 in $dir"
+    echo "Installed Hanasand CLI 0.1.9 in $dir"
     case ":$PATH:" in
         *":$dir:"*) ;;
         *)
@@ -74,7 +74,14 @@ install_hanasand() {
             export PATH="$dir:$PATH"
             ;;
     esac
-    if ( : </dev/tty ) 2>/dev/null; then
+    # macOS kqueue cannot watch the /dev/tty proxy. Resolve the actual
+    # terminal from stdout before command substitution redirects it.
+    if [ "$os" = darwin ]; then
+        { device=$(tty <&3 2>/dev/null) || device=; } 3>&1
+        case "$device" in
+            /dev/tty?*) exec "$dir/hanasand" setup <"$device" ;;
+        esac
+    elif ( : </dev/tty ) 2>/dev/null; then
         exec "$dir/hanasand" setup </dev/tty
     fi
     echo "Run \"$dir/hanasand\" setup in a terminal to sign in."
