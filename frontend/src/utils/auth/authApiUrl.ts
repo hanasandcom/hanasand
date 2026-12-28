@@ -1,3 +1,5 @@
+import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
+
 const defaultAuthApiUrl = 'https://api.hanasand.com/api'
 
 export function authApiUrl() {
@@ -7,7 +9,7 @@ export function authApiUrl() {
         process.env.INTERNAL_API
     if (serverConfigured) return serverConfigured
 
-    const configured = process.env.NEXT_PUBLIC_API || defaultAuthApiUrl
+    const configured = publicRuntimeValue('NEXT_PUBLIC_API') || defaultAuthApiUrl
     return isLoopbackApiUrl(configured) && process.env.NODE_ENV === 'production'
         ? defaultAuthApiUrl
         : configured

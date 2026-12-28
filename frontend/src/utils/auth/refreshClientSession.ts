@@ -1,6 +1,7 @@
 'use client'
 
 import { getCookie, setCookieWithExpiresAt } from 'hanasand/cookies'
+import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
 
 export type ClientSessionRefresh = 'refreshed' | 'expired' | 'unavailable'
 
@@ -10,9 +11,7 @@ type IdentitySessionResponse = {
     expires_at?: unknown
 }
 
-const identityApiBase = (
-    process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'https://identity.hanasand.com/api'
-).replace(/\/$/, '')
+const identityApiBase = (publicRuntimeValue('NEXT_PUBLIC_IDENTITY_API_URL') || 'https://identity.hanasand.com/api').replace(/\/$/, '')
 
 /** Validate the current session and persist Identity's rotated access token. */
 export async function refreshClientSession(): Promise<ClientSessionRefresh> {

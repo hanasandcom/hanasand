@@ -1,6 +1,7 @@
 import { UvmHelp } from './uvmPanelHelp'
+import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
 
-export const SCANNER_SERVICES_PAUSED = process.env.NEXT_PUBLIC_SCANNER_SERVICES_PAUSED !== 'false'
+export const SCANNER_SERVICES_PAUSED = publicRuntimeValue('NEXT_PUBLIC_SCANNER_SERVICES_PAUSED') !== 'false'
 
 export default function ScannerPauseNotice({ paused, reason }: { paused: boolean, reason: string | null }) {
     if (!paused) return null

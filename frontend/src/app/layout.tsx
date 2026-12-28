@@ -18,6 +18,7 @@ import { decodeInternalHeaderValue } from '@/utils/proxy/internalHeaderValue'
 import Script from 'next/script'
 export { default as metadata } from './metadata'
 import { viewport } from './metadata'
+import { publicRuntimeConfigForPage } from '@/utils/publicRuntimeConfig'
 
 export async function generateViewport() {
     const theme = normalizeTheme((await cookies()).get('theme')?.value)
@@ -35,6 +36,7 @@ export default async function layout({ children }: { children: ReactNode }) {
     const path = Headers.get('x-current-path') || ''
     const isAiPage = path === '/ai' || path.startsWith('/ai/')
     const tokenValue = Cookies.get('access_token')?.value || ''
+    const runtimeConfig = JSON.stringify(publicRuntimeConfigForPage()).replace(/</g, '\\u003c')
     const username = token && id && tokenValue ? id : ''
     const initialMode =
         Cookies.get('dashboard_view_mode')?.value === 'compact' ? 'compact' : 'normal'
@@ -58,6 +60,8 @@ export default async function layout({ children }: { children: ReactNode }) {
     return (
         <html lang='en' data-theme={theme} className={theme === 'light' ? 'light' : 'dark'}>
             <head>
+                <Script id='hanasand-public-runtime-config' strategy='beforeInteractive'
+                    dangerouslySetInnerHTML={{ __html: `window.__HANASAND_RUNTIME_CONFIG__=${runtimeConfig};` }}/>
                 <Script src='/device-proof-client.js' strategy='beforeInteractive' />
                 <Script src='/site-session-client.js' strategy='beforeInteractive' />
             </head>

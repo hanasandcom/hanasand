@@ -2,8 +2,9 @@
 
 import { getCookie, setCookieWithExpiresAt } from 'hanasand/cookies'
 import type { NmapScanProfile, UvmAssetCriticality, UvmAssessmentHistoryPage, UvmAssessmentMode, UvmAssessmentReport, UvmDashboard, UvmEngineId, UvmEngineProfile, UvmFindingGroupHistoryPage, UvmFindingHistoryPage, UvmFindingHistoryScope, UvmFindingTriageHistoryPage, UvmFindingUpdate, UvmImageReport, UvmImageScanHistoryPage, UvmImageScanRun, UvmRunHistoryPage, UvmZapAuthenticationInput, UvmZapAuthenticationStatus } from '@/utils/monitoring/types'
+import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
 
-const scannerUrl = (process.env.NEXT_PUBLIC_SCANNER_API_URL || 'https://scanner.hanasand.com/api').replace(/\/$/, '')
+const scannerUrl = (publicRuntimeValue('NEXT_PUBLIC_SCANNER_API_URL') || 'https://scanner.hanasand.com/api').replace(/\/$/, '')
 
 export const emptyUvmDashboard: UvmDashboard = {
     assets: [], coverage: [], engines: [], runs: [], assessments: [], findings: [], findingGroups: [], tenableScans: [],

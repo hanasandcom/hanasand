@@ -1,4 +1,5 @@
 import type { BrowserFingerprint, SandboxProfile, SandboxTool, UserAgentLabel } from './types'
+import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
 
 export const storageKey = 'hanasand:browser:profiles:v1'
 export const historyStorageKey = 'hanasand:browser:history:v1'
@@ -8,10 +9,10 @@ export const max60FpsStreamPixels = 1280 * 720
 export const productionBrowserApiBase = 'https://browsers.hanasand.com/api'
 const localBrowserApiBase = 'http://localhost:8080/api'
 const configuredBrowserApiBase = (
-    process.env.NEXT_PUBLIC_BROWSER_API_URL ||
+    publicRuntimeValue('NEXT_PUBLIC_BROWSER_API_URL') ||
     (process.env.NODE_ENV === 'production' ? productionBrowserApiBase : localBrowserApiBase)
 ).replace(/\/$/, '')
-const configuredBrowserWs = process.env.NEXT_PUBLIC_BROWSER_WS || ''
+const configuredBrowserWs = publicRuntimeValue('NEXT_PUBLIC_BROWSER_WS')
 let activeBrowserApiBase = configuredBrowserApiBase
 export function browserApiBaseForOrigin(_origin: string, configured = configuredBrowserApiBase) {
     // Browser owns this API origin. Identity cookies are scoped to the shared
@@ -32,7 +33,9 @@ export function activeBrowserBrokerBase() {
 export const browserApiBase = typeof window === 'undefined'
     ? configuredBrowserApiBase
     : browserApiBaseForOrigin(window.location.origin)
-export const identityApiBase = (process.env.NEXT_PUBLIC_IDENTITY_API_URL || 'https://identity.hanasand.com/api').replace(/\/$/, '')
+export const identityApiBase = (
+    publicRuntimeValue('NEXT_PUBLIC_IDENTITY_API_URL') || 'https://identity.hanasand.com/api'
+).replace(/\/$/, '')
 export const profileApiPath = `${browserApiBase}/browser/profiles`
 export const historyApiPath = `${browserApiBase}/browser/runs`
 export const brokerBaseUrl = typeof window === 'undefined'

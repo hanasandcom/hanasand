@@ -1,8 +1,9 @@
 'use client'
 
 import { getCookie, setCookieWithExpiresAt } from '../cookies/cookies'
+import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
 
-const MAIL_API_BASE = (process.env.NEXT_PUBLIC_MAIL_API_BASE || 'https://mail.hanasand.com/api').replace(/\/+$/, '')
+const MAIL_API_BASE = (publicRuntimeValue('NEXT_PUBLIC_MAIL_API_BASE') || 'https://mail.hanasand.com/api').replace(/\/+$/, '')
 
 export function mailApiUrl(path: string) {
     return `${MAIL_API_BASE}${path}`

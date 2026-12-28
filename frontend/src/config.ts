@@ -1,9 +1,10 @@
 import packagejson from '../package.json'
+import { publicRuntimeValue } from './utils/publicRuntimeConfig'
 
 const defaultPublicApiUrl = 'https://api.hanasand.com/api'
 const defaultSupportApiUrl = 'https://support.hanasand.com/api'
 const defaultPublicCdnUrl = 'https://cdn.hanasand.com/api'
-const configuredPublicApiUrl = process.env.NEXT_PUBLIC_API || defaultPublicApiUrl
+const configuredPublicApiUrl = publicRuntimeValue('NEXT_PUBLIC_API') || defaultPublicApiUrl
 const publicApiUrl = process.env.NODE_ENV === 'production' && isLocalUrl(configuredPublicApiUrl)
     ? defaultPublicApiUrl
     : configuredPublicApiUrl
@@ -13,7 +14,7 @@ const internalApiUrl =
     publicApiUrl
 const internalAiApiUrl = process.env.FRONTEND_INTERNAL_AI_API ||
     (process.env.NODE_ENV === 'production' ? 'http://ai:19182/api' : publicApiUrl)
-const publicAiWebsocketUrl = process.env.NEXT_PUBLIC_AI_API_WS || ''
+const publicAiWebsocketUrl = publicRuntimeValue('NEXT_PUBLIC_AI_API_WS')
 const internalCdnUrl =
     process.env.FRONTEND_INTERNAL_CDN ||
     process.env.INTERNAL_CDN ||
@@ -23,16 +24,16 @@ const config = {
     url: {
         api: resolveApiUrl(),
         ai: typeof window === 'undefined' ? internalAiApiUrl : publicApiUrl,
-        support: process.env.NEXT_PUBLIC_SUPPORT_API || defaultSupportApiUrl,
-        support_wss: toWsUrl(process.env.NEXT_PUBLIC_SUPPORT_API || defaultSupportApiUrl).replace(/^http/, 'ws'),
+        support: publicRuntimeValue('NEXT_PUBLIC_SUPPORT_API') || defaultSupportApiUrl,
+        support_wss: toWsUrl(publicRuntimeValue('NEXT_PUBLIC_SUPPORT_API') || defaultSupportApiUrl).replace(/^http/, 'ws'),
         auth: process.env.FRONTEND_AUTH_API || internalApiUrl,
-        api_wss: process.env.NEXT_PUBLIC_API_WS || 'wss://api.hanasand.com/api/ws',
+        api_wss: publicRuntimeValue('NEXT_PUBLIC_API_WS') || 'wss://api.hanasand.com/api/ws',
         api_client_wss: publicAiWebsocketUrl || toWsUrl(resolveApiUrl()),
-        api_client_wss_fallback: process.env.NEXT_PUBLIC_AI_API_WS_FALLBACK || 'wss://api.hanasand.com/api',
-        cdn_wss: process.env.NEXT_PUBLIC_CDN_WS || toWsUrl(resolveCdnUrl()).replace(/\/api$/, '/api/ws'),
+        api_client_wss_fallback: publicRuntimeValue('NEXT_PUBLIC_AI_API_WS_FALLBACK') || 'wss://api.hanasand.com/api',
+        cdn_wss: publicRuntimeValue('NEXT_PUBLIC_CDN_WS') || toWsUrl(resolveCdnUrl()).replace(/\/api$/, '/api/ws'),
         cdn: resolveCdnUrl(),
-        internal: process.env.NEXT_PUBLIC_INTERNAL_API || process.env.INTERNAL_API || internalApiUrl,
-        link: process.env.NEXT_PUBLIC_LINK || 'https://hanasand.com/g',
+        internal: publicRuntimeValue('NEXT_PUBLIC_INTERNAL_API') || process.env.INTERNAL_API || internalApiUrl,
+        link: publicRuntimeValue('NEXT_PUBLIC_LINK') || 'https://hanasand.com/g',
     },
     version: packagejson.version,
     abortTimeout: 3000
@@ -46,8 +47,8 @@ function resolveApiUrl() {
     }
 
     const { hostname, protocol } = window.location
-    if (process.env.NEXT_PUBLIC_API && !shouldIgnoreBrowserPublicApi(process.env.NEXT_PUBLIC_API, hostname)) {
-        return process.env.NEXT_PUBLIC_API
+    if (configuredPublicApiUrl !== defaultPublicApiUrl && !shouldIgnoreBrowserPublicApi(configuredPublicApiUrl, hostname)) {
+        return configuredPublicApiUrl
     }
 
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
@@ -59,8 +60,9 @@ function resolveApiUrl() {
 
 function resolveCdnUrl() {
     if (typeof window === 'undefined') {
-        if (process.env.NEXT_PUBLIC_CDN) {
-            return process.env.NEXT_PUBLIC_CDN
+        const configured = publicRuntimeValue('NEXT_PUBLIC_CDN')
+        if (configured) {
+            return configured
         }
 
         if (internalCdnUrl) {
@@ -74,8 +76,9 @@ function resolveCdnUrl() {
         return defaultPublicCdnUrl
     }
 
-    if (process.env.NEXT_PUBLIC_CDN) {
-        return process.env.NEXT_PUBLIC_CDN
+    const configured = publicRuntimeValue('NEXT_PUBLIC_CDN')
+    if (configured) {
+        return configured
     }
 
     const { hostname, protocol } = window.location
