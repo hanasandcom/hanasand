@@ -1,3 +1,4 @@
+import { starterRequest } from './starterRequest'
 import { completeGuestTurn } from './conversationDraftStorage'
 import { useCallback, useRef } from 'react'
 import { parseToolCalls, stripToolTags } from './toolTags'
@@ -73,7 +74,10 @@ export function useAssistantMessagePersistence(
             if (message.type === 'prompt_complete' && create && requested && isAuthenticated
                 && activeConversationIdRef.current === conversation.id) {
                 // Dispatch only this project, once, from the originating tab. Ignore unrelated model actions.
-                const tag = '<hanasand-tool>' + JSON.stringify(create) + '</hanasand-tool>'
+                const action = starterRequest(prompt)
+                    ? { action: 'create_project', projectName: 'sandbox-' + crypto.randomUUID().slice(0, 6) }
+                    : create
+                const tag = '<hanasand-tool>' + JSON.stringify(action) + '</hanasand-tool>'
                 void executeAssistantToolsRef.current(conversation, { ...assistantMessage, content: tag })
                     .catch(() => setStatusNotice('Project setup stopped before the final response.'))
             } else {

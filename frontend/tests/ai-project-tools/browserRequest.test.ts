@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { browserRequest } from '../../src/components/ai/workbench/browserRequest'
+import { browserRequest, navigationContext } from '../../src/components/ai/workbench/browserRequest'
 
 test('site shortcuts and public URLs open directly', () => {
     expect(browserRequest('open vg')?.url).toBe('https://www.vg.no/')
@@ -8,7 +8,9 @@ test('site shortcuts and public URLs open directly', () => {
 })
 
 test('unfamiliar public names go to web search', () => {
-    expect(browserRequest('open Example News')?.url).toBe('https://duckduckgo.com/?q=Example%20News')
+    const route = browserRequest('open Example News')
+    expect(route).toEqual({ query: 'Example News' })
+    expect(navigationContext(route!)).toMatch(/search_web.*Example News.*browser_task/)
 })
 
 test('local requests stay out of public searches', () => {

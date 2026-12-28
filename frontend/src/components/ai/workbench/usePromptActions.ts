@@ -2,7 +2,8 @@ import { useCallback, useRef } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
 import { buildWorkspaceContext, resolveModelName } from './helpers'
-import { runDirect, directRequest } from './starterRequest'
+import { browserRequest, navigationContext } from './browserRequest'
+import { starterRequest } from './starterRequest'
 import { buildPromptMessages } from './promptMessageBuilder'
 import { promptImageTransfer } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
@@ -67,25 +68,25 @@ export function usePromptActions(
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             userMessage.id = messageId
-            const direct = state.isAuthenticated && hasCurrentSession && !recovery && !promptFiles?.length
-                && directRequest(prompt, importedRepos)
-            if (direct) {
-                assistantMessage.pending = false
-                assistantMessage.content = direct.label
-            }
+            const simple = !recovery && !promptFiles?.length
+            const navigation = simple && browserRequest(prompt, importedRepos)
             const workspaceContext = buildWorkspaceContext(conversation,
                 state.isAuthenticated && hasCurrentSession ? importedRepos : [])
             const currentPage = typeof window === 'undefined' ? null : {
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
             }
-            const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession && !direct, prompt)
+            const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession && !navigation, prompt)
             const deviceContext = await getAiDeviceContext()
             const model = clients.find(client => client.name === resolvedModel)
-            const messages = buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
+            const messages = navigation ? [
+                { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
+            ] : buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
                 activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
                 hasAuthenticatedSession: state.isAuthenticated && hasCurrentSession,
                 accountContext, coreMemory, deviceContext, imageDataUrls })
+            if (simple && starterRequest(prompt)) messages.unshift({ role: 'system', content:
+                'Use <hanasand-tool>{"action":"create_project"}</hanasand-tool> with no files for the prebuilt starter.' })
             if (queuedSubmission && state.activeConversationIdRef.current !== conversation.id) return
             if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
@@ -94,7 +95,6 @@ export function usePromptActions(
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {
-                if (direct) return
                 originatingTurnIdsRef.current.add(assistantMessage.id)
                 socket.send(JSON.stringify(buildPromptSocketRequest({
                     conversationId: conversation.id, assistantMessageId: assistantMessage.id,
@@ -163,7 +163,6 @@ export function usePromptActions(
                 setStatusNotice('The chat connection closed before sending. Your message is saved locally.')
                 return
             }
-            if (direct) return await runDirect(state, optimistic, userMessage, assistantMessage, persistMessage, promotion, direct.url)
             if (isDraft && state.isAuthenticated) {
                 void promotion?.then(() => {
                     setPendingConversationDraft(null)
