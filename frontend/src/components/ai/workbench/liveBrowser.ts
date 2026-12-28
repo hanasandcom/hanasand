@@ -1,12 +1,14 @@
+import { browserControls, type BrowserControls } from './browserControls'
 import { useCallback, useEffect, useState } from 'react'
 import type { WorkbenchState } from './useWorkbenchState'
 
-export type BrowserInput = { type: 'restore' | 'select' | 'close' | 'back' | 'forward' | 'reload' }
+export type BrowserInput = { type: 'approve' | 'decline', id: string }
+    | { type: 'pause' | 'resume' | 'restore' | 'select' | 'close' | 'back' | 'forward' | 'reload' }
     | { type: 'navigate' | 'new_tab', url: string }
     | { type: 'click' | 'move', x: number, y: number } | { type: 'scroll', x: number, y: number, deltaY: number }
     | { type: 'key', key: string } | { type: 'text', text: string }
 type Frame = { image: string, width: number, height: number }
-export type BrowserPage = {
+export type BrowserPage = BrowserControls & {
     conversationId: string, assistantMessageId: string, toolId: string, browserId: string, title: string, host: string,
     url?: string, restore?: string, notice?: string, live: boolean, frame?: Frame, lastUpdate: number, favicon?: string
     dismissed?: boolean,
@@ -36,6 +38,7 @@ export function applyBrowserEvent(pages: BrowserPage[], event: GptSocketMessage,
     const icon = typeof favicon === 'string' && favicon.length <= 32768
         && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(favicon) ? favicon : undefined
     const page: BrowserPage = {
+        ...browserControls(browser, previous),
         restore: browser.restore || previous?.restore,
         url: typeof browser.url === 'string' ? browser.url.slice(0, 2048) : previous?.url,
         favicon: icon || (!browser.host || previous?.host === browser.host ? previous?.favicon : undefined),

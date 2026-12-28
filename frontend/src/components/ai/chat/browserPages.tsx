@@ -1,3 +1,4 @@
+import { BrowserApproval, BrowserDownloads } from './browserControls'
 import { TabActions, reorder } from './browserTabActions'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserToolbar } from './browserToolbar'
@@ -13,7 +14,10 @@ export function BrowserPages({ browser, conversationId, messageId }: Props) {
     if (!pages.length) return null
     const live = pages.filter(page => page.live)
     const idle = pages.filter(page => !page.dismissed)
-    return <Page key={messageId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
+    return <>
+        <Page key={messageId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
+        <BrowserDownloads pages={pages} />
+    </>
 }
 
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
@@ -163,7 +167,7 @@ function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrows
                     </button>}
                     <button aria-label='Close browser preview' title='Close tab' onClick={close}><X size={20} /></button>
                 </header>
-                {toolbar}
+                {toolbar}<BrowserApproval key={page.approval?.id} page={page} send={send} />
                 <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
                     className='relative mx-auto overflow-hidden rounded-lg bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
                     style={frame ? { maxWidth: wide ? `calc((100dvh - 112px) * ${frame.width / frame.height})` : 70 * frame.width / frame.height + 'dvh' } : undefined}

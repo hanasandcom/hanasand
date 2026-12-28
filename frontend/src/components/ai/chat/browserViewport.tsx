@@ -15,6 +15,10 @@ export function Viewport({ page, expanded = false }: { page: BrowserPage, expand
     return <>
         <img src={'data:image/jpeg;base64,' + frame.image} alt={'Browser preview of ' + page.host}
             className='pointer-events-none block h-auto w-full' draggable={false} />
+        {(page.paused || page.activity || page.approval) && <span role='status'
+            className='pointer-events-none absolute bottom-2 left-2 max-w-[90%] truncate rounded-full bg-black/80 px-2.5 py-1 text-xs text-white'>
+            {page.paused ? 'AI paused' : page.approval ? 'Awaiting approval' : page.activity}
+        </span>}
         {cursor && <BrowserPointer cursor={cursor} frame={frame} expanded={expanded} timestamp={page.lastUpdate} />}
     </>
 }

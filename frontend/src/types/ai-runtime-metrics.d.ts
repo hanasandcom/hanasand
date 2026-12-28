@@ -44,6 +44,9 @@ type GptSocketMessage = {
     toolId?: string
     browserId?: string
     browser?: { id: string, restore?: string, url?: string, title?: string, host?: string, state: 'live' | 'closed', favicon?: string,
+        paused?: boolean, activity?: string,
+        approval?: { id: string, host: string, action: 'click' | 'type', label: string, text?: string },
+        download?: { name: string, data: string, mimeType?: string },
         cursor?: { x: number, y: number, clicked: boolean, source: 'ai' | 'user' },
         frame?: { encoding: 'jpeg', image: string, width: number, height: number } }
     agentReply?: string

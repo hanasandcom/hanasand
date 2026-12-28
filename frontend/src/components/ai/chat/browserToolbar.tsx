@@ -1,3 +1,4 @@
+import { BrowserControl } from './browserControls'
 import { useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Plus, RotateCw, X } from 'lucide-react'
 import type { BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
@@ -44,6 +45,7 @@ export function BrowserToolbar({ page, send, full, onAdd }: Props) {
                     event.currentTarget.blur()
                 }}
                 className='mx-1 h-8 min-w-0 flex-1 rounded-full bg-ui-canvas px-3 text-xs text-ui-text focus:ring-1 focus:ring-ui-border' />
+            {!adding && <BrowserControl page={page} send={send} />}
             {draft !== undefined && <button type='submit' aria-label='Go' className={style}><ArrowRight size={15} /></button>}
             {adding ? <button type='button' className={style} onClick={reset} aria-label='Cancel new tab'><X size={15} /></button>
                 : <button type='button' className={style} disabled={full} aria-label='New tab'

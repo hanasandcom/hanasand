@@ -1,5 +1,7 @@
 'use client'
 
+import { BrowserApproval } from './chat/browserControls'
+
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { ArtifactPreviewOverlay, groupArtifacts } from './chat/chatArtifacts'
 import { ArtifactSidebar } from './chat/artifactSidebar'
@@ -96,6 +98,10 @@ export default function ChatPane({
                     <ArtifactSidebar groups={groupedArtifacts} onPreview={setPreviewArtifact} onClose={() => setShowArtifacts(false)} />
                 </> : null}
             </div>
+            {browser && browser.pages.filter(page => page.conversationId === activeConversation?.id && page.live && page.approval)
+                .map(page => <div key={page.approval?.id} className='mx-auto w-full max-w-4xl px-4'>
+                    <BrowserApproval page={page} send={browser.send} />
+                </div>)}
             <ChatComposer
                 value={composer}
                 blockedReason={blockedReason}
