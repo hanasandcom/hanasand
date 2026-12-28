@@ -100,10 +100,12 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
 }
 
 function ArchivePreview({ entries, size }: { entries?: File[], size: number }) {
+    const archiveSize = size < 1024 ? `${size} B` : size < 1024 * 1024
+        ? `${(size / 1024).toFixed(1)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`
     return <div className='flex h-full flex-col justify-center px-2.5 text-left'>
         {entries?.length ? <>
             <span className='mb-1 text-[10px] font-medium text-amber-300'>
-                {entries.length} {entries.length === 1 ? 'file' : 'files'} · {(size / 1024).toFixed(0)} KB
+                {entries.length} {entries.length === 1 ? 'file' : 'files'} · {archiveSize}
             </span>
             {entries.slice(0, 2).map((file, index) => <span key={index} title={file.name}
                 className='truncate text-[10px] leading-4 text-ui-muted'>{file.name}</span>)}
