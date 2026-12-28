@@ -17,18 +17,16 @@ export function JumpToLatest({ container, conversationId }: {
         setVisible(false)
         const measure = () => {
             const top = Math.max(0, node.scrollTop)
-            following = Math.round(top) >= node.scrollHeight - node.clientHeight
+            // A pending scroll event can arrive after another chunk grew the reply.
+            // Only movement away from the bottom should suspend following.
+            if (Math.round(top) >= node.scrollHeight - node.clientHeight) following = true
+            else if (top < previousTop) following = false
             distance = following ? 0 : Math.max(0, distance + previousTop - top)
             previousTop = top
             setVisible(distance > 0 && distance >= threshold)
         }
         const resize = () => {
-            if (following) {
-                const card = node.querySelector('article:last-child [data-visualization]')
-                node.scrollTop = card && card.clientHeight > node.clientHeight - 32
-                    ? node.scrollTop + card.getBoundingClientRect().top - node.getBoundingClientRect().top - 16
-                    : node.scrollHeight
-            }
+            if (following && animation.current === null) node.scrollTop = node.scrollHeight
             // Layout changes and automatic positioning don't count as reading back.
             previousTop = node.scrollTop
             const thirdLast = node.firstElementChild?.querySelector(':scope > article:nth-last-of-type(3)')
