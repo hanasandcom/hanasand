@@ -1,10 +1,38 @@
+import { groupAgents } from '../chat/groupAgents'
 import { buildSystemPrompt } from './systemPrompt'
 
-export function chatHistory(messages: AIConversationMessage[]) {
+function workerRecord(rows: unknown, question: string) {
+    const agents = groupAgents(rows).filter(agent => agent.start || agent.end)
+    if (!agents.length) return ''
+    // Preserve the opening, ending and the most relevant passage from long drafts.
+    const terms = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu))].slice(0, 16)
+    const budget = Math.floor(12000 / agents.length)
+    const records = agents.map(agent => {
+        const text = agent.reply || ''
+        let reply = text
+        if (text.length > budget) {
+            const size = Math.floor(budget / 3)
+            let best = 0, score = -1
+            for (let i = size; i < text.length - size; i += size) {
+                const part = text.slice(i, i + size).toLowerCase()
+                const hits = terms.filter(term => part.includes(term)).length
+                if (hits > score) { best = i; score = hits }
+            }
+            reply = [text.slice(0, size), text.slice(best, best + size), text.slice(-size)].join(' […] ')
+        }
+        return {agent: agent.number, assignment: agent.label, status: agent.failed ? 'failed' : agent.end ? 'finished' : 'started',
+            characters: text.length, excerpt: text !== reply, reply}
+    })
+    return '\n\n[Agent run] ' + JSON.stringify(records)
+}
+
+export function chatHistory(messages: AIConversationMessage[], question?: string) {
     return messages.flatMap(({ role, content, pending, error, metadata }) => {
-        if (role === 'tool' || pending || error || !content.trim()) return []
+        if (role === 'tool' || pending) return []
+        const record = role === 'assistant' && question ? workerRecord(metadata?.toolActivities, question) : ''
+        if ((error || !content.trim()) && !record) return []
         if (role === 'assistant' && ['queued', 'running'].includes(String(metadata?.promptPortalStatus))) return []
-        return [{ role, content }]
+        return [{ role, content: content + record }]
     })
 }
 
@@ -43,7 +71,7 @@ export function buildPromptMessages({
             hasAuthenticatedSession,
             coreMemory, deviceContext,
         }) },
-        ...chatHistory(history),
+        ...chatHistory(history, prompt),
         { role: 'user' as const, content: imageDataUrls?.length
             ? [{ type: 'text' as const, text: prompt || 'Please describe these images.' }, ...imageDataUrls.map(url => ({ type: 'image_url' as const, image_url: { url } }))]
             : prompt },
