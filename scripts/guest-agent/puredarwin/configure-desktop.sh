@@ -10,3 +10,4 @@ lxc exec "$vm" -- /bin/sh -ec 'launchctl list | grep -q com.hanasand.dns || laun
 lxc exec "$vm" --mode=non-interactive -- /usr/bin/python3 - < spotlight.py
 python3 dock-icons.py "$vm"
 python3 install-videotoolbox.py "$vm"
+lxc exec "$vm" --mode=non-interactive -- /usr/bin/python3 - < chrome.py

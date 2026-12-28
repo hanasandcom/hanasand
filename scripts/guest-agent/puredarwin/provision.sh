@@ -60,11 +60,12 @@ prepare() (
     put agent-client.crt server.crt
     put agent.crt agent.crt
     put agent.key agent.key
+    put /usr/local/lib/hanasand/chrome.tgz chrome.tgz
     sync root.img
     losetup -d "$dev"
     trap - EXIT
     exec 8>&-
-    lxc config set "$name" user.hanasand.desktop_password=pending user.hanasand.lxd-agent=ready
+    lxc config set "$name" user.hanasand.desktop_password=pending user.hanasand.browser=pending user.hanasand.lxd-agent=ready
 )
 
 for guest in $(lxc list status=stopped user.hanasand.lxd-agent=pending -fcsv -c n); do
@@ -74,6 +75,14 @@ done
 # Only initialize guests explicitly marked by prepare on this approved image.
 for guest in $(lxc list status=running user.hanasand.desktop_password=pending -fcsv -c n); do
     test "$(lxc config get "$guest" volatile.base_image)" = "$fingerprint" || continue
-    bash /usr/local/lib/hanasand/configure-desktop.sh "$guest" || echo "Desktop customization failed for $guest" >&2
     python3 /usr/local/lib/hanasand/desktop-password.py "$guest" || continue
+done
+
+for guest in $(lxc list status=running user.hanasand.browser=pending -fcsv -c n); do
+    test "$(lxc config get "$guest" volatile.base_image)" = "$fingerprint" || continue
+    if bash /usr/local/lib/hanasand/configure-desktop.sh "$guest"; then
+        lxc config set "$guest" user.hanasand.browser=ready
+    else
+        echo "Desktop customization failed for $guest" >&2
+    fi
 done

@@ -53,3 +53,9 @@ Install spotlight.py, configure-desktop.sh, dock-icons.py, com.hanasand.dns.plis
 ## Argon VideoToolbox
 
 Build from the pinned PureDarwin checkout above. Copy src/Frameworks/VideoToolbox into an Argon build guest, add the vulkan/ and vk_video/ header directories from libvulkan-dev 1.3.275.0 and run sh build-videotoolbox.sh there. The script checks the old ABI and loads the encoder identifier. Install the resulting VideoToolbox file and install-videotoolbox.py alongside configure-desktop.sh on the host. Only the original Argon library digest is eligible for replacement. The encoder identifier is a property key and does not add hardware encoding to a VM.
+
+## Argon browser
+
+On Inspur install chrome.py and the x86_64 CoreText from the same PureDarwin revision (SHA256 0a1c0e7fd0a1495dd6b88537199c9c954d149d1a7699c601d111793ab5fb41c7) beside provision.sh. Place the private, profile-free Google Chrome 159.0.8154.113 application archive there as chrome.tgz (root, 0600). Check the digest in chrome.py before upgrading. The archive contains Google Chrome.app at the root. Keep binaries out of Git.
+
+Provisioning stages the archive on the unbooted disk. First boot verifies and unpacks it, updates the two compatible frameworks, pins the software-rendering Chrome launcher and verifies both web protocols. Check user.hanasand.browser for ready. Browser setup retries independently of password initialization.
