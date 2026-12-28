@@ -59,7 +59,7 @@ export function useSocketMessageHandler(
                 return
             }
             const turnId = message.assistantMessageId || message.turnId
-            if (turnId && message.type.startsWith('prompt_')) {
+            if (turnId && message.type?.startsWith('prompt_')) {
                 const row = conversationsRef.current.find(c => c.id === message.conversationId)?.messages.find(m => m.id === turnId)
                 if (row?.metadata?.stopped || (row?.metadata?.retryId && row.metadata.retryId !== message.requestId)) return
             }
