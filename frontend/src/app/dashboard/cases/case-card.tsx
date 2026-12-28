@@ -2,11 +2,12 @@ import Link from '@/components/organizations/workspaceLink'
 import { CalendarClock } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { caseDetailHref } from './caseRoutes'
-import { date } from './caseDate'
+import { caseCardTime, date } from './caseDate'
 import { humanReviewLabel } from './caseResolution'
 import type { CaseRow } from './caseTypes'
 
-export function CaseCard({ row, id, organizationId, selected, mergeSelectable, onSelected }: {
+export function CaseCard({ now, row, id, organizationId, selected, mergeSelectable, onSelected }: {
+    now: number
     row: CaseRow
     id: string
     organizationId?: string
@@ -14,6 +15,7 @@ export function CaseCard({ row, id, organizationId, selected, mergeSelectable, o
     mergeSelectable: boolean
     onSelected: (checked: boolean) => void
 }) {
+    const timestamp = row.updatedAt || row.createdAt
     const reviewLabel = humanReviewLabel(row.resolution)
     const severity = row.severity || row.priority
     const subjects = [row.actor, row.victimName || row.company].filter(Boolean)
@@ -34,7 +36,7 @@ export function CaseCard({ row, id, organizationId, selected, mergeSelectable, o
             <div className='min-w-0 flex-1'>
                 <div className='flex flex-wrap items-start justify-between gap-x-3 gap-y-1'>
                     <Link className='min-w-0 flex-1 font-semibold leading-snug text-ui-text hover:text-ui-primary' href={caseDetailHref(id, undefined, row.organizationId || organizationId)}>{row.title || row.id}</Link>
-                    <span className='inline-flex shrink-0 items-center gap-1 text-[11px] text-ui-muted'><CalendarClock className='h-3 w-3' aria-hidden='true' />{date(row.updatedAt || row.createdAt)}</span>
+                    <time dateTime={timestamp} title={date(timestamp)} className='inline-flex shrink-0 items-center gap-1 text-[11px] text-ui-muted'><CalendarClock className='h-3 w-3' aria-hidden='true' />{caseCardTime(timestamp, now)}</time>
                 </div>
                 {row.summary && <p className='mt-1.5 line-clamp-2 max-w-4xl wrap-break-word text-xs leading-relaxed text-ui-muted'>{row.summary}</p>}
                 <div className='mt-2 flex flex-wrap items-center gap-1.5'>

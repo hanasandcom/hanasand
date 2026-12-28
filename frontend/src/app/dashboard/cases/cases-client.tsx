@@ -10,6 +10,11 @@ import type { CaseRow } from './caseTypes'
 import { CaseCard } from './case-card'
 
 export default function CasesClient({ organizationId }: { organizationId?: string }) {
+    const [now, setNow] = useState(Date.now)
+    useEffect(() => {
+        const tick = window.setInterval(() => setNow(Date.now()), 30_000)
+        return () => window.clearInterval(tick)
+    }, [])
     const [collections, setCollections] = useState<{ intelligence: CaseRow[], monitoring: CaseRow[] }>({ intelligence: [], monitoring: [] })
     const rows = useMemo(() => [...collections.intelligence, ...collections.monitoring].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')), [collections])
     const [warnings, setWarnings] = useState<Partial<Record<'intelligence' | 'monitoring', string>>>({})
@@ -167,7 +172,7 @@ export default function CasesClient({ organizationId }: { organizationId?: strin
                     const id = row.caseId || row.id
                     const selected = selectedIds.includes(id)
                     const mergeSelectable = canSelectForMerge(row)
-                    return <CaseCard key={id} row={row} id={id} organizationId={organizationId} selected={selected} mergeSelectable={mergeSelectable} onSelected={checked => {
+                    return <CaseCard key={id} now={now} row={row} id={id} organizationId={organizationId} selected={selected} mergeSelectable={mergeSelectable} onSelected={checked => {
                         setMergeError('')
                         setSelectedIds(current => checked ? [...current, id].slice(-50) : current.filter(value => value !== id))
                     }} />
