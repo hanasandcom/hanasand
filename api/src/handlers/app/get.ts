@@ -110,11 +110,17 @@ export async function getAppUpdate(req: FastifyRequest<{ Querystring: AppQuery }
     })
 }
 
-export async function getAppUpdateHistory(_req: FastifyRequest, res: FastifyReply) {
+export async function getAppUpdateHistory(req: FastifyRequest<{ Querystring: AppDownloadQuery }>, res: FastifyReply) {
     res.header('Cache-Control', 'public, max-age=300')
     const directory = updateDirectory()
     const names = await readdir(directory).catch(() => [])
-    const manifestNames = names.filter(name => /^manifest(?:-\d+(?:\.\d+){1,2})?\.json$/.test(name))
+    const platform = normalizePlatform(req.query?.platform)
+    const mac = platform === 'macos' || platform === 'darwin'
+    if (!mac && platform !== 'linux' && platform !== 'windows' && platform !== 'flutter-macos') {
+        return res.status(404).send({ error: 'Unknown platform.' })
+    }
+    const platformManifest = new RegExp('^manifest-' + platform + '(?:-[0-9]+[.][0-9]+[.][0-9]+)?[.]json$')
+    const manifestNames = mac ? names.filter(name => /^manifest(?:-\d+(?:\.\d+){1,2})?\.json$/.test(name)) : names.filter(name => platformManifest.test(name))
     const releases = await Promise.all(manifestNames.map(async name => {
         try {
             const value = JSON.parse(await readFile(path.join(directory, name), 'utf8')) as {
@@ -137,6 +143,10 @@ export async function getAppUpdateHistory(_req: FastifyRequest, res: FastifyRepl
     const byVersion = new Map<string, NonNullable<typeof releases[number]>>()
     for (const release of releases) {
         if (release) byVersion.set(release.version, release)
+    }
+
+    if (!mac) {
+        return res.send([...byVersion.values()].sort((a, b) => compareVersions(b.version, a.version)))
     }
 
     try {
