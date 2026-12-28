@@ -7,7 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserToolbar } from './browserToolbar'
 import { ResearchProgress, pageScroll, Viewport, useViewport, viewportPoint } from './browserViewport'
 export { viewportPoint }
-import { ExternalLink, Globe2, Maximize, Minimize, Minimize2, RotateCcw, X } from 'lucide-react'
+import { ExternalLink, Globe2, Maximize, Minimize, RotateCcw, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 type Props = { pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
 export function BrowserPages({ pending, browser, conversationId, messageId }: Props) {
@@ -60,9 +60,7 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         select(tabKey(last))
         setClosed(items => items.slice(0, -1))
     }
-    const menu = pages.length < 5 && page.live && <TabActions duplicate={page.url ? duplicate : undefined}
-        reopen={closed.length ? reopen : undefined} />
-    const [view, setView] = useState<'compact' | 'open' | 'add'>('compact')
+    const [view, setView] = useState<'auto' | 'compact' | 'open' | 'add'>('auto')
     const toolbar = page.live && <BrowserToolbar startAdding={view === 'add'} onStarted={() => setView('open')} key={active} page={page} send={send} full={pages.length >= 5}
         onAdd={() => { setView('open'); adding.current = new Set(pages.map(tabKey)) }} />
     const [notice, setNotice] = useState('')
@@ -88,6 +86,8 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         if (next) select(tabKey(next))
         else closePreview(dialog.current)
     }
+    const menu = live && <TabActions close={close} duplicate={pages.length < 5 && page.url ? duplicate : undefined}
+        reopen={pages.length < 5 && closed.length ? reopen : undefined} />
     const shortcuts = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (!event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
         const root = dialog.current?.open ? dialog.current : event.currentTarget
@@ -126,7 +126,8 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
             <span className='truncate'>{item.host.replace(/^www\./, '')}{item.live ? '' : ' · Closed'}</span>
         </button>)}
     </div>
-    const compact = !pending && !!live && !pages.some(item => item.approval) && !expanded && view === 'compact'
+    const canHide = live && !pages.some(item => item.approval)
+    const compact = canHide && !expanded && (view === 'compact' || (!pending && view === 'auto'))
     if (!live && page.restore) return <button type='button' onClick={() => send(page, { type: 'restore' })}
         className='my-2 flex items-center gap-2 rounded-xl bg-ui-text/5 px-3 py-2 text-xs text-ui-muted hover:text-ui-text'>
         <RotateCcw size={14} />Reopen {label}
@@ -136,10 +137,8 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
             <div className='mb-2 flex items-center gap-2'>
                 {pages.length > 1 ? tabs : header}
-                {!pending && live && !pages.some(item => item.approval) && <button type='button' aria-label='Collapse tabs' title='Collapse tabs' className='p-1 text-ui-muted'
-                    onClick={() => setView('compact')}><Minimize2 size={15} /></button>}
                 {!expanded && menu}
-                {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
+                {canHide && <button type='button' title='Hide preview' aria-label='Hide browser preview' onClick={() => setView('compact')}
                     className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
             </div>
             {!expanded && toolbar}
@@ -162,10 +161,7 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
                             className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas hover:text-ui-text'>
                             <ExternalLink size={17} />
                         </a>}
-                        {(live || pages.length > 1) && <button aria-label='Minimize browser' title='Minimize' onClick={() => closePreview(dialog.current)}>
-                            <Minimize2 size={17} />
-                        </button>}
-                        <button aria-label='Close browser preview' title='Close tab' onClick={close}><X size={20} /></button>
+                        <button type='button' aria-label='Close browser preview' title='Close preview' onClick={() => closePreview(dialog.current)}><X size={20} /></button>
                     </header>
                     {toolbar}<BrowserApproval key={page.approval?.id} page={page} send={send} />
                     <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}

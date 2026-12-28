@@ -5,11 +5,11 @@ function Panel({ visible, children }: { visible: boolean, children: ReactNode })
     useEffect(() => {
         if (visible) return setMounted(true)
         if (!mounted) return
-        const timer = setTimeout(() => setMounted(false), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
+        const timer = setTimeout(() => setMounted(false), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320)
         return () => clearTimeout(timer)
     }, [visible, mounted])
-    return <div inert={!visible} className={'grid motion-safe:transition-[grid-template-rows,opacity] duration-200 ease-out ' +
-        (visible ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
+    return <div inert={!visible} className={'grid motion-safe:transition-[grid-template-rows,opacity,transform] duration-300 ease-[cubic-bezier(.22,1,.36,1)] origin-top ' +
+        (visible ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 motion-safe:transform-[translateY(-5px)_scale(.98)]')}>
         <div className='min-h-0 overflow-clip'>{(visible || mounted) && children}</div>
     </div>
 }

@@ -62,6 +62,9 @@ test('idle live tabs collapse without hiding research or pending approvals', () 
     const render = (pending: boolean, review = false) => renderToStaticMarkup(<BrowserPages pending={pending}
         conversationId='c' messageId='a' browser={{ receive: () => {}, send: () => false,
             pages: [{ ...page, timeline: ['Reading headlines'], approval: review ? approval : undefined }] }} />)
+    expect(render(true)).toContain('Hide browser preview')
+    expect(render(true)).toContain('Tab actions')
+    expect(render(true)).not.toContain('Close tab for')
     const compact = render(false)
     expect(compact).toContain('Open tab example.org')
     expect(compact).toContain('New tab')
