@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Maximize2, Search, X } from 'lucide-react'
+import { homeChat } from './homeChat'
 import AICommandShortcut from './aiCommandShortcut'
 import { CommandSearch } from './siteSearch/CommandSearch'
 import SearchField from './siteSearch/SearchField'
@@ -12,18 +13,27 @@ type Props = { id: string, token: boolean }
 
 export default function SiteSearch(props: Props) {
     const [open, setOpen] = useState(false)
+    const [prompt, setPrompt] = useState<string>()
+    useEffect(() => {
+        function ask(event: Event) {
+            setPrompt((event as CustomEvent<string>).detail)
+            setOpen(true)
+        }
+        homeChat.addEventListener('open', ask)
+        return () => homeChat.removeEventListener('open', ask)
+    }, [])
     useEffect(() => {
         function shortcut(event: KeyboardEvent) {
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
                 event.preventDefault()
-                if (!event.repeat) setOpen(current => !current)
+                if (!event.repeat) { setPrompt(undefined); setOpen(current => !current) }
             } else if (event.key === 'Escape' && !event.defaultPrevented) setOpen(false)
         }
         window.addEventListener('keydown', shortcut)
         return () => window.removeEventListener('keydown', shortcut)
     }, [])
     return <>
-        <button type='button' onClick={() => setOpen(true)} aria-label='Open search'
+        <button type='button' onClick={() => { setPrompt(undefined); setOpen(true) }} aria-label='Open search'
             title='Search (⌘K)' aria-keyshortcuts='Meta+K Control+K'
             className={['inline-flex h-10 items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-3',
                 'max-md:w-10 max-md:justify-center max-md:px-0',
@@ -32,14 +42,14 @@ export default function SiteSearch(props: Props) {
             <span className='hidden lg:inline'>Search</span>
             <kbd className='hidden rounded-md border border-ui-border bg-ui-panel px-1.5 py-0.5 text-xs md:inline'>⌘K</kbd>
         </button>
-        {open && <SearchDialog {...props} close={() => setOpen(false)} />}
+        {open && <SearchDialog {...props} prompt={prompt} close={() => setOpen(false)} />}
     </>
 }
 
-function SearchDialog({ id, token, close }: Props & { close: () => void }) {
-    const [query, setQuery] = useState('')
-    const [chat, setChat] = useState(false)
-    const [expanded, setExpanded] = useState(false)
+function SearchDialog({ id, token, close, prompt }: Props & { prompt?: string; close: () => void }) {
+    const [query, setQuery] = useState(prompt ?? '')
+    const [chat, setChat] = useState(Boolean(prompt))
+    const [expanded, setExpanded] = useState(prompt === '')
     const [turns, setTurns] = useState(0)
     const fullscreen = expanded || turns >= 2
     const control = 'grid h-9 w-9 place-items-center rounded-lg border border-ui-border bg-ui-panel'
