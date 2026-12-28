@@ -62,7 +62,8 @@ export function vmSetupUserData(name: string, options: VmProvisionOptions) {
     const config = {
         hostname: name,
         manage_etc_hosts: true,
-        users: [{ name, shell: '/bin/bash', lock_passwd: true }],
+        // Cloud-init applies sudo rules even when the image already contains the login.
+        users: [{ name, shell: '/bin/bash', lock_passwd: true, sudo: 'ALL=(ALL:ALL) ALL' }],
         write_files: [{
             path: '/usr/local/sbin/hanasand-vm-setup',
             permissions: '0755',

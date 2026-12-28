@@ -939,3 +939,12 @@ test('custom DNF packages reach the native installer without allowing options or
         expect(() => vmSetupUserData('monitor', { os, dnfPackages: [value] })).toThrow('Invalid DNF')
     }
 })
+
+test('default Linux login can use sudo with its own password', () => {
+    for (const os of ['ubuntu-24.04', 'debian-13', 'kali', 'rocky-9', 'almalinux-9', 'fedora-44', 'centos-stream-10'] as const) {
+        const config = parse(vmSetupUserData('build-runner', { os }).slice('#cloud-config\n'.length))
+        expect(config.users).toEqual([{
+            name: 'build-runner', shell: '/bin/bash', lock_passwd: true, sudo: 'ALL=(ALL:ALL) ALL',
+        }])
+    }
+})
