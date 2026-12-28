@@ -1,5 +1,6 @@
 'use client'
 
+import { closePreview } from './previewMotion'
 import { useEffect, useRef, useState } from 'react'
 import { agentHistory, AgentTurns, Followup, type AgentSend } from './agentFollowup'
 import { Clock, Bot, X, Flower2, Orbit, Atom, Hexagon } from 'lucide-react'
@@ -89,15 +90,15 @@ export function AgentActivity({ agents, pending, messages = [], parent = '', sen
             </div>
             <span className='shrink-0 text-ui-muted'>{agents.length} {agents.length === 1 ? 'agent' : 'agents'}</span>
         </div>
-        {agent && <dialog ref={dialog} aria-label={`Agent ${agent.number} history`}
+        {agent && <dialog ref={dialog} onCancel={event => { event.preventDefault(); closePreview(dialog.current) }} aria-label={`Agent ${agent.number} history`}
             onClose={() => { showTimes(false); select(undefined) }}
-            onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
-            className='m-auto max-h-[80dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-3xl border
+            onClick={event => { if (event.target === event.currentTarget) closePreview(dialog.current) }}
+            className='motion-safe:transition-[opacity,transform,translate,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2 motion-safe:starting:scale-[.97] m-auto max-h-[80dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-3xl border
                 border-ui-border bg-ui-panel text-ui-text shadow-xl backdrop:bg-ui-backdrop'>
             <div className='p-5'>
                 <header className='flex items-center justify-between'>
                     <strong>Agent {agent.number} · {status(agent)}</strong>
-                    <button type='button' aria-label='Close agent details' onClick={() => dialog.current?.close()}
+                    <button type='button' aria-label='Close agent details' onClick={() => closePreview(dialog.current)}
                         className='rounded-full p-2 hover:bg-ui-raised'><X size={18} /></button>
                 </header>
                 {elapsed && <button type='button' onClick={() => showTimes(!times)} aria-expanded={times}

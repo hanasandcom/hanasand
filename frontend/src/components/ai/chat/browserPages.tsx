@@ -1,3 +1,4 @@
+import { closePreview } from './previewMotion'
 import { IdleTabs, BrowserHeading } from './browserHeading'
 import { BrowserApproval, BrowserDownloads } from './browserControls'
 import { TabActions, reorder } from './browserTabActions'
@@ -87,7 +88,7 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         }
         const next = pages.find(item => item !== page && item.live)
         if (next) select(tabKey(next))
-        else dialog.current?.close()
+        else closePreview(dialog.current)
     }
     const shortcuts = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (!event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
@@ -127,13 +128,28 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
             <span className='truncate'>{item.host.replace(/^www\./, '')}{item.live ? '' : ' · Closed'}</span>
         </button>)}
     </div>
+    const compact = !pending && live && !pages.some(item => item.approval) && !expanded && view === 'compact'
+    const [previousCompact, setPreviousCompact] = useState(compact)
+    useEffect(() => {
+        if (previousCompact === compact) return
+        const timer = setTimeout(() => setPreviousCompact(compact), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
+        return () => clearTimeout(timer)
+    }, [compact, previousCompact])
     if (!live && page.restore) return <button type='button' onClick={() => send(page, { type: 'restore' })}
         className='my-2 flex items-center gap-2 rounded-xl bg-ui-text/5 px-3 py-2 text-xs text-ui-muted hover:text-ui-text'>
         <RotateCcw size={14} />Reopen {label}
     </button>
-    if (!pending && live && !pages.some(item => item.approval) && !expanded && view === 'compact') return <IdleTabs pages={pages} add={() => setView('add')}
-        open={item => { select(tabKey(item)); setView('open') }} />
-    return <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
+    return <div className='w-full min-w-0'>
+        <div inert={!compact} className={'grid motion-safe:transition-[grid-template-rows,opacity] duration-200 ' +
+            (compact ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
+            <div className='min-h-0 overflow-hidden'>{(compact || previousCompact) && <IdleTabs pages={pages} add={() => setView('add')}
+        open={item => { select(tabKey(item)); setView('open') }} />}
+            </div>
+        </div>
+        <div inert={compact} className={'grid motion-safe:transition-[grid-template-rows,opacity] duration-200 ease-out ' +
+            (compact ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100')}>
+        <div className={'min-h-0 ' + (compact ? 'overflow-hidden' : 'overflow-clip')}>
+        {(!compact || !previousCompact) && <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
         <div className='mb-2 flex items-center gap-2'>
             {pages.length > 1 ? tabs : header}
             {!pending && live && !pages.some(item => item.approval) && <button type='button' aria-label='Collapse tabs' title='Collapse tabs' className='p-1 text-ui-muted'
@@ -149,8 +165,8 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
             onClick={() => { send(page, { type: 'select' }); setExpanded(true); dialog.current?.showModal() }}>
             <Viewport page={page} />
         </button>
-        <dialog ref={dialog} onClose={() => { setExpanded(false); setWide(false); setNotice('') }} aria-label={'Browser · ' + label}
-            className={'m-auto overflow-auto bg-ui-panel p-3 text-ui-text backdrop:bg-black/75 ' + (wide
+        <dialog ref={dialog} onCancel={event => { event.preventDefault(); closePreview(dialog.current) }} onClose={() => { setExpanded(false); setWide(false); setNotice('') }} aria-label={'Browser · ' + label}
+            className={'motion-safe:transition-[opacity,transform,translate,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2 motion-safe:starting:scale-[.97] m-auto overflow-auto bg-ui-panel p-3 text-ui-text backdrop:bg-black/75 ' + (wide
                 ? 'h-dvh max-h-dvh w-screen max-w-none' : 'max-h-[96dvh] w-[95vw] max-w-6xl rounded-2xl')}>
             {expanded && <>
                 <header className='mb-3 flex items-center gap-3'>{pages.length > 1 ? tabs : header}
@@ -162,7 +178,7 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
                         className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas hover:text-ui-text'>
                         <ExternalLink size={17} />
                     </a>}
-                    {(live || pages.length > 1) && <button aria-label='Minimize browser' title='Minimize' onClick={() => dialog.current?.close()}>
+                    {(live || pages.length > 1) && <button aria-label='Minimize browser' title='Minimize' onClick={() => closePreview(dialog.current)}>
                         <Minimize2 size={17} />
                     </button>}
                     <button aria-label='Close browser preview' title='Close tab' onClick={close}><X size={20} /></button>
@@ -196,5 +212,6 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
                 {notice && <p role='alert'>{notice}</p>}
             </>}
         </dialog>
+        </div>}</div></div>
     </div>
 }
