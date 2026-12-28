@@ -71,10 +71,9 @@ export function usePromptActions(
             const { imageDataUrls, uploadedFiles } = await transfer.prepare(promptFiles, authenticated, onProgress, uploadController.signal)
             const isDraft = pendingConversationDraft?.id === activeConversation.id
             const conversation = activeConversation
-            const { userMessage, assistantMessage } = createPromptTurnMessages(
-                conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
-            userMessage.id = messageId
-            if (conversation.isGroup && !recovery) userMessage.authorId = state.currentUserId || undefined
+            const { userMessage, assistantMessage } = createPromptTurnMessages(conversation.id, prompt, resolvedModel,
+                promptFiles, recovery, uploadedFiles)
+            Object.assign(userMessage, { id: messageId, authorId: recovery ? userMessage.authorId : state.currentUserId || undefined })
             const threadValue = queuedSubmission?.agentThread || recovery?.userMessage.metadata?.agentThread
             const agentThread = typeof threadValue === 'string' ? threadValue : undefined
             if (agentThread) for (const m of [userMessage, assistantMessage]) m.metadata = { ...m.metadata, agentThread }
