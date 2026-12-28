@@ -42,8 +42,8 @@ export async function uploadPrivatePromptImages(
     onProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
 ) {
-    type Uploaded = { id: string, name: string, type: string, size: number }
-    const completedUploads = cachedUploads
+    // Pending requests belong to one attempt. Only successful results survive a retry.
+    const pending = new Map<File, Promise<Uploaded>>()
     const images = Array.from(files)
     const total = images.reduce((sum, file) => sum + file.size, 0)
     const loaded = images.map(() => 0)
@@ -53,20 +53,20 @@ export async function uploadPrivatePromptImages(
             loaded[index] = Math.min(size, current)
             onProgress?.(loaded.reduce((sum, value) => sum + value, 0), total)
         }
-        let job = completedUploads.get(file)
-        if (!job) {
-            job = uploadChatImage(file, 'private', report, signal, uploadKeyFor(file)).then(result => {
-                if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
-                    throw new Error(`Could not upload ${file.name} to this chat.`)
-                }
-                return { id: result.id, name: file.name, type: file.type || 'application/octet-stream', size: file.size }
-            })
-            completedUploads.set(file, job)
-        } else report(file.size, file.size)
-        let uploaded: Uploaded
-        try { uploaded = await job } catch (error) {
-            completedUploads.delete(file)
-            throw error
+        let uploaded = completedUploads.get(file)
+        if (!uploaded) {
+            let job = pending.get(file)
+            if (!job) {
+                job = uploadChatImage(file, 'private', report, signal, uploadKeyFor(file)).then(result => {
+                    if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
+                        throw new Error(`Could not upload ${file.name} to this chat.`)
+                    }
+                    return { id: result.id, name: file.name, type: file.type || 'application/octet-stream', size: file.size }
+                })
+                pending.set(file, job)
+            }
+            uploaded = await job
+            completedUploads.set(file, uploaded)
         }
         if (signal?.aborted) throw new Error('Upload cancelled.')
         onReady?.(index, { id: uploaded.id, name: file.name, type: uploaded.type })
@@ -76,7 +76,8 @@ export async function uploadPrivatePromptImages(
     })
 }
 
-const cachedUploads = new WeakMap<File, Promise<{ id: string, name: string, type: string, size: number }>>()
+type Uploaded = { id: string, name: string, type: string, size: number }
+const completedUploads = new WeakMap<File, Uploaded>()
 const uploadKeys = new WeakMap<File, string>()
 
 function uploadKeyFor(file: File) {
@@ -115,12 +116,17 @@ export function promptImageTransfer(socket: WebSocket, conversationId: string, m
                     if (active && preview && socket.readyState === WebSocket.OPEN) send({ type: 'image_preview', index, preview })
                 }).catch(() => { /* Originals still use the authenticated CDN. */ })
             }
+            const batch = new AbortController()
+            const batchSignal = signal ? AbortSignal.any([signal, batch.signal]) : batch.signal
             const [imageDataUrls, uploadedFiles] = await Promise.all([
                 encodePromptImages(vision),
                 authenticated ? uploadPrivatePromptImages(images, (index, file) => {
                     if (active) send({ type: 'image_ready', index, file })
-                }, onProgress, signal) : undefined,
-            ])
+                }, onProgress, batchSignal) : undefined,
+            ]).catch(error => {
+                batch.abort()
+                throw error
+            })
             return { imageDataUrls, uploadedFiles }
         },
         published() { active = false },
