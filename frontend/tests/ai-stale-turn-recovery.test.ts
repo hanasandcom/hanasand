@@ -48,3 +48,18 @@ test('ten seconds of silence permits one recovery and never replays tools', () =
         expect(findRecoverableStaleTurn(conversation, created + 120000)).toBeNull()
     }
 })
+
+test('confirmed lost turns recover from the old timeout message and partial output', () => {
+    const conversation = oldTurn()
+    const reply = conversation.messages[1]
+    reply.pending = false
+    reply.error = true
+    reply.content = 'No update received for two minutes. Check the result before retrying.'
+    expect(findRecoverableStaleTurn(conversation, Date.now(), 10000, true)?.requestId).toBe('resume-assistant-1')
+    reply.pending = true
+    reply.content = 'Incomplete'
+    expect(findRecoverableStaleTurn(conversation)).toBeNull()
+    expect(findRecoverableStaleTurn(conversation, Date.now(), 10000, true)?.userMessage.id).toBe('user-1')
+    reply.metadata = { stopped: true }
+    expect(findRecoverableStaleTurn(conversation, Date.now(), 10000, true)).toBeNull()
+})

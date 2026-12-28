@@ -8,18 +8,19 @@ export type RecoverableStaleTurn = {
 export function findRecoverableStaleTurn(
     conversation: AIConversation | null,
     now = Date.now(),
-    staleAfterMs = 10000
+    staleAfterMs = 10000,
+    confirmedMissing = false
 ): RecoverableStaleTurn | null {
     const messages = conversation?.messages || []
     const assistantMessage = messages.at(-1)
     const userMessage = messages.at(-2)
-    if (!assistantMessage || assistantMessage.role !== 'assistant' || !assistantMessage.pending || assistantMessage.content.trim()) return null
+    if (!assistantMessage || assistantMessage.role !== 'assistant' || (!assistantMessage.pending && !isTimeout(assistantMessage)) || (!confirmedMissing && assistantMessage.content.trim())) return null
     if (assistantMessage.metadata?.retryId || assistantMessage.metadata?.promptPortalId ||
-        assistantMessage.metadata?.stopped || assistantMessage.metadata?.toolActivities) return null
+        assistantMessage.metadata?.stopped || (!confirmedMissing && assistantMessage.metadata?.toolActivities)) return null
     if (!userMessage || userMessage.role !== 'user' || !userMessage.content.trim()) return null
     if (Array.isArray(userMessage.metadata?.files) && userMessage.metadata.files.length) return null
     const createdAt = Date.parse(assistantMessage.createdAt)
-    if (!Number.isFinite(createdAt) || now - createdAt < staleAfterMs) return null
+    if (!isTimeout(assistantMessage) && (!Number.isFinite(createdAt) || now - createdAt < staleAfterMs)) return null
     return {
         userMessage,
         assistantMessage,
@@ -28,8 +29,14 @@ export function findRecoverableStaleTurn(
     }
 }
 
+export function isTimeout(message?: AIConversationMessage) {
+    return Boolean(message?.role === 'assistant' && message.error && !message.metadata?.retryId &&
+        !message.metadata?.stopped && !message.metadata?.promptPortalId &&
+        /^(?:No update received for two minutes\.|The response timed out\.|Hanasand AI timed out while working on this request\.)/.test(message.content))
+}
+
 export function stillSilent(state: import('./useWorkbenchState').WorkbenchState, id: string, turn: string) {
     const row = state.conversationsRef.current.find(item => item.id === id) ?? state.pendingConversationDraftRef.current
-    const last = row?.id === id ? row.messages.at(-1) : undefined
-    return last?.pending && last.id === turn && !last.content && !last.metadata?.toolActivities
+    return row?.id === id && state.activeConversationIdRef.current === id &&
+        findRecoverableStaleTurn(row, Date.now(), 10000, true)?.assistantMessage.id === turn
 }

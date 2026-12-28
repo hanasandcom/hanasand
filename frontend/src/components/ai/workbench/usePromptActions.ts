@@ -92,9 +92,6 @@ export function usePromptActions(
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {
-                if (recovery) socket.send(JSON.stringify({
-                    type: 'prompt_cancel', conversationId: conversation.id, assistantMessageId: assistantMessage.id,
-                }))
                 originatingTurnIdsRef.current.add(assistantMessage.id)
                 socket.send(JSON.stringify(buildPromptSocketRequest({
                     conversationId: conversation.id, assistantMessageId: assistantMessage.id,
@@ -161,7 +158,7 @@ export function usePromptActions(
                     publishOptimisticConversation()
                 }
             } catch {
-                setStatusNotice('Couldn’t send your message. Your draft is still here; try again.')
+                setStatusNotice('The chat connection closed before sending. Your message is saved locally.')
                 return
             }
             if (isDraft && state.isAuthenticated) {

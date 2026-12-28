@@ -1,6 +1,6 @@
 import { probeTurn } from './turnProbe'
 import { useCallback, useEffect, useRef } from 'react'
-import { findRecoverableStaleTurn, type RecoverableStaleTurn } from './staleTurnRecovery'
+import { isTimeout, findRecoverableStaleTurn, type RecoverableStaleTurn } from './staleTurnRecovery'
 import { updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
 import type { BrowserPage } from './liveBrowser'
@@ -31,7 +31,7 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
                 type: 'prompt_cancel', conversationId: active.id, assistantMessageId: m.id,
             }))
             const stopped = { ...m, pending: false,
-                ...(timedOut && !m.content.trim() ? { error: true, content: 'The response timed out. Please try again.' } : {}),
+                ...(timedOut && !m.content.trim() ? { error: true, content: 'The connection ended before an answer arrived. Automatic recovery could not finish.' } : {}),
                 metadata: { ...m.metadata, stopped: true, toolProgressLabel: null } }
             if (pendingConversationDraftRef.current?.id !== active.id) void persist(active.id, stopped).catch(() => undefined)
             return stopped
@@ -42,13 +42,14 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
     }, [id, conversationsRef, setConversations, socketRef, pendingConversationDraftRef, setPendingConversationDraft, persist])
 
     useEffect(() => {
-        if (!id || !messages?.some(m => m.pending) && !interruptRef.current) return
+        if (!id || !messages?.some(m => m.pending) && !isTimeout(messages?.at(-1)) && !interruptRef.current) return
         const check = () => {
             const now = Date.now()
             const active = conversationsRef.current.find(row => row.id === id)
                 ?? (pendingConversationDraftRef.current?.id === id ? pendingConversationDraftRef.current : null)
             if (!active) return
             const turn = active.messages.findLast(m => m.pending && m.role === 'assistant' && !m.metadata?.promptPortalId)
+                ?? (isTimeout(active.messages.at(-1)) ? active.messages.at(-1) : undefined)
             const interrupt = interruptRef.current
             if (interrupt?.conversationId === id) {
                 if (!turn || !queuedPromptsByConversation[id]?.some(item => item.id === interrupt.id)) interruptRef.current = null
@@ -61,7 +62,7 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
             if (!turn) return
             const recovery = findRecoverableStaleTurn(active, now)
             const browser = pages.some(page => page.conversationId === id && page.assistantMessageId === turn.id)
-            const expired = stalledTurns(active, pages, now).has(turn.id)
+            const expired = isTimeout(turn) || stalledTurns(active, pages, now).has(turn.id)
             const socket = socketRef.current
             if ((!recovery || browser) && !expired) return
             if (!clients.length || socket?.readyState !== WebSocket.OPEN) return
@@ -71,9 +72,9 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
                 if (status !== 'missing' || socketRef.current !== socket || state.activeConversationIdRef.current !== id) return
                 const latest = conversationsRef.current.find(row => row.id === id) ?? pendingConversationDraftRef.current
                 const current = latest?.messages.find(m => m.id === turn.id)
-                if (!latest || latest.id !== id || !current?.pending || current.metadata?.retryId !== turn.metadata?.retryId) return
-                const retry = findRecoverableStaleTurn(latest)
-                if (retry && !browser) void send(retry.contextMessages, null, undefined, retry)
+                if (!latest || latest.id !== id || !current || (!current.pending && !isTimeout(current)) || current.metadata?.retryId !== turn.metadata?.retryId) return
+                const retry = findRecoverableStaleTurn(latest, Date.now(), 10000, expired)
+                if (retry && (!browser || expired)) void send(retry.contextMessages, null, undefined, retry)
                 else if (expired && stalledTurns(latest, pages, Date.now()).has(turn.id)) stopTurn(true)
             })
         }

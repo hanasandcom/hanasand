@@ -20,7 +20,7 @@ export function createPromptTurnMessages(
         })) } } : {}),
     }
     const assistantMessage: AIConversationMessage = recovery ? {
-        ...recovery.assistantMessage,
+        ...recovery.assistantMessage, error: false,
         metadata: { ...recovery.assistantMessage.metadata, retryId: recovery.requestId, lastProgressAt: Date.now() },
         content: '',
         pending: true,

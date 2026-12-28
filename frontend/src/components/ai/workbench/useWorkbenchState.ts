@@ -47,7 +47,7 @@ export function useWorkbenchState({
     const [participants, setParticipants] = useState(initialRuntimeState?.connectedClientCount || 0)
     const [isConnected, setIsConnected] = useState(Boolean(initialRuntimeState?.connectedClientCount))
     const [statusNotice, setStatusNotice] = useState<string | null>(initialWorkspaceUnavailable
-        ? 'Couldn’t load your chats. Refresh to try again.'
+        ? 'Chat history is unavailable. Your saved conversations have not been deleted.'
         : null)
     const [isSessionRecoveryPending, setIsSessionRecoveryPending] = useState(false)
     const [isAuthenticated, setIsAuthenticated] = useState(initialIsAuthenticated)

@@ -38,7 +38,7 @@ export function HostPowerPreview({ data }: { data?: Record<string, unknown> }) {
             setNotice(verb + ' requested for ' + name + '.')
         } catch (error) {
             setNotice(error instanceof Error && !(error instanceof TypeError)
-                ? error.message : 'Could not confirm the request. Check host status before retrying.')
+                ? error.message : 'The host did not confirm the power request. Its power state is unknown.')
         } finally {
             setBusy(false)
         }

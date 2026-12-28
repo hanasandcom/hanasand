@@ -112,7 +112,7 @@ export function ChatConversationRow({
             await navigator.clipboard.writeText(text)
             setStatusNotice(notice)
         } catch {
-            setStatusNotice('Couldn’t copy to clipboard. Check browser permissions and try again.')
+            setStatusNotice('Clipboard access failed. Select the text to copy it manually.')
         }
     }
 
