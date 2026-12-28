@@ -8,6 +8,19 @@ export function previewTarget(prompt: string, files: FileList | File[] | null) {
     if (models.length === 1) return models[0]
 }
 
+export function previousPreviewTarget<T extends { name: string, type: string }>(prompt: string, records: T[]) {
+    if (!/^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:preview|open|display|show|render|view)\b/i.test(prompt.trim())) return
+    const models = records.filter(item => attachmentKind(item.name, item.type) === '3D')
+    const named = models.filter(item => prompt.toLowerCase().includes(item.name.toLowerCase()))
+    if (named.length === 1) return named[0]
+    if (models.length !== 1) return
+    const model = models[0]
+    const extension = model.name.split('.').pop()?.toLowerCase()
+    const words = prompt.toLowerCase().split(/[^a-z0-9]+/)
+    if (extension && words.includes(extension) || /\b(?:3d|mesh|uploaded model|model preview)\b/i.test(prompt)
+        || (records.length === 1 && /\b(?:it|this|the model|my model|the file)[.!?]*$/i.test(prompt.trim()))) return model
+}
+
 export function openModelPreview(file: File, companionFiles: File[] = []) {
     const host = document.createElement('div')
     document.body.append(host)
