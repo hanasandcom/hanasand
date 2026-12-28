@@ -155,7 +155,7 @@ export function ChatConversationRow({
             onPointerLeave={() => { if (longPressRef.current) clearTimeout(longPressRef.current); longPressRef.current = null }}
         >
             <div className={`flex min-w-0 flex-1 items-center gap-2 transition-[padding] duration-150 ${renaming ? '' : 'group-hover:pr-[3.75rem] group-focus-within:pr-[3.75rem] [@media(hover:none)]:pr-[3.75rem]'} motion-reduce:transition-none`}>
-                {renaming ? <ChatConversationInlineRename initialValue={title} onSave={(nextTitle) => { if (nextTitle !== title) onRename(conversation, nextTitle); setRenaming(false) }} onCancel={cancelRename} /> : <button
+                {renaming ? <ChatConversationInlineRename initialValue={title} onSave={(nextTitle) => { if (nextTitle !== title) onRename(conversation, nextTitle); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button
                     type='button'
                     aria-current={active ? 'page' : undefined}
                     aria-keyshortcuts='Shift+F10 Meta+Alt+R Control+Alt+R Meta+Alt+P Control+Alt+P Shift+Meta+U Shift+Control+U Shift+Meta+A Shift+Control+A'
