@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Check, FastForward, Pencil, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, CornerUpRight, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import type { QueuedPromptDisplay } from '../workbench/promptQueue'
 
@@ -53,24 +53,46 @@ export function QueuedPromptList({ queuedPrompts, onMove, onEdit, onDelete, onSe
                                 · {queued.attachmentCount} image{queued.attachmentCount === 1 ? '' : 's'}
                             </span> : null}
                         </span>
-                        <button type='button' aria-label={`Move queued message ${index + 1} up`} title='Move up'
-                            disabled={index === 0} onClick={() => onMove(queued.id, 'up')}
-                            className={`${actionClass} disabled:opacity-30`}><ArrowUp className='h-3.5 w-3.5' /></button>
-                        <button type='button' aria-label={`Move queued message ${index + 1} down`} title='Move down'
-                            disabled={index === queuedPrompts.length - 1} onClick={() => onMove(queued.id, 'down')}
-                            className={`${actionClass} disabled:opacity-30`}><ArrowDown className='h-3.5 w-3.5' /></button>
-                        <button type='button' aria-label='Edit queued message' title='Edit' onClick={() => {
-                            setEditingId(queued.id)
-                            setEditingPrompt(queued.prompt)
-                        }} className={actionClass}><Pencil className='h-3.5 w-3.5' /></button>
-                        <button type='button' aria-label='Send this message next' title='Interrupt after the current tool and send now'
-                            onClick={() => onSendNext(queued.id)} className={actionClass}>
-                            <FastForward className='h-3.5 w-3.5' />
+                        <button type='button' aria-label='Send this message next' title='Send next'
+                            onClick={() => onSendNext(queued.id)}
+                            className='inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-ui-muted
+                                hover:bg-ui-raised hover:text-ui-text'>
+                            <CornerUpRight className='h-3.5 w-3.5' /><span>Next</span>
                         </button>
                         <button type='button' aria-label='Delete queued message' title='Delete'
                             onClick={() => onDelete(queued.id)} className={`${actionClass} hover:text-ui-danger`}>
                             <Trash2 className='h-3.5 w-3.5' />
                         </button>
+                        <details className='relative shrink-0'>
+                            <summary aria-label='More queued message actions' title='More'
+                                className={`${actionClass} list-none [&::-webkit-details-marker]:hidden`}>
+                                <MoreHorizontal className='h-3.5 w-3.5' />
+                            </summary>
+                            <div className='absolute right-0 top-full z-20 mt-1 grid min-w-32 gap-0.5 rounded-xl
+                                border border-ui-border bg-ui-panel p-1 shadow-lg'>
+                                <button type='button' disabled={index === 0} onClick={(event) => {
+                                    onMove(queued.id, 'up')
+                                    event.currentTarget.closest('details')?.removeAttribute('open')
+                                }} className='flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-ui-text
+                                    hover:bg-ui-raised disabled:opacity-40'>
+                                    <ArrowUp className='h-3.5 w-3.5' /> Move up
+                                </button>
+                                <button type='button' disabled={index === queuedPrompts.length - 1} onClick={(event) => {
+                                    onMove(queued.id, 'down')
+                                    event.currentTarget.closest('details')?.removeAttribute('open')
+                                }} className='flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-ui-text
+                                    hover:bg-ui-raised disabled:opacity-40'>
+                                    <ArrowDown className='h-3.5 w-3.5' /> Move down
+                                </button>
+                                <button type='button' onClick={(event) => {
+                                    setEditingId(queued.id)
+                                    setEditingPrompt(queued.prompt)
+                                    event.currentTarget.closest('details')?.removeAttribute('open')
+                                }} className='flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-ui-text hover:bg-ui-raised'>
+                                    <Pencil className='h-3.5 w-3.5' /> Edit
+                                </button>
+                            </div>
+                        </details>
                     </>}
             </li>)}
         </ol>

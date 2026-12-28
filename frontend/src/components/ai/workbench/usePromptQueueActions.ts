@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { resolveModelName } from './helpers'
 import type { WorkbenchState } from './useWorkbenchState'
 import type { QueuedPrompt } from './promptQueue'
@@ -11,6 +11,7 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
     sendPrompt: SubmitPrompt) {
     const { interruptRef, drainQueuedPromptsRef, queuedPromptsByConversation, setQueuedPromptsByConversation,
         conversationsRef } = state
+    const [nextRequest, setNextRequest] = useState<{ conversationId: string, id: string } | null>(null)
     const queuedPrompts = activeConversation
         ? queuedPromptsByConversation[activeConversation.id] || [] : []
     const moveQueuedPrompt = useCallback((id: string, direction: 'up' | 'down') => {
@@ -46,15 +47,22 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
     const sendQueuedPromptNext = useCallback((id: string) => {
         const conversationId = activeConversation?.id
         if (!conversationId) return
-        setQueuedPromptsByConversation((previous) => {
+        void setQueuedPromptsByConversation((previous) => {
             const items = [...(previous[conversationId] || [])]
             const index = items.findIndex((item) => item.id === id)
             if (index > 0) items.unshift(...items.splice(index, 1))
             return { ...previous, [conversationId]: items }
-        })
-        interruptRef.current = { conversationId, id }
-        setTimeout(() => drainQueuedPromptsRef.current(conversationId), 0)
-    }, [activeConversation?.id, interruptRef, drainQueuedPromptsRef, setQueuedPromptsByConversation])
+        }).then(() => setNextRequest({ conversationId, id }))
+    }, [activeConversation?.id, setQueuedPromptsByConversation])
+    useEffect(() => {
+        if (!nextRequest || activeConversation?.id !== nextRequest.conversationId
+            || !queuedPrompts.some((item) => item.id === nextRequest.id)) return
+        // Publish the interrupt only after the saved queue order is visible in React.
+        // Recovery must never observe the interrupt with an older queue snapshot.
+        interruptRef.current = nextRequest
+        setNextRequest(null)
+        drainQueuedPromptsRef.current(nextRequest.conversationId)
+    }, [activeConversation?.id, drainQueuedPromptsRef, interruptRef, nextRequest, queuedPrompts])
     const drainQueuedPrompts = useCallback((conversationId: string) => {
         if (!state.queueReady || !state.conversationDraftRestored || state.isSessionRecoveryPending ||
             state.socketRef.current?.readyState !== WebSocket.OPEN || !activeConversation ||

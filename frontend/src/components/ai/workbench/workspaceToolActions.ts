@@ -2,6 +2,7 @@ import { updateShare } from '@/utils/share/put'
 import postVM from '@/utils/vms/fetch/postVM'
 import getVM from '@/utils/vms/fetch/getVM'
 import { requestVmPublicServices } from '@/utils/vms/fetch/publicServices'
+import randomId from '@/utils/random/randomId'
 import { slugify } from './toolTags'
 import type { AiToolCall } from './aiToolTypes'
 
@@ -50,12 +51,13 @@ export async function runWorkspaceTool(
     }
     if (toolCall.action === 'create_project') {
         const projectName = toolCall.projectName || conversation.title || 'hanasand-project'
-        const safeVmName = slugify(toolCall.vmName || projectName)
+        const generatedVmName = `${slugify(projectName).slice(0, 28).replace(/-+$/, '') || 'project'}-${randomId(5).toLowerCase()}`
+        const safeVmName = slugify(toolCall.vmName || generatedVmName)
             .replace(/^[^a-z]+/, '')
             .slice(0, 36)
             .replace(/-+$/, '') || 'hanasand-project'
         const vmName = safeVmName.length === 1 ? `${safeVmName}-app` : safeVmName
-        const scaffold = await scaffoldStarter('nextjs_docker', projectName, toolCall.shareId || conversation.workspaceId || null, toolCall.projectFiles)
+        const scaffold = await scaffoldStarter('nextjs_docker', projectName, null, toolCall.projectFiles)
         if (!scaffold?.files.length) {
             return { ok: false, message: `Could not create ${projectName}: the repository setup did not return project files, so no VM was started.` }
         }
