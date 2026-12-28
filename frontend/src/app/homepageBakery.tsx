@@ -8,14 +8,14 @@ export default function HomepageBakery({ pause, showLog }: { pause: () => void; 
     const [counts, setCounts] = useState([0, 0, 0])
     const total = menu.reduce((sum, [, price], i) => sum + price * counts[i], 0)
     return (
-        <section aria-label='Bakery website preview' onFocus={pause} onClick={pause} className='min-h-80'>
+        <section aria-label='Bakery website preview' onFocus={pause} onClick={pause} className='min-h-72 sm:min-h-80'>
             <div className='flex h-10 items-center justify-between px-4 text-xs'>
                 <button className='inline-flex items-center gap-1 hover:underline' onClick={showLog}>
                     <ArrowLeft size={13} aria-hidden /> Terminal
                 </button>
                 <span className='text-emerald-300'>web-01:3000 · HTTP 200 OK</span>
             </div>
-            <div className='min-h-72 bg-[#fff2d9] px-[6%] font-sans text-[#542311] [container-type:inline-size]'>
+            <div className='min-h-64 sm:min-h-72 bg-[#fff2d9] px-[6%] font-sans text-[#542311] [container-type:inline-size]'>
                 <div className='flex h-14 items-center justify-between border-b border-[#542311]/20'>
                     <button onClick={() => setOrdering(false)} className='flex items-center gap-1 font-serif text-xl font-bold tracking-tight'>
                         <Wheat size={19} aria-hidden /> Fjord Bakery
@@ -41,7 +41,7 @@ export default function HomepageBakery({ pause, showLog }: { pause: () => void; 
                         </div>
                     </div>
                 ) : (
-                    <div className='relative flex min-h-56 flex-col items-start justify-center gap-4'>
+                    <div className='relative flex min-h-48 sm:min-h-56 flex-col items-start justify-center gap-4'>
                         <div className='font-serif text-[clamp(30px,9cqi,54px)] leading-[0.96] tracking-[-0.055em]'>
                             Fresh from<br /><em>the oven.</em>
                         </div>

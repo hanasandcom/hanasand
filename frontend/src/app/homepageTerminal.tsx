@@ -63,7 +63,7 @@ export default function HomepageTerminal() {
             {frame.preview && !log ? (
                 <HomepageBakery pause={() => setPlaying(false)} showLog={() => setLog(true)} />
             ) : (
-                <div className='min-h-80 p-4 leading-6 sm:p-6'>
+                <div className='min-h-72 p-4 leading-6 sm:min-h-80 sm:p-6'>
                     <div className='flex flex-wrap items-center gap-2'>
                         <span className='text-emerald-300'>Hanasand AI</span>
                         {frame.command && <span>{frame.command}{!frame.rows && cursor}</span>}

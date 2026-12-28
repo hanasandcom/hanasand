@@ -7,6 +7,11 @@ for (const width of [375, 1440]) {
         await page.emulateMedia({ reducedMotion: 'reduce' })
         await page.goto('/')
         const section = page.getByRole('region', { name: 'Hanasand AI', exact: true })
+        if (width < 768) {
+            await expect(section.getByRole('tab', { name: 'Install' })).toHaveAttribute('aria-selected', 'true')
+            await expect(section.getByRole('textbox', { name: 'Ask Hanasand AI' })).toBeHidden()
+            await expect(section.getByRole('group', { name: 'Browse examples' })).toBeInViewport()
+        }
         await expect(section.getByRole('link', { name: 'Download the app' })).toHaveAttribute('href', '/download')
         await expect(section.getByRole('table', { name: 'VMs' })).toContainText('worker-02')
         await section.getByRole('button', { name: 'Hosts' }).click()
@@ -39,6 +44,16 @@ for (const width of [375, 1440]) {
         expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('curl -fsSL https://hanasand.com/install.sh | sh')
         await section.getByRole('button', { name: 'Windows' }).click()
         await expect(section.getByText('irm https://hanasand.com/install.ps1 | iex')).toBeVisible()
+        if (width < 768) {
+            await section.getByRole('tab', { name: 'Chat' }).click()
+            await expect(section.getByRole('button', { name: 'Windows' })).toBeHidden()
+            await section.getByRole('textbox').fill('List my VMs')
+            await section.getByRole('tab', { name: 'Chat' }).press('ArrowLeft')
+            await expect(section.getByText('irm https://hanasand.com/install.ps1 | iex')).toBeVisible()
+            await section.getByRole('tab', { name: 'Install' }).press('ArrowRight')
+            await expect(section.getByRole('textbox')).toHaveValue('List my VMs')
+            await section.getByRole('textbox').clear()
+        }
         await section.getByRole('button', { name: 'Chat now' }).click()
         await expect(page.getByRole('dialog', { name: 'Hanasand AI command composer' })).toBeVisible()
     })
