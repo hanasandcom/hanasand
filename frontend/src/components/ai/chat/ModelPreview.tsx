@@ -4,7 +4,6 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { BlendScene } from '@arcue/blend'
 import { blendSceneToObject } from './blendModelScene'
 import { parseModelGlb } from './modelPreviewResources'
-
 type MeshData = { attributes: { position: { array: number[] } }, index: { array: number[] }, color?: number[] }
 export type ModelPreviewConversion = { meshes: MeshData[] } | { glb: ArrayBuffer } | { blend: BlendScene } | { error: string }
 
@@ -46,11 +45,12 @@ export async function parseConvertedModel(data: ModelPreviewConversion, companio
         geo.setAttribute('position', new T.Float32BufferAttribute(mesh.attributes.position.array, 3))
         geo.setIndex(Array.from(mesh.index.array))
         geo.computeVertexNormals()
-        group.add(new T.Mesh(geo, new T.MeshStandardMaterial({ color: new T.Color().fromArray(mesh.color ?? [.45,.65,.8]), side: T.DoubleSide })))
+        const color = new T.Color().fromArray(mesh.color ?? [.45,.65,.8])
+        if (Math.max(color.r, color.g, color.b) < .04) color.addScalar(.12)
+        group.add(new T.Mesh(geo, new T.MeshStandardMaterial({ color, side: T.DoubleSide })))
     }
     return group
 }
-
 type Props = { onFrame?: (result: string) => void, file: File, companionFiles?: File[], compact?: boolean, fullscreen?: boolean }
 
 const emptyCompanions: File[] = []

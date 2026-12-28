@@ -3,6 +3,14 @@ self.onmessage = async ({ data }) => {
     const file = data instanceof File ? data : data.file
     try {
         const bytes = new Uint8Array(await file.arrayBuffer())
+        if (/\.glb$/i.test(file.name) && bytes.length >= 12) {
+            const version = new DataView(bytes.buffer).getUint32(4, true)
+            if (version !== 2) throw Error(`Unsupported GLB version ${version}. Export as glTF 2.0.`)
+        }
+        if (/\.gltf$/i.test(file.name)) {
+            const version = JSON.parse(new TextDecoder().decode(bytes)).asset?.version
+            if (version && !/^2\./.test(version)) throw Error(`Unsupported glTF version ${String(version).slice(0, 16)}. Export as glTF 2.0.`)
+        }
         if (/\.(step|stp|iges|igs|brep)$/i.test(file.name)) {
             importScripts('/chat-models/occt-import-js.js')
             const cad = await self.occtimportjs({ locateFile: name => '/chat-models/' + name })

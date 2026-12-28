@@ -185,3 +185,13 @@ async function texturedGltfConversion() {
         companions: [new File([geometry], 'geometry.bin'), new File([png], 'checker.png')],
     }
 }
+
+test('black CAD faces remain distinguishable against the preview background', async () => {
+    const object = await parseConvertedModel({ meshes: [{
+        attributes: { position: { array: [0,0,0,1,0,0,0,1,0] } }, index: { array: [0,1,2] }, color: [0,0,0],
+    }] })
+    const mesh = object.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    expect(mesh.material.color.r).toBeGreaterThan(.1)
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+})
