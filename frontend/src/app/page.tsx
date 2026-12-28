@@ -24,11 +24,6 @@ const consoleActions = [
     { label: 'Route notifications', detail: 'Email, webhooks, and API', href: '/automation?setup=dwm' },
 ]
 
-const solutions = [
-    { title: 'Monitoring', href: '/ti' },
-    { title: 'Shared reports', href: '/contact' },
-]
-
 export default function Page() {
     const incidentFeed = incidentFeedFallback('checking', 10)
 
@@ -103,27 +98,6 @@ export default function Page() {
                                 <Link href='/faq' className='home-faq-all inline-flex min-h-12 items-center gap-2 text-sm font-semibold'>Read all FAQs <ArrowRight className='h-4 w-4' /></Link>
                             </div>
                         </details>
-                    </div>
-                </div>
-            </section>
-
-            <section className='home-solutions' aria-labelledby='solutions-title'>
-                <div className='home-wrap grid gap-8 px-5 py-14 md:grid-cols-[0.7fr_1.3fr] md:items-end md:px-10 lg:px-16'>
-                    <div className='grid gap-3'>
-                        <p className='home-eyebrow'>Solutions</p>
-                        <h2 id='solutions-title' className='text-2xl font-medium tracking-[-0.035em] md:text-3xl'>Tools for the next step.</h2>
-                    </div>
-                    <div className='home-solution-links grid gap-x-12 sm:grid-cols-2'>
-                        {solutions.map(item => (
-                            <Link key={item.href} href={item.href} className='home-solution-link flex items-center justify-between gap-6 border-b py-4 text-sm font-medium'>
-                                <span>{item.title}</span><ArrowRight className='home-solution-arrow h-4 w-4 shrink-0' />
-                            </Link>
-                        ))}
-                    </div>
-                    <div className='md:col-start-2'>
-                        <Link href='/dashboard' className='home-dashboard-link inline-flex items-center gap-3 rounded-full px-5 py-3 text-sm font-semibold transition'>
-                            Go to dashboard <ArrowRight className='h-4 w-4' />
-                        </Link>
                     </div>
                 </div>
             </section>

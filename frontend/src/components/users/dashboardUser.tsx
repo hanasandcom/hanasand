@@ -2,6 +2,7 @@
 
 import { organizationRoleLabel } from '@/app/organizations/model/labels'
 import useClearStateAfter from '@/hooks/useClearStateAfter'
+import ResetPassword from './resetPassword'
 import EditUserDialog from './editUserDialog'
 import DeleteAccountButton from './deleteAccountButton'
 import AccountDate from './accountDate'
@@ -101,7 +102,7 @@ export default function DashboardUser({ user, accessibleOrganizationIds }: { use
                         event.stopPropagation()
                         const rect = event.currentTarget.getBoundingClientRect()
                         if (actions.current) {
-                            actions.current.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 200))}px`
+                            actions.current.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 240))}px`
                             actions.current.style.left = `${Math.max(8, rect.right - 208)}px`
                         }
                     }}
@@ -122,6 +123,7 @@ export default function DashboardUser({ user, accessibleOrganizationIds }: { use
                         aria-label={`Impersonate ${user.id}`} className='flex w-full items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-ui-raised'>
                         <UserRound className='h-4 w-4' />{impersonationPending ? 'Checking' : 'Impersonate'}
                     </button>
+                    {user.active !== false && user.can_edit_details && <ResetPassword id={user.id} closeMenu={() => actions.current?.hidePopover()} />}
                     <button type='button' onClick={handleActive} aria-label={`${user.active === false ? 'Activate' : 'Deactivate'} ${user.id}`}
                         className='flex w-full items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-ui-raised'>
                         {user.active === false ? <CheckCircle2 className='h-4 w-4' /> : <Ban className='h-4 w-4' />}{user.active === false ? 'Activate' : 'Deactivate'}
