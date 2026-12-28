@@ -4,8 +4,8 @@
     $architecture = $env:PROCESSOR_ARCHITEW6432
     if (!$architecture) { $architecture = $env:PROCESSOR_ARCHITECTURE }
     switch ($architecture) {
-        'ARM64' { $arch = 'arm64'; $expected = 'caed929c1be57ba267c4abff2ec0f82e7fed6ba1c372b03920d5c2cc16b22b28' }
-        'AMD64' { $arch = 'amd64'; $expected = '977ac8f4a55f6a56534cca18cd27a7f7e30b6a9e05627535e44be41d98404aa4' }
+        'ARM64' { $arch = 'arm64'; $expected = '5a1fae7f47180594d0320779961b1cbcec1afc8c6b3b3f3484d35f86bc5686e2' }
+        'AMD64' { $arch = 'amd64'; $expected = '706bc4c6f42ec7743d9e9562b02ada02905b2aca1f833c3a7d05aedb394625b0' }
         default { throw 'Hanasand CLI requires ARM64 or x86-64 Windows.' }
     }
     $dir = Join-Path $env:LOCALAPPDATA 'Hanasand\bin'
@@ -14,7 +14,7 @@
     $firstInstall = !(Test-Path -LiteralPath $binary)
     $tmp = Join-Path $dir ([IO.Path]::GetRandomFileName())
     try {
-        $url = "https://hanasand.com/cli-releases/0.1.21/hanasand-windows-$arch.exe"
+        $url = "https://hanasand.com/cli-releases/0.1.22/hanasand-windows-$arch.exe"
         Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tmp
         if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $expected) {
             throw 'Hanasand CLI checksum failed. Installation stopped.'
