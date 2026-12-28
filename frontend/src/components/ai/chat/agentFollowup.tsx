@@ -16,10 +16,10 @@ export function agentHistory(agent: Agent, parent: string, messages: AIConversat
     const parentRequest = messages.slice(0, parentIndex < 0 ? messages.length : parentIndex)
         .findLast(message => message.role === 'user' && !message.metadata?.agentThread)
     const seed = (role: 'user' | 'assistant', content: string, files?: unknown): AIConversationMessage => ({
-            role, content,
-            metadata: { agentThread: thread, ...(files ? { files } : {}) },
-            id: thread + role, createdAt: new Date(agent.start || 0).toISOString(),
-        })
+        role, content,
+        metadata: { agentThread: thread, ...(files ? { files } : {}) },
+        id: thread + role, createdAt: new Date(agent.start || 0).toISOString(),
+    })
     const parentFiles = parentRequest?.metadata?.files
     return { thread, turns, history: [seed('user', agent.label, parentFiles), seed('assistant', agent.reply || ''), ...turns] }
 }
