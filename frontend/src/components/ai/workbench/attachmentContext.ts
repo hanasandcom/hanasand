@@ -9,7 +9,7 @@ export async function buildAttachmentContext(
     uploadedFiles: Array<{ id: string, name: string, type: string, size: number }> = [],
 ) {
     const retrievalStart = performance.now()
-    const previous = await previousConversationFiles(messages, thread)
+    const previous = await previousConversationFiles(messages, thread, currentFiles?.length ? '' : query)
     const retrievalMs = performance.now() - retrievalStart
     const current = Array.from(currentFiles || [])
     const unused = new Set(current)

@@ -1,3 +1,4 @@
+import { namedSources } from './attachmentSelection'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
 
@@ -29,8 +30,8 @@ async function load(id: string, name: string, type: string) {
 }
 
 /** Reload previously shared files from the private CDN for a follow-up turn. */
-export async function previousConversationFiles(messages: AIConversationMessage[], thread?: string) {
-    const ordered = previousAttachmentRecords(messages, thread)
+export async function previousConversationFiles(messages: AIConversationMessage[], thread?: string, query = '') {
+    const ordered = namedSources(previousAttachmentRecords(messages, thread), query)
     const files: Array<File | null> = []
     for (let start = 0; start < ordered.length; start += 3) {
         files.push(...await Promise.all(ordered.slice(start, start + 3).map(item => load(item.id, item.name, item.type))))

@@ -1,3 +1,4 @@
+import { requestedPage } from './attachmentSelection'
 import { archiveFiles } from './archiveReader'
 import { audioText, pdfText } from './attachmentReaders'
 import { readAttachmentExtraction, writeAttachmentExtraction } from './attachmentExtractionCache'
@@ -56,7 +57,9 @@ export async function fileContext(files: FileList | File[] | null | undefined, i
             if (signature === '%PDF-' || /\.pdf$/i.test(name) || file.type === 'application/pdf') {
                 const content = await extract(file, 'pdf')
                 images.push(...content.images.slice(0, Math.max(0, 4 - images.length)))
-                excerpt = selectRelevantSections(content.text, query, remaining)
+                const page = requestedPage(content.text, query)
+                if (page) complete = false
+                excerpt = selectRelevantSections(page || content.text, query, remaining)
             } else if (file.type.startsWith('audio/') || /\.(mp3|m4a|wav|aac|flac|ogg|opus|webm|aiff?)$/i.test(name)) {
                 excerpt = selectRelevantSections((await extract(file, 'audio')).text, query, remaining)
             } else {
