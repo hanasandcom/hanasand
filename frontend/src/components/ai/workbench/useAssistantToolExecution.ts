@@ -41,6 +41,7 @@ export function useAssistantToolExecution(
                     metadata: {
                         tool: toolCall.action,
                         toolState: 'running',
+                        ...(toolCall.action === 'create_project' ? { projectName: toolCall.projectName } : {}),
                         ...(toolCall.action === 'browser_task' ? { browserUrl: toolCall.url } : {}),
                     },
                 }
@@ -141,6 +142,8 @@ export function useAssistantToolExecution(
                         message: error instanceof Error ? `Tool ${toolCall.action} failed: ${error.message}` : `Tool ${toolCall.action} failed.`,
                     }
                 }
+                const request = conversation.messages.findLast(item => item.role === 'user')?.content ?? ''
+                const openTerminal = /\b(open|show|launch)\b.{0,40}\b(terminal|console|shell)\b/i.test(request)
                 const toolMessage: AIConversationMessage = {
                     id: toolMessageId,
                     role: 'tool',
@@ -150,6 +153,7 @@ export function useAssistantToolExecution(
                     metadata: {
                         ...runningMessage.metadata,
                         tool: toolCall.action,
+                        ...(result.projectVm ? { projectVm: result.projectVm, openTerminal } : {}),
                         toolState: result.ok ? 'completed' : 'error',
                         ...(memoryAction ? { memoryAction: true } : {}),
                         ...(result.memoryChange ? { memoryChange: result.memoryChange } : {}),

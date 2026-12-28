@@ -1,6 +1,6 @@
 import { completeGuestTurn } from './conversationDraftStorage'
 import { useCallback, useRef } from 'react'
-import { stripToolTags } from './toolTags'
+import { parseToolCalls, stripToolTags } from './toolTags'
 import { findLatestAssistantIndex, updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
 
@@ -12,6 +12,7 @@ export function useAssistantMessagePersistence(
         isAuthenticated, pendingConversationDraftRef, setPendingConversationDraft,
         conversationsRef, setConversations, drainQueuedPromptsRef, setStatusNotice, originatingTurnIdsRef,
     } = state
+    const { executeAssistantToolsRef, activeConversationIdRef } = state
     const checkpoints = useRef(new Map<string, number>())
     return useCallback(async (message: GptSocketMessage) => {
         if (message.type !== 'prompt_complete' && message.type !== 'prompt_error' && message.type !== 'prompt_tool') return
@@ -62,13 +63,29 @@ export function useAssistantMessagePersistence(
             if (draft) setPendingConversationDraft(draft)
         }
         if (originatingTurnIdsRef.current.delete(assistantMessage.id)) {
-            drainQueuedPromptsRef.current(conversation.id)
+            const prompt = conversation.messages.slice(0, messageIndex).findLast(m => m.role === 'user')?.content ?? ''
+            const calls = parseToolCalls(rawContent)
+            const create = calls.find(call => call.action === 'create_project')
+            const request = prompt.trim().replace(/^(?:(?:please|pls|can you|can u|could you)\s+)*/i, '')
+            const intent = /^(create|make|start|build|scaffold|generate)\b.{0,80}\b(project|app|website|site)\b/i
+            const requested = intent.test(request)
+                && !/\b(how|explain|never|don't|do not|without|instead of)\b/i.test(prompt)
+            if (message.type === 'prompt_complete' && create && requested && isAuthenticated
+                && activeConversationIdRef.current === conversation.id) {
+                // Dispatch only this project, once, from the originating tab. Ignore unrelated model actions.
+                const tag = '<hanasand-tool>' + JSON.stringify(create) + '</hanasand-tool>'
+                void executeAssistantToolsRef.current(conversation, { ...assistantMessage, content: tag })
+                    .catch(() => setStatusNotice('Project setup stopped before the final response.'))
+            } else {
+                if (create) setStatusNotice('Project setup did not start.')
+                drainQueuedPromptsRef.current(conversation.id)
+            }
         }
         void persistMessage(message.conversationId, assistantMessage).catch(() => {
             setStatusNotice('Chat history is syncing slowly. The live response is still available.')
         })
     }, [
-        conversationsRef, drainQueuedPromptsRef, originatingTurnIdsRef,
+        conversationsRef, drainQueuedPromptsRef, originatingTurnIdsRef, executeAssistantToolsRef, activeConversationIdRef,
         persistMessage, setConversations, setStatusNotice, isAuthenticated, pendingConversationDraftRef, setPendingConversationDraft,
     ])
 }

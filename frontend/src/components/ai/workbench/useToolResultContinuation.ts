@@ -53,7 +53,7 @@ export function useToolResultContinuation(state: WorkbenchState,
         void persistMessage(conversationId, assistantMessage)
         try {
             socket.send(JSON.stringify({
-                type: 'prompt_request', conversationId, clientName: model,
+                type: 'prompt_request', conversationId, assistantMessageId: assistantMessage.id, clientName: model,
                 messages: [{ role: 'system', content: systemMessage }, ...history, ...currentResults],
                 maxTokens: 512, temperature: 0.35, priority: state.isAuthenticated ? 'instant' : 'normal',
             }))

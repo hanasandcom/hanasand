@@ -6,7 +6,7 @@ import randomId from '@/utils/random/randomId'
 import { slugify } from './toolTags'
 import type { AiToolCall } from './aiToolTypes'
 
-type ToolResult = { ok: boolean, message: string, artifacts?: AIArtifact[] }
+type ToolResult = { projectVm?: string, ok: boolean, message: string, artifacts?: AIArtifact[] }
 
 export async function runWorkspaceTool(
     conversation: AIConversation,
@@ -110,6 +110,7 @@ export async function runWorkspaceTool(
                 return result.portAlias.replace('<port>', '3000')
             }))(vmName).catch(() => null)
             return {
+                projectVm: vmName,
                 ok: Boolean(preview),
                 message: preview
                     ? `Created ${projectName}, installed its dependencies, built it, and confirmed the app responds on the VM. Preview: http://${preview}`

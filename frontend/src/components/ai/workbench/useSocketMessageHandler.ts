@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { applyConversationUpdate } from './conversationUpdate'
 import { useLiveBrowser } from './liveBrowser'
 import { useEffect, useState } from 'react'
@@ -71,7 +72,7 @@ export function useSocketMessageHandler(
                 if (message.type !== 'prompt_started') return
             }
 
-            updateConversationState(conversationsRef, setConversations, (prev) => prev.map((conversation) => {
+            const applyMessage = () => updateConversationState(conversationsRef, setConversations, (prev) => prev.map((conversation) => {
                 if (conversation.id !== message.conversationId) return conversation
                 if (message.type === 'prompt_started') {
                     const eventId = message.assistantMessageId || message.turnId
@@ -111,8 +112,11 @@ export function useSocketMessageHandler(
                 }
                 return conversation
             }))
+            if (message.type === 'prompt_complete') flushSync(applyMessage)
+            else applyMessage()
             if (message.type === 'prompt_tool' || message.type === 'prompt_complete' || message.type === 'prompt_error') {
-                setTimeout(() => void persistAssistantMessageFromEvent(message), 0)
+                if (message.type === 'prompt_complete') void persistAssistantMessageFromEvent(message)
+                else setTimeout(() => void persistAssistantMessageFromEvent(message), 0)
             }
         }
     }, [conversationsRef, handleSocketMessageRef, isAuthenticated, persistAssistantMessageFromEvent,

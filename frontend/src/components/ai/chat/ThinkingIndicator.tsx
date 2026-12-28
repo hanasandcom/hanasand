@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import type { streamingTool } from './streamingTool'
+import { FolderPlus, Wrench, Sparkles } from 'lucide-react'
 import styles from './ThinkingIndicator.module.css'
 
 export function elapsedText(milliseconds: number) {
@@ -25,11 +26,26 @@ function ElapsedTimer({ createdAt }: { createdAt?: string }) {
     </span>
 }
 
-export function ThinkingIndicator({ label, createdAt, working }: {
+export function ThinkingIndicator({ label, createdAt, working, activity }: {
+    activity?: ReturnType<typeof streamingTool>['activity']
     label?: string
     createdAt?: string
     working?: boolean
 }) {
+    if (activity) {
+        const Icon = activity.project ? FolderPlus : Wrench
+        return <span className={styles.progress}>
+            <span role='status' className='flex min-w-0 items-center gap-2 text-ui-muted'>
+                <Icon size={15} aria-hidden className='shrink-0 motion-safe:animate-pulse' />
+                <span className='truncate'>{activity.label}</span>
+                {activity.name && <span className='max-w-[40%] truncate text-ui-text'>{activity.name}</span>}
+                {activity.files && <span className='shrink-0 rounded-full bg-ui-raised px-2 py-0.5 text-xs'>
+                    {activity.files} {activity.files === 1 ? 'file' : 'files'}
+                </span>}
+            </span>
+            <ElapsedTimer createdAt={createdAt} />
+        </span>
+    }
     const text = label?.trim().replace(/^✨\uFE0F?\s*/u, '') || (working ? 'Working' : 'Thinking')
     return <span className={styles.progress}>
         <span role='status' className={styles.label}>

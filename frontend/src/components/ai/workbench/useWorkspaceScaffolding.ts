@@ -29,7 +29,8 @@ export function useWorkspaceScaffolding(
             setStatusNotice('Creating a Next.js + Docker repository...')
             const scaffold = await scaffoldNextjsDockerWorkspace({
                 projectName,
-                shareId: targetShareId || (activeConversation.workspaceKind === 'share' ? activeConversation.workspaceId : null),
+                shareId: targetShareId === null ? null : targetShareId
+                    || (activeConversation.workspaceKind === 'share' ? activeConversation.workspaceId : null),
                 token,
                 userId,
                 projectFiles,

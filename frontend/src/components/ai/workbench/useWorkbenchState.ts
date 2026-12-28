@@ -38,7 +38,7 @@ export function useWorkbenchState({
         conversation: AIConversation,
         toolCall: AiToolCall,
         onProgress?: (event: Record<string, unknown>) => void
-    ) => Promise<{ ok: boolean, message: string, artifacts?: AIArtifact[], memoryChange?: AiMemoryChange }>>(
+    ) => Promise<{ projectVm?: string, ok: boolean, message: string, artifacts?: AIArtifact[], memoryChange?: AiMemoryChange }>>(
         async () => ({ ok: false, message: 'Tool unavailable.' })
     )
     const refreshRuntimeRef = useRef<() => Promise<void>>(async () => {})

@@ -1,3 +1,5 @@
+import { ProjectActivity } from './ProjectActivity'
+import { streamingTool } from './streamingTool'
 import { AgentActivity, agentTranscript } from './agentActivity'
 import { repeatsCardTitle } from './visualization'
 import { VisualizationCard } from './visualizationCard'
@@ -36,9 +38,12 @@ export function ChatTranscript({
                 <EmptyComposerState suggestions={suggestions} onSelectSuggestion={onSelectSuggestion} />
             ) : conversation.messages
                 .filter(message => !(message.role === 'tool' && message.metadata?.memoryAction === true)
-                    && !(message.role === 'tool' && message.metadata?.tool !== 'browser_task'))
+                    && !(message.role === 'tool' && message.metadata?.tool !== 'browser_task'
+                        && message.metadata?.tool !== 'create_project'))
                 .map(original => {
-                    const { content, agents } = agentTranscript(original.content, original.metadata?.toolActivities)
+                    const stream = original.pending && original.role === 'assistant'
+                        ? streamingTool(original.content) : undefined
+                    const { content, agents } = agentTranscript(stream?.text ?? original.content, original.metadata?.toolActivities)
                     const message = content === original.content ? original : { ...original, content }
                     const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
                     const titleOnly = message.role === 'assistant' && !message.pending && !message.error
@@ -62,24 +67,27 @@ export function ChatTranscript({
                             {message.content ? <MarkdownBlock content={message.content} /> : null}
                             <ChatMessageAttachments files={message.metadata?.files} />
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
-                        </> : message.role === 'tool' ? <ToolMessage message={message} /> : <>
-                            {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant /> : null}
-                            {browser && <BrowserPages browser={browser} conversationId={conversation.id} messageId={message.id} />}
-                            {message.pending ? <div className={message.content ? 'mt-3' : undefined}>
-                                <ThinkingIndicator
-                                    createdAt={message.createdAt}
-                                    working={Boolean(message.content)}
-                                    label={typeof message.metadata?.toolProgressLabel === 'string'
-                                        ? message.metadata.toolProgressLabel : undefined}
-                                />
-                            </div> : null}
-                            <AgentActivity agents={agents} pending={message.pending} />
-                            {!message.pending ? <ChatActivityResults
-                                activities={message.metadata?.toolActivities}
-                                onSelectSuggestion={onSelectSuggestion}
-                            /> : null}
-                            <MemoryNotice changes={message.metadata?.memoryChanges} />
-                        </>}
+                        </> : message.role === 'tool' && message.metadata?.tool === 'create_project'
+                            ? <ProjectActivity message={message} />
+                            : message.role === 'tool' ? <ToolMessage message={message} /> : <>
+                                {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant /> : null}
+                                {browser && <BrowserPages browser={browser} conversationId={conversation.id} messageId={message.id} />}
+                                {message.pending ? <div className={message.content ? 'mt-3' : undefined}>
+                                    <ThinkingIndicator
+                                        createdAt={message.createdAt}
+                                        working={Boolean(message.content)}
+                                        activity={stream?.activity}
+                                        label={typeof message.metadata?.toolProgressLabel === 'string'
+                                            ? message.metadata.toolProgressLabel : undefined}
+                                    />
+                                </div> : null}
+                                <AgentActivity agents={agents} pending={message.pending} />
+                                {!message.pending ? <ChatActivityResults
+                                    activities={message.metadata?.toolActivities}
+                                    onSelectSuggestion={onSelectSuggestion}
+                                /> : null}
+                                <MemoryNotice changes={message.metadata?.memoryChanges} />
+                            </>}
                         {isBrowserTask
                             ? null : <>
                                 <MailArtifacts artifacts={artifacts} />
