@@ -7,13 +7,14 @@ export function ReplyActions({ chat, message, retry }: {
 }) {
     const [copied, setCopied] = useState(false)
     const [failed, setFailed] = useState(false)
-    const key = 'ai.rating.' + (getCookie('id') || 'guest') + '.' + message.id
+    const viewer = typeof document === 'undefined' ? null : getCookie('id')
+    const key = 'ai.rating.' + (viewer || 'guest') + '.' + message.id
     const [rating, setRating] = useState(() => {
         try { return localStorage.getItem(key) || '' } catch { return '' }
     })
     const index = chat.messages.findIndex(m => m.id === message.id)
     const prompt = chat.messages.slice(0, index).findLast(m => m.role === 'user' && !m.metadata?.agentThread
-        && (!chat.isGroup || (m.authorId === message.authorId && m.authorId === getCookie('id'))))
+        && (!chat.isGroup || (viewer && m.authorId === message.authorId && m.authorId === viewer)))
     const button = 'grid size-7 place-items-center rounded-lg hover:bg-ui-raised hover:text-ui-text aria-pressed:text-ui-primary'
     return <div className={'mt-1 flex items-center gap-0.5 text-ui-muted transition-opacity ' +
         (message.error ? '' : '[@media(hover:hover)]:opacity-0 group-hover/reply:opacity-100 focus-within:opacity-100')}>

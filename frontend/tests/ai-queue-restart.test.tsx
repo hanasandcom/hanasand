@@ -35,3 +35,18 @@ test('thirty overlapping submissions retain their order and distinct IDs', async
     expect(restored.map(item => item.prompt)).toEqual(prompts)
     expect(new Set(restored.map(item => item.id)).size).toBe(30)
 })
+
+test('30 send-next requests preserve the active turn and every queued instruction', async () => {
+    const { prioritizePrompt, hasPendingWork } = await import('../src/components/ai/workbench/usePromptQueueActions')
+    const active = { messages: [{ role: 'assistant', pending: true }] } as AIConversation
+    const items = Array.from({length: 30}, (_, i) => ({id: String(i), prompt: String(i), files: []}))
+    let queue = items
+    for (const item of items) {
+        queue = prioritizePrompt(queue, item.id)
+        expect(queue[0]).toEqual(item)
+        expect(hasPendingWork(active)).toBe(true)
+    }
+    active.messages[0].pending = false
+    expect(hasPendingWork(active)).toBe(false)
+    expect(queue).toEqual([...items].reverse())
+})

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { resolveModelName } from './helpers'
 import type { WorkbenchState } from './useWorkbenchState'
 import type { QueuedPrompt } from './promptQueue'
@@ -9,9 +9,8 @@ type SubmitPrompt = (context?: AIConversationMessage[], files?: FileList | File[
 
 export function usePromptQueueActions(state: WorkbenchState, activeConversation: AIConversation | null,
     sendPrompt: SubmitPrompt) {
-    const { interruptRef, drainQueuedPromptsRef, queuedPromptsByConversation, setQueuedPromptsByConversation,
+    const { drainQueuedPromptsRef, queuedPromptsByConversation, setQueuedPromptsByConversation,
         conversationsRef } = state
-    const [nextRequest, setNextRequest] = useState<{ conversationId: string, id: string } | null>(null)
     const queuedPrompts = activeConversation
         ? queuedPromptsByConversation[activeConversation.id] || [] : []
     const moveQueuedPrompt = useCallback((id: string, direction: 'up' | 'down') => {
@@ -47,22 +46,11 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
     const sendQueuedPromptNext = useCallback((id: string) => {
         const conversationId = activeConversation?.id
         if (!conversationId) return
-        void setQueuedPromptsByConversation((previous) => {
-            const items = [...(previous[conversationId] || [])]
-            const index = items.findIndex((item) => item.id === id)
-            if (index > 0) items.unshift(...items.splice(index, 1))
-            return { ...previous, [conversationId]: items }
-        }).then(() => setNextRequest({ conversationId, id }))
+        // Prioritize without cancelling the in-flight turn. The drain effect observes the saved order.
+        void setQueuedPromptsByConversation(previous => ({
+            ...previous, [conversationId]: prioritizePrompt(previous[conversationId] || [], id),
+        }))
     }, [activeConversation?.id, setQueuedPromptsByConversation])
-    useEffect(() => {
-        if (!nextRequest || activeConversation?.id !== nextRequest.conversationId
-            || !queuedPrompts.some((item) => item.id === nextRequest.id)) return
-        // Publish the interrupt only after the saved queue order is visible in React.
-        // Recovery must never observe the interrupt with an older queue snapshot.
-        interruptRef.current = nextRequest
-        setNextRequest(null)
-        drainQueuedPromptsRef.current(nextRequest.conversationId)
-    }, [activeConversation?.id, drainQueuedPromptsRef, interruptRef, nextRequest, queuedPrompts])
     const drainQueuedPrompts = useCallback((conversationId: string) => {
         if (!state.queueReady || !state.conversationDraftRestored || state.isSessionRecoveryPending ||
             state.socketRef.current?.readyState !== WebSocket.OPEN || !activeConversation ||
@@ -101,4 +89,10 @@ export function enqueuePrompt(state: WorkbenchState, conversation: AIConversatio
     }))
     state.setComposer('')
     onSubmitted?.()
+}
+
+export function prioritizePrompt(items: QueuedPrompt[], id: string) {
+    const index = items.findIndex(item => item.id === id)
+    if (index <= 0) return items
+    return [items[index], ...items.slice(0, index), ...items.slice(index + 1)]
 }

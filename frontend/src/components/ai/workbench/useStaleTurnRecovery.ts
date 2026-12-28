@@ -5,19 +5,12 @@ import { updateConversationState } from './conversationModel'
 import type { WorkbenchState } from './useWorkbenchState'
 import type { BrowserPage } from './liveBrowser'
 
-export function runningTool(message: AIConversationMessage, now: number) {
-    const activities = message.metadata?.toolActivities
-    const last = Number(message.metadata?.lastProgressAt) || Date.parse(message.createdAt)
-    return now - last < 120000 && Array.isArray(activities) && activities.some(a =>
-        a.state === 'running' && !/^agent-\d+-(queued|start)-/.test(a.id))
-}
-
 type Send = (context: AIConversationMessage[], files: null, submitted: undefined, recovery: RecoverableStaleTurn) => Promise<void>
 
 export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConversation | null, pages: BrowserPage[],
     send: Send, persist: (id: string, message: AIConversationMessage) => Promise<void>) {
-    const { currentUserId, conversationsRef, setConversations, socketRef, interruptRef, pendingConversationDraftRef,
-        setPendingConversationDraft, queuedPromptsByConversation, clients } = state
+    const { currentUserId, conversationsRef, setConversations, socketRef, pendingConversationDraftRef,
+        setPendingConversationDraft, clients } = state
     const id = conversation?.id
     const messages = conversation?.messages
     const probeAfter = useRef({id: '', at: 0})
@@ -43,7 +36,7 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
     }, [currentUserId, id, conversationsRef, setConversations, socketRef, pendingConversationDraftRef, setPendingConversationDraft, persist])
 
     useEffect(() => {
-        if (!id || !messages?.some(m => m.pending) && !isTimeout(messages?.at(-1)) && !interruptRef.current) return
+        if (!id || !messages?.some(m => m.pending) && !isTimeout(messages?.at(-1))) return
         const check = () => {
             const now = Date.now()
             const active = conversationsRef.current.find(row => row.id === id)
@@ -51,15 +44,6 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
             if (!active) return
             const turn = active.messages.findLast(m => m.pending && m.role === 'assistant' && !m.metadata?.promptPortalId)
                 ?? (isTimeout(active.messages.at(-1)) ? active.messages.at(-1) : undefined)
-            const interrupt = interruptRef.current
-            if (interrupt?.conversationId === id) {
-                if (!turn || !queuedPromptsByConversation[id]?.some(item => item.id === interrupt.id)) interruptRef.current = null
-                else if (!runningTool(turn, now)) {
-                    interruptRef.current = null
-                    stopTurn()
-                    return
-                }
-            }
             if (!turn || (active.isGroup && (!currentUserId || turn.authorId !== currentUserId))) return
             const recovery = findRecoverableStaleTurn(active, now, 10000, false, currentUserId)
             const browser = pages.some(page => page.conversationId === id && page.assistantMessageId === turn.id)
@@ -82,7 +66,7 @@ export function useStaleTurnRecovery(state: WorkbenchState, conversation: AIConv
         check()
         const timer = setInterval(check, 500)
         return () => clearInterval(timer)
-    }, [currentUserId, id, messages, pages, conversationsRef, queuedPromptsByConversation, interruptRef, socketRef,
+    }, [currentUserId, id, messages, pages, conversationsRef, socketRef,
         clients, send, stopTurn, pendingConversationDraftRef, state.activeConversationIdRef])
     return useCallback(() => stopTurn(), [stopTurn])
 }
