@@ -18,7 +18,7 @@ export function findRecoverableStaleTurn(
     // Replaying the original prompt discards the worker context and can repeat work.
     const activities = assistantMessage.metadata?.toolActivities
     if (Array.isArray(activities) && activities.some(a => /^agent-\d+-(start|end)-/.test(a?.id))) return null
-    if (assistantMessage.metadata?.retryId || assistantMessage.metadata?.promptPortalId ||
+    if (assistantMessage.metadata?.agentThread || assistantMessage.metadata?.retryId || assistantMessage.metadata?.promptPortalId ||
         assistantMessage.metadata?.stopped || (!confirmedMissing && assistantMessage.metadata?.toolActivities)) return null
     if (!userMessage || userMessage.role !== 'user' || !userMessage.content.trim()) return null
     if (Array.isArray(userMessage.metadata?.files) && userMessage.metadata.files.length) return null

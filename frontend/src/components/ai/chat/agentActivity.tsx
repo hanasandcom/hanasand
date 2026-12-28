@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { agentHistory, AgentTurns, Followup, type AgentSend } from './agentFollowup'
 import { Clock, Bot, X, Flower2, Orbit, Atom, Hexagon } from 'lucide-react'
 
 import { groupAgents, type Agent } from './groupAgents'
@@ -35,13 +36,22 @@ function TypingDots() {
 
 const colors = ['text-pink-400','text-teal-400','text-amber-400','text-sky-400','text-violet-400']
 
-export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: boolean }) {
+export function AgentActivity({ agents, pending, messages = [], parent = '', send, stop, busy }: {
+    stop?: () => void,
+    agents: Agent[], pending?: boolean, messages?: AIConversationMessage[], parent?: string, send?: AgentSend, busy?: boolean
+}) {
     const transcript = useRef<HTMLDivElement>(null)
     const dialog = useRef<HTMLDialogElement>(null)
     const [times, showTimes] = useState(false)
     const [selected, select] = useState<number>()
     const [now, tick] = useState(Date.now)
     const agent = agents.find(a => a.number === selected)
+    const context = agent && agentHistory(agent, parent, messages)
+    const last = context?.turns.at(-1)
+    useEffect(() => {
+        const box = transcript.current
+        if (box && last) box.scrollTop = box.scrollHeight
+    }, [last, selected])
     const running = Boolean(agent?.start && !agent.end && pending)
     useEffect(() => {
         if (!running) return
@@ -53,7 +63,8 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
         if (selected !== undefined) dialog.current?.showModal()
     }, [selected])
     if (!agents.length) return null
-    const status = (a: Agent) => a.failed ? 'Failed' : a.end ? 'Finished' : !pending ? 'Interrupted' : a.start ? 'Running' : 'Queued'
+    const status = (a: Agent) => messages.some(m => m.pending && m.metadata?.agentThread === JSON.stringify([parent, a.number]))
+        ? 'Running' : a.failed ? 'Failed' : a.end ? 'Finished' : !pending ? 'Interrupted' : a.start ? 'Running' : 'Queued'
     const elapsed = agent?.start && (agent.end || running) ? (Math.max(0, (agent.end || now) - agent.start) / 1000).toFixed(2) : undefined
     return <section aria-label='Agents' className='my-3 text-sm'>
         <div className='flex min-w-0 items-center gap-2'>
@@ -95,7 +106,7 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                     {times && agent.start && <span>{time(agent.start)} → {agent.end ? time(agent.end) : 'Now'}</span>}
                 </button>}
                 <div className='relative mt-4 border-t border-ui-border'>
-                    <div ref={transcript} className='max-h-[55dvh] overflow-y-auto overscroll-contain'>
+                    <div ref={transcript} className='max-h-[42dvh] overflow-y-auto overscroll-contain'>
                         <div className='space-y-6 py-4 pr-2'>
                             <article aria-label='Main agent' className='ml-auto w-fit max-w-[85%] rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text'>
                                 <p className='whitespace-pre-wrap wrap-break-word'>{agent.label}</p>
@@ -109,10 +120,13 @@ export function AgentActivity({ agents, pending }: { agents: Agent[], pending?: 
                                     : <MarkdownBlock content={agent.reply} assistant />)}
                                 {running && <span role='status' aria-label='Writing' className='inline-flex py-2 text-ui-muted'><TypingDots /></span>}
                             </article>
+                            {context && <AgentTurns turns={context.turns} />}
                         </div>
                     </div>
                     <JumpToLatest container={transcript} showAfterPixels={1} conversationId={String(agent.number)} />
                 </div>
+                {send && context && !running && <Followup key={context.thread} context={context} send={send}
+                    stop={last?.pending ? stop : undefined} busy={!!busy} number={agent.number} />}
             </div>
         </dialog>}
     </section>

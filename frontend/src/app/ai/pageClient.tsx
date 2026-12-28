@@ -101,10 +101,8 @@ export default function AIPageClient({
                         isAuthenticated={ai.isAuthenticated}
                         {...adapterState}
                         participants={ai.participants}
-                        provider={provider}
-                        canUseChatGPT={canUseChatGPT}
-                        promptFiles={portal.files}
-                        promptBusy={usingChatGPT && portal.busy}
+                        provider={provider} canUseChatGPT={canUseChatGPT}
+                        promptFiles={portal.files} promptBusy={usingChatGPT && portal.busy}
                         promptError={portal.error}
                         requestControls={requestControls}
                         showWorkspaceDetails={showWorkspaceRail}
@@ -123,6 +121,8 @@ export default function AIPageClient({
                         onStop={ai.stopTurn}
                         onSendQueuedPromptNext={queueActions.sendNext}
                         onSend={sendPrompt}
+                        agentSend={(history, prompt, files, agentThread, done) =>
+                            ai.sendPrompt(history, null, done, undefined, { id: crypto.randomUUID(), files, prompt, agentThread })}
                     />
                     {showWorkspaceRail ? (
                         <>

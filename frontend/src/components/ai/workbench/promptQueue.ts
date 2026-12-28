@@ -1,6 +1,7 @@
 export type QueuedPrompt = {
     id: string
     prompt: string
+    agentThread?: string
     files: File[]
 }
 

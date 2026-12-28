@@ -68,7 +68,9 @@ export function usePromptActions(
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             userMessage.id = messageId
-            const simple = !recovery && !promptFiles?.length
+            const agentThread = queuedSubmission?.agentThread || recovery?.userMessage.metadata?.agentThread
+            if (agentThread) for (const m of [userMessage, assistantMessage]) m.metadata = { ...m.metadata, agentThread }
+            const simple = !agentThread && !recovery && !promptFiles?.length
             const navigation = simple && browserRequest(prompt, importedRepos)
             const workspaceContext = buildWorkspaceContext(conversation,
                 state.isAuthenticated && hasCurrentSession ? importedRepos : [])
@@ -192,7 +194,6 @@ export function usePromptActions(
         setConversations, queuedPromptsByConversation, setQueuedPromptsByConversation, setStatusNotice,
         socketRef, conversationsRef, pendingConversationDraft,
         setPendingConversationDraft, state.isAuthenticated, state.isConnected, state.isSessionRecoveryPending, state.modelAvailability])
-
     const queueActions = usePromptQueueActions(state, activeConversation, sendPrompt)
     return { ...modelActions, sendPrompt, ...queueActions }
 }

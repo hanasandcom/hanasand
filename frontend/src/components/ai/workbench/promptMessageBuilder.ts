@@ -63,7 +63,8 @@ export function buildPromptMessages({
             .map(item => `${item.title}: ${chatHistory(item.messages).slice(-4).map(message => `${message.role}: ${message.content.slice(0, 400)}`).join(' | ')}`)
             .join('\n')
         : null
-    const history = isDraft ? conversation.messages : contextMessages
+    const thread = contextMessages[0]?.metadata?.agentThread
+    const history = (isDraft && !thread ? conversation.messages : contextMessages).filter(m => m.metadata?.agentThread === thread)
     return [
         { role: 'system' as const, content: buildSystemPrompt({
             conversation, workspaceContext, currentPage, activeModel, priorChatHistory,
@@ -71,6 +72,7 @@ export function buildPromptMessages({
             hasAuthenticatedSession,
             coreMemory, deviceContext,
         }) },
+        ...(thread ? [{ role: 'system' as const, content: 'Continue this agent thread directly. The first task is yours.' }] : []),
         ...chatHistory(history, prompt),
         { role: 'user' as const, content: imageDataUrls?.length
             ? [{ type: 'text' as const, text: prompt || 'Please describe these images.' }, ...imageDataUrls.map(url => ({ type: 'image_url' as const, image_url: { url } }))]

@@ -17,9 +17,11 @@ import { MailArtifacts } from './mailArtifacts'
 import { NavigationArtifacts } from './navigationArtifacts'
 
 export function ChatTranscript({
-    browser, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
+    browser, agentSend, stopAgent, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
     onEditPrompt, onDeletePrompt, onMovePrompt, onPreview,
 }: {
+    stopAgent?: () => void
+    agentSend?: import('./agentFollowup').AgentSend
     browser?: import('../workbench/liveBrowser').LiveBrowser
     conversation: AIConversation | null
     scrollRef: RefObject<HTMLDivElement | null>
@@ -37,6 +39,7 @@ export function ChatTranscript({
             {!conversation?.messages.length ? (
                 <EmptyComposerState suggestions={suggestions} onSelectSuggestion={onSelectSuggestion} />
             ) : conversation.messages
+                .filter(message => !message.metadata?.agentThread)
                 .filter(message => !(message.role === 'tool' && message.metadata?.memoryAction === true)
                     && !(message.role === 'tool' && message.metadata?.tool !== 'browser_task'
                         && message.metadata?.tool !== 'create_project'))
@@ -81,7 +84,8 @@ export function ChatTranscript({
                                             ? message.metadata.toolProgressLabel : undefined}
                                     />
                                 </div> : null}
-                                <AgentActivity agents={agents} pending={message.pending} />
+                                <AgentActivity agents={agents} pending={message.pending} parent={message.id} stop={stopAgent}
+                                    messages={conversation.messages} send={agentSend} busy={hasPendingAssistant || isThinking} />
                                 {!message.pending ? <ChatActivityResults
                                     activities={message.metadata?.toolActivities}
                                     onSelectSuggestion={onSelectSuggestion}
