@@ -15,7 +15,7 @@ export function Viewport({ page, expanded = false }: { page: BrowserPage, expand
     return <>
         <img src={'data:image/jpeg;base64,' + frame.image} alt={'Browser preview of ' + page.host}
             className='pointer-events-none block h-auto w-full' draggable={false} />
-        {(page.paused || page.activity || page.approval) && <span role='status'
+        {(page.paused || (expanded && page.activity) || page.approval) && <span role='status'
             className='pointer-events-none absolute bottom-2 left-2 max-w-[90%] truncate rounded-full bg-black/80 px-2.5 py-1 text-xs text-white'>
             {page.paused ? 'AI paused' : page.approval ? 'Awaiting approval' : page.activity}
         </span>}
@@ -37,7 +37,7 @@ export function useViewport(screen: RefObject<HTMLDivElement | null>, expanded: 
             const deltaY = Math.max(-1600, Math.min(1600, Math.round(pending)))
             pending -= deltaY
             if (deltaY) wheel({ type: 'scroll', ...point, deltaY })
-            if (Math.abs(pending) >= 1) timer = window.setTimeout(flush, 16)
+            if (Math.abs(pending) >= 1) timer = window.requestAnimationFrame(flush)
         }
         const scroll = (event: WheelEvent) => {
             event.preventDefault()
@@ -46,13 +46,31 @@ export function useViewport(screen: RefObject<HTMLDivElement | null>, expanded: 
             if (!rect.height || !rect.width) return
             point = viewportPoint({ width, height }, rect, event.clientX, event.clientY)
             const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1
-            pending += event.deltaY * unit * height / rect.height
-            if (timer === undefined) timer = window.setTimeout(flush, 12)
+            if (pending * event.deltaY < 0) pending = 0
+            pending = Math.max(-3200, Math.min(3200, pending + event.deltaY * unit * height / rect.height))
+            if (timer === undefined) timer = window.requestAnimationFrame(flush)
         }
         element.addEventListener('wheel', scroll, { passive: false })
         return () => {
-            window.clearTimeout(timer)
+            if (timer !== undefined) window.cancelAnimationFrame(timer)
             element.removeEventListener('wheel', scroll)
         }
     }, [expanded, width, height, live, active, screen])
+}
+
+export function ResearchProgress({ pages }: { pages: BrowserPage[] }) {
+    const active = pages.filter(item => item.live && item.activity && !item.paused)
+    return !active.length ? null :
+        <div role='status' className='mb-2 grid gap-1 px-2 text-xs text-ui-muted'>
+            {active.map(item =>
+                <div key={item.browserId} className='flex items-center gap-2'>
+                    <span className='size-1.5 shrink-0 rounded-full bg-ui-primary motion-safe:animate-pulse' />
+                    <span className='truncate' title={item.activity}>{item.activity}</span>
+                </div>)}
+        </div>
+}
+
+export function pageScroll(frame: NonNullable<BrowserPage['frame']>, key: string): BrowserInput {
+    return { type: 'scroll', x: Math.floor(frame.width / 2), y: Math.floor(frame.height / 2),
+        deltaY: Math.round(frame.height * 0.85) * (key === 'PageDown' ? 1 : -1) }
 }

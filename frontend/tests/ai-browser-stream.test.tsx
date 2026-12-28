@@ -60,3 +60,12 @@ test('drag moves only the dragged tab and ignores foreign drops', () => {
     expect(reorder(keys,'c','a')).toEqual(['c','a','b'])
     expect(reorder(keys,'missing','b')).toBe(keys)
 })
+
+test('research shows activity on background tabs without another preview', () => {
+    const pages = applyBrowserEvent(applyBrowserEvent([], event), { ...event,
+        browser: { ...browser, id: 'two', host: 'example.org', activity: 'Reading second story' } })
+    const html = renderToStaticMarkup(<BrowserPages browser={{ pages, receive() {}, send: () => false }}
+        conversationId='c' messageId='a' />)
+    expect(html).toContain('Reading second story')
+    expect(html.match(/Open browser preview/g)).toHaveLength(1)
+})

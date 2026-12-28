@@ -2,7 +2,7 @@ import { BrowserApproval, BrowserDownloads } from './browserControls'
 import { TabActions, reorder } from './browserTabActions'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserToolbar } from './browserToolbar'
-import { Viewport, useViewport, viewportPoint } from './browserViewport'
+import { ResearchProgress, pageScroll, Viewport, useViewport, viewportPoint } from './browserViewport'
 export { viewportPoint }
 import { ExternalLink, Globe2, Maximize, Minimize, Minimize2, RotateCcw, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
@@ -19,7 +19,6 @@ export function BrowserPages({ browser, conversationId, messageId }: Props) {
         <BrowserDownloads pages={pages} />
     </>
 }
-
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
 
 function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrowser['send'] }) {
@@ -144,6 +143,7 @@ function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrows
                 className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
         </div>
         {!expanded && toolbar}
+        {!expanded && <ResearchProgress pages={pages} />}
         <button type='button' aria-label={'Open browser preview for ' + label}
             className='relative block w-full overflow-hidden rounded-xl bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
             onClick={() => { send(page, { type: 'select' }); setExpanded(true); dialog.current?.showModal() }}>
@@ -177,13 +177,14 @@ function Page({ pages: original, send }: { pages: BrowserPage[], send: LiveBrows
                         action({ type: 'click', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
                     }}
                     onPointerMove={e => {
-                        if (!frame || !live || performance.now() - lastMove.current < 100) return
+                        if (!frame || !live || performance.now() - lastMove.current < 40) return
                         lastMove.current = performance.now()
                         action({ type: 'move', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
                     }}
                     onKeyDown={e => {
                         if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !live) return
-                        if (e.key.length === 1) action({ type: 'text', text: e.key })
+                        if (frame && ['PageDown', 'PageUp'].includes(e.key)) action(pageScroll(frame, e.key))
+                        else if (e.key.length === 1) action({ type: 'text', text: e.key })
                         else if (['Enter', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete'].includes(e.key)) {
                             action({ type: 'key', key: e.key })
                         } else return
