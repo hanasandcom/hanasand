@@ -9,3 +9,4 @@ lxc file push --mode=0644 --uid=0 --gid=0 com.hanasand.dns.plist "$vm$plist"
 lxc exec "$vm" -- /bin/sh -ec 'launchctl list | grep -q com.hanasand.dns || launchctl load "$1"' sh "$plist"
 lxc exec "$vm" --mode=non-interactive -- /usr/bin/python3 - < spotlight.py
 python3 dock-icons.py "$vm"
+python3 install-videotoolbox.py "$vm"

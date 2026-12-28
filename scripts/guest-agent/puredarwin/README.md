@@ -49,3 +49,7 @@ The website marks a new guest pending after LXD has finished copying its disk. T
 Install `desktop-password.py` beside `provision.sh` on Inspur. First boot marks the approved Argon image pending. Once the LXD agent is online, the helper applies the stored credential through pdaccountsd to the image's uninitialized user account and verifies it. It skips accounts with existing credentials. The console key button uses the audited VM password endpoint.
 
 Install spotlight.py, configure-desktop.sh, dock-icons.py, com.hanasand.dns.plist and the icons directory alongside provision.sh. The first-boot job installs the Argon Dock artwork and a launchd check that repairs an unscoped link-local-only resolver using DHCP on en0. To regenerate the PNGs, run node icons.cjs after installing frontend dependencies. The glyph license is in icons/LICENSE.
+
+## Argon VideoToolbox
+
+Build from the pinned PureDarwin checkout above. Copy src/Frameworks/VideoToolbox into an Argon build guest, add the vulkan/ and vk_video/ header directories from libvulkan-dev 1.3.275.0 and run sh build-videotoolbox.sh there. The script checks the old ABI and loads the encoder identifier. Install the resulting VideoToolbox file and install-videotoolbox.py alongside configure-desktop.sh on the host. Only the original Argon library digest is eligible for replacement. The encoder identifier is a property key and does not add hardware encoding to a VM.
