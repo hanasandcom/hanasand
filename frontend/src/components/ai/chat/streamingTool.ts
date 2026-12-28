@@ -1,6 +1,7 @@
 // Presentation only. Execution and persistence still receive the original stream.
 export function streamingTool(text: string) {
     const tag = /<hanasand-tool>|<tool_call>/.exec(text)
+        ?? /(?:^|\n)\s*(?=\{\s*"action"\s*:\s*"create_project")/.exec(text)
     if (!tag) {
         const tail = text.slice(text.lastIndexOf('<'))
         const partial = tail.startsWith('<') && ['<hanasand-tool>', '<tool_call>'].some(start => start.startsWith(tail))

@@ -176,6 +176,10 @@ export function useAssistantToolExecution(
             } else {
                 for (const toolCall of toolCalls) await executeToolCall(toolCall)
             }
+            if (toolCalls.length === 1 && toolCalls[0].action === 'create_project') {
+                state.drainQueuedPromptsRef.current(conversation.id)
+                return
+            }
             const memoryOnly = toolCalls.every((call) => call.action === 'remember_user_fact' || call.action === 'forget_user_fact')
             const changes = results.flatMap((result) => result.memoryChange ? [result.memoryChange] : [])
             if (memoryOnly && results.every((result) => result.ok) && changes.length) {

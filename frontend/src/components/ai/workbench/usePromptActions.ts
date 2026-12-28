@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
 import { buildWorkspaceContext, resolveModelName } from './helpers'
+import { starterRequest } from './starterRequest'
 import { buildPromptMessages } from './promptMessageBuilder'
 import { promptImageTransfer } from './imageAttachments'
 import { getAiDeviceContext } from './browserSessionContext'
@@ -66,13 +67,18 @@ export function usePromptActions(
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             userMessage.id = messageId
+            const direct = state.isAuthenticated && hasCurrentSession && !recovery && !promptFiles?.length && starterRequest(prompt)
+            if (direct) {
+                assistantMessage.pending = false
+                assistantMessage.content = 'Setting up a new project and VM.'
+            }
             const workspaceContext = buildWorkspaceContext(conversation,
                 state.isAuthenticated && hasCurrentSession ? importedRepos : [])
             const currentPage = typeof window === 'undefined' ? null : {
                 hostname: window.location.hostname,
                 url: `${window.location.origin}${window.location.pathname}`,
             }
-            const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession, prompt)
+            const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession && !direct, prompt)
             const deviceContext = await getAiDeviceContext()
             const model = clients.find(client => client.name === resolvedModel)
             const messages = buildPromptMessages({ conversation, contextMessages, isDraft, prompt, workspaceContext, currentPage,
@@ -87,6 +93,7 @@ export function usePromptActions(
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {
+                if (direct) return
                 originatingTurnIdsRef.current.add(assistantMessage.id)
                 socket.send(JSON.stringify(buildPromptSocketRequest({
                     conversationId: conversation.id, assistantMessageId: assistantMessage.id,
@@ -154,6 +161,18 @@ export function usePromptActions(
                 }
             } catch {
                 setStatusNotice('The chat connection closed before sending. Your message is saved locally.')
+                return
+            }
+            if (direct) {
+                await promotion
+                if (isDraft) setPendingConversationDraft(null)
+                else await Promise.all([persistMessage(conversation.id, userMessage), persistMessage(conversation.id, assistantMessage)])
+                if (state.activeConversationIdRef.current !== conversation.id) return
+                const projectName = 'sandbox-' + crypto.randomUUID().slice(0, 6)
+                const payload = JSON.stringify({ action: 'create_project', projectName })
+                await state.executeAssistantToolsRef.current(optimisticConversation, {
+                    ...assistantMessage, content: '<hanasand-tool>' + payload + '</hanasand-tool>',
+                })
                 return
             }
             if (isDraft && state.isAuthenticated) {
