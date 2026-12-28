@@ -70,6 +70,10 @@ const nextConfig = {
     async rewrites() {
         return {
             beforeFiles: [
+                { source: '/cli-releases/:asset*', destination: '/api/public/cli/cli-releases/:asset*' },
+                ...['install.sh', 'install.ps1', 'hanasand-cli.tar.gz'].map(name => ({
+                    source: '/' + name, destination: '/api/public/cli/' + name,
+                })),
                 { source: '/api/dwm', destination: '/api/findings' },
                 { source: '/api/dwm/:path*', destination: '/api/findings/:path*' },
                 ...appRoutes

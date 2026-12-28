@@ -18,6 +18,10 @@ sub vcl_recv {
         return (synth(200, "OK"));
     }
 
+    if (req.url ~ "^/(download|install\.sh|install\.ps1|hanasand-cli\.tar\.gz|cli-releases/latest\.json)([/?#]|$)") {
+        return (pass);
+    }
+
     if (req.url ~ "^/api(?:[/?#]|$)") {
         return (pass);
     }

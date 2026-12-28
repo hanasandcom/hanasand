@@ -1,3 +1,5 @@
+import { store } from './releaseStore'
+import ReleasePublisher from './releasePublisher'
 import DetailCard from './detailCard'
 import { Download, History, Monitor, Terminal } from 'lucide-react'
 import Link from 'next/link'
@@ -48,9 +50,10 @@ export default async function DownloadPage({
 }: { searchParams: Promise<{ platform?: string }> }) {
     const choice = (await searchParams).platform
     const platform: Platform = choice === 'windows' || choice === 'linux' ? choice : 'macos'
-    const [latest, history] = await Promise.all([
+    const [latest, history, cli] = await Promise.all([
         fetchRelease<Manifest>(`/app?platform=${platform}&version=0.0.0`),
         fetchRelease<Release[]>(`/app/history?platform=${platform}`),
+        store.latest().catch(() => null),
     ])
     const previous = Array.isArray(history)
         ? history.filter(item => item.version !== latest?.latest_version)
@@ -106,7 +109,9 @@ export default async function DownloadPage({
                     )}
                 </section>
                 <section className='mt-5 rounded-xl border border-ui-border bg-ui-panel p-5 md:p-5'>
-                    <h2 className='flex items-center gap-3 text-xl font-semibold'><Terminal aria-hidden size={22} /> Hanasand CLI</h2>
+                    <h2 className='flex items-center gap-3 text-xl font-semibold'>
+                        <Terminal aria-hidden size={22} /> Hanasand CLI {cli?.version}
+                    </h2>
                     <p className='mt-2 text-sm text-ui-muted'>{windows ? 'PowerShell' : 'Terminal'}</p>
                     <Command key={command} command={command} />
                     {platform === 'linux' && (
@@ -117,6 +122,14 @@ export default async function DownloadPage({
                         </DetailCard>
                     )}
                     <InstallerSource key={script} windows={windows} />
+                    {cli && <DetailCard kind='version' label='CLI release history'>
+                        <ul className='max-h-80 space-y-3 overflow-auto'>
+                            {cli.history.map(([version, note]) => <li key={version}>
+                                <strong className='mr-2'>{version}</strong>{note}
+                            </li>)}
+                        </ul>
+                    </DetailCard>}
+                    <ReleasePublisher />
                 </section>
                 <section className='mt-10'>
                     <h2 className='mb-4 flex items-center gap-3 text-xl font-semibold'><History aria-hidden size={22} /> {systems[platform]} release history</h2>
