@@ -1,0 +1,94 @@
+"""Measure actual SPICE wheel-to-pixel time against scroll-test.html in a disposable VM."""
+import ctypes
+import statistics
+import sys
+import time
+
+import gi
+
+gi.require_version("SpiceClientGLib", "2.0")
+from gi.repository import GLib, GObject, SpiceClientGLib as Spice
+
+
+class Probe:
+    def __init__(self, path):
+        self.loop = GLib.MainLoop()
+        self.session = Spice.Session()
+        self.session.props.unix_path = path
+        self.inputs = None
+        self.address = self.pitch = 0
+        self.start = None
+        self.samples = []
+        GObject.Object.connect(self.session, "channel-new", self.channel)
+
+    def channel(self, session, channel):
+        if isinstance(channel, Spice.InputsChannel):
+            self.inputs = channel
+        elif isinstance(channel, Spice.DisplayChannel):
+            for event, handler in (("primary-create", self.create), ("primary-destroy", self.destroy),
+                                   ("invalidate", self.invalidate)):
+                GObject.Object.connect(channel, "display-" + event, handler)
+        else:
+            return
+        channel.connect()
+
+    def create(self, channel, fmt, width, height, stride, shm, data):
+        self.address = data if (width, height, stride) == (1280, 800, 5120) else 0
+        self.pitch = stride
+
+    def destroy(self, channel):
+        self.address = 0
+        if self.start is not None:
+            self.loop.quit()
+
+    def stripe(self):
+        # SPICE owns this memory until primary-destroy. Sample outside the pointer.
+        return bytes(ctypes.c_ubyte.from_address(self.address + self.pitch * y + 610 * 4).value
+                     for y in range(400, 600))
+
+    def ready(self):
+        if not self.address or not self.inputs or not {121, 35}.issubset(self.stripe()):
+            return True
+        self.inputs.position(640, 400, 0, 0)
+        self.inputs.button_press(1, 0)
+        self.inputs.button_release(1, 0)
+        GLib.timeout_add(5500, self.wheel)
+        return False
+
+    def wheel(self):
+        if not self.address:
+            self.loop.quit()
+            return False
+        self.before = self.stripe()
+        self.start = time.monotonic()
+        self.inputs.button_press(5, 0)
+        self.inputs.button_release(5, 0)
+        return False
+
+    def invalidate(self, channel, x, y, width, height):
+        if self.start is None or not self.address or self.stripe() == self.before:
+            return
+        elapsed = (time.monotonic() - self.start) * 1000
+        self.start = None
+        self.samples.append(elapsed)
+        print(f"Scroll {len(self.samples)}: {elapsed:.2f} ms", flush=True)
+        if len(self.samples) == 10:
+            self.loop.quit()
+        else:
+            GLib.timeout_add(600, self.wheel)
+
+    def run(self):
+        self.session.connect()
+        GLib.timeout_add(500, self.ready)
+        GLib.timeout_add_seconds(110, self.loop.quit)
+        self.loop.run()
+        self.session.disconnect()
+        if len(self.samples) != 10:
+            raise SystemExit("Incomplete scroll test")
+        print(f"Median {statistics.median(self.samples):.2f} ms")
+        if max(self.samples) >= 20:
+            raise SystemExit("Scroll latency exceeded the 20 ms budget")
+
+
+if __name__ == "__main__":
+    Probe(sys.argv[1]).run()

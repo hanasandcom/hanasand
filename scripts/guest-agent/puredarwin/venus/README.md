@@ -98,3 +98,18 @@ On the isolated Argon desktop, closing the viewer alone left Chrome's
 mappings live. Quitting the test browser then returned GPU 7 to 8428 MiB
 free with QEMU still running. This runtime does not quit applications
 when a viewer disconnects. Do not treat viewer closure as guest teardown.
+
+## Local SPICE measurements
+
+Build the Dockerfile as pd-venus:local. Boot a disposable Argon image that
+automatically opens scroll-test.html in Chrome at 1280×800 and 100% zoom.
+
+    ./run-test.sh /absolute/path/to/disposable.raw 7 --spice
+
+The SPICE socket stays inside the network-isolated container. A GLib client
+sends ten wheel events after the page appears. The timer runs from input
+submission until a changed stripe is readable in the client's primary surface.
+This includes guest rendering, QEMU and local SPICE decoding. It excludes
+WAN and web canvas presentation. Missing samples and any sample at or above
+20 ms fail the test. This is a scrolling check only. Check WebGL pixels and
+GPU release separately before promoting a build.

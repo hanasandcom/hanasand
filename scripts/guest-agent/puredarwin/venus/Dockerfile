@@ -24,3 +24,8 @@ RUN apt-get install -y --no-install-recommends virgl-server \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=renderer /build/libvirglrenderer.so.1 /usr/local/lib/venus/libvirglrenderer.so.1
 ENV LD_LIBRARY_PATH=/usr/local/lib/venus
+
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    qemu-system-modules-spice python3-gi gir1.2-spiceclientglib-2.0 \
+    && rm -rf /var/lib/apt/lists/*
+COPY spice-scroll.py /usr/local/lib/venus/spice-scroll.py
