@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { WorkbenchState } from './useWorkbenchState'
 
-export type BrowserInput = { type: 'close' }
+export type BrowserInput = { type: 'close' | 'back' | 'forward' | 'reload' }
+    | { type: 'navigate' | 'new_tab', url: string }
     | { type: 'click' | 'move', x: number, y: number } | { type: 'scroll', x: number, y: number, deltaY: number }
     | { type: 'key', key: string } | { type: 'text', text: string }
 type Frame = { image: string, width: number, height: number }
 export type BrowserPage = {
     conversationId: string, assistantMessageId: string, toolId: string, browserId: string, title: string, host: string,
-    live: boolean, frame?: Frame, lastUpdate: number, favicon?: string
+    url?: string, notice?: string, live: boolean, frame?: Frame, lastUpdate: number, favicon?: string
     cursor?: { x: number, y: number, clicked: boolean, source: 'ai' | 'user' }
 }
 
 export function applyBrowserEvent(pages: BrowserPage[], event: GptSocketMessage, now = Date.now()) {
     const { conversationId, toolId, browser } = event
+    if (event.type === 'browser_notice') return pages.map(page =>
+        page.browserId === event.browserId && page.conversationId === conversationId && page.toolId === toolId
+            ? { ...page, notice: event.error?.slice(0, 100) } : page)
     const assistantMessageId = event.assistantMessageId || event.turnId
     if (!conversationId || !assistantMessageId || !toolId || !browser || !browser.id
         || ![conversationId, assistantMessageId, toolId, browser.id].every(id => typeof id === 'string' && id.length <= 180)
@@ -31,6 +35,7 @@ export function applyBrowserEvent(pages: BrowserPage[], event: GptSocketMessage,
     const icon = typeof favicon === 'string' && favicon.length <= 32768
         && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(favicon) ? favicon : undefined
     const page: BrowserPage = {
+        url: typeof browser.url === 'string' ? browser.url.slice(0, 2048) : previous?.url,
         favicon: icon || (!browser.host || previous?.host === browser.host ? previous?.favicon : undefined),
         cursor: validCursor ? { x: cursor.x, y: cursor.y, clicked: cursor.clicked === true, source: cursor.source } : undefined,
         conversationId, assistantMessageId, toolId, browserId: browser.id,
@@ -58,6 +63,24 @@ export function useLiveBrowser(state: WorkbenchState) {
         }, 10000)
         return () => clearInterval(id)
     }, [])
+    const storageKey = currentUserId && isAuthenticated ? 'browser-tabs:' + currentUserId : null
+    useEffect(() => {
+        const socket = socketRef.current
+        if (!isConnected || !storageKey || socket?.readyState !== WebSocket.OPEN) return
+        try {
+            const entries = JSON.parse(sessionStorage.getItem(storageKey) || '[]')
+            if (Array.isArray(entries)) for (const entry of entries.slice(-50)) {
+                const { conversationId, assistantMessageId, toolId, browserId } = entry
+                socket.send(JSON.stringify({ type: 'browser_resume', conversationId, assistantMessageId, toolId, browserId }))
+            }
+        } catch { /* Session storage may be unavailable. */ }
+    }, [isConnected, socketRef, storageKey])
+    const saved = JSON.stringify(pages.filter(page => page.live).map(({ conversationId, assistantMessageId, toolId, browserId }) =>
+        ({ conversationId, assistantMessageId, toolId, browserId })))
+    useEffect(() => {
+        if (!storageKey || !isConnected || saved === '[]') return
+        try { sessionStorage.setItem(storageKey, saved) } catch { /* Private browsing. */ }
+    }, [saved, storageKey, isConnected])
     const receive = useCallback((event: GptSocketMessage) => {
         const now = Date.now()
         setPages(rows => applyBrowserEvent(rows, event, now))

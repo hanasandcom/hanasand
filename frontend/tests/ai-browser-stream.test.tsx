@@ -41,3 +41,14 @@ test('a live browser frame keeps its own turn alive while disconnected stale req
     const conversation = { id: 'c', messages } as AIConversation
     expect([...stalledTurns(conversation, applyBrowserEvent([], event, now), now)]).toEqual(['b'])
 })
+
+import { addressTarget } from '../src/components/ai/chat/browserToolbar'
+test('address bar handles public hostnames and rejects credentials and scripts', () => {
+    expect(addressTarget('vg.no')).toBe('https://vg.no/')
+    expect(addressTarget('https://example.org/path?q=1')).toBe('https://example.org/path?q=1')
+    expect(addressTarget('javascript:alert(1)')).toBeUndefined()
+    expect(addressTarget('https://name:password@example.org')).toBeUndefined()
+    const pages = applyBrowserEvent([], event)
+    const html = renderToStaticMarkup(<BrowserPages browser={{ pages, receive() {}, send: () => true }} conversationId='c' messageId='a' />)
+    for (const label of ['New tab', 'Address', 'Back', 'Forward', 'Reload']) expect(html).toContain('aria-label="' + label + '"')
+})

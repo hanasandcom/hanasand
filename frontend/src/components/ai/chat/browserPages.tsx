@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { BrowserToolbar } from './browserToolbar'
 import { BrowserPointer } from './browserPointer'
 import { ExternalLink, Globe2, Minimize2, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
@@ -8,7 +9,8 @@ type Props = { browser: LiveBrowser, conversationId: string, messageId: string }
 export function BrowserPages({ browser, conversationId, messageId }: Props) {
     const pages = browser.pages.filter(page => page.conversationId === conversationId && page.assistantMessageId === messageId)
     if (!pages.length) return null
-    return <Page pages={pages} send={browser.send} />
+    const live = pages.filter(page => page.live)
+    return <Page pages={live.length ? live : pages} send={browser.send} />
 }
 
 export function viewportPoint(frame: { width: number, height: number }, rect: DOMRect, x: number, y: number) {
@@ -34,6 +36,15 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
     const [selected, select] = useState('')
     const page = pages.find(item => tabKey(item) === selected) ?? pages.find(item => item.live) ?? pages[0]
     const active = tabKey(page)
+    const adding = useRef<Set<string> | null>(null)
+    const ids = JSON.stringify(pages.map(tabKey))
+    useEffect(() => {
+        if (!adding.current) return
+        const added = (JSON.parse(ids) as string[]).find(id => !adding.current?.has(id))
+        if (added) { select(added); adding.current = null }
+    }, [ids])
+    const toolbar = page.live && <BrowserToolbar key={active} page={page} send={send} full={pages.length >= 5}
+        onAdd={() => { adding.current = new Set(pages.map(tabKey)) }} />
     const [notice, setNotice] = useState('')
     const [expanded, setExpanded] = useState(false)
     const dialog = useRef<HTMLDialogElement>(null)
@@ -54,7 +65,7 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
         let timer: number | undefined, pending = 0, point = { x: 0, y: 0 }
         const flush = () => {
             timer = undefined
-            const deltaY = Math.max(-2000, Math.min(2000, Math.round(pending)))
+            const deltaY = Math.max(-1600, Math.min(1600, Math.round(pending)))
             pending -= deltaY
             if (deltaY) wheel({ type: 'scroll', ...point, deltaY })
             if (Math.abs(pending) >= 1) timer = window.setTimeout(flush, 32)
@@ -103,6 +114,7 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
             {live && <button type='button' title='Close tab' aria-label={'Close tab for ' + label} onClick={close}
                 className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
         </div>
+        {!expanded && toolbar}
         <button type='button' aria-label={'Open browser preview for ' + label}
             className='relative block w-full overflow-hidden rounded-xl bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
             onClick={() => { setExpanded(true); dialog.current?.showModal() }}>
@@ -122,9 +134,10 @@ function Page({ pages, send }: { pages: BrowserPage[], send: LiveBrowser['send']
                     </button>}
                     <button aria-label='Close browser preview' title='Close tab' onClick={close}><X size={20} /></button>
                 </header>
+                {toolbar}
                 <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
                     className='relative mx-auto overflow-hidden rounded-lg bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
-                    style={frame ? { maxWidth: 78 * frame.width / frame.height + 'dvh' } : undefined}
+                    style={frame ? { maxWidth: 70 * frame.width / frame.height + 'dvh' } : undefined}
                     onClick={e => {
                         if (!frame || !live) return
                         e.currentTarget.focus()
