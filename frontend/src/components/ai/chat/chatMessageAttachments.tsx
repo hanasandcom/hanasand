@@ -20,7 +20,7 @@ export function ChatMessageAttachments({ files }: { files: unknown }) {
             }
             const preview = validPreview(file?.preview) ? file.preview : undefined
             return <div key={`${index}-${id}`} className={[
-                'grid size-24 place-items-center overflow-hidden rounded-[16px]',
+                'grid size-24 place-items-center overflow-hidden rounded-2xl',
                 'border border-ui-border bg-ui-canvas',
             ].join(' ')}>
                 {file?.uploading ? <Preview name={name} preview={preview} /> : <Thumbnail id={id} name={name} preview={preview} />}
