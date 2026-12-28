@@ -1,1 +1,15 @@
-{"version":"0.1.10","assets":{"hanasand-darwin-arm64":{"sha256":"2df898c4e358293001b1093c1a39ee4b3ac7de720ebd60244c1ed8b759f9860b","size":4415392},"hanasand-darwin-amd64":{"sha256":"aa129569ef8d099599f9fd4eadb3466f7bab3e143946211a7b98907c941ab87d","size":4324892},"hanasand-linux-arm64":{"sha256":"4e077f88e8e1b31eb3a0f87a7f2f18a92710b8bed96cfecf605d137fcd793f11","size":4124984},"hanasand-linux-amd64":{"sha256":"29fe17544898da07f95e9de308e80f09955baae3a94cdea6f0c2a3f7a59f294f","size":4667760},"hanasand-windows-arm64.exe":{"sha256":"027b6f3cdced097f19f80250e334e4e41078c093164ff4896ee35a971c12b8b3","size":3607552},"hanasand-windows-amd64.exe":{"sha256":"5d14839701ccb0e891263408ad928f9e790e3126c0272001e7471e52ec414103","size":3872768}}}
+{"version":"0.1.11","assets":{"hanasand-darwin-arm64":{"sha256":"3c7de15725069e1cae0488f2a1e30105be3fa37dc2a10a2719343b5e478bd981","size":4432416},"hanasand-darwin-amd64":{"sha256":"32e85e96ea8aef9b695a67cfc068df350742e3cc651d2f6c964d9fe921989be1","size":4345908},"hanasand-linux-arm64":{"sha256":"cd30e3b9684c7b959b89b63bbeab465165a8b0329643b4299aa8cc3c651592e3","size":4140664},"hanasand-linux-amd64":{"sha256":"63b6fd452f1153d27ecfa653bc29285177237cd63fe833a20474803f283f5487","size":4679504},"hanasand-windows-arm64.exe":{"sha256":"277bf2881ca47e01251f1d52f230acb50847bc5538108b40e810b8a474600a2c","size":3624448},"hanasand-windows-amd64.exe":{"sha256":"210af2c18af2e15db83e751412378cc8c6696dde096058c6d5d47ce0c3e222ec","size":3894272}},"history":[
+  ["0.1.11", "See every CLI release and what changed with versions, even offline."],
+  ["0.1.10", "Quieter startup, no repeat Desktop offer on reinstall, and a versions command to check for updates."],
+  ["0.1.9", "Fixed keyboard input after piped macOS installs. Local actions and subagents run without confirmation."],
+  ["0.1.8", "Watch 3D models take shape live. Rotation and zoom persist as the model changes."],
+  ["0.1.7", "Rotate and zoom generated 3D scenes. See your username, clear the screen without losing chat, and exit the menu with Esc."],
+  ["0.1.6", "Stream replies, preview 3D models and tool results, and try one temporary guest chat at 15 tokens per second."],
+  ["0.1.5", "Open the menu with Esc or Ctrl+C and type commands in English or Norwegian without a slash."],
+  ["0.1.4", "Sync chats with the web and Desktop. Local actions now run directly by default."],
+  ["0.1.3", "Save and resume local chats and run multiple local subagents in parallel."],
+  ["0.1.2", "Start with chat, update in the background, and retry temporary model failures."],
+  ["0.1.1", "Rewrote the CLI in Rust and added standalone Linux binaries for minimal NixOS systems."],
+  ["0.1.0", "First release with interactive login, AI chat, local file and shell tools, and optional Desktop installation."]
+]
+}
