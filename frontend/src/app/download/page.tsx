@@ -111,8 +111,9 @@ export default async function DownloadPage({
                     <Command key={command} command={command} />
                     {platform === 'linux' && (
                         <DetailCard kind='nix' label='Minimal NixOS installation'>
-                            <p className='mt-3 text-ui-muted'>CLI for x86-64 and ARM64. Desktop requires x86-64 Debian or Ubuntu.</p>
-                            <Command command={'sh "$(nix-prefetch-url --print-path https://hanasand.com/install.sh | tail -n 1)"'} />
+                            <p className='mt-3 text-ui-muted'>Bash or Zsh · x86-64 and ARM64. Desktop requires x86-64 Debian or Ubuntu.</p>
+                            <Command command={'sh "$(nix-prefetch-url --print-path https://hanasand.com/install.sh | tail -n 1)" && export PATH="$HOME/.local/bin:$PATH"'} />
+                            <p className='mt-3 text-sm text-ui-muted'>Home Manager · <code>home.sessionPath = [ &quot;$HOME/.local/bin&quot; ];</code></p>
                         </DetailCard>
                     )}
                     <InstallerSource key={script} windows={windows} />

@@ -22,7 +22,7 @@ install_hanasand() {
     url="https://hanasand.com/cli-releases/0.1.43/hanasand-$os-$arch"
     dir="$HOME/.local/bin"
     set -- setup
-    if [ -x "$dir/hanasand" ]; then set --; fi
+    if [ -x "$dir/hanasand" ] || [ -e /etc/NIXOS ]; then set --; fi
     mkdir -p "$dir"
     tmp=$(mktemp "$dir/.hanasand.XXXXXXXX")
     trap 'rm -f "$tmp"' EXIT
@@ -65,13 +65,15 @@ install_hanasand() {
             esac
             setting='export PATH="$HOME/.local/bin:$PATH"'
             if [ -n "$profile" ] && [ ! -L "$profile" ] && command -v grep >/dev/null; then
-                if ! grep -Fqx "$setting" "$profile" 2>/dev/null; then
-                    printf '\n# Hanasand CLI\n%s\n' "$setting" >> "$profile" || echo "$setting"
+                if grep -Fqx "$setting" "$profile" 2>/dev/null ||
+                    printf '\n# Hanasand CLI\n%s\n' "$setting" >> "$profile"; then
+                    echo 'Open a new terminal or run this in your shell:'
                 fi
-                echo "Open a new terminal to use hanasand or chat."
-            else
-                echo "To start later, run $dir/hanasand or add $dir to PATH."
             fi
+            case "${SHELL:-}" in
+                */fish) echo 'fish_add_path "$HOME/.local/bin"' ;;
+                *) echo "$setting" ;;
+            esac
             export PATH="$dir:$PATH"
             ;;
     esac
