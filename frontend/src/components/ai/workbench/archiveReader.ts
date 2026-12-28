@@ -1,5 +1,14 @@
 // Inflate in small pieces, charging actual bytes, never writing archive paths to disk.
+const cache = new WeakMap<File, Promise<File[]>>()
 export async function archiveFiles(file: File, budget: { bytes: number, count: number }) {
+    const existing = cache.get(file)
+    if (existing) return existing
+    const job = inflate(file, budget)
+    cache.set(file, job)
+    try { return await job } catch (error) { cache.delete(file); throw error }
+}
+
+async function inflate(file: File, budget: { bytes: number, count: number }) {
     const { Unzip, UnzipInflate } = await import('fflate')
     const files: File[] = []
     const archive = new Unzip(entry => {

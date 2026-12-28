@@ -32,15 +32,18 @@ export async function uploadChatImage(file: File, destination: 'private' | 'libr
 
 export async function uploadPrivatePromptImages(
     files: FileList | File[],
-    onReady?: (index: number, file: { id: string, name: string, type: string }) => void
+    onReady?: (index: number, file: { id: string, name: string, type: string }) => void,
+    onProgress?: (completed: number, total: number) => void,
 ) {
     const images = Array.from(files)
+    let completed = 0
     return mapImages(images, async (file, index) => {
         const result = await uploadChatImage(file, 'private')
         if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string') {
             throw new Error(`Could not upload ${file.name} to this chat.`)
         }
         onReady?.(index, { id: result.id, name: file.name, type: file.type || 'application/octet-stream' })
+        onProgress?.(++completed, images.length)
         return { id: result.id, name: file.name, type: file.type || 'application/octet-stream', size: file.size }
     })
 }
@@ -60,7 +63,8 @@ export function promptImageTransfer(socket: WebSocket, conversationId: string, m
     let active = false
     const send = (event: object) => socket.send(JSON.stringify({ conversationId, messageId, ...event }))
     return {
-        async prepare(files: FileList | File[] | null | undefined, authenticated: boolean) {
+        async prepare(files: FileList | File[] | null | undefined, authenticated: boolean,
+            onProgress?: (completed: number, total: number) => void) {
             const images = Array.from(files || [])
             const vision = images.filter(visionFile)
             if (!authenticated && vision.length !== images.length) throw new Error('Sign in to attach files privately.')
@@ -78,7 +82,7 @@ export function promptImageTransfer(socket: WebSocket, conversationId: string, m
                 encodePromptImages(vision),
                 authenticated ? uploadPrivatePromptImages(images, (index, file) => {
                     if (active) send({ type: 'image_ready', index, file })
-                }) : undefined,
+                }, onProgress) : undefined,
             ])
             return { imageDataUrls, uploadedFiles }
         },

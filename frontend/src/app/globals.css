@@ -13,3 +13,42 @@
 @import './global-styles/animation-effects.css';
 @import './global-styles/global-overrides.css';
 @import './global-styles/palettes.css';
+
+.pdfTextLayer {
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor, 1) * var(--min-font-size));
+    --min-font-size-inv: 1;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    line-height: 1;
+    text-size-adjust: none;
+    user-select: text;
+    z-index: 1;
+}
+.pdfTextLayer :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0 0;
+}
+.pdfTextLayer > :not(.markedContent) {
+    z-index: 1;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(var(--min-font-size-inv, 1));
+}
+.pdfTextLayer .pdfTextMatch { background-color: rgb(202 167 65 / 35%); }
+.pdfTextLayer .pdfTextActive { background-color: rgb(255 194 40 / 65%); }
+
+.attachment-preview-dialog {
+    opacity: 0;
+    transform: translateY(10px) scale(.985);
+    transition: opacity 180ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+    transition-behavior: allow-discrete;
+}
+.attachment-preview-dialog[open] { opacity: 1; transform: none; }
+.attachment-preview-dialog::backdrop { background: rgb(0 0 0 / 60%); backdrop-filter: blur(3px); }
+@starting-style {
+    .attachment-preview-dialog[open] { opacity: 0; transform: translateY(10px) scale(.985); }
+}

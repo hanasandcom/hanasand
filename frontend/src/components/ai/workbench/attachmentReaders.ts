@@ -7,7 +7,7 @@ export async function pdfText(file: File, images: string[], limit: number) {
         const doc = await task.promise
         const parts = []
         let length = 0
-        for (let n = 1; n <= Math.min(doc.numPages, 80) && length < limit; n++) {
+        for (let n = 1; n <= doc.numPages && length < limit; n++) {
             const page = await doc.getPage(n)
             const content = await page.getTextContent()
             let text = content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim()
@@ -47,5 +47,6 @@ export async function audioText(file: File, limit: number) {
         const words = await transcribePcm(encodeSpeech(segment))
         text += '[' + offset / 16000 + 's] ' + (words || 'No speech detected') + '\n'
     }
+    if (text.length >= limit && channel.length > 0) text += '[Transcript may be incomplete due to the context limit.]'
     return text
 }

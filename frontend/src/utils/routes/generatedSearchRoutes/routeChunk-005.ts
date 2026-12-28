@@ -7,6 +7,12 @@ export const routeChunk005 = [
         href: '/developers',
     },
     {
+        id: 'route:/download',
+        title: 'Download',
+        detail: 'Page · /download',
+        href: '/download',
+    },
+    {
         id: 'route:/faq',
         title: 'Faq',
         detail: 'Page · /faq',
@@ -35,6 +41,12 @@ export const routeChunk005 = [
         title: 'Game · Shop',
         detail: 'Page · /game/shop',
         href: '/game/shop',
+    },
+    {
+        id: 'route:/git-session',
+        title: 'Git Session',
+        detail: 'Page · /git-session',
+        href: '/git-session',
     },
     {
         id: 'route:/help/email-encryption',
@@ -107,17 +119,5 @@ export const routeChunk005 = [
         title: 'Register',
         detail: 'Page · /register',
         href: '/register',
-    },
-    {
-        id: 'route:/repositories',
-        title: 'Repositories',
-        detail: 'Page · /repositories',
-        href: '/repositories',
-    },
-    {
-        id: 'route:/reserved-usernames',
-        title: 'Reserved Usernames',
-        detail: 'Page · /reserved-usernames',
-        href: '/reserved-usernames',
     },
 ] as const

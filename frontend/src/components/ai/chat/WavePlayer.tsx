@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pause, Play, Volume2 } from 'lucide-react'
+import { ChevronDown, FileText, LoaderCircle, Pause, Play, Volume2 } from 'lucide-react'
 
 function clock(seconds: number) {
     return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
@@ -31,6 +31,9 @@ export function WavePlayer({ file, compact, onPlaying }: Props) {
     const [rate, setRate] = useState(1)
     const [volume, setVolume] = useState(1)
     const [error, fail] = useState(false)
+    const [transcriptOpen, setTranscriptOpen] = useState(false)
+    const [transcript, setTranscript] = useState('')
+    const [transcribing, setTranscribing] = useState(false)
     useEffect(() => {
         const player = ref.current!
         const url = URL.createObjectURL(file)
@@ -50,6 +53,17 @@ export function WavePlayer({ file, compact, onPlaying }: Props) {
         onPlaying?.(value)
     }
     const progress = duration ? time / duration : 0
+    async function toggleTranscript() {
+        if (transcriptOpen) { setTranscriptOpen(false); return }
+        setTranscriptOpen(true)
+        if (transcript || transcribing) return
+        setTranscribing(true)
+        try {
+            const { audioText } = await import('../workbench/attachmentReaders')
+            setTranscript(await audioText(file, 16000))
+        } catch { setTranscript('Transcript unavailable for this audio file.') }
+        finally { setTranscribing(false) }
+    }
     if (error) return <span className='text-xs'>Audio unavailable</span>
     return <div className={compact ? 'w-full' : 'mx-auto max-w-lg py-4'}>
         <audio ref={ref} preload='metadata' onPlay={() => update(true)} onPause={() => update(false)}
@@ -89,5 +103,16 @@ export function WavePlayer({ file, compact, onPlaying }: Props) {
                 className='absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0'
                 onChange={e => { ref.current!.currentTime = e.target.valueAsNumber; setTime(e.target.valueAsNumber) }}/>
         </div>
+        {!compact && <div className='mt-2 border-t border-ui-border/70 pt-2'>
+            <button type='button' aria-expanded={transcriptOpen} onClick={() => void toggleTranscript()}
+                className='flex items-center gap-1.5 text-xs text-ui-muted hover:text-ui-text'>
+                <FileText size={14}/><span>{transcriptOpen ? 'Hide transcript' : 'Show transcript'}</span>
+                {transcribing ? <LoaderCircle size={13} className='animate-spin'/> :
+                    <ChevronDown size={13} className={transcriptOpen ? 'rotate-180 transition' : 'transition'}/>}
+            </button>
+            {transcriptOpen && <p className='mt-2 max-h-32 overflow-auto whitespace-pre-wrap text-xs leading-5 text-ui-muted'>
+                {transcribing ? 'Transcribing…' : transcript}
+            </p>}
+        </div>}
     </div>
 }

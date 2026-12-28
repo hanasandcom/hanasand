@@ -37,6 +37,7 @@ type ChatPaneProps = {
     provider: 'hanasand' | 'chatgpt'
     canUseChatGPT: boolean
     promptFiles: FileList | null
+    attachmentProgress?: { completed: number, total: number } | null
     promptBusy: boolean
     promptError: string
     onProviderChange: (value: 'hanasand' | 'chatgpt') => void
@@ -54,7 +55,7 @@ type ChatPaneProps = {
 export default function ChatPane({
     browser, activeConversation, importedRepos, composer, queuedPrompts, isAuthenticated, readOnly = false, provider, canUseChatGPT,
     onStop, composerAwaitingResponse, isThinking, blockedReason, modelAvailable, modelAvailability, promptFiles, promptBusy,
-    promptError, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
+    promptError, attachmentProgress, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
     onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
     onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend, agentSend,
     onMoveQueuedPrompt, onEditQueuedPrompt, onDeleteQueuedPrompt, onSendQueuedPromptNext,
@@ -116,6 +117,7 @@ export default function ChatPane({
                 canUseChatGPT={canUseChatGPT}
                 isAuthenticated={isAuthenticated}
                 promptFiles={promptFiles}
+                attachmentProgress={attachmentProgress}
                 queuedPrompts={queuedPrompts}
                 promptBusy={promptBusy}
                 promptError={promptError}

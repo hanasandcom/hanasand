@@ -1,14 +1,9 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
-import { buildWorkspaceContext, resolveModelName } from './helpers'
-import { browserRequest, navigationContext } from './browserRequest'
-import { starterRequest } from './starterRequest'
-import { buildPromptMessages } from './promptMessageBuilder'
-import { fileContext } from './fileContext'
+import { resolveModelName } from './helpers'
 import { promptImageTransfer } from './imageAttachments'
-import { getAiDeviceContext } from './browserSessionContext'
-import { fetchPromptUserContext } from './promptUserContext'
+import { preparePromptMessages } from './preparePromptMessages'
 import { handoffDraftPrompt } from './handoffDraftPrompt'
 import { promoteDraftOnce } from './conversationDraftStorage'
 import { toConversationPayload, updateConversationState } from './conversationModel'
@@ -32,6 +27,7 @@ export function usePromptActions(
         queuedPromptsByConversation, setQueuedPromptsByConversation,
     } = state
     const sendingRef = useRef(false)
+    const [attachmentProgress, setAttachmentProgress] = useState<{ completed: number, total: number } | null>(null)
     const draftPromotionsRef = useRef(new Map<string, Promise<void>>())
     const continueAfterToolResults = useToolResultContinuation(state, persistMessage)
     continueAfterToolResultsRef.current = continueAfterToolResults
@@ -63,33 +59,24 @@ export function usePromptActions(
         sendingRef.current = true
         try {
             const hasCurrentSession = Boolean(getCookie('id') && getCookie('access_token'))
-            const { imageDataUrls, uploadedFiles } = await transfer.prepare(promptFiles, state.isAuthenticated && hasCurrentSession)
+            const totalFiles = Array.from(promptFiles || []).length
+            const uploadsPrivateFiles = state.isAuthenticated && hasCurrentSession && totalFiles > 0
+            if (uploadsPrivateFiles) setAttachmentProgress({ completed: 0, total: totalFiles })
+            const onProgress = (completed: number, total: number) => setAttachmentProgress({ completed, total })
+            const authenticated = state.isAuthenticated && hasCurrentSession
+            const { imageDataUrls, uploadedFiles } = await transfer.prepare(promptFiles, authenticated, onProgress)
             const isDraft = pendingConversationDraft?.id === activeConversation.id
             const conversation = activeConversation
             const { userMessage, assistantMessage } = createPromptTurnMessages(
                 conversation.id, prompt, resolvedModel, promptFiles, recovery, uploadedFiles)
             userMessage.id = messageId
-            const agentThread = queuedSubmission?.agentThread || recovery?.userMessage.metadata?.agentThread
+            const threadValue = queuedSubmission?.agentThread || recovery?.userMessage.metadata?.agentThread
+            const agentThread = typeof threadValue === 'string' ? threadValue : undefined
             if (agentThread) for (const m of [userMessage, assistantMessage]) m.metadata = { ...m.metadata, agentThread }
             const simple = !agentThread && !recovery && !promptFiles?.length
-            const navigation = simple && browserRequest(prompt, importedRepos)
-            const workspaceContext = buildWorkspaceContext(conversation,
-                state.isAuthenticated && hasCurrentSession ? importedRepos : [])
-            const currentPage = typeof window === 'undefined' ? null : {
-                hostname: window.location.hostname,
-                url: `${window.location.origin}${window.location.pathname}`,
-            }
-            const [accountContext, coreMemory] = await fetchPromptUserContext(hasCurrentSession && !navigation && !agentThread, prompt)
-            const deviceContext = agentThread ? null : await getAiDeviceContext()
-            const model = clients.find(client => client.name === resolvedModel)
-            const messages = navigation ? [
-                { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
-            ] : buildPromptMessages({ conversation, contextMessages, isDraft, prompt: prompt + await fileContext(promptFiles, imageDataUrls), workspaceContext, currentPage,
-                activeModel: model?.displayName || model?.modelId || resolvedModel, conversations: conversationsRef.current,
-                hasAuthenticatedSession: state.isAuthenticated && hasCurrentSession,
-                accountContext, coreMemory, deviceContext, imageDataUrls })
-            if (simple && starterRequest(prompt)) messages.unshift({ role: 'system', content:
-                'Use <hanasand-tool>{"action":"create_project"}</hanasand-tool> with no files for the prebuilt starter.' })
+            const messages = await preparePromptMessages({ conversation, contextMessages, isDraft, prompt, files: promptFiles,
+                imageDataUrls, agentThread, simple, importedRepos, isAuthenticated: state.isAuthenticated, hasCurrentSession,
+                resolvedModel, clients, conversations: conversationsRef.current })
             if (queuedSubmission && state.activeConversationIdRef.current !== conversation.id) return
             if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return
             const optimisticTitle = conversation.messages.length ? conversation.title : prompt.slice(0, 72)
@@ -188,6 +175,7 @@ export function usePromptActions(
         } catch (error) {
             setStatusNotice(error instanceof Error ? error.message : 'Could not prepare this message.')
         } finally {
+            setAttachmentProgress(null)
             sendingRef.current = false
             transfer.cancel()
         }
@@ -196,5 +184,5 @@ export function usePromptActions(
         socketRef, conversationsRef, pendingConversationDraft,
         setPendingConversationDraft, state.isAuthenticated, state.isConnected, state.isSessionRecoveryPending, state.modelAvailability])
     const queueActions = usePromptQueueActions(state, activeConversation, sendPrompt)
-    return { ...modelActions, sendPrompt, ...queueActions }
+    return { ...modelActions, sendPrompt, attachmentProgress, ...queueActions }
 }

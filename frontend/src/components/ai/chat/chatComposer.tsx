@@ -7,6 +7,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { QueuedPromptDisplay } from '../workbench/promptQueue'
 import { QueuedPromptList } from './QueuedPromptList'
+import { useAttachmentDrop } from './useAttachmentDrop'
 
 export function ChatComposer({
     value,
@@ -19,6 +20,7 @@ export function ChatComposer({
     canUseChatGPT,
     isAuthenticated,
     promptFiles,
+    attachmentProgress,
     queuedPrompts,
     promptBusy,
     promptError,
@@ -43,6 +45,7 @@ export function ChatComposer({
     canUseChatGPT: boolean;
     isAuthenticated: boolean;
     promptFiles: FileList | null;
+    attachmentProgress?: { completed: number, total: number } | null;
     queuedPrompts: QueuedPromptDisplay[];
     promptBusy: boolean;
     promptError: string;
@@ -57,10 +60,12 @@ export function ChatComposer({
     onSendQueuedPromptNext: (id: string) => void;
 }) {
     const textareaRef = useRef<HTMLTextAreaElement>(null)
+    const drop = useAttachmentDrop(promptFiles, onPromptFilesChange)
     const queueOnly = !modelAvailable && !readOnly && !blockedReason
     const blocked = readOnly || Boolean(blockedReason)
     const showModelStarting = modelAvailability?.state === 'starting' || modelAvailability?.state === 'unavailable'
-    const search = useCommandSearch(value, Boolean(promptFiles?.length), onSend, blocked || promptBusy, () => onChange(''))
+    const busy = promptBusy || Boolean(attachmentProgress)
+    const search = useCommandSearch(value, Boolean(promptFiles?.length), onSend, blocked || busy, () => onChange(''))
     useEffect(() => {
         const textarea = textareaRef.current
         if (!textarea) return
@@ -70,32 +75,17 @@ export function ChatComposer({
     }, [value])
 
     return (
-        <div className='relative z-10 bg-ui-canvas px-3 pb-4 pt-3 md:px-8 md:pb-6'>
+        <div {...drop.handlers} className='relative z-10 bg-ui-canvas px-3 pb-4 pt-3 md:px-8 md:pb-6'>
             <div className='mx-auto max-w-4xl'>
                 {search.list}
-                {!isAuthenticated
-                    ? (
-                        <p className='mb-2 text-center text-xs text-ui-muted'>
-                            <Link
-                                href='/login'
-                                className='font-medium text-ui-muted underline underline-offset-2 hover:text-ui-text'
-                            >
-                                Sign in
-                            </Link>
-                            {' '}to save chats and keep your history on other devices.
-                        </p>
-                    )
-                    : null}
-                {promptError
-                    ? (
-                        <p
-                            role='alert'
-                            className='mb-2 rounded-xl border border-ui-danger/30 bg-ui-panel px-4 py-2 text-sm text-ui-text'
-                        >
-                            {promptError}
-                        </p>
-                    )
-                    : null}
+                {!isAuthenticated && <p className='mb-2 text-center text-xs text-ui-muted'>
+                    <Link href='/login' className='font-medium text-ui-muted underline underline-offset-2 hover:text-ui-text'>Sign in</Link>
+                    {' '}to save chats and keep your history on other devices.
+                </p>}
+                {promptError && <p role='alert'
+                    className='mb-2 rounded-xl border border-ui-danger/30 bg-ui-panel px-4 py-2 text-sm text-ui-text'>
+                    {promptError}
+                </p>}
                 <ComposerStatus blockedReason={queueOnly ? 'Reconnecting… Messages will queue.' : blockedReason} availability={modelAvailability} />
                 <QueuedPromptList
                     queuedPrompts={queuedPrompts}
@@ -106,10 +96,17 @@ export function ChatComposer({
                 />
                 <div
                     className={[
-                        'rounded-3xl border border-ui-border bg-ui-panel shadow-lg shadow-black/10 transition',
+                        'relative rounded-3xl border border-ui-border bg-ui-panel shadow-lg shadow-black/10 transition',
+                        drop.dragging ? 'ring-2 ring-ui-primary/50' : '',
                         'focus-within:border-ui-border focus-within:ring-2 focus-within:ring-ui-border/40',
                     ].join(' ')}
                 >
+                    {drop.dragging && <div className={[
+                        'pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-3xl',
+                        'bg-ui-canvas/90 text-sm font-medium text-ui-text',
+                    ].join(' ')}>
+                        Drop files to attach
+                    </div>}
                     <div className='flex items-end gap-2 px-3 pt-2'>
                         <textarea
                             ref={textareaRef}
@@ -146,14 +143,14 @@ export function ChatComposer({
                             title={
                                 blockedReason || (queueOnly || awaitingResponse ? 'Add message to queue' : 'Send (Enter)')
                             }
-                            disabled={search.checking || blocked || promptBusy || (!value.trim() && !promptFiles?.length)}
+                            disabled={search.checking || blocked || busy || (!value.trim() && !promptFiles?.length)}
                             onClick={search.submit}
                             className={[
                                 'mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ui-text text-ui-canvas',
                                 'transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45',
                             ].join(' ')}
                         >
-                            {promptBusy || search.checking
+                            {busy || search.checking
                                 ? <LoaderCircle className='h-4 w-4 animate-spin' />
                                 : <ArrowUp className='h-4 w-4 stroke-[2.8]' />}
                         </button>}
@@ -163,6 +160,11 @@ export function ChatComposer({
                             files={promptFiles} isAuthenticated={isAuthenticated}
                             onFilesChange={onPromptFilesChange}
                         />
+                        {attachmentProgress && <span role='status' aria-live='polite'
+                            className='inline-flex items-center gap-1.5 px-1 text-[11px] text-ui-muted'>
+                            <LoaderCircle className='size-3 animate-spin'/>
+                            Uploading {attachmentProgress.completed}/{attachmentProgress.total}
+                        </span>}
                         {requestControls}
                         <div className='ml-auto flex shrink-0 items-center gap-2'>
                             {canUseChatGPT

@@ -7,6 +7,7 @@ import { comparePromptItems } from '@/utils/promptPortal/ordering'
 import { promptThreadId } from '@/utils/promptPortal/threadId'
 import { serializePromptContext } from '@/utils/promptPortal/context'
 import { validatePromptImages } from './imageAttachments'
+import { visionFile } from './fileContext'
 import {
     promptImageCacheLifetimeMs,
     readCachedPromptImages,
@@ -123,7 +124,7 @@ export function usePromptPortal(enabled: boolean, conversation: AIConversation |
     const submit = useCallback(async (prompt: string) => {
         setBusy(true)
         setError('')
-        try { validatePromptImages(files || []) } catch (validationError) {
+        try { validatePromptImages(Array.from(files || []).filter(visionFile)) } catch (validationError) {
             setError(validationError instanceof Error ? validationError.message : 'Invalid image attachments.')
             setBusy(false)
             return false

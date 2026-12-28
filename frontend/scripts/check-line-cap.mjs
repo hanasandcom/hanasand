@@ -86,10 +86,9 @@ let totalLines = 0
 
 for (const file of files) {
     const relativePath = path.relative(frontendRoot, file).split(path.sep).join('/')
-    if (
-        (!includedExtensions.has(path.extname(file)) && !includedNames.has(path.basename(file))) ||
-    generatedFiles.has(relativePath)
-    ) {
+    const bundledLicense = relativePath.startsWith('public/chat-models/license.') && relativePath.endsWith('.txt')
+    if ((!includedExtensions.has(path.extname(file)) && !includedNames.has(path.basename(file))) ||
+        generatedFiles.has(relativePath) || bundledLicense) {
         continue
     }
     checked++

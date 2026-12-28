@@ -38,10 +38,24 @@ async function load(file: File, worker: Worker) {
     return group
 }
 
-export default function ModelPreview({ file }: { file: File }) {
+type Props = { file: File, compact?: boolean, fullscreen?: boolean }
+
+export default function ModelPreview({ file, compact = false, fullscreen = false }: Props) {
     const host = useRef<HTMLDivElement>(null)
+    const sceneRef = useRef<T.Object3D | null>(null)
     const [status, set] = useState('Loading model…')
+    const [ready, setReady] = useState(false)
+    const [look, setLook] = useState<'original' | 'clay' | 'wireframe'>('original')
+    const toolbarClass = [
+        'absolute left-2 top-2 flex items-center gap-2 rounded-full border border-ui-border',
+        'bg-ui-canvas/90 px-2 py-1 text-xs shadow',
+    ].join(' ')
+    const helpClass = [
+        'absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-ui-canvas/90',
+        'px-3 py-1 text-xs text-ui-muted',
+    ].join(' ')
     useEffect(() => {
+        setReady(false)
         const el = host.current!
         const worker = new Worker('/chat-model-worker.js')
         let disposed = false
@@ -52,6 +66,7 @@ export default function ModelPreview({ file }: { file: File }) {
         let observer: ResizeObserver | undefined
         load(file, worker).then(object => {
             if (disposed) return
+            sceneRef.current = object
             scene.add(object)
             const bounds = new T.Box3().setFromObject(object).getBoundingSphere(new T.Sphere())
             const r = bounds.radius
@@ -63,8 +78,10 @@ export default function ModelPreview({ file }: { file: File }) {
             sun.position.set(3, 5, 4)
             scene.add(sun)
             const view = renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
+            view.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 2))
             el.appendChild(view.domElement)
             controls = new OrbitControls(camera, view.domElement)
+            controls.enabled = !compact
             controls.target.copy(bounds.center)
             controls.update()
             const draw = () => view.render(scene, camera)
@@ -77,19 +94,23 @@ export default function ModelPreview({ file }: { file: File }) {
                 draw()
             })
             observer.observe(el)
+            setReady(true)
             set('')
         }).catch(() => { if (!disposed) set('Unable to render this model or file version.') })
             .finally(() => { clearTimeout(timer); worker.terminate() })
         return () => {
             disposed = true
             clearTimeout(timer)
+            sceneRef.current = null
             worker.terminate()
             observer?.disconnect()
             controls?.dispose()
             scene.traverse(node => {
                 if (!(node instanceof T.Mesh)) return
                 node.geometry.dispose()
-                for (const mat of [node.material].flat()) {
+                const current = Array.isArray(node.material) ? node.material : [node.material]
+                const original = Array.isArray(node.userData.baseMaterials) ? node.userData.baseMaterials as T.Material[] : []
+                for (const mat of new Set([...current, ...original])) {
                     for (const value of Object.values(mat)) if (value instanceof T.Texture) value.dispose()
                     mat.dispose()
                 }
@@ -97,7 +118,49 @@ export default function ModelPreview({ file }: { file: File }) {
             renderer?.domElement.remove()
             renderer?.dispose()
         }
-    }, [file])
-    return <><div ref={host} className={status ? 'h-0' : 'h-[55vh]'} aria-label='3D model'/>
-        {status || <span className='text-xs text-ui-muted'>Drag to rotate · Scroll to zoom</span>}</>
+    }, [compact, file])
+    useEffect(() => {
+        const root = ready ? sceneRef.current : null
+        if (!root) return
+        root.traverse(node => {
+            if (!(node instanceof T.Mesh)) return
+            const materials = Array.isArray(node.material) ? node.material : [node.material]
+            if (!node.userData.baseMaterials) node.userData.baseMaterials = materials
+            const base = node.userData.baseMaterials as T.Material[]
+            const next = base.map(material => {
+                const copy = material.clone()
+                if (look === 'clay') {
+                    const item = copy as T.Material & { color?: T.Color, metalness?: number, roughness?: number }
+                    item.color?.set('#b8c2d0')
+                    if ('metalness' in item) item.metalness = 0
+                    if ('roughness' in item) item.roughness = .92
+                }
+                if (look === 'wireframe' && 'wireframe' in copy) (copy as T.Material & { wireframe: boolean }).wireframe = true
+                return copy
+            })
+            const current = Array.isArray(node.material) ? node.material : [node.material]
+            current.forEach(material => { if (!base.includes(material)) material.dispose() })
+            const multiple = Array.isArray(node.userData.baseMaterials) && node.userData.baseMaterials.length > 1
+            node.material = multiple ? next : next[0]
+        })
+    }, [look, ready])
+    return <div className='relative h-full w-full'>
+        <div ref={host} aria-label='3D model'
+            className={status ? 'h-0' : compact ? 'h-full min-h-0 w-full' : fullscreen
+                ? 'h-[calc(100dvh-5rem)] w-full' : 'h-[min(72vh,680px)] min-h-64 w-full'}/>
+        {!compact && !status && <div className={toolbarClass}>
+            <label className='sr-only' htmlFor='model-look'>Material appearance</label>
+            <select id='model-look' aria-label='Material appearance' value={look}
+                onChange={event => setLook(event.target.value as typeof look)}
+                className='bg-transparent text-xs outline-none'>
+                <option value='original'>Original materials</option>
+                <option value='clay'>Clay study</option>
+                <option value='wireframe'>Wireframe</option>
+            </select>
+        </div>}
+        {!compact && !status && <span className={helpClass}>
+            Drag to rotate · Scroll to zoom
+        </span>}
+        {status && <div className='absolute inset-0 grid place-items-center text-xs text-ui-muted'>{status}</div>}
+    </div>
 }

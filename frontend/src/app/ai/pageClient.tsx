@@ -103,7 +103,7 @@ export default function AIPageClient({
                         participants={ai.participants}
                         provider={provider} canUseChatGPT={canUseChatGPT}
                         promptFiles={portal.files} promptBusy={usingChatGPT && portal.busy}
-                        promptError={portal.error}
+                        attachmentProgress={usingChatGPT ? null : ai.attachmentProgress} promptError={portal.error}
                         requestControls={requestControls}
                         showWorkspaceDetails={showWorkspaceRail}
                         workspaceDetailsOpen={detailsOpen}

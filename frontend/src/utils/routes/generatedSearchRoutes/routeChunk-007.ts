@@ -1,6 +1,18 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk007 = [
     {
+        id: 'route:/ti',
+        title: 'Ti',
+        detail: 'Page · /ti',
+        href: '/ti',
+    },
+    {
+        id: 'route:/ti/darkweb/index',
+        title: 'Ti · Darkweb · Index',
+        detail: 'Page · /ti/darkweb/index',
+        href: '/ti/darkweb/index',
+    },
+    {
         id: 'route:/ti/profiles',
         title: 'Ti · Profiles',
         detail: 'Page · /ti/profiles',
