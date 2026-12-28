@@ -101,9 +101,9 @@ export default function ModelPreview({ file, onFrame, compact = false, fullscree
             setReady(true)
             set('')
         }).catch(() => { if (!disposed) {
-                set('Unable to render this model or file version.')
-                onFrame?.('The viewer could not render the uploaded model.')
-            } })
+            set('Unable to render this model or file version.')
+            onFrame?.('The viewer could not render the uploaded model.')
+        } })
             .finally(() => { clearTimeout(timer); worker.terminate() })
         return () => {
             disposed = true
