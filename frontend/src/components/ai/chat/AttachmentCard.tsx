@@ -19,17 +19,18 @@ function kind(name: string, mime = '') {
 export function AttachmentCard({ id, name, mime }: { id: string, name: string, mime: string }) {
     const type = kind(name, mime)
     const Icon = type === 'ZIP' ? FileArchive : type === 'Audio' ? Headphones : type === '3D' ? Box : FileText
-    const button = useRef<HTMLButtonElement>(null)
+    const card = useRef<HTMLDivElement>(null)
     const [open, show] = useState(false)
     const [visible, load] = useState(false)
     const [file, set] = useState<File>()
     const [failed, fail] = useState(false)
     useEffect(() => {
-        if (!['PDF', 'Audio'].includes(type) || !button.current) return
+        if (!['PDF', 'Audio'].includes(type) || !card.current) return
         const observer = new IntersectionObserver(([entry]) => {
             load(entry.isIntersecting)
-        })
-        observer.observe(button.current)
+        }, { rootMargin: '160px' })
+
+        observer.observe(card.current)
         return () => observer.disconnect()
     }, [type])
     const player = useRef<HTMLAudioElement>(null)
@@ -58,9 +59,9 @@ export function AttachmentCard({ id, name, mime }: { id: string, name: string, m
     const pdf = type === 'PDF'
     const audio = type === 'Audio'
     return <>
-        <div style={{ borderRadius: 16 }} className={`max-w-full overflow-hidden border border-ui-border bg-ui-canvas
+        <div ref={card} style={{ borderRadius: 16 }} className={`max-w-full overflow-hidden border border-ui-border bg-ui-canvas
             ${pdf ? 'size-24' : audio ? 'w-72 p-2' : 'w-fit'}`}>
-            <button ref={button} type='button' disabled={!id} title={name} aria-label={'Preview ' + name}
+            <button type='button' disabled={!id} title={name} aria-label={'Preview ' + name}
                 onClick={() => { player.current?.pause(); show(true) }}
                 className={`flex items-center gap-2.5 text-left transition hover:bg-ui-muted/10
                     ${pdf ? 'size-full' : audio ? 'w-full px-2 py-1' : 'max-w-full p-3'}`}>
