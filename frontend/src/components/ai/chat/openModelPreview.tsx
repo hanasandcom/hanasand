@@ -14,7 +14,10 @@ export function openModelPreview(file: File, companionFiles: File[] = []) {
     const root = createRoot(host)
     return new Promise<string>(resolve => {
         let settled = false
-        const timer = window.setTimeout(() => finish('Still rendering. The result is unconfirmed.'), 8000)
+        // Model conversion can take longer than the old 8s guess, especially for
+        // OBJ files with large geometry. Wait for the viewer's real result instead
+        // of telling inference that a model failed while it is still rendering.
+        const timer = window.setTimeout(() => finish('The viewer did not report a result before its 31-second preview deadline.'), 31000)
         function finish(result: string) {
             if (settled) return
             settled = true

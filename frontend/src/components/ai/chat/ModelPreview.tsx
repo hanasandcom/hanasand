@@ -75,7 +75,12 @@ export default function ModelPreview({ file, companionFiles = [], onFrame, compa
             ? new Worker(new URL('./blendModelWorker.ts', import.meta.url), { type: 'module' })
             : new Worker('/chat-model-worker.js')
         let disposed = false
-        const timer = setTimeout(() => { worker.terminate(); set('Model conversion timed out') }, 30000)
+        const timer = setTimeout(() => {
+            worker.terminate()
+            const message = 'Model conversion timed out after 30 seconds.'
+            set(message)
+            onFrame?.('The viewer could not render the uploaded model: ' + message)
+        }, 30000)
         const scene = new T.Scene()
         let renderer: T.WebGLRenderer | undefined
         let controls: OrbitControls | undefined
