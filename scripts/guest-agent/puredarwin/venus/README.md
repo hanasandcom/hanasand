@@ -113,3 +113,13 @@ This includes guest rendering, QEMU and local SPICE decoding. It excludes
 WAN and web canvas presentation. Missing samples and any sample at or above
 20 ms fail the test. This is a scrolling check only. Check WebGL pixels and
 GPU release separately before promoting a build.
+
+### Experimental QuartzCore readback
+
+Run `./build-venus.sh /path/to/PureDarwin --quartz-frame` to also build
+QuartzCore with direct GLES readback into a borrowed Wayland frame. The existing
+DMA path takes priority. Unsupported sizes and formats use image readback.
+Install only on a disposable guest. On Inspur, ten local SPICE wheel events
+on the test page measured 850.52 ms median with this build. The traced baseline
+was 820.95 ms. Neither run passed the 20 ms requirement. Keep this experiment
+out of the default image.

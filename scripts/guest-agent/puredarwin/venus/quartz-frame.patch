@@ -1,0 +1,82 @@
+--- a/src/Frameworks/QuartzCore/CAContext.m
++++ b/src/Frameworks/QuartzCore/CAContext.m
+@@ -10,6 +10,7 @@
+ #import <objc/runtime.h>
+ #include <dlfcn.h>
+ #include <math.h>
++#include <limits.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+
+@@ -256,6 +257,28 @@
+                 return;
+             }
+         }
++        // Avoid two temporary images and multiple full-frame copies on ES readback.
++        void *(*acquire)(void *, int, int, int *) = ws("_windowServerAcquireFrame");
++        int (*commit)(void *, void *, int, int) = ws("_windowServerCommitFrame");
++        void (*cancel)(void *, void *) = ws("_windowServerCancelFrame");
++        if (acquire && commit && cancel && [_renderer GLESTexture] &&
++            bounds.size.width <= INT_MAX / 4 && bounds.size.height <= INT_MAX) {
++            int w = bounds.size.width, h = bounds.size.height, pitch = 0;
++            void *data = acquire(_presenter, w, h, &pitch);
++            if (data) {
++                BOOL committed = NO;
++                @try {
++                    if (pitch == w * 4 && [_renderer readFrameBGRA:data width:w height:h]) {
++                        committed = commit(_presenter, data, w, h) == 0;
++                        if (committed)
++                            return;
++                    }
++                } @finally {
++                    if (!committed)
++                        cancel(_presenter, data);
++                }
++            }
++        }
+         if ((image = [_renderer createImage]) == NULL)
+             return;
+         CFDataRef pixels = CGDataProviderCopyData(CGImageGetDataProvider(image));
+--- a/src/Frameworks/QuartzCore/CALayerContext.m
++++ b/src/Frameworks/QuartzCore/CALayerContext.m
+@@ -365,6 +365,19 @@
+    return _usesES ? [_renderer GLESTexture] : 0;
+ }
+
++// The window server lends a tightly packed, top-down BGRA buffer.
++-(BOOL)readFrameBGRA:(void *)data width:(int)width height:(int)height {
++    if (!_usesES || width != _frame.size.width || height != _frame.size.height ||
++        ![_renderer readPixelsRGBA:data])
++        return NO;
++    uint32_t *dst = data;
++    for (size_t i = 0; i < (size_t)width * height; ++i) {
++        uint32_t rgba = dst[i];
++        dst[i] = (rgba & 0xff00ff00u) | ((rgba & 0xffu) << 16) | ((rgba >> 16) & 0xffu);
++    }
++    return YES;
++}
++
+ -(CGImageRef)createImage {
+    size_t width=_frame.size.width,height=_frame.size.height,row=width*4;
+    uint8_t *flipped,*pixels;
+--- a/src/Frameworks/QuartzCore/CALayerContext.h
++++ b/src/Frameworks/QuartzCore/CALayerContext.h
+@@ -44,6 +44,7 @@
+ - (void)setDelegate:delegate;
+ - (void)_layerTreeChanged;
+ // the last render as an image, rows top down, premultiplied BGRA
++- (BOOL)readFrameBGRA:(void *)data width:(int)width height:(int)height;
+ - (CGImageRef)createImage;
+
+ @end
+--- a/nix/pkgs/apple/quartzcore.nix
++++ b/nix/pkgs/apple/quartzcore.nix
+@@ -65,7 +65,7 @@
+     for source in *.m; do
+       object="''${source%.m}.o"
+       echo "  CC $source"
+-      pcc $cc $cflags -c "$source" -o "$object"
++      pcc $cc $cflags -O2 -c "$source" -o "$object"
+       objects="$objects $object"
+     done
+     pcc_wait

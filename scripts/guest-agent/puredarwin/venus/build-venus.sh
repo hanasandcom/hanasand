@@ -18,4 +18,11 @@ sed -i '1s/^{ stdenv/{ pkgs, stdenv/' nix/pkgs/gpu/metal-objc-pd.nix
 sed -i '/darling-metal-function-name.patch/a\    (cd $sourceRoot/darling-metal \&\& ${pkgs.python3}/bin/python3 ${./metal-samplers.py})' nix/pkgs/gpu/metal-objc-pd.nix
 sed -i '/venus-test =/a\    metal-test = s.metalObjcPdNoxBuild.core; metal-llvm = pd.x86_64.llvmDrivers.out;' nix/system/outputs.nix
 sed -i 's/s.packages) perSystem/s.packages \/\/ { venus-test = s.all.venus-test; metal-test = s.all.metal-test; metal-llvm = s.all.metal-llvm; }) perSystem/' flake.nix
-nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths --cores 4 -j 2 .#venus-test .#metal-test .#metal-llvm
+extra=()
+if [[ ${2:-} == --quartz-frame ]]; then
+    patch -p1 < "$here/quartz-frame.patch"
+    sed -i '/metal-test = s.metalObjcPdNoxBuild.core/a\    ca-test = s.quartzcoreBuild;' nix/system/outputs.nix
+    sed -i 's/metal-test = s.all.metal-test;/ca-test = s.all.ca-test; metal-test = s.all.metal-test;/' flake.nix
+    extra=(.#ca-test)
+fi
+nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths --cores 4 -j 2 .#venus-test .#metal-test .#metal-llvm "${extra[@]}"
