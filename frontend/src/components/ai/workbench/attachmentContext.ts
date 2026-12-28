@@ -5,6 +5,7 @@ import { previousConversationFiles } from './previousAttachments'
 export async function buildAttachmentContext(
     messages: AIConversationMessage[], thread: string | undefined,
     currentFiles: FileList | File[] | null, currentImages: string[],
+    query = '',
 ) {
     const previous = await previousConversationFiles(messages, thread)
     const current = Array.from(currentFiles || [])
@@ -19,6 +20,6 @@ export async function buildAttachmentContext(
     }).reverse()
     const priorData = priorImages.length ? await encodePromptImages(priorImages).catch(() => []) : []
     const images = [...currentImages, ...priorData]
-    const text = await fileContext([...previous, ...current], images)
+    const text = await fileContext([...previous, ...current], images, query)
     return { images, text }
 }

@@ -1,4 +1,4 @@
-export async function pdfText(file: File, images: string[], limit: number) {
+export async function pdfText(file: File, images: string[], limit = Number.POSITIVE_INFINITY) {
     const pdf = await import('pdfjs-dist')
     pdf.GlobalWorkerOptions.workerSrc = '/chat-pdf.worker.mjs?v=' + pdf.version
     const task = pdf.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false, maxImageSize: 16000000 })
@@ -30,7 +30,7 @@ export async function pdfText(file: File, images: string[], limit: number) {
     } finally { await task.destroy() }
 }
 
-export async function audioText(file: File, limit: number) {
+export async function audioText(file: File, limit = Number.POSITIVE_INFINITY) {
     const { encodeSpeech, transcribePcm } = await import('../chat/VoiceInput')
     const decoder = new OfflineAudioContext(1, 1, 16000)
     const audio = await decoder.decodeAudioData(await file.arrayBuffer())
@@ -42,7 +42,6 @@ export async function audioText(file: File, limit: number) {
     if (audio.numberOfChannels > 1) for (let i = 0; i < channel.length; i++) channel[i] /= audio.numberOfChannels
     let text = ''
     for (let offset = 0; offset < channel.length; offset += 55 * 16000) {
-        if (text.length >= limit) break
         const segment = channel.subarray(offset, offset + 55 * 16000)
         const words = await transcribePcm(encodeSpeech(segment))
         text += '[' + offset / 16000 + 's] ' + (words || 'No speech detected') + '\n'

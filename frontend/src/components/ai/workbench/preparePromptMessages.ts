@@ -26,7 +26,7 @@ export async function preparePromptMessages(input: {
     const deviceContext = agentThread ? null : await getAiDeviceContext()
     const model = clients.find(client => client.name === resolvedModel)
     const attachment = navigation ? { images: [], text: '' }
-        : await buildAttachmentContext(conversation.messages, agentThread, files, imageDataUrls)
+        : await buildAttachmentContext(conversation.messages, agentThread, files, imageDataUrls, prompt)
     const messages = navigation ? [
         { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
     ] : buildPromptMessages({
