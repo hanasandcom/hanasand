@@ -53,7 +53,8 @@ export async function parseConvertedModel(data: ModelPreviewConversion, companio
 
 type Props = { onFrame?: (result: string) => void, file: File, companionFiles?: File[], compact?: boolean, fullscreen?: boolean }
 
-export default function ModelPreview({ file, companionFiles = [], onFrame, compact = false, fullscreen = false }: Props) {
+const emptyCompanions: File[] = []
+export default function ModelPreview({ file, companionFiles = emptyCompanions, onFrame, compact = false, fullscreen = false }: Props) {
     const host = useRef<HTMLDivElement>(null)
     const sceneRef = useRef<T.Object3D | null>(null)
     const renderRef = useRef<(() => void) | null>(null)

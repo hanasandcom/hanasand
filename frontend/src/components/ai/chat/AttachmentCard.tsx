@@ -10,8 +10,8 @@ import { AttachmentViewer } from './AttachmentViewer'
 import type { AttachmentReference } from './attachmentCitation'
 
 const Model = lazy(() => import('./ModelPreview'))
-export function AttachmentCard({ id, name, mime, reference }: {
-    id: string, name: string, mime: string, reference?: AttachmentReference,
+export function AttachmentCard({ id, name, mime, reference, draft }: {
+    id: string, name: string, mime: string, draft?: File, reference?: AttachmentReference,
 }) {
     const type = attachmentKind(name, mime)
     const Icon = type === 'ZIP' ? FileArchive : type === 'Audio' ? Headphones : type === '3D' ? Box : FileText
@@ -28,7 +28,7 @@ export function AttachmentCard({ id, name, mime, reference }: {
     const [viewerReference, setViewerReference] = useState<AttachmentReference>()
     const closeTimer = useRef<number | undefined>(undefined)
     const cardStyle = [
-        'group relative w-44 shrink-0 overflow-hidden rounded-2xl border border-ui-border',
+        'group relative size-32 shrink-0 overflow-hidden rounded-2xl border border-ui-border',
         'bg-ui-canvas shadow-sm transition hover:border-ui-muted/50',
     ].join(' ')
     const needed = visible || open || playing
@@ -45,6 +45,7 @@ export function AttachmentCard({ id, name, mime, reference }: {
         return () => observer.disconnect()
     }, [type])
     useEffect(() => {
+        if (draft) { setFile(draft); return }
         if (!needed || !id) { setFile(undefined); return }
         setFailed(false)
         const controller = new AbortController()
@@ -83,7 +84,7 @@ export function AttachmentCard({ id, name, mime, reference }: {
             }
         }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
         return () => controller.abort()
-    }, [needed, id, name, mime])
+    }, [needed, id, name, mime, draft])
     useEffect(() => {
         if (type !== 'ZIP' || !visible || !file) { setEntries(undefined); return }
         let active = true
@@ -93,31 +94,33 @@ export function AttachmentCard({ id, name, mime, reference }: {
     }, [file, type, visible])
     return <>
         <div ref={card} title={name} className={cardStyle}>
-            <button type='button' disabled={!id} aria-label={'Preview ' + name} onClick={() => {
+            <button type='button' disabled={!id && !draft} aria-label={'Preview ' + name} onClick={() => {
                 window.clearTimeout(closeTimer.current)
                 setPlaying(false)
                 show(true)
             }}
-            className='relative block h-[76px] w-full overflow-hidden bg-ui-panel/60 hover:bg-ui-muted/10'>
+            className={'relative block w-full overflow-hidden hover:bg-ui-muted/10 ' + (type === 'Audio'
+                ? 'h-7 bg-violet-400/10' : type === '3D' ? 'h-20 bg-linear-to-br from-sky-400/20 to-indigo-400/5' : 'h-20 bg-ui-panel/60')}>
+                {type === '3D' && <span className='absolute bottom-1 left-1.5 z-10 text-[9px] font-semibold uppercase tracking-wide text-sky-300'>{name.split('.').pop()}</span>}
                 {type === 'PDF' && file ? <PdfPages file={file} small/> :
                     type === 'ZIP' && file ? <ArchivePreview entries={entries} size={file.size}/> :
                         type === '3D' && file ? <Suspense fallback={<Box className='mx-auto my-6 text-sky-400' size={22}/> }>
-                            <Model file={file} compact/>
+                            <Model file={file} companionFiles={companionFiles} compact/>
                         </Suspense> :
-                            <Icon className={iconClass} size={22} strokeWidth={1.7}/>}
+                            <Icon className={type === 'Audio' ? 'mx-auto text-violet-400' : iconClass} size={22} strokeWidth={1.7}/>}
             </button>
-            <div className='min-w-0 px-2.5 pb-2 pt-1.5'>
+            <div className='min-w-0 px-2 pt-1'>
                 <div className='flex min-w-0 items-center gap-1.5'>
-                    {type === 'Audio' && <Headphones size={13} className='shrink-0 text-violet-400'/>}
-                    <span className='min-w-0 flex-1 [overflow-wrap:anywhere] text-xs font-medium leading-4 line-clamp-2' title={name}>
+
+                    <span className='min-w-0 flex-1 [overflow-wrap:anywhere] text-[11px] font-medium leading-[13px] line-clamp-3' title={name}>
                         {failed ? 'File unavailable' : name}
                     </span>
-                    <button type='button' aria-label={'File actions for ' + name} aria-expanded={menu} title='File actions'
+                    {!draft && <button type='button' aria-label={'File actions for ' + name} aria-expanded={menu} title='File actions'
                         onClick={() => setMenu(value => !value)}
-                        className={['grid size-6 shrink-0 place-items-center rounded-full text-ui-muted',
+                        className={['absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-ui-canvas/85 text-ui-text',
                             'opacity-70 hover:bg-ui-muted/15 hover:text-ui-text sm:opacity-0 sm:group-hover:opacity-100'].join(' ')}>
                         <MoreHorizontal size={15}/>
-                    </button>
+                    </button>}
                 </div>
                 {type === 'Audio' && file && <WavePlayer file={file} compact onPlaying={setPlaying}/>}
             </div>
@@ -150,8 +153,8 @@ function ArchivePreview({ entries, size }: { entries?: File[], size: number }) {
 }
 
 function FileMenu({ file, name, open, close }: { file?: File, name: string, open: () => void, close: () => void }) {
-    return <div className='absolute right-2 top-2 z-10 min-w-32 rounded-xl border border-ui-border bg-ui-canvas p-1.5 text-xs shadow-xl'>
-        <button type='button' onClick={open} className='w-full rounded-lg px-2.5 py-2 text-left hover:bg-ui-muted/10'>Open preview</button>
+    return <div className='absolute inset-x-1 top-1 z-10 rounded-xl border border-ui-border bg-ui-canvas p-1.5 text-xs shadow-xl'>
+        <button type='button' onClick={open} className='w-full rounded-lg px-1 py-2 text-left hover:bg-ui-muted/10'>Open preview</button>
         <button type='button' disabled={!file} onClick={() => {
             if (!file) return
             const url = URL.createObjectURL(file)
@@ -161,6 +164,6 @@ function FileMenu({ file, name, open, close }: { file?: File, name: string, open
             link.click()
             setTimeout(() => URL.revokeObjectURL(url), 60000)
             close()
-        }} className='w-full rounded-lg px-2.5 py-2 text-left hover:bg-ui-muted/10 disabled:opacity-40'>Download</button>
+        }} className='w-full rounded-lg px-1 py-2 text-left hover:bg-ui-muted/10 disabled:opacity-40'>Download</button>
     </div>
 }
