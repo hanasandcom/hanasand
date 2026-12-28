@@ -121,9 +121,9 @@ export default async function DownloadPage({
                     <h2 className='mb-4 flex items-center gap-3 text-xl font-semibold'><History aria-hidden size={22} /> {systems[platform]} release history</h2>
                     {previous?.length ? previous.map(item => (
                         <DetailCard key={item.version} kind='version' label={<>
-                                <strong>v{item.version}</strong>
-                                <ReleaseDate date={item.released_at} />
-                            </>}>
+                            <strong>v{item.version}</strong>
+                            <ReleaseDate date={item.released_at} />
+                        </>}>
                             <p className='whitespace-pre-line'>{item.notes}</p>
                         </DetailCard>
                     )) : <p className='text-ui-muted'>{previous ? 'No earlier releases.' : 'Release history is unavailable.'}</p>}
