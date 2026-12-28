@@ -39,6 +39,9 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
         if (opened) dialog.current?.showModal()
     }, [opened])
     const lines = projectStages(message)
+    const elapsed = typeof message.metadata?.toolDurationMs === 'number' && Number.isFinite(message.metadata.toolDurationMs)
+        ? message.metadata.toolDurationMs < 1000 ? `${Math.round(message.metadata.toolDurationMs)}ms`
+            : `${(message.metadata.toolDurationMs / 1000).toFixed(1)}s` : null
     return <div className='grid min-w-0 gap-2'>
         <div className='flex min-w-0 items-center gap-2 text-sm text-ui-muted'>
             {running ? <div className='min-w-0 flex-1'>
@@ -52,6 +55,7 @@ export function ProjectActivity({ message }: { message: AIConversationMessage })
                 <span className='min-w-0 wrap-anywhere font-medium text-ui-text'>
                     {failed ? message.content : String(name || vm || 'Project')}</span>
             </>}
+            {!running && !failed && elapsed ? <span className='ml-auto shrink-0 text-xs tabular-nums text-ui-muted'>Ready in {elapsed}</span> : null}
             {targetVm && <button type='button' onClick={() => setOpened(!opened)} aria-expanded={opened}
                 className='ml-auto inline-flex shrink-0 items-center gap-2 rounded-full border border-ui-border
                     bg-ui-canvas/60 px-3 py-1.5 text-xs hover:text-ui-text'>

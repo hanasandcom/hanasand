@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ToolMessage } from '../src/components/ai/chat/chatMessages'
 import { withoutTransientBrowserFrame } from '../src/components/ai/workbench/assistantToolMessages'
+import { browserProgressMessage } from '../src/components/ai/workbench/browserProgressMessage'
 
 test('live browser image frames stay in UI state and are excluded from persisted chat messages', () => {
     const message = {
@@ -51,6 +52,16 @@ test('browser research cards show first-interactive and five-site batch timings'
     expect(html).toContain('Interactive 1.8s')
     expect(html).toContain('Page 4.2s')
     expect(html).toContain('Batch 6.1s')
+})
+
+test('first browser frame records the page interactive delay once', () => {
+    const startedAt = Date.now() - 90
+    const update = browserProgressMessage({ id: 'tool', role: 'tool', content: 'Browsing example.com…', createdAt: '', metadata: {} }, {
+        url: 'https://example.com/', screenshot: { encoding: 'jpeg', image: 'ZmFrZQ==', width: 640, height: 400 },
+    }, startedAt)
+    expect(update.firstInteractiveMs).toBeGreaterThanOrEqual(90)
+    expect(update.message.metadata?.browserFirstInteractiveMs).toBe(update.firstInteractiveMs)
+    expect(update.message.metadata?.browserUrl).toBe('https://example.com/')
 })
 
 test('concurrent browser tasks render separate live page frames and site labels', () => {
