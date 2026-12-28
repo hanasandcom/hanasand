@@ -115,3 +115,22 @@ Host load varied across boots. Neither run passed the 20 ms threshold.
 The patched build still took a median 79.6 ms from QEMU wheel input to
 the first large display flush. The display clock alone cannot account
 for that interval. Keep this test out of the image provisioning path.
+
+## Native Venus runtime on Inspur
+
+Run `sudo bash install-venus-runtime.sh IMAGE_ID` on the target host with
+the full immutable sha256 ID of the locally verified QEMU image. This
+copies binaries and graphics libraries into a new versioned directory
+under /var/snap/lxd/common/hanasand-venus. The last output line is the
+installation path. No global loader or default LXD binary is changed.
+
+Use bin/venus-qemu only with the matching guest kernel, shared memory
+and VirtIO GPU configuration. Restrict the process to the selected render
+node and NVIDIA device, KVM, udmabuf and vsock. Use a private SPICE
+socket. The GBM backend and DRI drivers must come from the same Mesa
+build. Mixing host Mesa 25 with the packaged Mesa 26 crashed at startup.
+
+The native test with LXD firmware reported guest metrics and executed
+uname over authenticated vsock. Ten local SPICE scrolls measured 166.41 ms
+median. The test guest closed Chrome on a timer. NVIDIA contexts cleared
+while QEMU was still running. This does not test an LXD-managed disconnect.

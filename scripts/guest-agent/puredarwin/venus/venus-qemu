@@ -1,0 +1,12 @@
+#!/bin/sh
+# Only for a domain already configured with shared memfd and VirtIO Venus.
+set -eu
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+export GBM_BACKENDS_PATH="$root/lib/gbm"
+export LIBGL_DRIVERS_PATH="$root/lib/dri"
+export __EGL_VENDOR_LIBRARY_FILENAMES="$root/share/glvnd/egl_vendor.d/50_mesa.json"
+export VK_DRIVER_FILES="$root/share/nvidia-egl.json"
+export RENDER_SERVER_EXEC_PATH="$root/bin/virgl_render_server"
+export LP_NUM_THREADS=4 PD_SPICE_PUSH=1
+exec "$root/lib/ld-linux-x86-64.so.2" --library-path "$root/lib" \
+    "$root/bin/qemu-system-x86_64" -L "$root/share/qemu" "$@"
