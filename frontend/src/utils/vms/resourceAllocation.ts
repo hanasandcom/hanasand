@@ -8,9 +8,10 @@ export function getVmResourceAllocation(plan: string, cpu: string, memory: strin
 
 export function getVmResourceError(plan: string, cpu: string, memory: string, disk: string, minimumMemory: number, minimumDisk: number) {
     if (plan !== 'custom') return ''
-    if (!/^([1-9]|10)$/.test(cpu) || !/^([1-9]|[1-5][0-9]|6[0-4])$/.test(memory)) return 'Choose 1–10 vCPU and 1–64 GB of memory.'
+    const valid = (value: string, max: number) => /^[1-9][0-9]*$/.test(value) && Number(value) <= max
+    if (!valid(cpu, 32) || !valid(memory, 128)) return 'Choose 1–32 vCPU and 1–128 GB of memory.'
     if (Number(memory) < minimumMemory) return `This setup needs at least ${minimumMemory} GB of memory.`
-    if (!/^(?:[2-9][0-9]|100)$/.test(disk)) return 'Choose a disk size from 20–100 GB.'
+    if (!valid(disk, 1024) || Number(disk) < 20) return 'Choose a disk size from 20–1024 GB.'
     if (Number(disk) < minimumDisk) return `This setup needs at least ${minimumDisk} GB of disk.`
     return ''
 }

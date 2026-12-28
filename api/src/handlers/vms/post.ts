@@ -357,9 +357,11 @@ function isSupportedResourceAllocation(value: unknown): value is NonNullable<VmP
     if (typeof resources.cpu !== 'string' || typeof resources.memory !== 'string' || typeof resources.disk !== 'string') return false
     const key = `${resources.cpu}:${resources.memory}:${resources.disk}`
     if (['1:2GiB:10GiB', '2:4GiB:20GiB', '4:8GiB:40GiB'].includes(key)) return true
-    return /^(?:[1-9]|10)$/.test(resources.cpu)
-        && /^(?:[1-9]|[1-5][0-9]|6[0-4])GiB$/.test(resources.memory)
-        && /^(?:2[0-9]|[3-9][0-9]|100)GiB$/.test(resources.disk)
+    const gib = (value: string) => /^[1-9][0-9]*GiB$/.test(value) ? Number(value.slice(0, -3)) : 0
+    const disk = gib(resources.disk)
+    const memory = gib(resources.memory)
+    return /^[1-9][0-9]*$/.test(resources.cpu) && Number(resources.cpu) <= 32
+        && memory >= 1 && memory <= 128 && disk >= 20 && disk <= 1024
 }
 
 async function recordVmProvisioningError(vmName: string, error: unknown, phase: string) {

@@ -377,7 +377,8 @@ test('VM creation forwards each preset and the maximum custom allocation', async
         { cpu: '3', memory: '16GiB', disk: '40GiB' },
         { cpu: '10', memory: '64GiB', disk: '40GiB' },
         { cpu: '2', memory: '4GiB', disk: '20GiB' },
-        { cpu: '10', memory: '64GiB', disk: '100GiB' },
+        { cpu: '32', memory: '128GiB', disk: '1024GiB' },
+        { cpu: '20', memory: '80GiB', disk: '300GiB' },
     ]
     for (const [index, resources] of allocations.entries()) {
         const response = await app.inject({ method: 'POST', url: '/vm', headers: { id: 'member' }, payload: { name: `resource-${index}`, resources } })
@@ -389,11 +390,11 @@ test('VM creation forwards each preset and the maximum custom allocation', async
 test('VM creation rejects resource allocations outside the supported CPU, memory, and disk bounds', async () => {
     for (const resources of [
         { cpu: '0', memory: '2GiB', disk: '40GiB' },
-        { cpu: '11', memory: '4GiB', disk: '40GiB' },
+        { cpu: '33', memory: '4GiB', disk: '40GiB' },
         { cpu: '2', memory: '0GiB', disk: '40GiB' },
-        { cpu: '2', memory: '65GiB', disk: '40GiB' },
+        { cpu: '2', memory: '129GiB', disk: '40GiB' },
         { cpu: '2', memory: '4GiB', disk: '19GiB' },
-        { cpu: '2', memory: '4GiB', disk: '101GiB' },
+        { cpu: '2', memory: '4GiB', disk: '1025GiB' },
         { cpu: '2', memory: '4GiB', disk: '20.5GiB' },
         { cpu: '2.5', memory: '4GiB', disk: '40GiB' },
     ]) {

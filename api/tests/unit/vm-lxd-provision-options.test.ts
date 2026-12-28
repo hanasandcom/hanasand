@@ -223,7 +223,7 @@ test.serial('CentOS Stream reuses its cached VM image alias', async () => {
 test.serial('LXD applies a valid custom CPU and memory allocation to the instance limits', async () => {
     await provisionLocalLxdInstance('custom-vm', {
         os: 'ubuntu-24.04',
-        resources: { cpu: '10', memory: '64GiB', disk: '100GiB' },
+        resources: { cpu: '32', memory: '128GiB', disk: '1024GiB' },
         services: [],
     })
 
@@ -231,9 +231,9 @@ test.serial('LXD applies a valid custom CPU and memory allocation to the instanc
         config: Record<string, string>
         devices: Record<string, { size: string }>
     }
-    expect(body.config['limits.cpu']).toBe('10')
-    expect(body.config['limits.memory']).toBe('64GiB')
-    expect(body.devices.root.size).toBe('100GiB')
+    expect(body.config['limits.cpu']).toBe('32')
+    expect(body.config['limits.memory']).toBe('128GiB')
+    expect(body.devices.root.size).toBe('1024GiB')
 })
 
 test.serial('empty AI package lists keep the existing setup hash stable', async () => {
