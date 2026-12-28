@@ -30,7 +30,7 @@ export function useHomepageActivityFeed(initialFeed: IncidentFeed) {
                 const restored = restoreCachedActivity(cached)
                 if (restored) {
                     setFeed(restored.feed)
-                    setItems(restored.items)
+                    setItems(dedupeItems(restored.items))
                     setNextOffset(restored.nextOffset)
                 }
             }

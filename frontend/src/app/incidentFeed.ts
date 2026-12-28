@@ -130,13 +130,23 @@ export function mergeIncidentFeedItems(current: IncidentFeedItem[], nextItems: I
         : dedupeItems([...nextItems, ...current])
 }
 
+export function incidentTime(item: IncidentFeedItem) {
+    const claim = Date.parse(item.claimTime || '')
+    return Number.isFinite(claim) ? claim : Date.parse(item.collectedAt || '')
+}
+
+function sortTime(item: IncidentFeedItem) {
+    const time = incidentTime(item)
+    return Number.isFinite(time) ? time : -Infinity
+}
+
 export function dedupeItems(items: IncidentFeedItem[]) {
     const seen = new Set<string>()
     return items.filter((item) => {
         if (seen.has(item.id)) return false
         seen.add(item.id)
         return true
-    })
+    }).sort((a, b) => sortTime(b) - sortTime(a))
 }
 
 export function formatClaimTime(value?: string | null) {

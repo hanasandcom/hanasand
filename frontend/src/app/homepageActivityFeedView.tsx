@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowRight, CalendarDays, MapPin, Radio, RefreshCw } from 'lucide-react'
-import { formatClaimTime, type IncidentFeed, type IncidentFeedItem } from './incidentFeed'
+import { formatClaimTime, incidentTime, type IncidentFeed, type IncidentFeedItem } from './incidentFeed'
 
 type FeedViewProps = {
     feed: IncidentFeed
@@ -102,8 +102,7 @@ function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
     const country = disclosed(item.country)
     const details = [disclosed(item.claimedData), disclosed(item.claimedDataSize)].filter(Boolean).join(' · ')
     const claimed = Date.parse(item.claimTime || '')
-    const collected = Date.parse(item.collectedAt || '')
-    const seen = Number.isFinite(collected) ? collected : claimed
+    const seen = incidentTime(item)
     return (
         <li className='flex items-center gap-2.5 py-3 sm:gap-3.5'>
             <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl border border-ui-border/60
