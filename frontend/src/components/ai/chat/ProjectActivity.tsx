@@ -57,8 +57,11 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
             onStartupTiming?.(message.id, timing)
         }
     }, [message.id, onStartupTiming, observed, running, savedTiming, setupPath])
-    const elapsed = !running && !failed && Number.isFinite(message.metadata?.toolDurationMs)
-        ? formatDuration(message.metadata?.toolDurationMs) : null
+    const setupMs = message.metadata?.toolDurationMs
+    // Console and pwd are milestones from submission, not additional stages.
+    const total = Math.max(...[setupMs, savedTiming?.createToConsoleReadyMs,
+        savedTiming?.pwdVerified ? savedTiming.createToPwdMs : undefined]
+        .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0))
     const StartIcon = savedTiming?.setupPath === 'cold' ? Snowflake : Zap
     return <div className='grid min-w-0 gap-2'>
         <div className='flex min-w-0 items-center gap-2 text-sm text-ui-muted'>
@@ -80,23 +83,30 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
             </button>}
         </div>
         {running && <SetupProgress lines={lines} started={message.createdAt} />}
-        {(elapsed || savedTiming?.consoleReadyAt) && <div role='group' aria-label='Project timing'
-            className='flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums text-ui-muted
-                [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&>span]:whitespace-nowrap'>
-            {elapsed && <span><Timer size={14} aria-hidden/>Setup {elapsed}</span>}
-            {savedTiming?.consoleReadyAt && <>
-                <span><SquareTerminal size={14} aria-hidden/>Console {formatDuration(savedTiming?.createToConsoleReadyMs)}</span>
-                {savedTiming?.setupPath && savedTiming?.setupPath !== 'unknown' &&
-                    <span><StartIcon size={14} aria-hidden/>{savedTiming?.setupPath === 'warm' ? 'Warm' : 'Cold'} start</span>}
-                {!!savedTiming?.reconnectCount && <span><RefreshCw size={14} aria-hidden/>
-                    {savedTiming?.reconnectCount} reconnect{savedTiming?.reconnectCount === 1 ? '' : 's'}
-                    {typeof savedTiming?.lastReconnectMs === 'number' && ` (${formatDuration(savedTiming?.lastReconnectMs)})`}
-                </span>}
-                {(savedTiming?.pwdVerified || savedTiming?.pwdProbeSentAt) && <span><CheckCheck size={14} aria-hidden/>
-                    {savedTiming?.pwdVerified ? `pwd ${formatDuration(savedTiming?.createToPwdMs)}` : 'Checking shell'}
-                </span>}
-            </>}
-        </div>}
+        {!running && !failed && Number.isFinite(total) && <details
+            className='min-w-0 justify-self-start text-xs tabular-nums text-ui-muted'>
+            <summary className='inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md
+                hover:text-ui-text focus-visible:outline-2 [&::-webkit-details-marker]:hidden'>
+                <Timer size={14} aria-hidden/><span className='sr-only'>Project timing, total </span>{formatDuration(total)}
+            </summary>
+            <ul className='mt-1 grid gap-2 rounded-xl border border-ui-border bg-ui-canvas/60 p-3
+                [&>li]:flex [&>li]:items-center [&>li]:gap-1.5'>
+                {typeof setupMs === 'number' && Number.isFinite(setupMs) &&
+                    <li><Timer size={14} aria-hidden/>Setup {formatDuration(setupMs)}</li>}
+                {savedTiming?.consoleReadyAt && <>
+                    <li><SquareTerminal size={14} aria-hidden/>Console {formatDuration(savedTiming?.createToConsoleReadyMs)}</li>
+                    {savedTiming?.setupPath && savedTiming?.setupPath !== 'unknown' &&
+                        <li><StartIcon size={14} aria-hidden/>{savedTiming?.setupPath === 'warm' ? 'Warm' : 'Cold'} start</li>}
+                    {!!savedTiming?.reconnectCount && <li><RefreshCw size={14} aria-hidden/>
+                        {savedTiming?.reconnectCount} reconnect{savedTiming?.reconnectCount === 1 ? '' : 's'}
+                        {typeof savedTiming?.lastReconnectMs === 'number' && ` (${formatDuration(savedTiming?.lastReconnectMs)})`}
+                    </li>}
+                    {(savedTiming?.pwdVerified || savedTiming?.pwdProbeSentAt) && <li><CheckCheck size={14} aria-hidden/>
+                        {savedTiming?.pwdVerified ? `pwd ${formatDuration(savedTiming?.createToPwdMs)}` : 'Checking shell'}
+                    </li>}
+                </>}
+            </ul>
+        </details>}
         {opened && targetVm && <dialog ref={dialog} onClose={() => setOpened(false)} aria-label='Project terminal'
             onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
             className='fixed inset-0 m-auto max-h-[92dvh] w-[min(94vw,64rem)] rounded-2xl border border-ui-border
