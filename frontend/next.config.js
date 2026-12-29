@@ -19,6 +19,13 @@ const nextConfig = {
         turbopackFileSystemCacheForBuild: true,
     },
     output: 'standalone',
+    // The CLI store reads uploaded files from /var/lib/hanasand-cli. Its dynamic
+    // filesystem calls otherwise trace the entire source and test trees.
+    outputFileTracingExcludes: Object.fromEntries(
+        ['/api/public/cli/**', '/api/admin/cli-release', '/download'].map(route =>
+            [route, ['./src/**/*', './tests/**/*', './scripts/**/*']],
+        ),
+    ),
     async headers() {
         return [
             {
