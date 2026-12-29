@@ -75,9 +75,13 @@ RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
         rm -rf "$img/sharp-linux-$arch" "$img/sharp-libvips-linux-$arch"; \
     fi && \
     mv .next/static .next/standalone/frontend/.next/static && \
-    cp -a .next/types /bundle-types && tar -cf /app.tar -C .next/standalone .
+    cp -a .next/types /bundle-types && cd .next/standalone && \
+    find frontend/node_modules ! -type d -exec touch -h -t 200001010000 {} + -print > ../traced-files && \
+    LC_ALL=C sort ../traced-files > ../ordered-files && test -s ../ordered-files && \
+    tar -cf /dependencies.tar -T ../ordered-files && mv frontend/node_modules ../traced-modules && \
+    tar -cf /app.tar .
 
-# Gate the single archive before either the local or separate runtime build.
+# Gate both archives before either the local or separate runtime build.
 RUN --mount=type=bind,from=assets,source=/workspace/frontend/public,target=/public \
     --mount=type=bind,from=typed,source=/checked-types,target=/typed \
     --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
@@ -85,6 +89,7 @@ RUN --mount=type=bind,from=assets,source=/workspace/frontend/public,target=/publ
     diff -ru /typed /bundle-types && diff -r /public public
 
 FROM scratch AS verified
+COPY --from=bundle /dependencies.tar /
 COPY --from=bundle /app.tar /
 COPY --from=assets /workspace/frontend/public /public
 
@@ -95,6 +100,10 @@ ENV NODE_ENV=production
 RUN apk add --no-cache varnish
 COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
+# Only the files traced by Next are packaged. Stable ordering and timestamps
+# let the native Docker worker reuse this layer across application edits.
+RUN --mount=type=bind,from=verified,source=/dependencies.tar,target=/dependencies.tar \
+    tar -xf /dependencies.tar && test -f frontend/node_modules/next/package.json
 COPY --from=verified /public /app/frontend/public
 # Serve a single copy of static assets from the standalone application.
 ARG HANASAND_STAGE_BUILD=0
@@ -105,10 +114,10 @@ ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 # Dynamic pages use Next's runtime ID. Stamp only prerendered documents,
 # leaving content-addressed client chunks unchanged.
 ENV NEXT_DEPLOYMENT_ID=$HANASAND_RELEASE_COMMIT
-RUN --mount=type=bind,from=verified,target=/verified \
+RUN --mount=type=bind,from=verified,source=/app.tar,target=/app.tar \
     --mount=type=bind,source=frontend/scripts/stamp-release.mjs,target=/stamp-release.mjs \
     if test "$NEXT_DEPLOYMENT_ID" = unknown; then export NEXT_DEPLOYMENT_ID=0000000000000000000000000000000000000000; fi && \
-    tar -xf /verified/app.tar && ln -s frontend/public /app/public && \
+    tar -xf /app.tar && ln -s frontend/public /app/public && \
     find frontend/.next/routes-manifest.json frontend/.next/server -type f \
         \( -name 'routes-manifest.json' -o -name '*.html' -o -name '*.rsc' \) -exec bun /stamp-release.mjs {} +
 
