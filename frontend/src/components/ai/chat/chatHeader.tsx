@@ -4,6 +4,7 @@ import { MessageSquarePlus, PanelLeft, PanelRight, PanelRightOpen } from 'lucide
 import conversationTitle from '@/utils/ai/conversationTitle'
 
 type ChatHeaderProps = {
+    activity?: React.ReactNode
     conversation: AIConversation | null
     showArtifacts: boolean
     latestArtifacts: AIArtifact[]
@@ -16,7 +17,7 @@ type ChatHeaderProps = {
 }
 
 export function ChatHeader({
-    conversation, showWorkspaceDetails, workspaceDetailsOpen, onToggleWorkspaceDetails,
+    activity, conversation, showWorkspaceDetails, workspaceDetailsOpen, onToggleWorkspaceDetails,
     onNewConversation, onToggleMobileChats, showArtifacts, latestArtifacts, onToggleArtifacts,
 }: ChatHeaderProps) {
 
@@ -29,6 +30,7 @@ export function ChatHeader({
                 </div>
             </div>
             <div className='flex shrink-0 items-center gap-1'>
+                {activity}
                 <button type='button' aria-label='New chat' title='New chat' onClick={onNewConversation}
                     className='grid size-9 place-items-center rounded-lg text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text'>
                     <MessageSquarePlus className='size-4' />

@@ -32,6 +32,12 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
     const link = (label: string, href: string, visible = true): NavigationItem => ({ label, href, visible })
     const group = (label: string, items: NavigationItem[], visible = true): NavigationItem => ({ label, items, visible })
     const sections = [
+        group('My workspace', [
+            link('Dashboard', '/dashboard'),
+            link('Resource explorer', '/resources'),
+            link('AI activity', '/agent-activity'),
+            link('Notifications', '/notifications'),
+        ]),
         group('Security & intelligence', [
             group('Investigations', [
                 link('Cases', '/cases'),
@@ -102,6 +108,7 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
             ]),
         ]),
         group('Automation', [
+            link('Workflows', '/automation/workflows'),
             link('Health Checks', '/automation/health'),
             link('Cron Jobs', '/automation/cron'),
         ]),

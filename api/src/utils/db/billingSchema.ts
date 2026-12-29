@@ -1,6 +1,10 @@
 import run from '#db'
 
 export default async function ensureBillingSchema() {
+    await run(`CREATE TABLE IF NOT EXISTS billing_checkout_limits (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        limit_nok INTEGER NOT NULL CHECK (limit_nok BETWEEN 0 AND 999999)
+    )`)
     await run(`
             CREATE TABLE IF NOT EXISTS billing_customers (
                 user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

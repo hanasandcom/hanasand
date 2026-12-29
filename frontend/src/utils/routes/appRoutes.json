@@ -1,5 +1,17 @@
 [
   [
+    "/dashboard/resources",
+    "/resources"
+  ],
+  [
+    "/dashboard/activity",
+    "/agent-activity"
+  ],
+  [
+    "/dashboard/notifications",
+    "/notifications"
+  ],
+  [
     "/dashboard/findings/watchlists",
     "/watchlists"
   ],

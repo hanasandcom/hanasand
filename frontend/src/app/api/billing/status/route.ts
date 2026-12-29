@@ -9,5 +9,7 @@ export async function POST(request: NextRequest) {
     if (request.headers.get('origin') !== new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://hanasand.com').origin) {
         return new Response(null, { status: 403 })
     }
+    if (request.nextUrl.searchParams.has('limit')) return proxyOrganizationApiRequest(request,
+        '/billing/checkout-limit', { method: 'POST' })
     return proxyOrganizationApiRequest(request, '/billing/package-seats', { method: 'POST' })
 }

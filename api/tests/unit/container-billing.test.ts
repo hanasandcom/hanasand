@@ -5,6 +5,7 @@ let vm: Record<string, unknown> | null
 let purchase: Record<string, unknown>
 let subscription: Record<string, unknown>
 let calls = 0
+let limit: number | null = null
 let premium: unknown
 let policyCalls: boolean[] = []
 const id = '11111111-1111-4111-8111-111111111111'
@@ -14,6 +15,11 @@ mock.module('../../src/utils/vms/ensureAlwaysRunning.ts', () => ({ applyAlwaysRu
 mock.module('../../src/utils/db.ts', () => ({
     withDatabaseAdvisoryLock: async (_key: string, work: () => Promise<unknown>) => work(),
     default: async (sql: string, values: unknown[] = []) => {
+        if (sql.includes('billing_checkout_limits')) {
+            if (sql.startsWith('DELETE')) limit = null
+            if (sql.startsWith('INSERT')) limit = Number(values[1])
+            return { rows: [{ limit_nok: limit }] }
+        }
         if (sql.startsWith('UPDATE container_subscriptions')) { purchase.status = values[2]; return { rows: [] } }
         if (sql.startsWith('UPDATE vms SET')) { premium = values[2]; return { rows: [] } }
         if (sql.startsWith('SELECT 1 FROM container_subscriptions')) return { rows: purchase.status === 'active' ? [{}] : [] }
@@ -26,6 +32,7 @@ const { containerCheckoutBody, validContainerSubscription, createContainerChecko
 const realFetch = globalThis.fetch
 beforeEach(() => {
     process.env.CONTAINER_HOST_OPTIONS_ENABLED = 'true'
+    limit = null
     user = 'owner'; calls = 0; premium = undefined; policyCalls = []
     vm = { name: 'example-container', owner: 'owner', primary_host: 'inspur', deleted_at: null, always_running_premium: false }
     purchase = { id, vm_name: vm.name, user_id: 'owner', feature: 'failover', status: 'pending', stripe_subscription_id: 'sub_example' }
@@ -101,4 +108,20 @@ test('a deleted container identity never grants a recreated name access', async 
     await event()
     expect(premium).toBeUndefined()
     expect(policyCalls).toEqual([])
+})
+
+test('checkout limit accepts zero, rejects invalid changes and blocks new purchases', async () => {
+    const { setCheckoutLimit } = await import('../../src/handlers/billingControls.ts')
+    const save = async (limit: unknown) => {
+        const res = reply()
+        await setCheckoutLimit({ headers: {}, body: { limit } } as never, res as never)
+        return res.statusCode
+    }
+    expect(await save(0)).toBe(200)
+    for (const invalid of [-1, 1.5, '50', 1000000]) expect(await save(invalid)).toBe(400)
+    const res = reply()
+    await createContainerCheckout({ body: { vmName: 'example-container', feature: 'failover' } } as never, res as never)
+    expect(res.statusCode).toBe(403)
+    expect(await save(null)).toBe(200)
+    expect(limit).toBeNull()
 })

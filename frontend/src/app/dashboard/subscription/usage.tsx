@@ -2,14 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, RefreshCw } from 'lucide-react'
+import { BillingControls } from './billingControls'
+import { forecast } from './forecast'
 import { Chart, date, sum, number } from './usageChart'
 import Link from 'next/link'
 
-type Meter = { key: string, limit: number | null, used: number | null, remaining: number | null, resetsAt?: string }
+type Meter = { key: string, limit: number | null, used: number | null, remaining: number | null, startsAt?: string, resetsAt?: string }
 type Point = { day: string, key: string, amount: number }
 type Run = { runs?: number, hour?: string | null, day: string, model: string, platform: string, input: number, output: number, tools: number, title: string, chat: string }
 type Message = {hour?: string | null, day: string, model: string, platform: string, messages: number}
-export type UsageData = { hourly?: Point[], runs?: Run[], messages?: Message[], quotas: Meter[], history: Point[] }
+export type UsageData = {
+    checkoutLimit?: number | null
+    memberUsage?: {name: string, runs: number, tokens: number}[]
+    hourly?: Point[], runs?: Run[], messages?: Message[], quotas: Meter[], history: Point[] }
 const labels: Record<string,string> = {
     aiRuns: 'Completed AI runs', browserRuns: 'Sandbox activity', newTests: 'New load tests',
     aiTokens: 'AI tokens', logBytes: 'Logs', checks: 'Load tests', browser: 'Sandbox runs', compute: 'VMs & containers',
@@ -136,22 +141,30 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
         </nav>
         {!data ? <p className='py-6 text-sm text-ui-muted'>Usage unavailable. Sign in or refresh to try again.</p>
             : analytics ? <Activity data={data} />
-                : <>{plan}<div className='mb-6'>{data.quotas.filter(m=>m.limit!=null || m.used).map(m => <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
-                    <div className='flex flex-wrap justify-between gap-1'>
-                        <span>{labels[m.key] || m.key}</span>
-                        <span className='tabular-nums text-ui-muted'>{m.used == null ? 'Reading unavailable' : format(m.key,m.used)}
-                            {m.limit != null && ' / ' + format(m.key,m.limit)}</span>
-                    </div>
-                    {m.used != null && m.limit != null && m.limit>0 && <>
-                        <div className='h-1.5 overflow-hidden rounded-full bg-ui-raised'>
-                            <div className='h-full rounded-full bg-ui-danger' style={{width: Math.min(100,100*m.used/m.limit)+'%'}} />
+                : <>{plan}<div className='mb-6'>{data.quotas.filter(m=>m.limit!=null || m.used).map(m => {
+                    const expected = forecast(m)
+                    return <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
+                        <div className='flex flex-wrap justify-between gap-1'>
+                            <span>{labels[m.key] || m.key}</span>
+                            <span className='tabular-nums text-ui-muted'>{m.used == null ? 'Reading unavailable' : format(m.key,m.used)}
+                                {m.limit != null && ' / ' + format(m.key,m.limit)}</span>
                         </div>
-                        <div className='flex justify-between text-xs text-ui-muted'>
-                            <span>{m.resetsAt ? 'Resets ' + new Date(m.resetsAt).toLocaleString() : 'Current allocation'}</span>
-                            <span>{Math.floor(100*(m.remaining || 0)/m.limit)}% left</span>
-                        </div>
-                    </>}
-                </div>)}</div>
+                        {m.used != null && m.limit != null && m.limit>0 && <>
+                            <div className='h-1.5 overflow-hidden rounded-full bg-ui-raised'>
+                                <div className='h-full rounded-full bg-ui-danger' style={{width: Math.min(100,100*m.used/m.limit)+'%'}} />
+                            </div>
+                            <div className='flex justify-between text-xs text-ui-muted'>
+                                <span>{m.resetsAt ? 'Resets ' + new Date(m.resetsAt).toLocaleString() : 'Current allocation'}</span>
+                                <span>{Math.floor(100*(m.remaining || 0)/m.limit)}% left</span>
+                            </div>
+                        </>}
+                        {expected != null && m.limit != null && <div className='flex flex-wrap justify-between gap-2 text-xs text-ui-muted'>
+                            <span>Projected at reset · {format(m.key,expected)}</span>
+                            {expected > m.limit && <Link className='text-ui-text'
+                                href='/pricing'>Compare plans for {format(m.key,expected)} {labels[m.key]} ↗</Link>}
+                        </div>}
+                    </div>})}</div>
+                <BillingControls data={data} refresh={refresh}/>
                 <Activity data={data} compact/>
                 {children}</>}
     </section>

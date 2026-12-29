@@ -32,7 +32,7 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
     const matches = term && !direct ? matchCommand(routes, term) : []
     const partial = Boolean(matches.length && matches[0].score < 3)
     const pages = (term ? matches : routes).map(({ href, label }) => ({
-        id: 'page:' + href, title: label, href, detail: 'Page · ' + href,
+        id: 'page:' + href, title: label, href, detail: href.includes('?setup=') ? 'Create automation' : 'Page · ' + href,
     }))
     const profiles = direct ? [direct] : actors
     const tickets = token ? filterItems(cases, term).slice(0, 6) : []

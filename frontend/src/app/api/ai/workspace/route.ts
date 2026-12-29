@@ -11,6 +11,13 @@ export async function GET(request: NextRequest) {
     if ('response' in session) return session.response
 
     const { id, token } = session.identity
+    if (request.nextUrl.searchParams.get('view') === 'failures') {
+        const workspace = await getAiWorkspace({ id, token })
+        if (workspace.authStatus !== 'ready') return NextResponse.json({}, {status: 503})
+        const failures = workspace.deployments.filter(d=>d.status==='failed' || d.status==='blocked')
+            .map(({id,serviceName,status,updatedAt,conversationId})=>({id,serviceName,status,updatedAt,conversationId}))
+        return NextResponse.json({ failures }, { headers: { 'cache-control': 'no-store' } })
+    }
     const [workspace, shares, canUseChatGPT] = await Promise.all([
         getAiWorkspace({ id, token }),
         getUserShares({ id, token }),

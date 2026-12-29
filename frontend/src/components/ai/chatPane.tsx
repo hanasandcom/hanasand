@@ -1,5 +1,6 @@
 'use client'
 
+import LiveActivity from './chat/liveActivity'
 import { BrowserApproval } from './chat/browserControls'
 
 import { Fragment, useMemo, useRef, useState } from 'react'
@@ -76,6 +77,8 @@ export default function ChatPane({
     return <Fragment>
         <section className='relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden'>
             <ChatHeader
+                activity={isAuthenticated && !readOnly && browser && activeConversation && <LiveActivity
+                    key={activeConversation.id} browser={browser} conversation={activeConversation} thinking={isThinking}/>}
                 conversation={activeConversation}
                 showWorkspaceDetails={showWorkspaceDetails}
                 workspaceDetailsOpen={workspaceDetailsOpen}

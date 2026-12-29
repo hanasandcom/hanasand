@@ -50,7 +50,7 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
         try {
             const response = await fetch('/api/billing/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ members }) })
             if (!response.ok) throw new Error()
-            setStatus({ ...status, packageSubscription: { ...plan, members } })
+            reload(n=>n+1)
         } catch { setNotice('Could not save seats. Refresh and try again.') }
         finally { setSaving(false) }
     }
@@ -81,24 +81,27 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
                 <p className='text-xs text-ui-muted'>{subscription.status}{subscription.cancelAtPeriodEnd ? ' · Cancels at period end' : ''}</p>
             </div>
             <button type='button' onClick={openPortal} disabled={opening} className='inline-flex h-9 items-center rounded-md bg-ui-panel px-3 text-sm font-medium text-ui-text hover:border-ui-primary disabled:opacity-60'>
-                {opening ? 'Opening…' : 'Manage billing'}
+                {opening ? 'Opening…' : 'Billing & invoices ↗'}
             </button>
             {plan && <div className='w-full border-t border-ui-border pt-3 text-sm'>
                 <p>{plan.tier} · {plan.monthlyNok} kr/month · {plan.seats} seats</p>
                 {plan.active ? <>
-                    <p>{(plan.aiTokens - plan.used).toLocaleString('en-US')} tokens left · Owner keeps AI access at zero</p>
-                    {plan.seats > 1 && <fieldset disabled={saving}>
-                        <legend>Assigned seats · {plan.members.length + 1}/{plan.seats} including you</legend>
-                        {!plan.eligible.length && <p>Add team members to an organization you manage to assign seats.</p>}
-                        {Array.from(new Set([...plan.eligible.map(user => user.id), ...plan.members])).map(id => (
-                            <label key={id} className='flex items-center gap-2 py-2'>
-                                <input type='checkbox' checked={plan.members.includes(id)}
-                                    disabled={!plan.members.includes(id) && plan.members.length >= plan.seats - 1}
-                                    onChange={event => assign(event.target.checked ? [...plan.members, id] : plan.members.filter(value => value !== id))} />
-                                {plan.eligible.find(user => user.id === id)?.username || 'Former member'}
-                            </label>
-                        ))}
-                    </fieldset>}
+                    <p>{Math.max(0,plan.aiTokens - plan.used).toLocaleString('en-US')} tokens left · Owner keeps AI access at zero</p>
+                    {plan.seats > 1 && <details className='mt-3'>
+                        <summary className='cursor-pointer'>Manage seats · {plan.members.length + 1}/{plan.seats}</summary>
+                        <fieldset disabled={saving}>
+                            <legend>Assigned seats · {plan.members.length + 1}/{plan.seats} including you</legend>
+                            {!plan.eligible.length && <p>Add team members to an organization you manage to assign seats.</p>}
+                            {Array.from(new Set([...plan.eligible.map(user => user.id), ...plan.members])).map(id => (
+                                <label key={id} className='flex items-center gap-2 py-2'>
+                                    <input type='checkbox' checked={plan.members.includes(id)}
+                                        disabled={!plan.members.includes(id) && plan.members.length >= plan.seats - 1}
+                                        onChange={event => assign(event.target.checked
+                                            ? [...plan.members, id] : plan.members.filter(value => value !== id))} />
+                                    {plan.eligible.find(user => user.id === id)?.username || 'Former member'}
+                                </label>
+                            ))}
+                        </fieldset></details>}
                 </> : <p>Paid access inactive</p>}
             </div>}
             {notice && <p role='alert'>{notice}</p>}

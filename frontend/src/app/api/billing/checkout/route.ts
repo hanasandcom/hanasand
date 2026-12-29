@@ -33,7 +33,10 @@ export async function GET(request: Request) {
         signal: AbortSignal.timeout(10000),
     })
     if (!billingResponse.ok) return NextResponse.json({ error: 'Subscription status is temporarily unavailable. Please try again.' }, { status: 503 })
-    const billing = await billingResponse.json() as { entitlements?: Array<{ planId?: string }> }
+    const billing = await billingResponse.json() as { checkoutLimit?: number | null, entitlements?: Array<{ planId?: string }> }
+    if (billing.checkoutLimit != null && plan.priceNok > billing.checkoutLimit) {
+        return NextResponse.json({ error: 'Above your checkout limit. See Usage & billing.' }, { status: 422 })
+    }
     if (billing.entitlements?.some(entitlement => entitlement.planId === plan.id)) {
         return NextResponse.json({ error: `You already have an active ${plan.name} subscription.` }, { status: 409 })
     }

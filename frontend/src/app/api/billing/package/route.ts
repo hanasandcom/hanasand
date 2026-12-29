@@ -30,6 +30,8 @@ export async function POST(request: Request) {
     if (!billing.ok) return error(503, 'Cannot verify current subscriptions.')
     const status = await billing.json()
     if (status.packageSubscription) return error(409, 'Manage your existing package.')
+    if (status.checkoutLimit != null && quote.total > status.checkoutLimit) return error(422,
+        'Above your checkout limit. See Usage & billing.')
     const selection = JSON.stringify(Object.fromEntries((Object.keys(starter) as (keyof Package)[]).map(key => [key, limits[key]])))
     const body = new URLSearchParams({
         mode: 'subscription',

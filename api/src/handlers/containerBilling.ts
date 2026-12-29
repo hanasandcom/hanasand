@@ -3,6 +3,7 @@ import { assertFailoverAvailable } from '#utils/vms/failover.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import run from '#db'
+import { checkoutLimit } from './billingControls.ts'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
 
@@ -75,6 +76,9 @@ export async function createContainerCheckout(req: FastifyRequest, res: FastifyR
     if (process.env.CONTAINER_HOST_OPTIONS_ENABLED !== 'true') return res.status(503).send({ error: 'Container purchases are not available yet.' })
     const feature = body.feature as Feature
     try {
+        const limit = await checkoutLimit(auth.id)
+        if (limit !== null && containerPlans[feature].priceNok > limit) return res.status(403).send(
+            { error: 'Above your checkout limit. See Usage & billing.' })
         return await vmLifecycleLock(body.vmName, async () => {
             const vm = (await run('SELECT * FROM vms WHERE name = $1 AND owner = $2 AND deleted_at IS NULL', [body.vmName!, auth.id!])).rows[0]
             if (!vm) return res.status(404).send({ error: 'Select a container you own that is not scheduled for deletion.' })

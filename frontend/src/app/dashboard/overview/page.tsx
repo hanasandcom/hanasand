@@ -1,4 +1,5 @@
 import { activeOrganizationId } from '@/utils/organizations/serverWorkspace'
+import Personal from './personal'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { cookies } from 'next/headers'
@@ -59,6 +60,10 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
                     </DashboardPanel>
                 </div>
             ) : null}
+
+            {!accessDenied && <Suspense fallback={<div role='status' className='py-6 text-sm text-ui-muted'>Loading resources…</div>}>
+                <Personal />
+            </Suspense>}
 
             <Suspense fallback={<div className='min-h-40 rounded-lg border border-ui-border bg-ui-panel' aria-hidden='true' />}>
                 <OverviewContent cookieHeader={sessionCookies.toString()} organizationId={organizationId} />
