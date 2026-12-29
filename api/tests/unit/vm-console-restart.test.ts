@@ -112,3 +112,34 @@ test('reuses the same terminal key after a dropped guest channel', async () => {
         expect(keys).toEqual([key, key])
     } finally { session.close() }
 })
+
+test('an initial pending claim retries promptly without opening channels before assignment', async () => {
+    let states = 0, boots = 0, shells = 0
+    const session = startConsoleSession('new-site', () => {}, {
+        state: async () => ++states === 1 ? null : 'Running',
+        boot: async () => { boots++; return { close() {} } },
+        shell: async () => {
+            shells++
+            return { username: 'new-site', close() {}, write() {}, resize() {} }
+        },
+    })
+    try {
+        await Bun.sleep(20)
+        expect([states, boots, shells]).toEqual([1, 0, 0])
+        await waitFor(() => shells === 1)
+        expect([states, boots, shells]).toEqual([2, 1, 1])
+    } finally { session.close() }
+})
+
+test('a stalled warm claim falls back to the normal interval without opening a shell', async () => {
+    let checks = 0
+    const session = startConsoleSession('pending-site', () => {}, {
+        state: async () => { checks++; return null },
+        boot: async () => { throw new Error('Unexpected boot channel') },
+        shell: async () => { throw new Error('Unexpected shell') },
+    })
+    try {
+        await Bun.sleep(3500)
+        expect(checks).toBe(13)
+    } finally { session.close() }
+})

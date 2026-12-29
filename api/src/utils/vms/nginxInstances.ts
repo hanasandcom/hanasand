@@ -26,12 +26,21 @@ export async function poolInventory() {
 let lookup: { until: number, entries: Promise<LxdInstance[]> } | undefined
 export function clearPoolLookup() { lookup = undefined }
 
-export async function physicalName(name: string) {
-    if (config.lxd_project || !process.env.VM_NGINX_POOL_SIZE) return name
+async function poolClaim(name: string) {
+    if (config.lxd_project || !process.env.VM_NGINX_POOL_SIZE) return
     if (!lookup || lookup.until <= Date.now()) lookup = { until: Date.now() + 1000, entries: poolInventory() }
     const items = await lookup.entries
     if (reserveName.test(name)) throw new Error('Reserved VM name.')
-    return items.find(vm => vm.config?.[poolKey] === 'assigned' && vm.config[claimKey] === name)?.name || name
+    return items.find(vm => vm.config?.[claimKey] === name)
+}
+
+export async function poolAssignmentPending(name: string) {
+    return (await poolClaim(name))?.config?.[poolKey] === 'assigning'
+}
+
+export async function physicalName(name: string) {
+    const vm = await poolClaim(name)
+    return vm?.config?.[poolKey] === 'assigned' ? vm.name : name
 }
 
 export async function resolveInstancePath(path: string) {

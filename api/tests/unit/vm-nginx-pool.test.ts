@@ -7,12 +7,13 @@ const guest = {
     config: { 'user.hanasand.nginx_pool': 'ready', 'limits.cpu': '1', 'limits.memory': '2GiB' } as Record<string, string>,
     expanded_devices: { root: { size: '10GiB' } },
 }
+let inventories = 0
 const commands: string[][] = []
 mock.module('../../src/utils/vms/lxdTransport.ts', () => ({
     requestLxdJson: async (_socket: string, path: string, options?: {
         body: { config?: object, command?: string[], 'record-output'?: boolean }
     }) => {
-        if (path.includes('?recursion')) return { metadata: [guest] }
+        if (path.includes('?recursion')) { inventories++; return { metadata: [guest] } }
         if (path.includes('/wait?')) return { metadata: { status: 'Success', metadata: { return: 0 } } }
         if (options?.body?.command) {
             expect(options.body['record-output']).toBe(true)
@@ -23,7 +24,7 @@ mock.module('../../src/utils/vms/lxdTransport.ts', () => ({
     },
 }))
 const { claimNginx, matchesNginxPlan } = await import('../../src/utils/vms/nginxPool.ts')
-const { publicInstances, physicalName, resolveInstancePath } = await import('../../src/utils/vms/nginxInstances.ts')
+const { publicInstances, physicalName, resolveInstancePath, poolAssignmentPending, clearPoolLookup } = await import('../../src/utils/vms/nginxInstances.ts')
 const { ubuntuAptCacheDevice } = await import('../../src/utils/vms/ubuntuAptCache.ts')
 const resources = { cpu: '1', memory: '2GiB', disk: '10GiB' }
 const html = '<h1>Hello World</h1>'
@@ -61,4 +62,25 @@ test('only exact starter manifests can claim a project reserve', async () => {
     expect(matchesStarter(plan)).toBe(true)
     expect(matchesStarter({ ...plan, nextjsProjectFiles: sandboxStarter.slice(1) })).toBe(false)
     expect(matchesStarter({ ...plan, services: ['nginx'] })).toBe(false)
+})
+
+test('pending console checks share inventory and cannot resolve a reserve before assignment', async () => {
+    const previous = guest.config
+    guest.config = { ...previous, 'user.hanasand.nginx_pool': 'assigning', 'user.hanasand.claimed_name': 'new-site' }
+    clearPoolLookup()
+    const before = inventories
+    try {
+        expect(await poolAssignmentPending('new-site')).toBe(true)
+        expect(await poolAssignmentPending('other')).toBe(false)
+        expect(await physicalName('new-site')).toBe('new-site')
+        expect(publicInstances([guest])).toEqual([])
+        expect(inventories - before).toBe(1)
+        guest.config = { ...guest.config, 'user.hanasand.nginx_pool': 'assigned' }
+        clearPoolLookup()
+        expect(await poolAssignmentPending('new-site')).toBe(false)
+        expect(await physicalName('new-site')).toBe('warmv-abcdef')
+    } finally {
+        guest.config = previous
+        clearPoolLookup()
+    }
 })

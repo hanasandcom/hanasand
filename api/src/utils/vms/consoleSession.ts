@@ -2,9 +2,15 @@ import { stripVTControlCharacters } from 'node:util'
 import { desktopConsole } from './desktopConsole.ts'
 import { getLocalLxdInstance, lxdRequest } from './lxd.ts'
 import { openLxdBootConsole, openLxdConsole } from './lxdConsole.ts'
+import { poolAssignmentPending } from './nginxInstances.ts'
 
 const defaults = {
-    state: async (name: string) => (await lxdRequest<{ status: string }>(`/1.0/instances/${encodeURIComponent(name)}/state`, { timeout: 10000 })).metadata.status,
+    state: async (name: string) => {
+        // A pending reserve has no public instance yet. Recheck the shared inventory
+        // cache without issuing state requests for the nonexistent logical name.
+        if (await poolAssignmentPending(name)) return null
+        return (await lxdRequest<{ status: string }>(`/1.0/instances/${encodeURIComponent(name)}/state`, { timeout: 10000 })).metadata.status
+    },
     shell: openLxdConsole,
     boot: openLxdBootConsole,
 }
@@ -21,6 +27,7 @@ export function startConsoleSession(name: string, send: (message: object) => voi
     let bootTail = ''
     let partialEscape = ''
     let connected = false
+    let fastRetries = 12
     let restarting = false
     let status = ''
     let cols = 100, rows = 30
@@ -29,7 +36,7 @@ export function startConsoleSession(name: string, send: (message: object) => voi
         status = message
         send({ type: 'status', message })
     }
-    const retry = () => { if (!closed && !timer) timer = setTimeout(() => { timer = undefined; void connect() }, retryMs) }
+    const retry = (delay = retryMs) => { if (!closed && !timer) timer = setTimeout(() => { timer = undefined; void connect() }, delay) }
     const output = (data: string) => { if (!closed) send({ type: 'output', data }) }
     const bootOutput = (data: string) => {
         if (closed) return
@@ -53,7 +60,7 @@ export function startConsoleSession(name: string, send: (message: object) => voi
         if (connecting) { retry(); return }
         connecting = true
         try {
-            let state: string
+            let state: string | null
             try {
                 state = await dependencies.state(name)
             } catch {
@@ -63,6 +70,14 @@ export function startConsoleSession(name: string, send: (message: object) => voi
                 return
             }
             if (closed) return
+            if (state === null) {
+                report('Waiting for the VM host to prepare this VM…')
+                if (!connected && fastRetries > 0) {
+                    fastRetries--
+                    retry(Math.min(250, retryMs))
+                } else retry()
+                return
+            }
             if (state !== 'Running') {
                 report(restarting ? `VM is restarting… (${state.toLowerCase()})` : `VM is ${state.toLowerCase()}. Waiting for it to start…`)
                 retry()
