@@ -1,3 +1,4 @@
+import { TreeLabel } from './treeLabel'
 import { Folder, FolderOpen } from 'lucide-react'
 import { TreeNewFile } from './newFile'
 import Tree from './tree'
@@ -26,12 +27,12 @@ export function FolderNodeView({ context, state, actions, file }: {
             />
             <div
                 onClick={actions.onFolderClick}
-                className={`group/node flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm ${isFolderActive ? 'border border-ui-primary/35 bg-ui-primary/10 text-ui-primary' : 'text-ui-muted hover:bg-ui-raised hover:text-ui-text'}`}
+                className={`group/node relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm ${isFolderActive ? 'border border-ui-primary/35 bg-ui-primary/10 text-ui-primary' : 'text-ui-muted hover:bg-ui-raised hover:text-ui-text'}`}
             >
-                {open ? <FolderOpen size={16} /> : <Folder size={16} />}
+                {open ? <FolderOpen className='shrink-0' size={16} /> : <Folder className='shrink-0' size={16} />}
                 {isRenaming ? (
                     <RenameInput value={renameValue} setValue={setRenameValue} onCancel={actions.onCancelRename} onSave={actions.onSaveRename} />
-                ) : <span className='min-w-0 flex-1 truncate'>{file.name}</span>}
+                ) : <TreeLabel name={file.name} />}
                 {!isRenaming && <FileNodeActions busy={busy} actions={actions} onDelete={() => setDeleteOpen(true)} />}
             </div>
             {!hasChildren && <div className='ml-3.5 rounded-md group-hover:bg-ui-raised'>

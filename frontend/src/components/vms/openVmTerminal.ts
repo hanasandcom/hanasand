@@ -63,13 +63,20 @@ export function bindVmTerminal(
         if (!alive()) return
         const following = followOutput
         fit.fit()
+        followOutput = following
         if (following) terminal.scrollToBottom()
         const socket = connected()
         if (socket?.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify({ type: 'resize', cols: terminal.cols, rows: terminal.rows }))
         }
     }
-    const observer = new ResizeObserver(sendSize)
+    // Coalesce panel transitions. Reflowing every intermediate width can leave
+    // the terminal showing the old status line while tmux is resizing.
+    let resizeTimer: ReturnType<typeof setTimeout>
+    const observer = new ResizeObserver(() => {
+        clearTimeout(resizeTimer)
+        resizeTimer = setTimeout(sendSize, 80)
+    })
     observer.observe(element)
     const input = terminal.onData(data => {
         followOutput = true
@@ -79,6 +86,7 @@ export function bindVmTerminal(
         }
     })
     const dispose = () => {
+        clearTimeout(resizeTimer)
         observer.disconnect()
         terminalElement.removeEventListener('wheel', stopFollowing)
         input.dispose()

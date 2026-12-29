@@ -70,10 +70,8 @@ export function useTerminalPanelControls({
     }, [handleMouseMove, handleMouseUp, isDragging])
 
     useEffect(() => {
-        return () => {
-            if (open) setCookie('shareTerminalHeight', String(height))
-            else removeCookie('shareTerminalHeight')
-        }
+        if (open && height > 0) setCookie('shareTerminalHeight', String(height))
+        else removeCookie('shareTerminalHeight')
     }, [height, open])
 
     useEffect(() => {
