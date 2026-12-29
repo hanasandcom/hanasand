@@ -1,4 +1,5 @@
 import { Check, ChevronDown, CircleAlert, Copy, LoaderCircle, Terminal, Wrench } from 'lucide-react'
+import { WebActivity } from './WebActivity'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SafeToolActivity as Call } from './chatActivityResults'
 
@@ -64,16 +65,18 @@ function Step({ item }: { item: Call }) {
         <Duration calls={[item]} />
     </>}>
         <div className='my-2 rounded-xl border border-ui-border bg-ui-raised p-3 leading-5 wrap-anywhere'>
-            {item.execution ? <Command item={item} /> : <>
+            {item.webActivity || (item.state === 'error' && item.label === 'Using browser')
+                ? <WebActivity data={item.webActivity} failed={item.state === 'error'} />
+                : item.execution ? <Command item={item} /> : <>
                 {(steps.length ? steps : [item.label]).map((step, index) => <div key={index}>{step}</div>)}
                 {item.targets?.map(target => <div key={target.id} className='font-mono'>{target.name} {target.state}</div>)}
             </>}
-            <div className='text-right capitalize'>{item.state}</div>
+            {!item.webActivity && item.state !== 'error' && <div className='text-right capitalize'>{item.state}</div>}
         </div>
     </Disclosure>
 }
 
-export function ToolHistory({ labels, children }: { labels: Call[], children?: ReactNode }) {
+export function ToolHistory({ labels, children, hasTotal }: { hasTotal?: boolean, labels: Call[], children?: ReactNode }) {
     const shellOnly = labels.every(item => item.execution)
     const failed = labels.filter(item => item.state === 'error').length
     const groups: Call[][] = []
@@ -84,9 +87,10 @@ export function ToolHistory({ labels, children }: { labels: Call[], children?: R
     }
     return <div className='text-xs text-ui-muted'>
         <Disclosure title={<>
-            {children || (shellOnly ? <><Terminal size={14} />Ran {labels.length} {labels.length === 1 ? 'command' : 'commands'}</> : <><Wrench size={14} />{labels.length} tool {labels.length === 1 ? 'call' : 'calls'}</>)}
+            {children ? <span className='min-w-0 flex-1'>{children}</span> : (shellOnly ? <><Terminal size={14} />Ran {labels.length} {labels.length === 1 ? 'command' : 'commands'}</> : <><Wrench size={14} />{labels.length} tool {labels.length === 1 ? 'call' : 'calls'}</>)}
             {failed > 0 && <span className='shrink-0 text-ui-warning'>{failed} failed</span>}
-            {!children && <Duration calls={labels} />}
+            {!children && !hasTotal && <Duration calls={labels} />}
+
         </>}>
             <div className='ml-1.5 mt-2 space-y-1 border-l border-ui-border pl-3'>
                 {shellOnly ? labels.map(item => <Step key={item.id} item={item} />) : groups.map(group => group[0].execution ?

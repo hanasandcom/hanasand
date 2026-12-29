@@ -23,6 +23,7 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
         endedAt: message.toolState === 'running' ? undefined : timing?.endedAt || now,
         ...(timing ? { execution: { ...previous?.execution, ...timing } } : {}),
         id: toolId,
+        ...(message.webActivity ? { webActivity: message.webActivity } : {}),
         ...(typeof message.agentReply === 'string' ? { reply: message.agentReply } : {}),
         ...(worker && typeof message.agentDelta === 'string'
             ? { reply: (previous?.reply || '') + message.agentDelta } : {}),

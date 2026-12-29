@@ -4,8 +4,11 @@ import type { InferenceTiming } from '../workbench/inferenceTiming'
 import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
 import { ChevronDown, Clock3 } from 'lucide-react'
 
-export function InferenceTimingDetails({ timing, project }: { timing?: InferenceTiming, project?: AIConversationMessage }) {
+export function InferenceTimingDetails({ timing, project, activities }: { activities?: unknown, timing?: InferenceTiming, project?: AIConversationMessage }) {
     const panelId = useId()
+    const tools = Array.isArray(activities) ? activities.filter(item =>
+        Number.isFinite(item?.startedAt) && Number.isFinite(item?.endedAt)) : []
+    const span = tools.length ? Math.max(...tools.map(t => t.endedAt)) - Math.min(...tools.map(t => t.startedAt)) : 0
     const listeners = useRef<AbortController | null>(null)
     useEffect(() => () => listeners.current?.abort(), [])
     if (project?.metadata?.toolState === 'running') return null
@@ -63,6 +66,7 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
                 <TimingRow label='File extraction' value={timing?.attachmentExtractionMs} />
                 <TimingRow label='Queue' value={timing?.queueMs} />
                 <TimingRow label='First token' value={timing?.firstTokenMs} />
+                {span > 0 && <TimingRow label='Tool span' value={span} />}
                 <TimingRow label='Model' value={timing?.modelMs} />
                 <TimingRow label='Total' value={total} strong />
             </>}

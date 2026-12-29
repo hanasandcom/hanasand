@@ -54,6 +54,7 @@ type GptSocketMessage = {
     execution?: { command?: string, output?: string, startedAt: number, endedAt?: number, exitCode?: number, timedOut?: boolean, truncated?: boolean }
     toolLabel?: string
     toolProgressLabel?: string
+    webActivity?: { query?: string, error?: string, results?: Array<{ title: string, url: string, excerpt: string, read: boolean }> }
     toolState?: 'running' | 'completed' | 'error'
     toolTargets?: Array<{
         id: string

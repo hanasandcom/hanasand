@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { streamingTool } from './streamingTool'
-import { FolderPlus, Wrench, Sparkles } from 'lucide-react'
+import { Clock3, FolderPlus, Wrench, Sparkles } from 'lucide-react'
 import styles from './ThinkingIndicator.module.css'
 
 export function elapsedText(milliseconds: number) {
@@ -22,7 +22,7 @@ function ElapsedTimer({ createdAt }: { createdAt?: string }) {
         return () => window.clearInterval(timer)
     }, [])
     return <span role='timer' className={styles.timer} suppressHydrationWarning>
-        {elapsedText(now - (Number.isFinite(start) ? start : mountedAt))}
+        <Clock3 size={13} aria-hidden />{elapsedText(now - (Number.isFinite(start) ? start : mountedAt))}
     </span>
 }
 

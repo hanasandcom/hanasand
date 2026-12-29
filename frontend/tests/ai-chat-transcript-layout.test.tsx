@@ -179,3 +179,15 @@ test('agent follow-up sources open a viewer instead of navigating to a private p
     expect(html).toContain('Sheet 8')
     expect(html).not.toContain('href="hanasand-attachment:')
 })
+
+test('web activity reveals results and failures without a second elapsed timer', () => {
+    const activities = [
+        { id: 'search_web_1_1', label: 'Searching the web', state: 'completed', startedAt: 1, endedAt: 2001,
+            webActivity: { query: 'UK papers', results: [{ title: 'Front pages', url: 'https://example.org', excerpt: 'Headlines', read: true }] } },
+        { id: 'browser_task_2_2', label: 'Using browser', state: 'error', startedAt: 3000, endedAt: 4001,
+            webActivity: { error: 'Browser gateway timed out (HTTP 504).' } },
+    ]
+    const html = renderToStaticMarkup(createElement(ChatActivityResults, { activities, hasTotal: true, onSelectSuggestion: () => {} }))
+    for (const text of ['UK papers', 'Front pages', 'https://example.org/', 'Headlines', 'Page text', 'HTTP 504']) expect(html).toContain(text)
+    expect(html).not.toContain('4.0s')
+})

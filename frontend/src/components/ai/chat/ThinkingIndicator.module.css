@@ -40,6 +40,10 @@
 }
 
 .timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
     opacity: var(--base-alpha);
     font-variant-numeric: tabular-nums;
 }
