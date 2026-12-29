@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowUpRight, CodeXml, Server, Activity, Sparkles, Radar, Globe, Mail, Terminal } from 'lucide-react'
+import portrait from './eirik.jpg'
 import { buildRouteMetadata } from '../seo'
 
 export const metadata: Metadata = buildRouteMetadata({
@@ -55,8 +56,10 @@ export default function AboutPage() {
             <div className='mx-auto grid max-w-6xl items-start gap-12 px-5 py-12 sm:px-8 md:grid-cols-[2fr_3fr] md:gap-16 md:py-20 lg:gap-24'>
                 <section className='md:sticky md:top-28'>
                     <h1 className='text-4xl font-medium tracking-[-0.05em] lg:text-5xl'>About Hanasand</h1>
-                    <Image src='/images/assets/selfie.jpeg' alt='Eirik Hanasand' width={800} height={800} unoptimized
-                        className='mt-7 aspect-square w-44 rounded-2xl object-cover md:w-64 lg:w-72' />
+                    <div className='relative mt-7 aspect-[3/4] w-44 overflow-hidden rounded-2xl md:w-64 lg:w-72'>
+                        <Image src={portrait} alt='Eirik Hanasand' unoptimized
+                            className='absolute top-[-2%] left-[-2%] h-auto w-[128%] max-w-none' />
+                    </div>
                     <h2 className='mt-6 text-2xl font-medium tracking-tight'>Eirik Hanasand</h2>
                     <p className='mt-2 max-w-md leading-7 text-ui-muted'>
                         I’m the team behind Hanasand. I write the code, run the servers and answer your emails.
