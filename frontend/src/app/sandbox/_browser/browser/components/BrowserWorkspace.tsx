@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowLeft, ArrowUp, ChevronDown, Download, LoaderCircle, PackageCheck, Plus, Share2, ShieldCheck, Square } from 'lucide-react'
+import { ArrowLeft, ArrowUp, ChevronDown, Download, LoaderCircle, PackageCheck, Plus, Play, Share2, ShieldCheck, Square } from 'lucide-react'
 import BrowserRunMetrics from '../BrowserRunMetrics'
 import BrowserDebug from '../BrowserDebug'
 import { BrowserLoading, SandboxTabStrip, ProviderStatusPanel } from './BrowserStatus'
@@ -70,6 +70,10 @@ export function BrowserWorkspace(props: BrowserWorkspaceProps) {
                                     <button type='button' onClick={stopRun} className='inline-flex h-9 items-center gap-2 rounded-md border border-ui-danger/35 bg-ui-raised/10 px-3 text-sm font-semibold text-ui-text'>
                                         <Square className='h-4 w-4' />
                                         Stop
+                                    </button>
+                                ) : sessionState === 'ended' ? (
+                                    <button type='button' aria-label='Continue browsing' title='Continue in a new session' onClick={() => startRun({target: activeUrl || normalizedTarget, keepOpen: true})} className='inline-flex h-9 items-center gap-2 rounded-md bg-ui-raised px-3 text-sm text-ui-text'>
+                                        <Play className='size-4' /> Continue
                                     </button>
                                 ) : null}
                                 <button type='button' onClick={() => scrollRouteFrameToTop('smooth')} className='grid h-9 w-9 place-items-center rounded-md border border-ui-border text-ui-text transition hover:border-ui-primary sm:hidden' aria-label='Back to top' title='Back to top'>

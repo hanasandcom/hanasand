@@ -9,6 +9,7 @@ export type BrowserRunOverride = {
     network?: BrowserNetwork
     recovery?: boolean
     quick?: boolean
+    keepOpen?: boolean
 }
 
 export type BrowserWorkspaceProps = {

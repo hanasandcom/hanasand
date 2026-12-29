@@ -135,7 +135,7 @@ export function useBrowserSessionStart(options: BrowserSessionStartOptions) {
                     setRunBlocker('The session ended while reconnecting.')
                     return
                 }
-                startRun({ target: runState.lastPageUrl, recovery: true, quick: override?.quick })
+                startRun({ target: runState.lastPageUrl, recovery: true, quick: override?.quick, keepOpen: override?.keepOpen })
             }, delay)
         }
 
@@ -150,6 +150,7 @@ export function useBrowserSessionStart(options: BrowserSessionStartOptions) {
                 target: url,
                 durationSeconds: Math.max(1, Math.ceil((recoveryDeadlineRef.current - Date.now()) / 1000)),
                 profileTools,
+                autoFinish: !override?.keepOpen,
                 ...browserMetadata,
                 clientId: getOrCreateBrowserClientId(),
             }))

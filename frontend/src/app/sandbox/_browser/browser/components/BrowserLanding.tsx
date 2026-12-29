@@ -1,5 +1,6 @@
 'use client'
 
+import { useQuickLookup } from './QuickLookup'
 import { Globe2, ArrowRight, SlidersHorizontal, Plus } from 'lucide-react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { BrowserRunHistory, BrowserRunStats, SandboxCapacity, SandboxProfile } from '../types'
@@ -25,6 +26,7 @@ type BrowserLandingProps = {
 
 export function BrowserLanding(props: BrowserLandingProps) {
     const { formReady, target, setTarget, normalizedTarget, startRun, capacity, runStats, customUserAgent, customViewportWidth, customViewportHeight, streamResolution, customLocale, customTimezoneId, customPlatform, activeUserAgentLabel, setCustomUserAgent, setCustomViewportWidth, setCustomViewportHeight, setCustomLocale, setCustomTimezoneId, setCustomPlatform, applyFingerprint, paidBrowserPlan, profiles, selectedProfile, setSelectedProfileId, deleteProfile, profileSyncState, customProfileName, setCustomProfileName, saveProfile, customToolName, customToolUrl, setCustomToolName, setCustomToolUrl, addToolToSelectedProfile, removeToolFromSelectedProfile, history, quotaStatus, historyReady, deleteHistory, retryHistory, shareFinding, resultClientId } = props
+    const lookup = useQuickLookup(target)
     return (
         <main data-browser-landing className='flex h-full min-h-0 flex-col overflow-y-auto bg-ui-canvas px-4 py-3 text-ui-text sm:px-6'>
             <section className='mx-auto my-auto w-full max-w-2xl py-6 sm:pb-16'>
@@ -59,6 +61,7 @@ export function BrowserLanding(props: BrowserLandingProps) {
                                 disabled={!formReady}
                                 className='h-9 min-w-0 flex-1 bg-transparent px-2 text-sm text-ui-text outline-none placeholder:text-ui-muted'
                             />
+                            {lookup.button}
                             <details>
                                 <summary className='grid size-9 cursor-pointer list-none place-items-center rounded-lg text-ui-muted transition hover:bg-ui-raised hover:text-ui-text [&::-webkit-details-marker]:hidden' aria-label='Browser metadata' title='Browser settings'>
                                     <SlidersHorizontal className='size-4' />
@@ -116,6 +119,7 @@ export function BrowserLanding(props: BrowserLandingProps) {
                             </div>
                         </details>}
                     </form>
+                    {lookup.panel}
                     <HistoryPanel history={history} quotaStatus={quotaStatus} embedded historyReady={historyReady} onDelete={deleteHistory} onRetry={retryHistory} onShare={shareFinding} />
                 </div>
             </section>
