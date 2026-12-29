@@ -106,10 +106,11 @@ ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 # leaving content-addressed client chunks unchanged.
 ENV NEXT_DEPLOYMENT_ID=$HANASAND_RELEASE_COMMIT
 RUN --mount=type=bind,from=verified,target=/verified \
-    case "$NEXT_DEPLOYMENT_ID" in ''|*[!A-Za-z0-9_-]*) exit 1;; esac && \
+    --mount=type=bind,source=frontend/scripts/stamp-release.mjs,target=/stamp-release.mjs \
+    if test "$NEXT_DEPLOYMENT_ID" = unknown; then export NEXT_DEPLOYMENT_ID=0000000000000000000000000000000000000000; fi && \
     tar -xf /verified/app.tar && ln -s frontend/public /app/public && \
-    find frontend/.next/server/app -type f -name '*.html' \
-        -exec sed -i "s/hs_static_release_marker_000000000000000/$NEXT_DEPLOYMENT_ID/g" {} +
+    find frontend/.next/routes-manifest.json frontend/.next/server -type f \
+        \( -name 'routes-manifest.json' -o -name '*.html' -o -name '*.rsc' \) -exec bun /stamp-release.mjs {} +
 
 EXPOSE 3000
 
