@@ -12,13 +12,14 @@ type Day = { date: string, attempts: number, successes: number }
 type Source = {
     id: string, name: string, status: string, lastAttemptAt: string | null,
     lastSuccessAt: string | null, nextAttemptAt: string | null,
+    collectionExecutable?: boolean, paginationAudited?: boolean,
     parserAuditAt?: string | null, parserWarningCount?: number | null, parserDiagnostics?: string[],
     failureReason: string | null, paginationAuditAt: string | null, paginationIssueAt: string | null,
     paginationStopReason: string | null, paginationPagesFetched: number | null, history: Day[]
 }
 type Score = {
     metric: string, baseline: number | null, current: number | null,
-    target: number, errors?: string[], unit: '%' | 'count' | 'checks' | 'items' | 'sources' | 'cases', direction: 'min' | 'max', sampleSize: number | null
+    target: number, errors?: string[], examples?: string[], unit: '%' | 'count' | 'checks' | 'items' | 'sources' | 'cases', direction: 'min' | 'max', sampleSize: number | null
 }
 type Snapshot = { version: string, generatedAt: string, sources: Source[], scoreboard: Score[],
     releases?: { version: string, rows: Pick<Score, 'metric' | 'current' | 'sampleSize'>[] }[] }
@@ -33,8 +34,28 @@ function date(value: string | null) {
     return new Date(value).toISOString().slice(0, 16).replace('T', ' ')
 }
 
+function scoreExamples(row: Score, sources: Source[]) {
+    switch (row.metric) {
+        case 'Pagination audit coverage':
+            return sources.filter(s => !s.paginationAudited).map(s => [s.name, s.failureReason].filter(Boolean).join(' · '))
+        case 'Parser audit coverage':
+            return sources.filter(s => !s.parserAuditAt).map(s => [s.name, s.failureReason].filter(Boolean).join(' · '))
+        case 'Incomplete feed fetches':
+            return sources.filter(s => s.paginationAudited && s.paginationIssueAt)
+                .map(s => [s.name, s.paginationStopReason?.replaceAll('_', ' ')].filter(Boolean).join(' · '))
+        case 'Sources with parser warnings':
+            return sources.filter(s => s.parserAuditAt && s.parserWarningCount)
+                .map(s => [s.name, ...s.parserDiagnostics ?? []].join(' · ').replaceAll('_', ' '))
+        case 'Empty feed responses':
+            return sources.filter(s => s.parserDiagnostics?.some(d => d === 'empty_response' || d === 'empty_feed')).map(s => s.name)
+        default:
+            return row.examples ?? []
+    }
+}
+
 function Scoreboard({ data }: { data: Snapshot }) {
     const [selected, select] = useState(data.releases?.[0]?.version ?? '')
+    const active = data.sources.filter(s => s.status === 'active' && s.collectionExecutable)
     const prior = data.releases?.find(r => r.version === selected)
     return <DashboardPanel className={panel}>
         <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -49,6 +70,7 @@ function Scoreboard({ data }: { data: Snapshot }) {
             <table className={table + ' min-w-[36rem]'}>
                 <thead><tr>{['Metric', prior?.version ?? 'Baseline', 'Current', 'Target', 'Sample'].map(k => <th key={k}>{k}</th>)}</tr></thead>
                 <tbody>{data.scoreboard.map(row => {
+                    const examples = scoreExamples(row, active)
                     const old = prior?.rows.find(r => r.metric === row.metric)
                     const minimum = row.direction === 'min'
                     const previous = prior ? old?.current ?? null : row.baseline
@@ -58,6 +80,12 @@ function Scoreboard({ data }: { data: Snapshot }) {
                     const format = (n: number | null) => n === null ? '—' : String(n) + (row.unit === '%' ? '%' : '')
                     return <tr key={row.metric}>
                         <td>{row.metric}{worse && <small className='ml-2 text-ui-warning'>Worse</small>}
+                            {examples.length > 0 && <details className='max-w-md text-xs text-ui-muted'>
+                                <summary className='cursor-pointer'>{row.unit === 'cases' ? 'Passed cases' :
+                                    row.metric.endsWith('audit coverage') ? 'Unaudited feeds' : 'Affected feeds'} ({examples.length})</summary>
+                                <ul className='max-h-56 overflow-y-auto'>{examples.map((example, i) =>
+                                    <li key={i} className='py-1'>{example}</li>)}</ul>
+                            </details>}
                             {row.errors?.map((error, i) => <div key={i} className='text-xs text-ui-warning'>{error}</div>)}
                         </td><td>{format(previous)}
                             {old?.sampleSize != null && <small className='text-ui-muted'> · n={old.sampleSize}</small>}</td>
