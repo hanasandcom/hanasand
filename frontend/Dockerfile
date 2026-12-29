@@ -60,13 +60,17 @@ RUN bun scripts/pdf-worker.mjs
 
 # Compile directly on the locked dependency layer, independently of runtime assets.
 FROM musl AS bundle
+# A test, delivery script or API fixture change must still run the gates
+# below, but cannot change the generated client or server application.
+COPY --exclude=tests --exclude=test-results --exclude=docs --exclude=.vscode \
+    --exclude=Dockerfile* --exclude=*.vcl --exclude=entrypoint.sh --exclude=scripts frontend/ ./
+COPY frontend/scripts/pdf-worker.mjs frontend/scripts/generate-static-articles.mjs \
+    frontend/scripts/generate-site-search-routes.mjs frontend/scripts/generatedOutputLineCap.mjs ./scripts/
+COPY --exclude=tests api/ /workspace/api/
 ARG HANASAND_STAGE_BUILD=0
 ENV NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production RAYON_NUM_THREADS=12 TOKIO_WORKER_THREADS=8
 RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
-    --mount=type=bind,source=frontend,target=/input \
-    --mount=type=bind,source=api,target=/workspace/api \
     --mount=type=cache,id=hanasand-frontend-bundle-v2,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
-    cp -a /input/. ./ && \
     export HANASAND_REPO_ROOT=/workspace HANASAND_RUNTIME_DEPLOYMENT=1 NEXT_DEPLOYMENT_ID=hs_static_release_marker_000000000000000 && \
     bun --bun run build:generate && \
     HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
@@ -81,17 +85,12 @@ RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
     tar -cf /dependencies.tar -T ../ordered-files && mv frontend/node_modules ../traced-modules && \
     tar -cf /app.tar .
 
-# Gate both archives before either the local or separate runtime build.
+# A cached bundle still depends on every verification result before packaging.
 RUN --mount=type=bind,from=assets,source=/workspace/frontend/public,target=/public \
     --mount=type=bind,from=typed,source=/checked-types,target=/typed \
     --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
     --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
     diff -ru /typed /bundle-types && diff -r /public public
-
-FROM scratch AS verified
-COPY --from=bundle /dependencies.tar /
-COPY --from=bundle /app.tar /
-COPY --from=assets /workspace/frontend/public /public
 
 FROM oven/bun:1.5.0-alpine AS runner
 WORKDIR /app
@@ -102,9 +101,9 @@ COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
 # Only the files traced by Next are packaged. Stable ordering and timestamps
 # let the native Docker worker reuse this layer across application edits.
-RUN --mount=type=bind,from=verified,source=/dependencies.tar,target=/dependencies.tar \
+RUN --mount=type=bind,from=bundle,source=/dependencies.tar,target=/dependencies.tar \
     tar -xf /dependencies.tar && test -f frontend/node_modules/next/package.json
-COPY --from=verified /public /app/frontend/public
+COPY --from=assets /workspace/frontend/public /app/frontend/public
 # Serve a single copy of static assets from the standalone application.
 ARG HANASAND_STAGE_BUILD=0
 ARG HANASAND_RELEASE_COMMIT=unknown
@@ -114,7 +113,7 @@ ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 # Dynamic pages use Next's runtime ID. Stamp only prerendered documents,
 # leaving content-addressed client chunks unchanged.
 ENV NEXT_DEPLOYMENT_ID=$HANASAND_RELEASE_COMMIT
-RUN --mount=type=bind,from=verified,source=/app.tar,target=/app.tar \
+RUN --mount=type=bind,from=bundle,source=/app.tar,target=/app.tar \
     --mount=type=bind,source=frontend/scripts/stamp-release.mjs,target=/stamp-release.mjs \
     if test "$NEXT_DEPLOYMENT_ID" = unknown; then export NEXT_DEPLOYMENT_ID=0000000000000000000000000000000000000000; fi && \
     tar -xf /app.tar && ln -s frontend/public /app/public && \
