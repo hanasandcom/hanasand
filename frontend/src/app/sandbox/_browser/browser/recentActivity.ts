@@ -1,6 +1,6 @@
 import type { ProviderRunResult } from './types/history'
 
-export type GlobalSite = { host: string; day: string; total: number; startedAt?: string; providerResults?: Record<string, ProviderRunResult> }
+export type GlobalSite = { pending?: boolean; host: string; day: string; total: number; startedAt?: string; providerResults?: Record<string, ProviderRunResult> }
 
 export function recentActivity<T extends {target: string; startedAt: string; resultId?: string}>(history: T[], sites: GlobalSite[], now = Date.now()) {
     const cutoff = now - 30 * 86400000

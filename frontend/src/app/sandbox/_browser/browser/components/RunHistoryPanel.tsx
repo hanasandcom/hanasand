@@ -92,7 +92,7 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                     <Link key={site.host} prefetch={false} href={{pathname:'/sandbox/report',query:{site:site.host,day:site.day}}} title={'View global report for '+site.host} className='flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 text-left text-sm hover:bg-ui-panel'>
                         <span className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 md:grid-cols-[minmax(0,1fr)_auto_auto]'>
                             <span className='min-w-0 truncate'>{site.host}</span>
-                            <RunDetails startedAt={site.startedAt || site.day} results={site.providerResults}/>
+                            <RunDetails target={'https://'+site.host+'/'} startedAt={site.startedAt || site.day} results={site.providerResults}/>
                         </span>
                         <span className={`flex h-7 shrink-0 items-center pl-1 text-ui-muted ${visibleHistory.length ? 'w-[3.75rem]' : 'w-6'}`} title={'Global · '+site.total+' runs in 30 days'}><Globe2 aria-label='Global' className='size-4'/></span>
                     </Link>

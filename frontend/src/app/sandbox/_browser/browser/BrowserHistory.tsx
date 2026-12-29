@@ -1,5 +1,6 @@
 'use client'
 
+import {useCompletedChecks} from './PublicChecks'
 import { History, X } from 'lucide-react'
 import { HistoryTarget } from './HistoryTarget'
 import Link from 'next/link'
@@ -57,6 +58,11 @@ export default function BrowserHistory({ clientId, onShare }: { clientId: string
         observer.observe(loadMoreTarget.current)
         return () => observer.disconnect()
     }, [error, load, loading, nextOffset])
+
+    useCompletedChecks(()=>{
+        lastLoadedAt.current=0
+        if(dialog.current?.open)void load()
+    })
 
     const share = async (run: PagedBrowserHistoryRun) => {
         if (onShare) return onShare(run)

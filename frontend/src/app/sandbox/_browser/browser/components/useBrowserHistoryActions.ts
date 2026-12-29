@@ -1,5 +1,6 @@
 'use client'
 
+import {useCompletedChecks} from '../PublicChecks'
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react'
 import type { BrowserQuota, BrowserRunHistory, BrowserRunStats } from '../types'
 import { browserApiBase, historyStorageKey, statsStorageKey } from '../browserSetup'
@@ -29,6 +30,8 @@ export function useBrowserHistoryActions({ initialStats, history, setHistory, se
             throw error
         }
     }, [setHistory, setQuota, setQuotaStatus])
+
+    useCompletedChecks(()=>{void refreshHistory().catch(()=>{})})
 
     const refreshRunStats = useCallback(async () => {
         const response = await fetch(`${browserApiBase}/browser/stats`, { cache: 'no-store' })
