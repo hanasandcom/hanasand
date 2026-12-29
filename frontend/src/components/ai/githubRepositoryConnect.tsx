@@ -1,10 +1,10 @@
+import { FolderGit2, FolderPlus, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import ErrorNotice from '@/components/error/errorNotice'
 import { WorkspacePrimaryAction } from './workbenchPaneDisplay'
 import { CreateRepository, PrivateRepositoryAccess, RepositoryPicker, type GitHubRepository } from './githubRepositoryOptions'
 
 type GitHubRepositoryConnectProps = {
-    availableCount: number
     importInput: string
     githubToken: string
     importError: string | null
@@ -15,9 +15,15 @@ type GitHubRepositoryConnectProps = {
     onCreateRepository: (name: string) => unknown | Promise<unknown>
 }
 
-export function GitHubRepositoryConnect({ availableCount, importInput, githubToken, importError, importPending,
+export function GitHubRepositoryConnect({ importInput, githubToken, importError, importPending,
     onImportInputChange, onGitHubTokenChange, onImportRepo, onCreateRepository,
 }: GitHubRepositoryConnectProps) {
+    const [panel, setPanel] = useState('')
+    const actions = [
+        ['add', 'Add a repository', FolderGit2],
+        ['create', 'Create a repository', FolderPlus],
+        ['access', 'Private repository access', KeyRound],
+    ] as const
     const [repositoryName, setRepositoryName] = useState('')
     const [githubUsername, setGitHubUsername] = useState('')
     const [connectedUsername, setConnectedUsername] = useState('')
@@ -62,8 +68,15 @@ export function GitHubRepositoryConnect({ availableCount, importInput, githubTok
 
     return <section aria-label='Connect to GitHub' className='min-w-0 space-y-3'>
         <div className='flex items-center justify-between gap-2'>
-            <h3 className='text-sm font-medium text-ui-text'>Connect to GitHub</h3>
-            <span className='shrink-0 text-xs text-ui-muted'>{availableCount} available</span>
+            <h3 className='min-w-0 text-sm font-medium text-ui-text'>Connect to GitHub</h3>
+            <div role='group' aria-label='Repository tools' className='flex shrink-0 items-center gap-0.5'>
+                {actions.map(([key, label, Icon]) => <button key={key} type='button' title={label}
+                    aria-label={label} aria-expanded={panel === key} aria-controls={'repo-' + key}
+                    onClick={() => setPanel(panel === key ? '' : key)}
+                    className='grid size-8 place-items-center rounded-lg text-ui-muted hover:bg-ui-panel hover:text-ui-text aria-expanded:bg-ui-primary/10 aria-expanded:text-ui-primary'>
+                    <Icon size={16} />
+                </button>)}
+            </div>
         </div>
         <form className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2' onSubmit={connectGitHub}>
             <input
@@ -74,7 +87,7 @@ export function GitHubRepositoryConnect({ availableCount, importInput, githubTok
                 placeholder='Enter username'
                 className={[
                     'min-w-0 w-full rounded-lg bg-ui-raised px-3 py-2 text-sm',
-                    'text-ui-text outline outline-ui-border placeholder:text-ui-muted',
+                    'text-ui-text border border-ui-border focus:border-ui-primary placeholder:text-ui-muted',
                 ].join(' ')}
             />
             <WorkspacePrimaryAction
@@ -88,8 +101,8 @@ export function GitHubRepositoryConnect({ availableCount, importInput, githubTok
         </form>
         {connectedUsername ? <p className='text-xs text-ui-muted'>Connected to @{connectedUsername}</p> : null}
         {githubConnectError ? <ErrorNotice compact message={githubConnectError} /> : null}
-        <details className='rounded-lg bg-ui-raised px-3 py-2 text-xs text-ui-muted outline outline-ui-border'>
-            <summary className='cursor-pointer font-medium text-ui-text'>Add a repository (optional)</summary>
+        <div id='repo-add' hidden={panel !== 'add'} className='rounded-lg border border-ui-border bg-ui-raised p-3 text-xs text-ui-muted'>
+            <h4 className='font-medium text-ui-text'>Add a repository (optional)</h4>
             {connectedUsername ? <RepositoryPicker
                 repositories={githubRepositories}
                 selected={selectedGitHubRepository}
@@ -97,7 +110,7 @@ export function GitHubRepositoryConnect({ availableCount, importInput, githubTok
                 onSelect={setSelectedGitHubRepository}
                 onAdd={() => void onImportRepo(selectedGitHubRepository)}
             /> : <p className='mt-2'>Connect with a GitHub username to browse public repositories.</p>}
-            <form className='mt-3 grid gap-2 border-t border-ui-border/70 pt-3' onSubmit={event => {
+            <form className='mt-3 grid grid-cols-1 gap-2 border-t border-ui-border/70 pt-3' onSubmit={event => {
                 event.preventDefault()
                 void onImportRepo()
             }}>
@@ -109,7 +122,7 @@ export function GitHubRepositoryConnect({ availableCount, importInput, githubTok
                     placeholder='owner/repo or repository URL'
                     className={[
                         'min-w-0 w-full rounded-lg bg-ui-panel px-3 py-2 text-sm',
-                        'text-ui-text outline outline-ui-border placeholder:text-ui-muted',
+                        'text-ui-text border border-ui-border focus:border-ui-primary placeholder:text-ui-muted',
                     ].join(' ')}
                 />
                 <WorkspacePrimaryAction
@@ -121,8 +134,8 @@ export function GitHubRepositoryConnect({ availableCount, importInput, githubTok
                 </WorkspacePrimaryAction>
             </form>
             {importError ? <div className='mt-2'><ErrorNotice compact message={importError} /></div> : null}
-        </details>
-        <PrivateRepositoryAccess token={githubToken} onChange={onGitHubTokenChange} />
-        <CreateRepository name={repositoryName} onNameChange={setRepositoryName} onCreate={onCreateRepository} />
+        </div>
+        <div id='repo-access' hidden={panel !== 'access'}><PrivateRepositoryAccess token={githubToken} onChange={onGitHubTokenChange} /></div>
+        <div id='repo-create' hidden={panel !== 'create'}><CreateRepository name={repositoryName} onNameChange={setRepositoryName} onCreate={onCreateRepository} /></div>
     </section>
 }

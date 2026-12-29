@@ -9,13 +9,13 @@ export function RepositoryPicker({ repositories, selected, pending, onSelect, on
     onSelect: (repository: string) => void
     onAdd: () => void
 }) {
-    return <div className='mt-2 grid gap-2'>
+    return <div className='mt-2 grid grid-cols-1 gap-2'>
         <label htmlFor='workspace-github-repository' className='sr-only'>Choose a GitHub repository</label>
         <select
             id='workspace-github-repository'
             value={selected}
             onChange={event => onSelect(event.target.value)}
-            className='min-w-0 w-full rounded-lg bg-ui-panel px-3 py-2 text-sm text-ui-text outline outline-ui-border'
+            className='min-w-0 w-full rounded-lg bg-ui-panel px-3 py-2 text-sm text-ui-text border border-ui-border focus:border-ui-primary'
         >
             {repositories.length ? repositories.map(repo => <option key={repo.fullName} value={repo.fullName}>
                 {repo.fullName}{repo.private ? ' · Private' : ''}
@@ -31,8 +31,8 @@ export function PrivateRepositoryAccess({ token, onChange }: {
     token: string
     onChange: (value: string) => void
 }) {
-    return <details className='rounded-lg bg-ui-raised px-3 py-2 text-xs text-ui-muted outline outline-ui-border'>
-        <summary className='cursor-pointer font-medium text-ui-text'>Private repository access (optional)</summary>
+    return <div className='rounded-lg bg-ui-raised px-3 py-2 text-xs text-ui-muted border border-ui-border focus:border-ui-primary'>
+        <h4 className='font-medium text-ui-text'>Private repository access (optional)</h4>
         <input
             aria-label='GitHub token for a private repository (optional)'
             value={token}
@@ -43,11 +43,11 @@ export function PrivateRepositoryAccess({ token, onChange }: {
             spellCheck={false}
             className={[
                 'mt-2 min-w-0 w-full rounded-lg bg-ui-panel px-3 py-2 text-sm',
-                'text-ui-text outline outline-ui-border placeholder:text-ui-muted',
+                'text-ui-text border border-ui-border focus:border-ui-primary placeholder:text-ui-muted',
             ].join(' ')}
         />
         <p className='mt-2'>The token is sent with the repository request and cleared after it succeeds.</p>
-    </details>
+    </div>
 }
 
 export function CreateRepository({ name, onNameChange, onCreate }: {
@@ -55,9 +55,9 @@ export function CreateRepository({ name, onNameChange, onCreate }: {
     onNameChange: (value: string) => void
     onCreate: (name: string) => unknown | Promise<unknown>
 }) {
-    return <details className='rounded-lg bg-ui-raised px-3 py-2 text-xs text-ui-muted outline outline-ui-border'>
-        <summary className='cursor-pointer font-medium text-ui-text'>Create a repository</summary>
-        <form className='mt-2 grid gap-2' onSubmit={event => {
+    return <div className='rounded-lg bg-ui-raised px-3 py-2 text-xs text-ui-muted border border-ui-border focus:border-ui-primary'>
+        <h4 className='font-medium text-ui-text'>Create a repository</h4>
+        <form className='mt-2 grid grid-cols-1 gap-2' onSubmit={event => {
             event.preventDefault()
             if (name.trim()) void onCreate(name.trim())
         }}>
@@ -69,12 +69,12 @@ export function CreateRepository({ name, onNameChange, onCreate }: {
                 placeholder='Repository name'
                 className={[
                     'min-w-0 w-full rounded-lg bg-ui-panel px-3 py-2 text-sm',
-                    'text-ui-text outline outline-ui-border placeholder:text-ui-muted',
+                    'text-ui-text border border-ui-border focus:border-ui-primary placeholder:text-ui-muted',
                 ].join(' ')}
             />
             <WorkspacePrimaryAction type='submit' disabled={!name.trim()} hover className='w-full min-w-0 text-xs'>
                 Create repository
             </WorkspacePrimaryAction>
         </form>
-    </details>
+    </div>
 }

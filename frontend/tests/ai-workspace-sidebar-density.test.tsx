@@ -43,7 +43,10 @@ test('mobile repository panel keeps its controls inside the bounded scroll regio
 test('repository drawer shows only the selected section instead of stacking every panel', () => {
     const html = renderToStaticMarkup(createElement(WorkspacePane, {
         activeConversation: null, importedRepos: [], importInput: '', githubToken: '', importError: null, importPending: false,
-        collaborationError: null, initialShares: [], syncingRepoId: null, activeShareTree: null,
+        collaborationError: null, initialShares: [
+            { id: 'workspace-1', alias: 'sandbox-705c12', path: 'sandbox-705c12' } as Share,
+            { id: 'file-1', alias: 'brief.md', path: 'docs/brief.md' } as Share,
+        ], syncingRepoId: null, activeShareTree: null,
         selectedRepoFilePath: null, selectedShareFileContent: null, selectedShareContent: null,
         deployments: [], releases: [], deployQuota: null, availableVmTargets: [], deployPending: false,
         collaboratorPending: false, currentUserId: null, rollbackPendingId: null,
@@ -53,6 +56,17 @@ test('repository drawer shows only the selected section instead of stacking ever
         onRemoveCollaborator: noop, onSelectRepoFile: noop, onSelectShareFile: noop,
     }))
 
+    expect(html).toContain('aria-label="Repository tools"')
+    expect(html).toContain('aria-controls="repo-create"')
+    expect(html).toContain('aria-label="Sandboxes"')
+    expect(html).toContain('href="/s/workspace-1"')
+    expect(html).toContain('aria-label="Open sandbox sandbox-705c12"')
+    expect(html).toContain('aria-label="Attach sandbox sandbox-705c12"')
+    expect(html).toContain('href="/s/file-1"')
+    expect(html).toContain('aria-label="Open file brief.md"')
+    expect(html).toContain('aria-label="Attach file brief.md"')
+    expect(html).not.toContain('Attach file</button>')
+    expect(html).not.toContain('Open file sandbox-')
     expect(html).toContain('aria-selected="true"')
     expect(html).toContain('aria-labelledby="repository-tab-repositories"')
     expect(html).toContain('Connect to GitHub')

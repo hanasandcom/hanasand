@@ -85,7 +85,7 @@ export default function WorkspacePane(props: WorkspacePaneProps) {
                 id='ai-tools-panel-content'
                 role='tabpanel'
                 aria-labelledby={`ai-tools-tab-${section}`}
-                className='min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain pr-1'
+                className='min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain p-1'
             >
                 {section === 'repositories' ? <WorkspaceRepositorySections
                     props={props}
