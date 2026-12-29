@@ -1,3 +1,4 @@
+import { positionPdfCitation } from './pdfCitationPosition'
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { Search, Sun, Minus, Plus, X } from 'lucide-react'
@@ -63,9 +64,7 @@ export function PdfPages({ file, small = false, storageKey, fullscreen = false, 
 
     useEffect(() => {
         if (!doc || small || !initialPage || initialPage > doc.numPages) return
-        // Jump directly. Animating through unloaded sheets changes their heights mid-scroll.
-        const target = scroll.current?.querySelector(`[data-pdf-page="${initialPage}"]`)
-        target?.scrollIntoView({ behavior: 'instant', block: 'start' })
+        if (scroll.current) return positionPdfCitation(scroll.current, initialPage)
     }, [doc, initialPage, small])
 
     useEffect(() => {

@@ -20,7 +20,8 @@ async function transcribe(blob: Blob, signal: AbortSignal) {
 }
 
 export async function transcribePcm(pcm: string, signal?: AbortSignal) {
-    const response = await aiClientRequest('/ai/voice/transcribe', { method: 'POST', body: JSON.stringify({ pcm }), signal })
+    const body = JSON.stringify({ pcm })
+    const response = await requestTranscript(() => aiClientRequest('/ai/voice/transcribe', { method: 'POST', body, signal }), signal)
     if (!response.ok) throw Error()
     const result = await response.json()
     return typeof result.text === 'string' ? result.text.trim() : ''
@@ -101,4 +102,28 @@ export function VoiceInput({ onText, disabled }: { onText: (text: string) => voi
         </button>
         {error && <span role='alert' className='text-xs text-ui-danger'>{error}</span>}
     </>
+}
+
+// Only retry the current read-only segment. A frontend cutover can drop the
+// response while the worker is still decoding it and briefly returns 429.
+export async function requestTranscript(request: () => Promise<Response>, signal?: AbortSignal) {
+    for (let attempt = 0; ; attempt++) {
+        signal?.throwIfAborted()
+        try {
+            const response = await request()
+            if (attempt >= 4 || ![502, 503, 504].includes(response.status) && !(attempt > 0 && response.status === 429)) return response
+            await response.body?.cancel()
+        } catch (error) {
+            if (attempt >= 4 || !(error instanceof TypeError)) throw error
+        }
+        signal?.throwIfAborted()
+        await new Promise<void>((resolve, reject) => {
+            const cancel = () => { clearTimeout(timer); reject(signal?.reason) }
+            const timer = setTimeout(() => {
+                signal?.removeEventListener('abort', cancel)
+                resolve()
+            }, 1500 * 2 ** attempt)
+            signal?.addEventListener('abort', cancel, { once: true })
+        })
+    }
 }

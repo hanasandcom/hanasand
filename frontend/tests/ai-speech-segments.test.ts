@@ -46,3 +46,18 @@ test('cancelling a pending transcript prevents later segments and partial result
     await expect(pending).rejects.toHaveProperty('name', 'AbortError')
     expect(count).toBe(1)
 })
+
+test('a gateway interruption retries the segment while ordinary denials and cancellation stop immediately', async () => {
+    const { requestTranscript } = await import('../src/components/ai/chat/VoiceInput')
+    let calls = 0
+    const response = await requestTranscript(async () => new Response('', { status: ++calls === 1 ? 502 : 200 }))
+    expect(response.status).toBe(200)
+    expect(calls).toBe(2)
+    for (const status of [401, 403, 429]) {
+        expect((await requestTranscript(async () => new Response('', { status }))).status).toBe(status)
+    }
+    const controller = new AbortController()
+    const pending = requestTranscript(async () => new Response('', { status: 503 }), controller.signal)
+    controller.abort(new Error('Cancelled'))
+    await expect(pending).rejects.toThrow('Cancelled')
+})
