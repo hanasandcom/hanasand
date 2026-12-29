@@ -1,4 +1,4 @@
-import { Dispatch, RefObject, SetStateAction, useEffect, useRef, useState } from 'react'
+import { Dispatch, RefObject, SetStateAction, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { handleEditorKeyDown } from './editorKeybindings'
 import { EditorEmptyState } from './editorEmptyState'
 import { useEditorLineNavigation } from './editorLineNavigation'
@@ -24,18 +24,16 @@ export default function Editor({
     onEditingChange,
     setClickedWord,
     displayLineNumbers,
-    syntaxHighlighting,
     setError,
     onInsertTemplate,
 }: EditorProps) {
     const [history, setHistory] = useState<string[]>([])
     const [historyIndex, setHistoryIndex] = useState(-1)
-    const lineNumberRef = useRef<HTMLElement | null>(null)
+    const lineNumberRef = useRef<HTMLDivElement | null>(null)
     const editingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const [lineNumberWidth, setLineNumberWidth] = useState(0)
     const inputRef = useRef<HTMLTextAreaElement | null>(null)
     const lines = editingContent.split(/\r?\n/)
-    useEditorLineNavigation({ editingContent, codeRef, inputRef, lineNumberRef })
+    useEditorLineNavigation({ editingContent, inputRef })
 
     function handleWordClick(e: React.MouseEvent<HTMLTextAreaElement>) {
         const textarea = e.currentTarget
@@ -70,32 +68,15 @@ export default function Editor({
         return leftWord + rightWord
     }
 
-    function handleScrollDiv(e: React.UIEvent<HTMLDivElement>) {
-        if (codeRef.current) {
-            const codePre = codeRef.current
-            if (codePre) {
-                codePre.scrollTop = e.currentTarget.scrollTop
-                codePre.scrollLeft = e.currentTarget.scrollLeft
-            }
-            handleScroll(e)
-        }
+    function syncScroll(input: HTMLTextAreaElement) {
+        const pre = codeRef.current?.parentElement
+        if (pre) pre.style.transform = `translate(${-input.scrollLeft}px, ${-input.scrollTop}px)`
+        if (lineNumberRef.current) lineNumberRef.current.style.transform = `translateY(${-input.scrollTop}px)`
     }
 
-    function handleScroll(e: React.UIEvent<HTMLDivElement | HTMLPreElement | HTMLTextAreaElement>) {
-        const current = e.currentTarget
-
-        document.querySelectorAll<HTMLElement>('.sync-scroll').forEach(el => {
-            if (el !== current) {
-                el.scrollTop = current.scrollTop
-            }
-        })
-    }
-
-    useEffect(() => {
-        if (lineNumberRef.current) {
-            setLineNumberWidth(lineNumberRef.current.offsetWidth)
-        }
-    }, [editingContent, syntaxHighlighting])
+    useLayoutEffect(() => {
+        if (inputRef.current) syncScroll(inputRef.current)
+    }, [editingContent, displayLineNumbers, codeRef])
 
     useEffect(() => {
         function handleBeforeUnload(e: BeforeUnloadEvent) {
@@ -127,68 +108,44 @@ export default function Editor({
 
     return (
         <main aria-label='Code editor' className='relative min-h-0 flex-1 w-full overflow-hidden rounded-lg border border-ui-border bg-ui-canvas'>
-            {editingContent.trim().length <= 0 && (
-                <EditorEmptyState
-                    displayLineNumbers={displayLineNumbers}
-                    onInsertTemplate={onInsertTemplate}
-                />
-            )}
-            <div className={'hljs relative w-full h-full flex'}>
+            {!editingContent && <EditorEmptyState onInsertTemplate={onInsertTemplate} />}
+            <div className='hljs flex h-full min-w-0 font-mono text-sm leading-5'>
                 {displayLineNumbers && (
-                    <div
-                        // @ts-expect-error Not fully compatible because ref is
-                        // element specific, but its close enough (<div> vs <pre>)
-                        ref={lineNumberRef}
-                        className={`sync-scroll min-w-fit select-none overflow-auto pl-2 pr-3 pt-2 text-right font-mono text-sm leading-5 text-ui-muted noscroll ${lines.length > 100 ? 'pb-[100vh]' : ''}`}
-                        onScroll={handleScrollDiv}
-                    >
-                        {lines.map((_, i) => (
-                            <div key={i} className='h-5 leading-5'>
-                                {i + 1}
-                            </div>
-                        ))}
+                    <div aria-hidden='true' ref={lineNumberRef} className='h-fit shrink-0 select-none whitespace-pre px-3 pt-2 text-right text-ui-muted'>
+                        {lines.map((_, index) => index + 1).join('\n')}
                     </div>
                 )}
-
-                <pre className={`sync-scroll m-0 overflow-auto pt-2 font-mono text-sm leading-5 ${lines.length > 100 ? 'pb-[100vh]' : ''}`}>
-                    <code ref={codeRef}>{editingContent}</code>
-                </pre>
+                <div className='relative min-w-0 flex-1 overflow-hidden'>
+                    <pre aria-hidden='true' className='pointer-events-none absolute top-0 left-0 m-0 w-max whitespace-pre p-0 pt-2 font-mono text-sm leading-5'>
+                        <code className='font-mono text-sm leading-5' ref={codeRef}>{editingContent}</code>
+                    </pre>
+                    <textarea
+                        ref={inputRef}
+                        aria-label='Workspace editor'
+                        value={editingContent}
+                        onChange={handleEditorChange}
+                        onClick={handleWordClick}
+                        onSelect={handleSelection}
+                        onKeyUp={(e) => onCursorChange(e.currentTarget.selectionStart, e.currentTarget.selectionEnd, e.currentTarget.value)}
+                        onScroll={event => syncScroll(event.currentTarget)}
+                        wrap='off'
+                        className={`absolute inset-0 h-full w-full resize-none overflow-auto border-0 bg-transparent p-0 pt-2 font-mono text-sm leading-5 whitespace-pre text-transparent caret-ui-primary outline-none ${lines.length > 100 ? 'pb-[100vh]' : ''}`}
+                        autoCapitalize='off'
+                        autoComplete='off'
+                        autoCorrect='off'
+                        spellCheck={false}
+                        onKeyDown={(event) => handleEditorKeyDown({
+                            event,
+                            editingContent,
+                            handleChange,
+                            history,
+                            historyIndex,
+                            setHistory,
+                            setHistoryIndex
+                        })}
+                    />
+                </div>
             </div>
-            <textarea
-                ref={inputRef}
-                aria-label='Workspace editor'
-                value={editingContent}
-                onChange={handleEditorChange}
-                onClick={handleWordClick}
-                onSelect={handleSelection}
-                onKeyUp={(e) => onCursorChange(e.currentTarget.selectionStart, e.currentTarget.selectionEnd, e.currentTarget.value)}
-                onScroll={(e) => {
-                    const lineNumbers = lineNumberRef.current
-                    if (lineNumbers) {
-                        lineNumbers.scrollTop = e.currentTarget.scrollTop
-                        handleScroll(e)
-                    }
-                }}
-                className={`sync-scroll absolute left-0 top-0 z-10 min-h-full min-w-full resize-none overflow-auto rounded-lg bg-transparent pt-2 font-mono text-sm leading-5 text-transparent caret-ui-primary outline-none ${lines.length > 100 ? 'pb-[100vh]' : ''}`}
-                autoCapitalize='off'
-                autoComplete='off'
-                autoCorrect='off'
-                spellCheck={false}
-                style={{
-                    paddingLeft: displayLineNumbers ? `${lineNumberWidth}px` : '0px',
-                    whiteSpace: 'pre',
-                    overflowWrap: 'normal',
-                }}
-                onKeyDown={(event) => handleEditorKeyDown({
-                    event,
-                    editingContent,
-                    handleChange,
-                    history,
-                    historyIndex,
-                    setHistory,
-                    setHistoryIndex
-                })}
-            />
         </main>
     )
 }

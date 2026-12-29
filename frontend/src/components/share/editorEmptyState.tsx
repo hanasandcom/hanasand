@@ -1,20 +1,18 @@
 import { Braces, ChevronDown, FileCode2, PanelsTopLeft, TerminalSquare } from 'lucide-react'
 
 type EditorEmptyStateProps = {
-    displayLineNumbers: boolean
     onInsertTemplate?: (value: string) => void
 }
 
-export function EditorEmptyState({ displayLineNumbers, onInsertTemplate }: EditorEmptyStateProps) {
+export function EditorEmptyState({ onInsertTemplate }: EditorEmptyStateProps) {
     return (
-        <div className={`pointer-events-none absolute inset-x-0 top-10 z-20 flex items-baseline gap-3 text-xs text-ui-muted ${displayLineNumbers ? 'pl-12' : 'pl-3'}`}>
-            <span>Start typing</span>
+        <div className='absolute top-1 right-2 z-20 text-xs text-ui-muted'>
             {onInsertTemplate && (
                 <details className='pointer-events-auto relative group'>
                     <summary className='flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1.5 hover:bg-ui-raised hover:text-ui-text'>
                         Templates <ChevronDown className='size-3 group-open:rotate-180' />
                     </summary>
-                    <div className='absolute top-full left-0 mt-1 grid w-40 rounded-lg border border-ui-border bg-ui-panel p-1 shadow-lg'>
+                    <div className='absolute top-full right-0 mt-1 grid w-40 rounded-lg border border-ui-border bg-ui-panel p-1 shadow-lg'>
                         {starterTemplates.map(({ icon: Icon, label, content }) => (
                             <button key={label} type='button' onClick={() => onInsertTemplate(content)}
                                 className='flex items-center gap-2 rounded-md px-2 py-2 text-ui-text hover:bg-ui-raised'>

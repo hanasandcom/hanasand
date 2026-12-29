@@ -3,16 +3,12 @@ import { useSearchParams } from 'next/navigation'
 
 type EditorLineNavigationOptions = {
     editingContent: string
-    codeRef: RefObject<HTMLPreElement | null>
     inputRef: RefObject<HTMLTextAreaElement | null>
-    lineNumberRef: RefObject<HTMLElement | null>
 }
 
 export function useEditorLineNavigation({
     editingContent,
-    codeRef,
     inputRef,
-    lineNumberRef,
 }: EditorLineNavigationOptions) {
     const searchParams = useSearchParams()
 
@@ -25,13 +21,11 @@ export function useEditorLineNavigation({
         const textarea = inputRef.current
         const scrollTop = Math.max(targetLine - 6, 0) * 20
         textarea.scrollTop = scrollTop
-        if (codeRef.current) codeRef.current.scrollTop = scrollTop
-        if (lineNumberRef.current) lineNumberRef.current.scrollTop = scrollTop
 
         const start = getLineOffset(editingContent, targetLine)
         textarea.setSelectionRange(start, start)
         textarea.focus()
-    }, [codeRef, editingContent, inputRef, lineNumberRef, searchParams])
+    }, [editingContent, inputRef, searchParams])
 }
 
 function getLineOffset(value: string, line: number) {
