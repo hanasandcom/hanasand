@@ -13,7 +13,7 @@ export default function HomepageBakery({ pause, showLog }: { pause: () => void; 
                 <button className='inline-flex items-center gap-1 hover:underline' onClick={showLog}>
                     <ArrowLeft className='size-[4cqi]' aria-hidden /> Terminal
                 </button>
-                <span className='text-emerald-300'>web-01:3000</span>
+                <span className='text-ui-danger'>web-01:3000</span>
             </div>
             <div className='h-full bg-[#fff2d9] px-[6%] font-sans text-[#542311] [container-type:inline-size]'>
                 <div className='flex h-[13cqi] items-center justify-between border-b border-[#542311]/20'>

@@ -15,7 +15,7 @@ export default function HomepageAgents({ count, done, selected, onSelect, playin
                 {workers.slice(0, count).map(({ name, task }, index) => (
                     <button type='button' key={name} aria-expanded={selected === index}
                         onClick={() => onSelect(selected === index ? null : index)}
-                        className='rounded-xl border border-white/15 bg-white/5 p-3 text-left hover:bg-white/10 aria-expanded:border-emerald-300'>
+                        className='rounded-xl border border-white/15 bg-white/5 p-3 text-left hover:bg-white/10 aria-expanded:border-ui-danger'>
                         <span className='flex items-center justify-between'>
                             <span className={index === 0 ? 'text-sky-300' : 'text-amber-200'}>{name}</span>
                             <ChevronRight size={14} aria-hidden />
@@ -31,7 +31,7 @@ export default function HomepageAgents({ count, done, selected, onSelect, playin
             {active && (
                 <div className='mt-3 text-xs leading-5'>
                     <button aria-label='Close agent details' onClick={() => onSelect(null)} className='float-right rounded p-1 hover:bg-white/10'><X size={16} /></button>
-                    <code className='text-emerald-300'>$ {active.action}</code>
+                    <code className='text-ui-danger'>$ {active.action}</code>
                     <p>{active.result}</p>
                 </div>
             )}

@@ -90,8 +90,8 @@ export default function HomepageExamples({ scene, progress, onSelect }: Props) {
                             onClick={event => { if (!event.detail || !suppressClick.current) onSelect(index) }}
                             className={`absolute inset-y-0 left-0 w-1/3 text-[clamp(11px,3vw,14px)] text-zinc-400 hover:text-white aria-pressed:bg-white/5 aria-pressed:text-white
                                 ${offset || slot === 4 || slot === -1 ? '' : 'motion-safe:transition-transform motion-safe:duration-300'}`}>
-                            {scene === index && <span className='absolute inset-x-0 top-0 h-0.5 bg-emerald-300/20'>
-                                <span className='block h-full origin-left bg-emerald-300' style={{ transform: `scaleX(${progress})` }} />
+                            {scene === index && <span className='absolute inset-x-0 top-0 h-0.5 bg-ui-danger/20'>
+                                <span className='block h-full origin-left bg-ui-danger' style={{ transform: `scaleX(${progress})` }} />
                             </span>}
                             {label}
                         </button>

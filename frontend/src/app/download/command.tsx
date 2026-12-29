@@ -19,7 +19,7 @@ export default function Command({ command, compact = false }: { command: string;
     const Icon = status === 'Copied' ? Check : Copy
     if (compact) {
         return (
-            <div className='mt-3 max-w-xl [container-type:inline-size]'>
+            <div className='mt-3 [container-type:inline-size]'>
                 <div className='flex items-center gap-2 rounded-xl border border-ui-border bg-ui-panel py-1.5 pl-3 pr-1.5'>
                     <span aria-hidden className='hidden select-none font-mono text-ui-muted @[440px]:inline'>$</span>
                     <code className='min-w-0 flex-1 select-all font-mono text-[clamp(12px,2.85cqi,14px)] leading-5 [overflow-wrap:anywhere]'>{command}</code>

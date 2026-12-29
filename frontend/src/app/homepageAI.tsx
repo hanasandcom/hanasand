@@ -13,19 +13,19 @@ export default function HomepageAI() {
     const command = windows ? 'irm https://hanasand.com/install.ps1 | iex' : 'curl -fsSL https://hanasand.com/install.sh | sh'
     return (
         <section aria-labelledby='home-ai-title' className='border-b border-ui-border'>
-            <div className='home-wrap grid items-center gap-5 px-4 py-5 md:gap-8 md:px-10 md:py-10 lg:grid-cols-2 lg:gap-12 lg:px-16 lg:py-16'>
+            <div className='mx-auto grid max-w-[784px] items-center gap-5 px-4 py-5 md:gap-8 md:px-10 md:py-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
                 <div className='min-w-0'>
                     <div className='flex items-center justify-between gap-2'>
-                        <h1 id='home-ai-title' className='text-[clamp(28px,9vw,36px)] font-medium tracking-[-0.055em] md:text-6xl'>Hanasand AI</h1>
+                        <h1 id='home-ai-title' className='text-[clamp(28px,9vw,36px)] font-medium tracking-[-0.055em] md:text-5xl xl:text-6xl'>Hanasand AI</h1>
                         <Link href='/download' aria-label='Download the app'
-                            className='inline-flex min-h-10 items-center gap-1.5 rounded-full border border-ui-border px-3 text-xs font-semibold md:hidden'>
+                            className='inline-flex min-h-10 items-center gap-1.5 rounded-full border border-ui-border px-3 text-xs font-semibold hover:bg-ui-raised'>
                             <Download size={15} aria-hidden /> Download
                         </Link>
                     </div>
-                    <p className='mt-4 hidden max-w-lg text-lg leading-7 text-ui-muted md:block'>
+                    <p className='mt-4 hidden text-lg leading-7 text-ui-muted md:block'>
                         See where your VMs run, check host load, and send subagents to investigate in parallel.
                     </p>
-                    <div className='mt-4 flex rounded-xl border border-ui-border bg-ui-panel p-1 md:hidden'
+                    <div className='mt-4 flex rounded-xl border border-ui-border bg-ui-panel p-1 md:mt-6'
                         role='tablist' aria-label='Get started with Hanasand AI'>
                         {['Install', 'Chat'].map(label => (
                             <button key={label} id={`home-tab-${label}`} type='button' role='tab'
@@ -42,7 +42,7 @@ export default function HomepageAI() {
                         ))}
                     </div>
                     <form id='home-panel-Chat' role='tabpanel' aria-label='Chat'
-                        className={`mt-3 max-w-xl md:mt-6 md:block ${tab === 'Chat' ? 'block' : 'hidden'}`} onSubmit={event => {
+                        className={`mt-3 md:mt-5 ${tab === 'Chat' ? 'block' : 'hidden'}`} onSubmit={event => {
                             event.preventDefault()
                             openHomeChat(String(new FormData(event.currentTarget).get('prompt') ?? ''))
                         }}>
@@ -53,18 +53,15 @@ export default function HomepageAI() {
                                 <ArrowUp size={20} aria-hidden />
                             </button>
                         </div>
-                        <div className='mt-4 flex flex-wrap gap-2 text-sm font-semibold'>
+                        <div className='mt-4 flex flex-wrap gap-2 text-sm font-semibold md:hidden'>
                             <button className='home-search-button inline-flex min-h-12 items-center gap-2 rounded-full px-4'>
                                 <MessageCircle size={16} aria-hidden /> Chat now
                             </button>
-                            <Link href='/download' className='home-monitor-link hidden min-h-12 md:inline-flex items-center gap-2 rounded-full border px-4'>
-                                <Download size={16} aria-hidden /> Download the app
-                            </Link>
                         </div>
                     </form>
                     <div id='home-panel-Install' role='tabpanel' aria-label='Install'
-                        className={`mt-3 md:mt-7 md:block ${tab === 'Install' ? 'block' : 'hidden'}`}>
-                        <div className='flex max-w-xl flex-wrap items-center gap-2 text-xs'>
+                        className={`mt-3 md:mt-5 ${tab === 'Install' ? 'block' : 'hidden'}`}>
+                        <div className='flex flex-wrap items-center gap-2 text-xs'>
                             <span className='mr-auto font-semibold'>{windows ? 'PowerShell' : 'Install CLI'}</span>
                             {['macOS / Linux', 'Windows'].map((label, index) => (
                                 <button key={label} type='button' aria-pressed={windows === Boolean(index)}

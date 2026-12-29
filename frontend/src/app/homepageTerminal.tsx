@@ -22,7 +22,7 @@ export default function HomepageTerminal() {
     const frame = sequence.find(item => item.end > elapsed) ?? sequence[sequence.length - 1]
     const busy = frame.done < current.rows.length
     const cursor = playing && frame !== sequence[sequence.length - 1]
-        ? <span aria-hidden className='ml-1 inline-block h-4 w-2 translate-y-0.5 bg-emerald-300 motion-safe:animate-pulse' />
+        ? <span aria-hidden className='ml-1 inline-block h-4 w-2 translate-y-0.5 bg-ui-danger motion-safe:animate-pulse' />
         : null
 
     useEffect(() => {
@@ -66,10 +66,10 @@ export default function HomepageTerminal() {
 
     return (
         <div role='group' aria-label='Hanasand AI terminal examples'
-            className='min-w-0 overflow-hidden rounded-2xl border border-ui-border bg-[#101312] font-mono text-[13px] text-zinc-100 sm:text-sm'>
+            className='min-w-0 overflow-hidden rounded-2xl border border-ui-border bg-[#111111] font-mono text-[13px] text-zinc-100 sm:text-sm'>
             {current.label === 'Bakery' && <link rel='preload' as='image' href='/bakery-croissant.jpg' />}
             <div className='flex min-h-16 items-center gap-2 border-b border-white/10 bg-white/[0.035] pl-4 pr-2 sm:pl-6'>
-                <Terminal size={17} aria-hidden className='shrink-0 text-emerald-300' />
+                <Terminal size={17} aria-hidden className='shrink-0 text-ui-danger' />
                 <span className='flex-1'>{frame.prompt}{!frame.command && cursor}</span>
                 <button type='button' aria-label={playing ? 'Pause animation' : 'Play animation'}
                     onClick={() => { setAgent(null); setLog(false); setInteraction(0); setPlaying(!playing) }} className='grid size-10 shrink-0 place-items-center rounded-lg text-zinc-300 hover:bg-white/10'>
@@ -80,11 +80,11 @@ export default function HomepageTerminal() {
                 <div className={current.label === 'Bakery' && !log ? styles.split : undefined}>
                     <div className='min-h-72 p-4 leading-6 sm:min-h-80 sm:p-6'>
                         <div className='flex flex-wrap items-center gap-2'>
-                            <span className='text-emerald-300'>Hanasand AI</span>
+                            <span className='text-ui-danger'>Hanasand AI</span>
                             {frame.command && <span>{frame.command}{!frame.rows && cursor}</span>}
                             {frame.command === current.command && (busy && playing
                                 ? <LoaderCircle aria-label='Running' size={14} className='motion-safe:animate-spin' />
-                                : !busy && <Check aria-label='Complete' size={15} className='text-emerald-300' />)}
+                                : !busy && <Check aria-label='Complete' size={15} className='text-zinc-200' />)}
                         </div>
                         {current.label === 'Subagents' ? (
                             <HomepageAgents count={frame.rows} done={frame.done} selected={agent} playing={playing}
@@ -99,12 +99,12 @@ export default function HomepageTerminal() {
                                     <li key={line}>
                                         <div className='flex gap-2'>
                                             {index < frame.done
-                                                ? <Check aria-hidden size={14} className='mt-0.5 shrink-0 text-emerald-300' />
-                                                : <span className='text-emerald-300'>$</span>}
+                                                ? <Check aria-hidden size={14} className='mt-0.5 shrink-0 text-zinc-200' />
+                                                : <span className='text-ui-danger'>$</span>}
                                             <span>{index < frame.done ? line : <>{frame.line}{cursor}</>}</span>
                                         </div>
                                         {index === frame.done - 1 &&
-                                        <div className='pl-5 text-emerald-300'>{output}</div>}
+                                        <div className='pl-5 text-zinc-200'>{output}</div>}
                                     </li>
                                 ))}
                             </ol>
@@ -117,13 +117,13 @@ export default function HomepageTerminal() {
                                     <tr key={name} className='border-t border-white/10'>
                                         <td className='py-2'>{name}</td>
                                         <td>{task}</td>
-                                        <td className='text-right text-emerald-300'>{index < frame.done ? result : 'Working…'}</td>
+                                        <td className='text-right text-zinc-200'>{index < frame.done ? result : 'Working…'}</td>
                                     </tr>
                                 ))}</tbody>
                             </table>
                         )}
                         {agent === null && frame.answer && <p className='mt-4 text-zinc-200'>{frame.answer}{cursor}</p>}
-                        {log && frame.preview && <button className='mt-2 text-emerald-300 underline' onClick={() => { setLog(false); hold() }}>Show preview</button>}
+                        {log && frame.preview && <button className='mt-2 text-ui-danger underline' onClick={() => { setLog(false); hold() }}>Show preview</button>}
                     </div>
                     {current.label === 'Bakery' && !log && <div className={styles.laptop}>
                         <div className={styles.lid}>
