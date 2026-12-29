@@ -1,0 +1,14 @@
+.report {max-width: 1024px; margin:auto; padding:clamp(24px,5vw,72px) 5%; color:var(--ui-text,inherit); line-height:1.55}
+.report h1 {font-size:clamp(32px,5vw,56px); letter-spacing:-.045em; line-height:1.08; margin:32px 0 16px; font-weight:600}
+.report h2 {font-size:1.18rem; font-weight:600; margin-bottom:12px}
+.report p {opacity:.8; margin:12px 0; max-width:70ch}
+.report section {border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:18px; padding:clamp(12px,3vw,26px); margin-top:20px}
+.report nav,.row {display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 0}
+.report nav {margin-top:24px}
+.report a {text-decoration:underline; text-underline-offset:4px}
+.report a:hover {color:#0b9982}
+.row {border-top:1px solid color-mix(in srgb,currentColor 14%,transparent); overflow-wrap:anywhere}
+.grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:0 20px}
+.plot {display:flex; align-items:end; justify-content:space-around; gap:4px; font-size:clamp(10px,2vw,14px); font-variant-numeric:tabular-nums}
+.plot>div {flex:1; text-align:center}
+.plot>div>div {background:#159b88; margin:6px auto; width:75%; border-radius:5px 5px 0 0}

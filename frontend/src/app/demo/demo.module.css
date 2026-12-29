@@ -1,0 +1,35 @@
+.row {
+    display: block;
+    width: 100%;
+    padding: 1rem;
+    margin-bottom: .5rem;
+    border-radius: .75rem;
+    text-align: left;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+.row:hover, .row[aria-pressed=true] { background: color-mix(in srgb, currentColor 7%, transparent); }
+.row[aria-pressed=true] { box-shadow: inset 3px 0 #0d9488; }
+.step, .link, .primary { font-size: .875rem; font-weight: 500; }
+.step:hover, .step[aria-current], .link:hover { text-decoration: underline; text-underline-offset: .35rem; }
+.link, .primary { display: inline-flex; align-items: center; gap: .5rem; }
+.primary { background: #0f766e; color: white; padding: .7rem 1rem; border-radius: .65rem; }
+.primary:hover { background: #115e59; }
+.report { display: none; }
+@media print {
+    :global(body):has(.report) *:not(:has(.report), .report, .report *) { display: none !important; }
+    :global(html):has(.report), :global(body):has(.report), :global(body) *:has(.report) {
+        display: block !important;
+        overflow: visible !important;
+        height: auto !important;
+        max-height: none !important;
+        position: static !important;
+        background: white !important;
+        padding: 0 !important;
+    }
+    .report { display: block; color: black; font: 11pt/1.45 sans-serif; }
+    .report article { break-inside: avoid; border-top: 1px solid; margin-top: 1rem; }
+    .report h1, .report h2 { font-weight: bold; font-size: 14pt; margin: .75rem 0; }
+    .report h1 { font-size: 20pt; }
+    .report p { margin: .3rem 0; }
+}

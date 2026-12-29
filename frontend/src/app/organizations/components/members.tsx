@@ -11,6 +11,7 @@ import { stopRowSelectionKeys } from '../model/keyboard'
 import { Trash2 } from 'lucide-react'
 import { SelectableSubjectRow } from './selectableSubjectRow'
 import { filterRowsByQueryAndStatus } from '../model/filterRows'
+import { DirectoryReview } from './DirectoryReview'
 import { MemberIdentity } from './memberIdentity'
 
 export function MemberPanel({ members, canManage, busy, rowMessages, selectedSubject, onSelectSubject, onRoleChange, onRemove }: { members: OrganizationMember[], canManage: boolean, busy: string, rowMessages: Record<string, RowMessage>, selectedSubject: ActivitySubject, onSelectSubject: (subject: ActivitySubject) => void, onRoleChange: (member: OrganizationMember, role: OrganizationRole) => void, onRemove: (member: OrganizationMember) => void }) {
@@ -34,6 +35,7 @@ export function MemberPanel({ members, canManage, busy, rowMessages, selectedSub
     return (
         <section id='members' className='overflow-hidden rounded-lg border border-ui-border bg-ui-panel shadow-sm dark:border-ui-border dark:bg-ui-panel' data-org-members-panel>
             <div className='overflow-x-auto p-4'>
+                {canManage && <DirectoryReview key={JSON.stringify(members.map(member => [member.userId, member.status, member.email]))} members={members} />}
                 {busyLabel && <InlineBusy label={busyLabel} marker='data-org-member-busy' />}
                 {members.length === 0 && <EmptyLine text='Invite teammates to populate this access table.' />}
                 {members.length > 0 && (

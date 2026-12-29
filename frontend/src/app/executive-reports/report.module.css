@@ -1,0 +1,20 @@
+@media print {
+    :global(body):has(.sheet) *:not(:has(.sheet), .sheet, .sheet *) {
+        display: none !important;
+    }
+    :global(body):has(.sheet), :global(body) :has(.sheet), .sheet, .sheet * {
+        color: black !important;
+        background: white !important;
+        overflow: visible !important;
+        height: auto !important;
+        min-height: 0 !important;
+    }
+    .sheet {
+        padding: 0;
+        margin: 0;
+        gap: 1rem;
+    }
+    .sheet section, .sheet tr {
+        break-inside: avoid;
+    }
+}

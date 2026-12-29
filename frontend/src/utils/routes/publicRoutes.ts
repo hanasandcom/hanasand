@@ -1,6 +1,9 @@
 export const publicRoutes = [
     '/',
     '/about',
+    '/intelligence',
+    '/getting-started',
+    '/demo',
     '/articles',
     '/contact',
     '/cookie-settings',

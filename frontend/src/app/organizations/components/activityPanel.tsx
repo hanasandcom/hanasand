@@ -33,6 +33,19 @@ export function ActivityPanel({ organization, bundle, activity, selectedSubject,
         const rows = visibleRows.slice(0, 8).map(item => `${formatDate(item.at)} · ${activitySourceLabel(item)} · ${sanitizeOrganizationDisplayCopy(item.title) || 'Activity'} · ${sanitizeOrganizationDisplayCopy(item.detail) || 'redacted'}`)
         await copy([heading, ...context, ...rows].filter(Boolean).join('\n'), 'Activity copied.')
     }
+    const exportActivity = () => {
+        const rows = sourceRows.map(item => ({
+            at: item.at, source: activitySourceLabel(item), ok: item.ok,
+            title: sanitizeOrganizationDisplayCopy(item.title) || 'Activity',
+            detail: sanitizeOrganizationDisplayCopy(item.detail) || 'redacted',
+        }))
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), rows }, null, 2)], { type: 'application/json' })
+        const anchor = document.createElement('a')
+        anchor.href = URL.createObjectURL(blob)
+        anchor.download = 'organization-activity.json'
+        anchor.click()
+        setTimeout(() => URL.revokeObjectURL(anchor.href), 1000)
+    }
     const copySelectedLink = async () => {
         await copy(organizationWorkspaceSelectionHref(organization.id, selectedSubject) || window.location.href, 'Link copied.')
     }
@@ -46,6 +59,7 @@ export function ActivityPanel({ organization, bundle, activity, selectedSubject,
                         <p className='truncate text-xs text-ui-muted dark:text-ui-muted'>{subjectTypeLabel} · {totalRows} event{totalRows === 1 ? '' : 's'} · {savedRows} saved · {sessionRows} session</p>
                     </div>
                     <div className='flex flex-wrap gap-2'>
+                        <button type='button' className={secondaryButtonClass} disabled={!totalRows} onClick={exportActivity}>Export {totalRows} events as JSON</button>
                         {contextActions.map(action => (
                             <a key={action.href} href={action.href} className={secondaryButtonClass} data-org-activity-context-action='true'>
                                 <ExternalLink className='h-4 w-4' />
