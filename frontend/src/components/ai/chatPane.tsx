@@ -10,6 +10,7 @@ import { ChatHeader } from './chat/chatHeader'
 import { JumpToLatest } from './chat/jumpToLatest'
 import { ChatTranscript } from './chat/chatTranscript'
 import type { ReactNode } from 'react'
+import type { AttachmentProgressState } from './workbench/attachmentReaders'
 import type { QueuedPromptDisplay } from './workbench/promptQueue'
 
 type ChatPaneProps = {
@@ -38,7 +39,7 @@ type ChatPaneProps = {
     provider: 'hanasand' | 'chatgpt'
     canUseChatGPT: boolean
     promptFiles: FileList | null
-    attachmentProgress?: { loadedBytes: number, totalBytes: number } | null
+    attachmentProgress?: AttachmentProgressState | null
     onCancelUpload?: () => void
     promptBusy: boolean
     promptError: string

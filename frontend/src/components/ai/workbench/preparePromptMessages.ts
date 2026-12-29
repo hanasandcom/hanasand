@@ -1,3 +1,4 @@
+import type { ReadingOptions } from './attachmentReaders'
 import { previousAttachmentRecords, previousConversationFiles } from './previousAttachments'
 import { previousPreviewTarget, previewTarget, openModelPreview } from '../chat/openModelPreview'
 import { buildPromptMessages } from './promptMessageBuilder'
@@ -10,6 +11,7 @@ import { buildAttachmentContext } from './attachmentContext'
 import { modelPreviewInstruction, viewerStatusOnly } from './modelPreviewInstruction'
 
 export async function preparePromptMessages(input: {
+    reading?: ReadingOptions
     conversation: AIConversation, contextMessages: AIConversationMessage[], isDraft: boolean, prompt: string,
     files: FileList | File[] | null, imageDataUrls: string[],
     uploadedFiles?: Array<{ id: string, name: string, type: string, size: number }>, agentThread?: string, simple: boolean,
@@ -24,7 +26,9 @@ export async function preparePromptMessages(input: {
     const attachmentMessages = agentThread ? contextMessages : conversation.messages
     const retrievalStart = performance.now()
     const prior = !files?.length && previousPreviewTarget(prompt, previousAttachmentRecords(attachmentMessages, agentThread))
-    const source = prior ? await previousConversationFiles(attachmentMessages, agentThread) : Array.from(files || [])
+    const source = prior ? await previousConversationFiles(attachmentMessages, agentThread, '', input.reading?.signal)
+        : Array.from(files || [])
+    input.reading?.signal?.throwIfAborted()
     const target = prior ? source.find(file => (file as File & { attachmentId?: string }).attachmentId === prior.id)
         : previewTarget(prompt, files)
     // Start the viewer immediately, while the rest of prompt preparation runs.
@@ -50,7 +54,7 @@ export async function preparePromptMessages(input: {
         fetchPromptUserContext(hasCurrentSession && !navigation && !agentThread, prompt),
         agentThread ? null : getAiDeviceContext(),
         navigation ? { images: [], text: '', timings: { retrievalMs: 0, extractionMs: 0 } }
-            : buildAttachmentContext(attachmentMessages, agentThread, files, imageDataUrls, prompt, uploadedFiles),
+            : buildAttachmentContext(attachmentMessages, agentThread, files, imageDataUrls, prompt, uploadedFiles, input.reading),
     ])
     const messages = navigation ? [
         { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },

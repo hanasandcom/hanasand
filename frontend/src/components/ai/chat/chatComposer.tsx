@@ -5,6 +5,7 @@ import { ComposerStatus } from './ComposerStatus'
 import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import type { AttachmentProgressState } from '../workbench/attachmentReaders'
 import type { QueuedPromptDisplay } from '../workbench/promptQueue'
 import { QueuedPromptList } from './QueuedPromptList'
 import { useAttachmentDrop } from './useAttachmentDrop'
@@ -47,7 +48,7 @@ export function ChatComposer({
     canUseChatGPT: boolean;
     isAuthenticated: boolean;
     promptFiles: FileList | null;
-    attachmentProgress?: { loadedBytes: number, totalBytes: number } | null;
+    attachmentProgress?: AttachmentProgressState | null;
     onCancelUpload?: () => void;
     queuedPrompts: QueuedPromptDisplay[];
     promptBusy: boolean;

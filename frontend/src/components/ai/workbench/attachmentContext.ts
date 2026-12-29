@@ -1,3 +1,4 @@
+import type { ReadingOptions } from './attachmentReaders'
 import { encodePromptImages } from './imageAttachments'
 import { fileContext, visionFile } from './fileContext'
 import { previousConversationFiles } from './previousAttachments'
@@ -7,9 +8,11 @@ export async function buildAttachmentContext(
     currentFiles: FileList | File[] | null, currentImages: string[],
     query = '',
     uploadedFiles: Array<{ id: string, name: string, type: string, size: number }> = [],
+    options: ReadingOptions = {},
 ) {
     const retrievalStart = performance.now()
-    const previous = await previousConversationFiles(messages, thread, currentFiles?.length ? '' : query)
+    const previous = await previousConversationFiles(messages, thread, currentFiles?.length ? '' : query, options.signal)
+    options.signal?.throwIfAborted()
     const retrievalMs = performance.now() - retrievalStart
     const current = Array.from(currentFiles || [])
     const unused = new Set(current)
@@ -31,7 +34,7 @@ export async function buildAttachmentContext(
     const priorData = priorImages.length ? await encodePromptImages(priorImages).catch(() => []) : []
     const images = [...currentImages, ...priorData]
     const extractionStart = performance.now()
-    const text = await fileContext([...previous, ...current], images, query)
+    const text = await fileContext([...previous, ...current], images, query, options)
     const extractionMs = performance.now() - extractionStart
     return { images, text, timings: { retrievalMs, extractionMs } }
 }

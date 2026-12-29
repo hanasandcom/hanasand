@@ -9,7 +9,7 @@ const cache = new Map<string, Promise<File | null>>()
 const MAX_FILES = 24
 const MAX_BYTES = 64 * 1024 * 1024
 
-async function load(id: string, name: string, type: string) {
+async function load(id: string, name: string, type: string, signal?: AbortSignal) {
     const cached = cache.get(id)
     if (cached) return cached
     const token = getCookie('access_token')
@@ -17,7 +17,7 @@ async function load(id: string, name: string, type: string) {
     if (!token || !userId) return null
     const pending = fetch(`${config.url.cdn}/files/${encodeURIComponent(id)}`, {
         headers: { Authorization: `Bearer ${token}`, id: String(userId) },
-        credentials: 'include', cache: 'no-store',
+        credentials: 'include', cache: 'no-store', signal,
     }).then(async response => {
         if (!response.ok) return null
         const file = new File([await response.blob()], name, { type: type || 'application/octet-stream' })
@@ -26,15 +26,20 @@ async function load(id: string, name: string, type: string) {
     }).catch(() => null)
     cache.set(id, pending)
     if (cache.size > 48) cache.delete(cache.keys().next().value as string)
-    return pending
+    const file = await pending
+    if (!file && cache.get(id) === pending) cache.delete(id)
+    return file
 }
 
 /** Reload previously shared files from the private CDN for a follow-up turn. */
-export async function previousConversationFiles(messages: AIConversationMessage[], thread?: string, query = '') {
+export async function previousConversationFiles(messages: AIConversationMessage[], thread?: string, query = '',
+    signal?: AbortSignal) {
     const ordered = namedSources(previousAttachmentRecords(messages, thread), query)
     const files: Array<File | null> = []
     for (let start = 0; start < ordered.length; start += 3) {
-        files.push(...await Promise.all(ordered.slice(start, start + 3).map(item => load(item.id, item.name, item.type))))
+        signal?.throwIfAborted()
+        files.push(...await Promise.all(ordered.slice(start, start + 3).map(item => load(item.id, item.name, item.type, signal))))
+        signal?.throwIfAborted()
     }
     return files.filter((file): file is File => typeof File !== 'undefined' && file instanceof File)
 }

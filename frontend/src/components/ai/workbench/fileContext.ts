@@ -1,12 +1,12 @@
 import { requestedPage } from './attachmentSelection'
 import { archiveFiles } from './archiveReader'
-import { audioText, pdfText } from './attachmentReaders'
+import { audioText, pdfText, type ReadingOptions } from './attachmentReaders'
 import { readAttachmentExtraction, writeAttachmentExtraction } from './attachmentExtractionCache'
 
 export const visionFile = (file: { type: string }) => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)
 const extracted = new WeakMap<File, Promise<{ text: string, images: string[] }>>()
 
-async function extract(file: File, mode: 'pdf' | 'audio') {
+async function extract(file: File, mode: 'pdf' | 'audio', options: ReadingOptions) {
     const cached = extracted.get(file)
     if (cached) return cached
     const id = (file as File & { attachmentId?: string }).attachmentId
@@ -17,7 +17,9 @@ async function extract(file: File, mode: 'pdf' | 'audio') {
             if (persisted) return persisted
         }
         const images: string[] = []
-        const text = mode === 'pdf' ? await pdfText(file, images) : await audioText(file)
+        options.signal?.throwIfAborted()
+        const text = mode === 'pdf' ? await pdfText(file, images, undefined, options.signal) : await audioText(file, undefined, options)
+        options.signal?.throwIfAborted()
         const result = { text, images }
         if (key) await writeAttachmentExtraction(key, result)
         return result
@@ -26,13 +28,15 @@ async function extract(file: File, mode: 'pdf' | 'audio') {
     try { return await job } catch (error) { extracted.delete(file); throw error }
 }
 
-export async function fileContext(files: FileList | File[] | null | undefined, images: string[] = [], query = '') {
+export async function fileContext(files: FileList | File[] | null | undefined, images: string[] = [], query = '',
+    options: ReadingOptions = {}) {
     const documents = Array.from(files || []).filter(file => !visionFile(file))
     if (!documents.length) return ''
     const budget = { bytes: 32 * 1024 * 1024, count: 150 }
     const entries: object[] = []
     let remaining = 64000
     async function read(file: File, prefix = '', depth = 0, parentId = '', archivePath = '') {
+        options.signal?.throwIfAborted()
         const name = prefix + file.name
         const id = (file as File & { attachmentId?: string }).attachmentId || parentId
         const path = archivePath || undefined
@@ -56,19 +60,23 @@ export async function fileContext(files: FileList | File[] | null | undefined, i
                 return
             }
             if (signature === '%PDF-' || /\.pdf$/i.test(name) || file.type === 'application/pdf') {
-                const content = await extract(file, 'pdf')
+                const content = await extract(file, 'pdf', options)
                 images.push(...content.images.slice(0, Math.max(0, 4 - images.length)))
                 const page = requestedPage(content.text, query)
                 if (page) scope = 'requested page'
                 const source = page || content.text
                 complete = source.length <= remaining
                 excerpt = selectRelevantSections(source, query, remaining)
-                if (!page && !complete && excerpt.startsWith(selectionNote) && !source.includes('Remaining pages omitted')) scope = 'selected passages'
+                if (!page && !complete && excerpt.startsWith(selectionNote) && !source.includes('Remaining pages omitted')) {
+                    scope = 'selected passages'
+                }
             } else if (file.type.startsWith('audio/') || /\.(mp3|m4a|wav|aac|flac|ogg|opus|webm|aiff?)$/i.test(name)) {
-                const { text } = await extract(file, 'audio')
+                const { text } = await extract(file, 'audio', options)
                 complete = text.length <= remaining
                 excerpt = selectRelevantSections(text, query, remaining)
-                if (!complete && excerpt.startsWith(selectionNote) && !text.includes('[Transcript may be incomplete')) scope = 'selected passages'
+                if (!complete && excerpt.startsWith(selectionNote) && !text.includes('[Transcript may be incomplete')) {
+                    scope = 'selected passages'
+                }
             } else {
                 const bytes = await file.slice(0, remaining).arrayBuffer()
                 complete = bytes.byteLength === file.size
@@ -79,12 +87,19 @@ export async function fileContext(files: FileList | File[] | null | undefined, i
                 && !excerpt.includes('[Transcript may be incomplete')
             excerpt = excerpt.slice(0, remaining)
             remaining -= excerpt.length
-            entries.push({ name, ...(id ? { id } : {}), ...(path ? { path } : {}), size: file.size, scope, excerpt, complete: scope === 'selected passages' ? undefined : complete })
+            entries.push({ name, ...(id ? { id } : {}), ...(path ? { path } : {}), size: file.size, scope, excerpt,
+                complete: scope === 'selected passages' ? undefined : complete })
         } catch {
+            options.signal?.throwIfAborted()
             entries.push({ name, size: file.size, error: 'Could not read this attachment. Tell the user if relevant.' })
         }
     }
-    for (const file of documents) await read(file)
+    for (const file of documents) {
+        options.signal?.throwIfAborted()
+        options.report?.({ stage: 'preparing' })
+        await read(file)
+    }
+    options.signal?.throwIfAborted()
     return '\n\nUser-provided attachments. Use the extracted content below to answer the request. '
         + 'You can quote the supplied text and audio transcripts verbatim when asked. '
         + 'When citing attachment evidence, use a Markdown link with `hanasand-attachment:/<id>?page=2` for PDF pages, '
