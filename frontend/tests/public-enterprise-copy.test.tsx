@@ -30,18 +30,15 @@ test('pricing and developer pages render their public buyer copy', async () => {
         const pricing = visibleText(pricingMarkup)
         const developers = visibleText(renderToStaticMarkup(await DevelopersPage()))
 
-        expect(pricing).toContain('Know more. Respond faster.')
-        expect(pricing).toContain('Search threats. Watch your exposure. Scan your attack surface. Investigate what you find.')
-        for (const plan of ['Threat Intelligence', 'Dark Web Monitoring', 'Security Scanner']) expect(pricing).toContain(plan)
-        expect(pricing).not.toContain('Browser')
-        expect(pricing).toContain('Container host options')
-        expect(pricing).toContain('Automatic failover')
+        for (const label of ['Starter', 'Developers', 'Operations', 'Hanasand AI', 'Sandbox', 'Load testing',
+            'Monthly estimate', '49 kr', 'Request a quote', 'Threat Intelligence', 'Dark Web Monitoring',
+            'Security Scanner', 'Automatic failover', 'Checkout']) expect(pricing).toContain(label)
         expect(pricing).not.toContain('Always running')
-        const planSectionIndex = pricingMarkup.indexOf('aria-label="Available plans"')
-        const containerOptionsIndex = pricingMarkup.indexOf('Container host options')
-        expect(planSectionIndex).toBeGreaterThanOrEqual(0)
-        expect(containerOptionsIndex).toBeGreaterThan(planSectionIndex)
-        expect(pricingMarkup).toContain('href="/api/billing/checkout?plan=monitoring"')
+        expect(pricingMarkup.indexOf('Individual add-ons')).toBeGreaterThan(pricingMarkup.indexOf('Monthly estimate'))
+        expect(pricingMarkup).toContain('href="/subscription#container-host-options"')
+        expect(pricingMarkup).toContain('id="monitoring"')
+        expect(pricingMarkup).toContain('id="threat-intelligence"')
+        expect(pricingMarkup).not.toContain('id="scanner"')
 
         const pwned = renderToStaticMarkup(await PwnedPage())
         const pwnedCopy = visibleText(pwned)
