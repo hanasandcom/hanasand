@@ -7,22 +7,25 @@ import { incidentFeedFallback } from './incidentFeed'
 import { buildRouteMetadata } from './seo'
 import { homepageFaqs } from './faqData'
 import HomepageActivityFeed from './homepageActivityFeed'
+import HomepageTools from './homepageTools'
 import HomepageAI from './homepageAI'
 
 export const revalidate = 300
 
 export const metadata: Metadata = buildRouteMetadata({
     title: 'Hanasand AI and Threat Intelligence',
-    description: 'Know what is exposed before it is too late. Monitor companies and vendors with source links and context your team can act on.',
+    description: 'Code with Hanasand AI, deploy VMs and containers, test services, search logs, and investigate threats in an isolated browser.',
     path: '/',
     keywords: ['hanasand', 'threat intelligence', 'ransomware monitoring', 'dark web monitoring', 'company exposure alerts'],
 })
 
 const consoleActions = [
-    { label: 'Monitor companies', detail: 'Companies, vendors, domains', href: '/organizations' },
-    { label: 'Review alerts', detail: 'Exposure mentions and next steps', href: '/findings' },
-    { label: 'Search intelligence', detail: 'Groups, sources, and activity', href: '/ti' },
-    { label: 'Route notifications', detail: 'Email, webhooks, and API', href: '/automation?setup=dwm' },
+    { label: 'Monitor companies', href: '/organizations' },
+    { label: 'Review alerts', href: '/findings' },
+    { label: 'Search intelligence', href: '/ti' },
+    { label: 'API docs', href: '/developers' },
+    { label: 'Dashboard', href: '/dashboard' },
+    { label: 'Route notifications', href: '/automation?setup=dwm' },
 ]
 
 export default function Page() {
@@ -32,61 +35,37 @@ export default function Page() {
         <main className='home-page min-h-full text-ui-text'>
             <LogoutClient logoutServer={false} />
             <HomepageAI />
+            <HomepageTools pair={['workspaces', 'compute']} />
+            <HomepageTools pair={['testing', 'logs']} />
 
-            <section className='home-wrap grid grid-cols-1 items-center gap-10 px-5 py-12 md:px-10 md:py-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12 lg:px-16 lg:py-20'>
-                <div className='home-hero-copy grid min-w-0 justify-items-start gap-8'>
-                    <Link href='/organizations' className='home-monitor-link inline-flex min-h-14 items-center gap-3 rounded-full border px-5 py-3 text-sm font-semibold transition'>
-                        <span>Start monitoring</span>
-                        <ArrowRight className='h-4 w-4' />
-                    </Link>
-                    <div className='grid max-w-4xl gap-6'>
-                        <h2 className='max-w-4xl text-[clamp(1.625rem,11cqi,5.4rem)] font-medium leading-[0.94] tracking-[-0.065em]'>
-                            <span className='block'>Know what’s exposed</span>
-                            <span className='home-heading-muted block'>before it’s too late.</span>
-                        </h2>
-                        <p className='max-w-xl text-base leading-7 text-ui-muted md:text-lg md:leading-8'>
-                            Company monitoring done right. Track company and vendor mentions with source links and context your team can act on.
-                        </p>
-                    </div>
+            <section id='threat-actors' aria-labelledby='actors-title' className='mx-auto grid max-w-[784px] items-center gap-8 border-t border-ui-border px-4 py-10 md:px-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
+                <div className='grid min-w-0 grid-cols-1 gap-5'>
+                    <h2 id='actors-title' className='text-3xl font-medium tracking-[-0.04em] md:text-4xl'>Threat actors</h2>
+                    <p className='max-w-lg text-base leading-7 text-ui-muted'>
+                        See which groups have mentioned your company or vendors. Review recent reports and follow the links to their sources.
+                    </p>
                     <form action='/ti' className='home-search flex w-full max-w-xl items-center gap-3 rounded-full border px-4 py-1.5'>
                         <Search className='h-4 w-4 shrink-0 text-ui-muted' />
                         <input name='q' aria-label='Search threat intelligence' placeholder='Search a company, vendor, or domain' className='h-11 min-w-0 flex-1 bg-transparent text-sm text-ui-text outline-none placeholder:text-ui-muted/70' />
                         <button type='submit' className='home-search-button rounded-full px-4 py-2 text-sm font-semibold transition'>Search</button>
                     </form>
+                    <nav aria-label='Monitoring' className='grid sm:grid-cols-2'>
+                        {consoleActions.map(item => (
+                            <Link key={item.href} href={item.href} className='inline-flex min-h-11 items-center gap-2 text-sm font-semibold hover:underline'>
+                                {item.label} <ArrowRight aria-hidden className='size-4 text-ui-danger' />
+                            </Link>
+                        ))}
+                    </nav>
                 </div>
                 <section className='min-w-0' aria-labelledby='latest-activity-title'>
                     <HomepageActivityFeed initialFeed={incidentFeed} />
                 </section>
             </section>
 
-            <section className='home-section home-console' aria-labelledby='console-title'>
-                <div className='home-wrap grid gap-8 px-5 py-16 md:grid-cols-[0.7fr_1.3fr] md:gap-16 md:px-10 md:py-24 lg:px-16'>
-                    <div className='grid content-start gap-4'>
-                        <p className='home-eyebrow'>Console</p>
-                        <h2 id='console-title' className='text-3xl font-medium tracking-[-0.04em] md:text-4xl'>Get started.</h2>
-                        <Link href='/dashboard' className='home-text-link mt-2 inline-flex w-fit items-center gap-2 text-sm font-semibold'>
-                            Go to dashboard <ArrowRight className='h-4 w-4' />
-                        </Link>
-                    </div>
-                    <nav aria-label='Console actions' className='home-action-list grid sm:grid-cols-2'>
-                        {consoleActions.map((item, index) => (
-                            <Link key={item.href} href={item.href} className='home-action group flex min-h-24 items-center justify-between gap-4 border-b px-1 py-5'>
-                                <span className='flex items-start gap-4'>
-                                    <span className='home-action-index pt-0.5 text-xs tabular-nums'>{String(index + 1).padStart(2, '0')}</span>
-                                    <span className='grid gap-1'>
-                                        <span className='text-base font-semibold'>{item.label}</span>
-                                        <span className='text-sm text-ui-muted'>{item.detail}</span>
-                                    </span>
-                                </span>
-                                <ArrowRight className='home-action-arrow h-4 w-4 shrink-0 transition group-hover:translate-x-1' />
-                            </Link>
-                        ))}
-                    </nav>
-                </div>
-            </section>
+            <HomepageTools pair={['sandbox', 'passwords']} />
 
             <section className='home-section home-faq' aria-labelledby='faq-title'>
-                <div className='home-wrap grid gap-10 px-5 py-20 md:grid-cols-[0.7fr_1.3fr] md:gap-16 md:px-10 md:py-28 lg:px-16'>
+                <div className='mx-auto grid max-w-[784px] gap-8 px-4 py-10 md:px-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
                     <div className='grid content-start gap-4'>
                         <p className='home-eyebrow'>FAQ</p>
                         <h2 id='faq-title' className='text-3xl font-medium tracking-[-0.04em] md:text-4xl'>A few useful answers.</h2>

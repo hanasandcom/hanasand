@@ -12,7 +12,7 @@ export default function HomepageAI() {
     const [windows, setWindows] = useState(false)
     const command = windows ? 'irm https://hanasand.com/install.ps1 | iex' : 'curl -fsSL https://hanasand.com/install.sh | sh'
     return (
-        <section aria-labelledby='home-ai-title' className='border-b border-ui-border'>
+        <section aria-labelledby='home-ai-title'>
             <div className='mx-auto grid max-w-[784px] items-center gap-5 px-4 py-5 md:gap-8 md:px-10 md:py-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
                 <div className='min-w-0'>
                     <div className='flex items-center justify-between gap-2'>
