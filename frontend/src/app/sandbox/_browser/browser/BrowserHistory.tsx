@@ -96,8 +96,8 @@ export default function BrowserHistory({ clientId, onShare }: { clientId: string
         <button type='button' onClick={() => {
             dialog.current?.showModal()
             if (!lastLoadedAt.current || Date.now() - lastLoadedAt.current > 30_000) void load(0)
-        }} disabled={!clientId} className='inline-flex items-center gap-2 rounded-md border border-ui-border bg-ui-panel px-4 py-2 text-sm font-semibold text-ui-text hover:border-ui-primary' aria-haspopup='dialog'>
-            <History className='h-4 w-4' />History
+        }} disabled={!clientId} aria-label='History' title='History' className='grid size-9 place-items-center rounded-full text-ui-muted transition hover:bg-ui-raised hover:text-ui-text disabled:opacity-40' aria-haspopup='dialog'>
+            <History className='size-5' aria-hidden />
         </button>
         <dialog ref={dialog} aria-labelledby='browser-history-title' onClose={() => {
             request.current?.abort()

@@ -3,7 +3,7 @@ import SandboxApplication from './_browser/SandboxApplication'
 
 export const metadata: Metadata = {
     title: 'Sandbox',
-    description: 'Investigate domains quickly. Onion addresses are also supported.',
+    description: 'Open a URL in an isolated browser and review saved runs.',
 }
 
 export const dynamic = 'force-dynamic'

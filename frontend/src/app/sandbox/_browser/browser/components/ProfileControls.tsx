@@ -1,4 +1,4 @@
-import { Check, Plus, Trash2 } from 'lucide-react'
+import { Globe2, ShieldCheck, Plus, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import type { SandboxProfile } from '../types'
 import { defaultProfiles } from '../browserSetup'
@@ -60,21 +60,22 @@ export function ProfileToolEditor({
 
 export function ProfilePicker({ paid, profiles, selectedProfileId, onSelect, onDelete }: { paid: boolean; profiles: SandboxProfile[]; selectedProfileId: string; onSelect: (id: string) => void; onDelete: (id: string) => void }) {
     return (
-        <div className='flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1'>
+        <div className='flex min-w-0 gap-1 overflow-x-auto rounded-lg bg-ui-panel p-1'>
             {profiles.map(profile => {
                 const selected = selectedProfileId === profile.id
                 const locked = defaultProfiles.some(item => item.id === profile.id)
                 if (!paid && !defaultProfiles.some(item => item.id === profile.id)) return <Link key={profile.id} href='/pricing#browser' className='inline-flex min-h-9 shrink-0 items-center gap-2 rounded-md border border-ui-border px-3 text-sm font-semibold text-ui-primary'>{profile.name} · Upgrade</Link>
                 return (
-                    <span key={profile.id} className={`inline-flex min-h-9 shrink-0 items-center overflow-hidden rounded-md border transition ${selected ? 'border-ui-primary bg-ui-primary/10 text-ui-primary' : 'border-ui-border bg-ui-panel text-ui-text'}`}>
+                    <span key={profile.id} className={`inline-flex shrink-0 items-center rounded-md transition ${selected ? 'bg-ui-raised text-ui-text' : 'text-ui-muted hover:text-ui-text'}`}>
                         <button
                             type='button'
                             onClick={() => onSelect(profile.id)}
-                            className='inline-flex min-h-9 items-center gap-2 px-3 text-sm font-semibold leading-none transition hover:bg-ui-primary/5'
+                            aria-pressed={selected}
+                            title={profile.tools.map(tool => tool.name).join(', ') || profile.name}
+                            className='inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium'
                         >
-                            {selected ? <Check className='h-4 w-4' /> : null}
+                            {profile.tools.length ? <ShieldCheck size={14} /> : <Globe2 size={14} />}
                             <span>{profile.name}</span>
-                            <span className='inline-flex items-center self-center text-xs leading-none text-ui-muted'>{profile.tools.length} tools</span>
                         </button>
                         {!locked ? (
                             <button
