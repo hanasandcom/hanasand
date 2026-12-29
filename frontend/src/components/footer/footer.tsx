@@ -13,7 +13,7 @@ const footerGroups = [
         ['Hanasand AI', '/ai'], ['Workspaces', '/s'], ['Monitoring', '/findings'], ['Organizations', '/organizations'], ['All tools', '/tools'],
     ] },
     { title: 'Security', links: [
-        ['Threat Intelligence', '/ti'], ['Sandbox', '/sandbox'], ['Check password', '/pwned'], ['Service checks', '/test'],
+        ['Threat Intelligence', '/ti'], ['Sandbox', '/sandbox'], ['Check Password', '/pwned'], ['Service checks', '/test'],
     ] },
     { title: 'Developers', links: [
         ['API docs', '/developers'], ['Downloads', '/download'], ['Support', '/support'], ['Status', '/status'], ['Pricing', '/pricing'],
