@@ -54,7 +54,7 @@ export default function HomepageExamples({ scene, progress, onSelect }: Props) {
             <span role='progressbar' className='sr-only' aria-label={scenes[scene].label + ' progress'} aria-valuenow={Math.round(progress * 100)} />
             <button type='button' aria-label='Previous examples' title={scenes[wrap(first - 1)].label}
                 onClick={() => move(-1)}
-                className='flex items-center justify-end overflow-hidden bg-linear-to-r from-white/10 to-transparent text-xs text-zinc-300 hover:bg-white/5 hover:text-white'>
+                className='flex items-center justify-end overflow-hidden text-xs text-zinc-400 transition-colors hover:bg-white/[0.025] hover:text-white'>
                 <span className='shrink-0 px-1' style={{ maskImage: 'linear-gradient(to right, transparent, black 95%)' }}>{scenes[wrap(first - 1)].label}</span>
             </button>
             <div ref={rail} role='group' aria-label='Browse examples'
@@ -100,7 +100,7 @@ export default function HomepageExamples({ scene, progress, onSelect }: Props) {
             </div>
             <button type='button' aria-label='Next examples' title={scenes[wrap(first + 3)].label}
                 onClick={() => move(1)}
-                className='flex items-center justify-start overflow-hidden bg-linear-to-l from-white/10 to-transparent text-xs text-zinc-300 hover:bg-white/5 hover:text-white'>
+                className='flex items-center justify-start overflow-hidden text-xs text-zinc-400 transition-colors hover:bg-white/[0.025] hover:text-white'>
                 <span className='shrink-0 px-1' style={{ maskImage: 'linear-gradient(to left, transparent, black 95%)' }}>{scenes[wrap(first + 3)].label}</span>
             </button>
         </div>
