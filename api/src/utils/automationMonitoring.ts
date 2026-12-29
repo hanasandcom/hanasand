@@ -1,3 +1,4 @@
+import { expectedCliLoad } from "./cliLoadTest.ts"
 import { setTimeout as retryDelay } from 'node:timers/promises'
 import { normalizeJsonRule, evaluateJsonRule, sharedJsonSnapshot } from './jsonMonitoring.ts'
 import { hostCheckMessage, hostMetricsDataWarning } from './hostCheckMessage.ts'
@@ -103,6 +104,9 @@ async function runJsonCheck(automation: AutomationRow, attempt: number) {
     const { exceeded, observed } = evaluated
     const inverted = invertsMonitoringResult(automation)
     const failed = inverted ? !exceeded : exceeded
+    if (failed && !inverted && automation.target_url === "system:metrics" && await expectedCliLoad(rule, snapshot.payload)) {
+        return { provider: "hanasand-monitoring", model: "json", message: `GPU usage ${observed}% during CLI load test.`, certificate, warning: false }
+    }
     const message = (automation.target_url === 'system:metrics' ? hostCheckMessage(rule, observed, failed, inverted) : null)
         ?? (automation.target_url === 'system:recovery' ? recoveryCheckMessage(snapshot.payload, rule, inverted) : null)
         ?? `JSON ${failed ? 'threshold exceeded' : 'check passed'}: ${rule.path} = ${observed}; alert ${rule.operator} ${rule.value} (${rule.aggregate}).`
