@@ -9,3 +9,11 @@ test('global activity fills only the missing recent slots',()=>{
     expect(recentActivity(runs,sites,now)).toEqual({personal:runs,global:[]})
     expect(recentActivity(runs,sites,now+31*86400000).global).toHaveLength(5)
 })
+
+import {recentTime} from '../src/app/sandbox/_browser/browser/recentActivity'
+test('recent times use the local calendar day and omit seconds',()=>{
+    const now=new Date(2026,11,29,12)
+    expect(recentTime(new Date(2026,11,29,0,5,55).toISOString(),now)).toBe('00:05')
+    expect(recentTime(new Date(2026,11,28,23,59).toISOString(),now)).not.toContain(':')
+    expect(recentTime('2026-12-29',now)).not.toContain(':')
+})

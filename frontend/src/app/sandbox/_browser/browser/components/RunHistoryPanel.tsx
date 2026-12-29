@@ -1,4 +1,4 @@
-import { recentActivity, type GlobalSite } from '../recentActivity'
+import { recentTime, recentActivity, type GlobalSite } from '../recentActivity'
 import { browserApiBase } from '../browserSetup'
 import { Globe2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -86,8 +86,7 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                         </button> : null}
                         <Link href={`/sandbox/${run.resultId}`} className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 focus-visible:outline-2 focus-visible:outline-ui-primary md:grid-cols-[minmax(0,1fr)_auto_auto]'>
                             <HistoryTarget target={run.target}/>
-                            <span className='row-span-2 inline-flex md:row-span-1'><ProviderBadges results={run.providerResults} /></span>
-                            <span className='whitespace-nowrap tabular-nums md:w-24 md:text-right text-[11px] text-ui-muted sm:text-xs'>{new Date(run.startedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                            <RunDetails startedAt={run.startedAt} results={run.providerResults}/>
                         </Link>
                         <RunHistoryActions
                             density='panel'
@@ -102,17 +101,25 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                     </article>
                 ))}
                 {global.map(site => (
-                    <Link key={site.host} prefetch={false} href={{pathname:'/sandbox/report',query:{site:site.host,day:site.day}}} title={'View global report for '+site.host} className='flex min-w-0 items-center gap-2 rounded-lg px-1 py-3 text-left text-sm hover:bg-ui-panel'>
-                        <span className='min-w-0 flex-1 truncate'>{site.host}</span>
-                        <span className='inline-flex items-center gap-1 text-xs text-ui-muted'><Globe2 className='size-3'/>Global</span>
-                        <span className='text-xs text-ui-muted'>{site.total} {site.total===1?'run':'runs'}</span>
-                        <time className='text-xs text-ui-muted' dateTime={site.day}>{new Date(site.day).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</time>
+                    <Link key={site.host} prefetch={false} href={{pathname:'/sandbox/report',query:{site:site.host,day:site.day}}} title={'View global report for '+site.host} className='flex min-w-0 items-center gap-2 rounded-lg px-1 py-2 text-left text-sm hover:bg-ui-panel'>
+                        <span className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto_auto]'>
+                            <span className='min-w-0 truncate'>{site.host}</span>
+                            <RunDetails startedAt={site.startedAt || site.day} results={site.providerResults}/>
+                        </span>
+                        <span className='flex h-7 w-16 shrink-0 items-center justify-end pr-1.5 text-ui-muted' title={'Global · '+site.total+' runs in 30 days'}><Globe2 aria-label='Global' className='size-4'/></span>
                     </Link>
                 ))}
                 {!visibleHistory.length && !global.length ? <div className='rounded-md border border-dashed border-ui-border p-3 text-xs text-ui-muted'>{historyReady && sites ? 'No browser runs recorded yet.' : 'Loading browser runs…'}</div> : null}
             </div>
         </section>
     )
+}
+
+function RunDetails({startedAt,results}: {startedAt: string; results: BrowserRunHistory['providerResults']}) {
+    return <>
+        <span className='row-span-2 inline-flex md:row-span-1'><ProviderBadges results={results}/></span>
+        <time dateTime={startedAt} suppressHydrationWarning title={new Date(startedAt).toLocaleString()} className='whitespace-nowrap text-[11px] tabular-nums text-ui-muted sm:text-xs md:w-16 md:text-right'>{recentTime(startedAt)}</time>
+    </>
 }
 
 export function RunHistoryActions({ target, density, disabled, sharing, menuOpen, onShare, onToggleMenu, onDelete }: {
