@@ -91,3 +91,15 @@ test('phase durations add up even when rounded and without a shell measurement',
         expect(values.reduce((a, b) => a + b, 0)).toBe(total)
     }
 })
+
+test('only blocking work after shell verification counts toward the last six seconds', () => {
+    const saved = { ...project, metadata: { ...project.metadata, projectCompletedAt: start + 10200,
+        projectTrace: [['files', start + 1300], ['vm', start + 1400], ['status', start + 3000],
+            ['pause', start + 5000], ['status', start + 5800], ['sync', start + 6200]] } }
+    const html = renderToStaticMarkup(<InferenceTimingDetails timing={timing} project={saved} />)
+    const rows = html.split('</button>')[1].split('Events')[0]
+    expect(rows).not.toContain('Remaining setup')
+    expect(rows).not.toContain('VM request')
+    for (const label of ['VM status checks', 'Polling delay', 'Workspace sync wait']) expect(rows).toContain(label)
+    expect([...rows.matchAll(/>(\d+\.\d)s</g)].map(match => match[1])).toEqual(['1.3', '2.9', '1.2', '0.8', '4.0', '10.2'])
+})

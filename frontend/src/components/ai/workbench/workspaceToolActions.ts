@@ -1,3 +1,4 @@
+import type { ProjectTrace } from './projectTiming'
 import { starterRequest } from './starterRequest'
 import { buildNextjsDockerTemplate } from '@/utils/ai/nextjsDockerTemplate'
 import { updateShare } from '@/utils/share/put'
@@ -7,7 +8,7 @@ import randomId from '@/utils/random/randomId'
 import { slugify } from './toolTags'
 import type { AiToolCall } from './aiToolTypes'
 
-type ToolResult = { projectVm?: string, ok: boolean, message: string, artifacts?: AIArtifact[] }
+type ToolResult = { projectVm?: string, projectTrace?: ProjectTrace, ok: boolean, message: string, artifacts?: AIArtifact[] }
 
 export async function runWorkspaceTool(
     conversation: AIConversation,
@@ -52,6 +53,7 @@ export async function runWorkspaceTool(
         return { ok: result.status < 400, message: result.message }
     }
     if (toolCall.action === 'create_project') {
+        const projectTrace: ProjectTrace = [['files', Date.now()]]
         const projectName = toolCall.projectName || conversation.title || 'hanasand-project'
         const safeVmName = slugify(toolCall.vmName || projectName)
             .replace(/^[^a-z]+/, '')
@@ -71,6 +73,7 @@ export async function runWorkspaceTool(
         if (!scaffold?.files.length) {
             return { ok: false, message: `Could not create ${projectName}: the repository setup did not return project files, so no VM was started.` }
         }
+        projectTrace.push(['vm', Date.now()])
         progress?.('Requesting VM')
         let result = await createVm({
             name: vmName,
@@ -122,31 +125,35 @@ export async function runWorkspaceTool(
         const deadline = startedAt + 15 * 60_000
         let state: { status: string, reason?: string } | null
         do {
+            projectTrace.push(['status', Date.now()])
             state = await getProjectStatus(vmName).catch(() => null)
             const normalized = state?.status.toLowerCase()
             if (normalized === 'running' || normalized === 'error') break
+            projectTrace.push(['pause', Date.now()])
             if (state?.reason) progress?.(state.reason)
             if (Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, Date.now() - startedAt < 20_000 ? 750 : 5000))
         } while (Date.now() < deadline)
 
         if (state?.status.toLowerCase() === 'running') {
             if (warm) {
+                projectTrace.push(['sync', Date.now()])
                 progress?.('Syncing workspace files')
                 const saved = await synced
                 return {
-                    projectVm: vmName,
+                    projectVm: vmName, projectTrace,
                     ok: saved,
                     message: saved ? `Created ${vmName} and started the app on port 3000.`
                         : `VM ${vmName} is running, but the editor files could not be saved.`,
                 }
             }
+            projectTrace.push(['preview', Date.now()])
             progress?.('Looking up preview address')
             const preview = await (dependencies.getProjectPreview || (async (name: string) => {
                 const result = await requestVmPublicServices(name)
                 return result.portAlias.replace('<port>', '3000')
             }))(vmName).catch(() => null)
             return {
-                projectVm: vmName,
+                projectVm: vmName, projectTrace,
                 ok: Boolean(preview),
                 message: preview
                     ? `Created ${projectName}, installed its dependencies, built it, and confirmed the app responds on the VM. Preview: http://${preview}`

@@ -1,3 +1,4 @@
+import type { ProjectTrace } from './projectTiming'
 import { useCallback, useRef, useState } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { useShareWorkspaceState } from './useShareWorkspaceState'
@@ -38,7 +39,7 @@ export function useWorkbenchState({
         conversation: AIConversation,
         toolCall: AiToolCall,
         onProgress?: (event: Record<string, unknown>) => void
-    ) => Promise<{ projectVm?: string, ok: boolean, message: string, artifacts?: AIArtifact[], memoryChange?: AiMemoryChange }>>(
+    ) => Promise<{ projectVm?: string, projectTrace?: ProjectTrace, ok: boolean, message: string, artifacts?: AIArtifact[], memoryChange?: AiMemoryChange }>>(
         async () => ({ ok: false, message: 'Tool unavailable.' })
     )
     const refreshRuntimeRef = useRef<() => Promise<void>>(async () => {})

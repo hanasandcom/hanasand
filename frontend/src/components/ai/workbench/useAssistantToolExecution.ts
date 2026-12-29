@@ -144,7 +144,7 @@ export function useAssistantToolExecution(
                     metadata: {
                         ...runningMessage.metadata,
                         ...conversationsRef.current.find(c => c.id === conversation.id)?.messages.find(m => m.id === toolMessageId)?.metadata,
-                        ...(result.projectVm ? { projectVm: result.projectVm, openTerminal, projectCompletedAt: Date.now() } : {}),
+                        ...(result.projectVm ? { projectVm: result.projectVm, openTerminal, projectTrace: result.projectTrace, projectCompletedAt: Date.now() } : {}),
                         toolState: result.ok ? 'completed' : 'error',
                         ...(memoryAction ? { memoryAction: true } : {}),
                         ...(result.memoryChange ? { memoryChange: result.memoryChange } : {}),

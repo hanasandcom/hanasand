@@ -1,3 +1,4 @@
+import { projectWaits } from '../workbench/projectTiming'
 import { useId, useRef, useEffect } from 'react'
 import type { InferenceTiming } from '../workbench/inferenceTiming'
 import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
@@ -44,7 +45,7 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
             overflow-auto rounded-xl border border-ui-border bg-ui-panel p-3 text-ui-muted shadow-lg
             [&:popover-open]:grid grid-cols-[1fr_auto] gap-x-5 gap-y-1'>
             {project ? <>
-                <ProjectPhases response={timing?.completedMs} total={total}
+                <ProjectPhases start={start} trace={project.metadata?.projectTrace} end={end} response={timing?.completedMs} total={total}
                     shell={startup?.pwdVerified ? startup.createToPwdMs : undefined} />
                 <TimingRow label='Total' value={total} strong />
                 {hasEvents && <dt className='col-span-2 mt-1 border-t border-ui-border pt-2 font-medium'>Events</dt>}
@@ -69,17 +70,32 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
     </section>
 }
 
-function ProjectPhases({ response, shell, total }: { response?: number, shell?: number, total: number }) {
+function ProjectPhases({ response, shell, total, trace, start, end }: {
+    response?: number, shell?: number, total: number, trace?: unknown, start: number, end?: unknown
+}) {
     if (response === undefined || !Number.isFinite(response) || response < 0 || response > total) return null
     // Round the boundaries once so displayed intervals sum to the displayed total.
     const responseEnd = Math.round(response / 100)
     const finish = Math.round(total / 100)
     const verified = shell !== undefined && shell >= response && shell <= total
-    const split = verified ? Math.round(shell / 100) : responseEnd
+    const boundary = verified ? shell : response
+    const split = Math.round(boundary / 100)
+    const origin = Number.isFinite(start) ? start : typeof end === 'number' ? end - total : NaN
+    const waits = typeof end === 'number' ? projectWaits(trace, origin + boundary, end) : []
+    if (waits.length && origin + total > end) waits.push(['Terminal wait', origin + total - end])
+    let elapsed = boundary
+    let previous = split
+    const rows = waits.map(([label, duration]) => {
+        elapsed += duration
+        const next = Math.round(elapsed / 100)
+        const value = (next - previous) * 100
+        previous = next
+        return value > 0 ? <TimingRow key={label} label={label} value={value} /> : null
+    })
     return <>
         <TimingRow label='Response' value={responseEnd * 100} />
         {verified && <TimingRow label='Shell startup' value={(split - responseEnd) * 100} />}
-        {finish > split && <TimingRow label={verified ? 'Remaining setup' : 'Project setup'} value={(finish - split) * 100} />}
+        {waits.length ? rows : finish > split && <TimingRow label={verified ? 'Remaining setup' : 'Project setup'} value={(finish - split) * 100} />}
     </>
 }
 

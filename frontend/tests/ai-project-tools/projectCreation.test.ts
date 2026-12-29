@@ -54,6 +54,7 @@ test('creates the repository and runs a Next.js app in an Ubuntu VM', async () =
     })
 
     expect(result?.ok).toBe(true)
+    expect(result?.projectTrace?.map(([phase]) => phase)).toEqual(['files', 'vm', 'status', 'preview'])
     expect(scaffoldCalls).toEqual([['nextjs_docker', 'Demo App', null, undefined]])
     expect(vmCalls).toEqual([{
         name: 'demo-app',
@@ -146,6 +147,7 @@ test('the VM, console and editor agree on the automatically assigned starter nam
             getProjectStatus: async name => { names.push(name); return { status: 'running' } },
             setStatusNotice: () => {},
         })
+    expect(result?.projectTrace?.map(([phase]) => phase)).toEqual(['files', 'vm', 'status', 'sync'])
     expect(names).toEqual(Array(3).fill('sandbox-abc123'))
     expect(result?.projectVm).toBe('sandbox-abc123')
     expect(result?.ok).toBe(true)
