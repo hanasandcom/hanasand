@@ -152,7 +152,7 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
                     ))}
                 </details>
             </div>
-            <div className='sticky top-16 bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-y border-ui-border bg-ui-panel py-4 pl-4 pr-20 lg:pr-4'>
+            <div className='sticky top-16 bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-y border-ui-border bg-ui-panel py-4 pl-4 pr-20 xl:pr-4'>
                 <div>
                     <p className='text-xs text-ui-muted'>Monthly total · {name}</p>
                     <output className='text-2xl font-medium tracking-tight tabular-nums'>{quote ? quote.total + ' kr' : 'Check quantities'}</output>
