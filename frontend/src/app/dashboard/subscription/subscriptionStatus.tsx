@@ -55,7 +55,7 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
         finally { setSaving(false) }
     }
 
-    if (!ready) return <p className='p-4'>Loading usage…</p>
+    if (!ready) return <section className='mx-auto w-full max-w-2xl py-10 md:py-20'><p role='status' className='py-5 text-ui-muted'>Loading usage…</p>{children}</section>
     const usage = (planRow?: React.ReactNode) => <Usage data={status} refresh={() => reload(n => n+1)} plan={planRow}>{children}</Usage>
     if (!status?.subscription) return usage()
 
