@@ -2,7 +2,7 @@ import { ProjectConsole, SetupProgress } from './ProjectConsole'
 import getVM from '@/utils/vms/fetch/getVM'
 import { projectStages } from '../workbench/projectProgress'
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, FolderCheck, SquareTerminal, X, Timer, Zap, Snowflake, RefreshCw, CheckCheck } from 'lucide-react'
+import { CircleAlert, FolderCheck, SquareTerminal, X } from 'lucide-react'
 import { ThinkingIndicator } from './ThinkingIndicator'
 import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
 import { startupPathFromStages } from '@/components/vms/consoleStartupTiming'
@@ -57,12 +57,6 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
             onStartupTiming?.(message.id, timing)
         }
     }, [message.id, onStartupTiming, observed, running, savedTiming, setupPath])
-    const setupMs = message.metadata?.toolDurationMs
-    const readyMs = savedTiming?.createToConsoleReadyMs
-    const hasReady = typeof readyMs === 'number' && Number.isFinite(readyMs) && readyMs >= 0
-    const total = hasReady ? readyMs : setupMs
-    const timerLabel = hasReady ? 'Console ready' : 'Tool runtime'
-    const StartIcon = savedTiming?.setupPath === 'cold' ? Snowflake : Zap
     return <div className='grid min-w-0 gap-2'>
         <div className='flex min-w-0 items-center gap-2 text-sm text-ui-muted'>
             {running ? <div className='min-w-0 flex-1'>
@@ -83,28 +77,6 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
             </button>}
         </div>
         {running && <SetupProgress lines={lines} started={message.createdAt} />}
-        {!running && !failed && Number.isFinite(total) && <details
-            className='min-w-0 justify-self-start text-xs tabular-nums text-ui-muted'>
-            <summary title={timerLabel} className='inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md
-                hover:text-ui-text focus-visible:outline-2 [&::-webkit-details-marker]:hidden'>
-                <Timer size={14} aria-hidden/><span className='sr-only'>{timerLabel} </span>{formatDuration(total)}
-            </summary>
-            <ul className='mt-1 grid gap-2 rounded-xl border border-ui-border bg-ui-canvas/60 p-3
-                [&>li]:flex [&>li]:items-center [&>li]:gap-1.5'>
-                {hasReady && <li><SquareTerminal size={14} aria-hidden/>Console ready {formatDuration(readyMs)}</li>}
-                {savedTiming?.pwdVerified && <li><CheckCheck size={14} aria-hidden/>
-                    pwd returned {formatDuration(savedTiming.createToPwdMs)}
-                </li>}
-                {typeof setupMs === 'number' && Number.isFinite(setupMs) &&
-                    <li><Timer size={14} aria-hidden/>Tool runtime {formatDuration(setupMs)}</li>}
-                {savedTiming?.setupPath && savedTiming.setupPath !== 'unknown' &&
-                    <li><StartIcon size={14} aria-hidden/>{savedTiming.setupPath === 'warm' ? 'Warm' : 'Cold'} start</li>}
-                {!!savedTiming?.reconnectCount && <li><RefreshCw size={14} aria-hidden/>
-                    {savedTiming.reconnectCount} reconnect{savedTiming.reconnectCount === 1 ? '' : 's'}
-                    {typeof savedTiming.lastReconnectMs === 'number' && ` (${formatDuration(savedTiming.lastReconnectMs)})`}
-                </li>}
-            </ul>
-        </details>}
         {opened && targetVm && <dialog ref={dialog} onClose={() => setOpened(false)} aria-label='Project terminal'
             onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
             className='fixed inset-0 m-auto max-h-[92dvh] w-[min(94vw,64rem)] rounded-2xl border border-ui-border
@@ -124,9 +96,4 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
             </div>
         </dialog>}
     </div>
-}
-
-function formatDuration(value: unknown) {
-    if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
-    return value < 1000 ? `${Math.round(value)}ms` : `${(value / 1000).toFixed(1)}s`
 }

@@ -1,39 +1,38 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ProjectActivity } from '../src/components/ai/chat/ProjectActivity'
+import { InferenceTimingDetails } from '../src/components/ai/chat/InferenceTimingDetails'
 
-test('startup timing defaults to one total with a closed breakdown', () => {
-    const html = renderToStaticMarkup(<ProjectActivity message={{
-        id: 'project', role: 'tool', content: 'Created Demo and started the app on port 3000.',
-        createdAt: '2026-12-12T12:00:00Z', metadata: { tool: 'create_project', toolState: 'completed', projectName: 'Demo', toolDurationMs: 1420,
-            projectVm: 'demo', projectStartupTiming: { consoleReadyAt: '2026-12-12T12:00:02Z', createToConsoleReadyMs: 2000,
-                setupPath: 'warm', reconnectCount: 1, lastReconnectMs: 330 } },
-    }} />)
+const start = Date.parse('2026-12-12T12:00:00Z')
+const timing = { requestedAt: start, completedMs: 1300 }
+const project: AIConversationMessage = {
+    id: 'project', role: 'tool', content: 'Created Demo.', createdAt: new Date(start + 10250).toISOString(),
+    metadata: { tool: 'create_project', toolState: 'completed', projectName: 'Demo', toolDurationMs: 8900,
+        projectVm: 'demo', openTerminal: true, projectStartupTiming: { createToConsoleReadyMs: 3600,
+            setupPath: 'warm', reconnectCount: 1, lastReconnectMs: 773, pwdVerified: true, createToPwdMs: 4200 } },
+}
+
+test('one request dropdown includes setup without adding overlapping milestones', () => {
+    const card = renderToStaticMarkup(<ProjectActivity message={project} />)
+    expect(card).toContain('Terminal')
+    expect(card).not.toContain('<details')
+    expect(card).not.toContain('8.9s')
+    const html = renderToStaticMarkup(<InferenceTimingDetails timing={timing} project={project} />)
     const [header, metrics] = html.split('</summary>')
-    expect(header).toContain('<details')
-    expect(header).not.toMatch(/<details[^>]* open/)
-    expect(header).toContain('2.0s')
-    expect(header).not.toContain('reconnect')
-    expect(header).toContain('Terminal')
-    expect(header).not.toContain('1.4s')
-    expect(metrics).toContain('Tool runtime 1.4s')
-    expect(metrics).toContain('Console ready 2.0s')
-    expect(metrics).toContain('Warm start')
-    expect(metrics).toContain('1 reconnect (330ms)')
-    expect(metrics.match(/<svg/g)).toHaveLength(4)
+    expect(header).not.toMatch(/<details[^>]* open=/)
+    expect(header).toContain('10.3s')
+    expect(header).not.toContain('1.3s')
+    for (const value of ['1.3s', '8.9s', 'at 3.6s', 'at 4.2s', 'warm', 'Reconnects']) expect(metrics).toContain(value)
 })
 
-test('overlapping milestones and reconnects do not inflate the total', () => {
-    const html = renderToStaticMarkup(<ProjectActivity message={{
-        id: 'project', role: 'tool', content: 'Created Demo.', createdAt: '2026-12-12T12:00:00Z',
-        metadata: { tool: 'create_project', toolState: 'completed', toolDurationMs: 8900,
-            projectStartupTiming: { consoleReadyAt: '2026-12-12T12:00:03Z', createToConsoleReadyMs: 3600,
-                reconnectCount: 1, lastReconnectMs: 773, pwdVerified: true, createToPwdMs: 4200 } },
-    }} />)
-    const [header, metrics] = html.split('</summary>')
-    expect(header).toContain('3.6s')
-    expect(header).not.toContain('8.9s')
-    expect(metrics).toContain('Tool runtime 8.9s')
-    expect(metrics).toContain('pwd returned 4.2s')
-    expect(metrics).toContain('1 reconnect (773ms)')
+test('no completed response clock while setup is in progress', () => {
+    const running = { ...project, metadata: { ...project.metadata, toolState: 'running' } }
+    expect(renderToStaticMarkup(<InferenceTimingDetails timing={timing} project={running} />)).toBe('')
+    expect(renderToStaticMarkup(<InferenceTimingDetails timing={timing} />)).toContain('1.3s')
+})
+
+test('stored completion survives reloading a tool with its original creation date', () => {
+    const saved = { ...project, createdAt: new Date(start).toISOString(),
+        metadata: { ...project.metadata, projectCompletedAt: start + 11000 } }
+    expect(renderToStaticMarkup(<InferenceTimingDetails timing={timing} project={saved} />)).toContain('11.0s')
 })
