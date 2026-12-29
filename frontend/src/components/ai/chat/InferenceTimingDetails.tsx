@@ -14,8 +14,12 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
     const start = timing?.requestedAt ?? (typeof submitted === 'string' ? Date.parse(submitted) : NaN)
     const end = project?.metadata?.projectCompletedAt
     const elapsed = project ? (typeof end === 'number' ? end : Date.parse(project.createdAt)) - start : NaN
-    // Readiness and shell probes overlap setup. Only include automatic startup milestones.
-    const milestones = [elapsed, setup, timing?.completedMs,
+    // Older saved tools retain their creation time, not completion. Setup
+    // starts after the response, so their sum is a lower bound on elapsed time.
+    const sequential = typeof setup === 'number' && Number.isFinite(setup) && setup >= 0
+        ? setup + (timing?.completedMs ?? 0) : timing?.completedMs
+    // Console and shell milestones already measure from submission.
+    const milestones = [elapsed, sequential,
         project?.metadata?.openTerminal === true ? startup?.createToConsoleReadyMs : undefined,
         startup?.pwdVerified ? startup.createToPwdMs : undefined]
     const total = project ? Math.max(...milestones.filter((v): v is number =>

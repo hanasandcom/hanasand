@@ -53,3 +53,13 @@ test('project appears once inside the assistant reply before actions', () => {
     expect(html.indexOf('>Demo<')).toBeLessThan(html.indexOf('Copy response'))
     expect(html.match(/popover="auto"/g)).toHaveLength(1)
 })
+
+test('legacy tool creation timestamp cannot erase the response duration', () => {
+    const saved = { ...project, createdAt: new Date(start + timing.completedMs).toISOString() }
+    const html = renderToStaticMarkup(<InferenceTimingDetails timing={timing} project={saved} />)
+    const [button, panel] = html.split('</button>')
+    expect(button).toContain('10.2s')
+    expect(panel).toContain('10.2s')
+    expect(panel).toContain('1.3s')
+    expect(panel).toContain('8.9s')
+})
