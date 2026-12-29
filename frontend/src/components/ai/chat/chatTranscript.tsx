@@ -52,8 +52,10 @@ export function ChatTranscript({
                     && !(message.role === 'tool' && message.metadata?.tool !== 'browser_task'
                         && message.metadata?.tool !== 'create_project'))
                 .map((original, index, visible) => {
+                    if (original.role === 'tool' && original.metadata?.tool === 'create_project'
+                        && visible[index - 1]?.role === 'assistant') return null
                     const next = visible[index + 1]
-                    const project = next?.role === 'tool' && next.metadata?.tool === 'create_project' ? next : undefined
+                    const project = original.role === 'assistant' && next?.role === 'tool' && next.metadata?.tool === 'create_project' ? next : undefined
                     const stream = original.pending && original.role === 'assistant'
                         ? streamingTool(original.content) : undefined
                     const { content, agents } = agentTranscript(stream?.text ?? original.content, original.metadata?.toolActivities)
@@ -118,6 +120,9 @@ export function ChatTranscript({
                                 <NavigationArtifacts artifacts={artifacts} />
                                 <ArtifactList artifacts={standardArtifacts} onPreview={onPreview} />
                             </>}
+                        {project && <div className='mt-3 rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted'>
+                            <ProjectActivity key={project.id} message={project} onStartupTiming={onProjectStartupTiming} />
+                        </div>}
                         {message.role === 'assistant' && !message.pending && <ReplyActions chat={conversation} message={message}
                             retry={hasPendingAssistant ? undefined : onRetry} />}
                     </article>

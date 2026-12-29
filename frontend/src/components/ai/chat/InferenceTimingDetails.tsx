@@ -1,8 +1,12 @@
+import { useId, useRef, useEffect } from 'react'
 import type { InferenceTiming } from '../workbench/inferenceTiming'
 import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
 import { ChevronDown, Clock3 } from 'lucide-react'
 
 export function InferenceTimingDetails({ timing, project }: { timing?: InferenceTiming, project?: AIConversationMessage }) {
+    const panelId = useId()
+    const listeners = useRef<AbortController | null>(null)
+    useEffect(() => () => listeners.current?.abort(), [])
     if (project?.metadata?.toolState === 'running') return null
     const startup = project?.metadata?.projectStartupTiming as ProjectStartupTiming | undefined
     const setup = project?.metadata?.toolDurationMs
@@ -17,13 +21,22 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
     const total = project ? Math.max(...milestones.filter((v): v is number =>
         typeof v === 'number' && Number.isFinite(v) && v >= 0)) : timing?.completedMs
     if (total === undefined || !Number.isFinite(total)) return null
-    return <details aria-label={project ? 'Request timing' : 'Inference timing'} className='ml-auto w-fit shrink-0 text-[11px] open:basis-full tabular-nums text-ui-muted'>
-        <summary className='ml-auto flex h-7 w-fit cursor-pointer list-none items-center gap-1.5 rounded-full border border-transparent px-1.5 py-1 hover:border-ui-border hover:bg-ui-raised hover:text-ui-text [&::-webkit-details-marker]:hidden'>
+    return <section className='ml-auto shrink-0 text-[11px] tabular-nums text-ui-muted'>
+        <button type='button' popoverTarget={panelId} aria-label={`Request timing, ${seconds(total)}`}
+            onClick={event => {
+                listeners.current?.abort()
+                listeners.current = new AbortController()
+                positionTiming(event.currentTarget, panelId, listeners.current)
+            }}
+            className='flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-transparent px-1.5 py-1
+                hover:border-ui-border hover:bg-ui-raised hover:text-ui-text'>
             <Clock3 size={13} aria-hidden='true' />
             <span>{seconds(total)}</span>
             <ChevronDown size={12} aria-hidden='true' />
-        </summary>
-        <dl className='mt-1 ml-auto grid w-fit min-w-48 grid-cols-[1fr_auto] gap-x-5 gap-y-1 rounded-xl border border-ui-border bg-ui-panel p-3 shadow-lg'>
+        </button>
+        <dl id={panelId} popover='auto' className='fixed inset-auto m-0 min-w-48 max-w-[calc(100vw-1rem)]
+            overflow-auto rounded-xl border border-ui-border bg-ui-panel p-3 text-ui-muted shadow-lg
+            [&:popover-open]:grid grid-cols-[1fr_auto] gap-x-5 gap-y-1'>
             {project ? <>
                 <TimingRow label='Response' value={timing?.completedMs} />
                 {typeof setup === 'number' && <TimingRow label='Setup' value={setup} />}
@@ -41,7 +54,27 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
             </>}
             <TimingRow label='Total' value={total} strong />
         </dl>
-    </details>
+    </section>
+}
+
+function positionTiming(button: HTMLButtonElement, id: string, controller: AbortController) {
+    requestAnimationFrame(() => {
+        const panel = document.getElementById(id)
+        if (controller.signal.aborted || !panel?.matches(':popover-open')) return
+        const position = () => {
+            const rect = button.getBoundingClientRect()
+            const below = window.innerHeight - rect.bottom - 12
+            const above = rect.top - 12
+            const flip = below < panel.scrollHeight + 2 && above > below
+            panel.style.maxHeight = Math.max(0, flip ? above : below) + 'px'
+            panel.style.top = (flip ? rect.top - panel.offsetHeight - 4 : rect.bottom + 4) + 'px'
+            panel.style.left = Math.max(8, rect.right - panel.offsetWidth) + 'px'
+        }
+        position()
+        window.addEventListener('resize', position, { signal: controller.signal })
+        window.addEventListener('scroll', position, { signal: controller.signal, capture: true })
+        panel.addEventListener('beforetoggle', () => controller.abort(), { once: true })
+    })
 }
 
 function TimingRow({ label, value, strong = false, milestone = false }: { milestone?: boolean, label: string, value?: number, strong?: boolean }) {

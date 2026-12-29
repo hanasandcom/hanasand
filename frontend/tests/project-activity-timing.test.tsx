@@ -1,3 +1,4 @@
+import { ChatTranscript } from '../src/components/ai/chat/chatTranscript'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ProjectActivity } from '../src/components/ai/chat/ProjectActivity'
@@ -18,8 +19,9 @@ test('one request dropdown includes setup without adding overlapping milestones'
     expect(card).not.toContain('<details')
     expect(card).not.toContain('8.9s')
     const html = renderToStaticMarkup(<InferenceTimingDetails timing={timing} project={project} />)
-    const [header, metrics] = html.split('</summary>')
-    expect(header).not.toMatch(/<details[^>]* open=/)
+    const [header, metrics] = html.split('</button>')
+    expect(header.toLowerCase()).toContain('popovertarget')
+    expect(metrics).toContain('popover="auto"')
     expect(header).toContain('10.3s')
     expect(header).not.toContain('1.3s')
     for (const value of ['1.3s', '8.9s', 'at 3.6s', 'at 4.2s', 'warm', 'Reconnects']) expect(metrics).toContain(value)
@@ -35,4 +37,19 @@ test('stored completion survives reloading a tool with its original creation dat
     const saved = { ...project, createdAt: new Date(start).toISOString(),
         metadata: { ...project.metadata, projectCompletedAt: start + 11000 } }
     expect(renderToStaticMarkup(<InferenceTimingDetails timing={timing} project={saved} />)).toContain('11.0s')
+})
+
+test('project appears once inside the assistant reply before actions', () => {
+    const conversation = { messages: [
+        { id: 'reply', role: 'assistant', content: 'Starting project setup.', createdAt: project.createdAt,
+            metadata: { inferenceTiming: timing } }, project,
+    ] } as AIConversation
+    const noop = () => {}
+    const html = renderToStaticMarkup(<ChatTranscript conversation={conversation} scrollRef={{ current: null }}
+        isThinking={false} suggestions={[]} onSelectSuggestion={noop} onEditPrompt={noop}
+        onDeletePrompt={noop} onMovePrompt={noop} onPreview={noop} />)
+    expect(html.match(/<article /g)).toHaveLength(1)
+    expect(html.match(/>Demo</g)).toHaveLength(1)
+    expect(html.indexOf('>Demo<')).toBeLessThan(html.indexOf('Copy response'))
+    expect(html.match(/popover="auto"/g)).toHaveLength(1)
 })
