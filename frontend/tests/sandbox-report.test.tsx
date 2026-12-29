@@ -22,7 +22,7 @@ test('cards distinguish extracted URLs from failed requests and retain details',
 import {ReportEvidence,findings} from '../src/app/sandbox/_browser/browser/report/ReportEvidence'
 test('saved assessments avoid repeating a clean conclusion',()=>{
     const html=render(<VerdictText report={{target:'https://vg.no/'}} text='www.vg.no is a newspaper. No security alerts were triggered during capture. The page loaded normally with connections to Schibsted infrastructure and Google Fonts. No concrete threats were identified in this capture.'/>)
-    expect(html).toEndWith('is a newspaper. No threats were found in this capture.</span>')
+    expect(html).toEndWith('is a newspaper. No threats were found during this run.</span>')
 })
 test('captured HTML stays inert and device checks are distinct from download warnings',()=>{
     const report={captures:[{evidence:{sourceCode:'<script>navigator.platform</script>'}}]}
@@ -32,4 +32,10 @@ test('captured HTML stays inert and device checks are distinct from download war
     for(const word of ['&lt;script&gt;','30 ms','broken','Load times','Source code','Logs']) expect(html).toContain(word)
     expect(html).not.toContain('<script>')
     expect(findings({captures:[{evidence:{textExcerpt:'PowerShell Invoke-WebRequest Invoke-Expression'}}]},[])[0]).toContain('Possible dropper')
+})
+
+import {formatSource} from '../src/app/sandbox/_browser/browser/report/CapturedSource'
+test('source separates elements and preserves quoted attribute values',()=>{
+    const pretty=formatSource('<html><body><img alt="a > b"><p>hello</p></body></html>')
+    expect(pretty).toContain('    <img alt="a > b">\n    <p>\n      hello')
 })

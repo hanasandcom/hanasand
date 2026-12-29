@@ -1,5 +1,7 @@
 'use client'
 
+import { AskReport } from './ReportChat'
+import { AlertTriangle } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { ChartNoAxesCombined, Route, ShieldCheck, Images, Network, Terminal, FileCode2, ListChecks, LockKeyhole, ChevronDown, Download, X } from 'lucide-react'
 import BrowserRunMetrics, { type RunMetrics } from '../BrowserRunMetrics'
@@ -29,17 +31,22 @@ const symbols: Record<string, typeof Route> = {
     Logs: Terminal, 'Load times': ChartNoAxesCombined, 'Source code': FileCode2, 'Script artifacts': FileCode2,
 }
 
-export function ReportPanel({ title, children, count }: { title: string; children: ReactNode; count?: number }) {
+export function ReportPanel({ title, children, count, warning }: { warning?: string; title: string; children: ReactNode; count?: number }) {
+    const [opened,setOpened]=useState(false)
     if (count === 0) return null
     const Icon = symbols[title] || ListChecks
     return (
-        <details className='group/row min-w-0 border-t border-ui-border'>
+        <details onToggle={e=>setOpened(e.currentTarget.open)} className='group/row min-w-0 border-t border-ui-border'>
             <summary className='flex cursor-pointer list-none items-center gap-3 py-3.5 text-sm text-ui-muted transition hover:text-ui-text group-open/row:text-ui-text [&::-webkit-details-marker]:hidden'>
                 <Icon aria-hidden className='size-4'/><span className='mr-auto font-medium text-ui-text'>{title}</span>
+                {warning && <span title={warning}><AlertTriangle aria-label={warning} className='size-4 text-ui-warning'/></span>}
                 {count !== undefined && <span className='text-xs tabular-nums'>{count}</span>}
                 <ChevronDown className='size-4 transition-transform group-open/row:rotate-180'/>
             </summary>
-            <div className='min-w-0 pb-4 [overflow-wrap:anywhere]'>{children}</div>
+            <div className='min-w-0 pb-4 [overflow-wrap:anywhere]'>
+                {warning && <p className='mb-2 text-xs text-ui-muted'>{warning}</p>}
+                {opened && ['Logs','Network evidence','Source code','Load times'].includes(title) && <AskReport section={title}/>}
+                {children}</div>
         </details>
     )
 }

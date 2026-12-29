@@ -7,6 +7,11 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
     const assistantIndex = findAssistantMessageIndex(messages, message)
     if (assistantIndex < 0) return conversation
     const assistant = messages[assistantIndex]
+    if (toolId === 'model_queue') {
+        const toolProgressLabel = message.toolState === 'running' ? sanitizeProgressLabel(message.toolProgressLabel) : null
+        messages[assistantIndex] = { ...assistant, metadata: { ...assistant.metadata, toolProgressLabel } }
+        return { ...conversation, messages }
+    }
     const activities = Array.isArray(assistant.metadata?.toolActivities)
         ? assistant.metadata.toolActivities.filter(isSafeToolActivity)
         : []

@@ -1,3 +1,4 @@
+import {CapturedSource} from './CapturedSource'
 import {useState} from 'react'
 import {AlertTriangle, Info, CircleAlert} from 'lucide-react'
 import {ReportPanel, type NetworkRequestRow} from './ReportComponents'
@@ -18,8 +19,7 @@ export function findings(report: BrowserReport, logs: string[]) {
         if(capture.kind==='tool') continue
         const html=capture.evidence?.sourceCode || ''
         const sample=html+'\n'+(capture.evidence?.textExcerpt || '')
-        if(/navigator\.(?:userAgentData|platform|webdriver)\b|(?:match|test|includes)\([^)]{0,80}navigator\.userAgent/i.test(html))
-            observations.add('Device check · The page reads browser or platform details. This can be normal compatibility testing.')
+        for(const field of html.match(/navigator\.(?:userAgentData|platform|webdriver|userAgent)\b/g)||[])observations.add('Device check · '+field)
         if(/\b(?:powershell|pwsh)(?:\.exe)?\b/i.test(sample)){
             if(/(?:invoke-webrequest|invoke-restmethod|downloadstring|start-bitstransfer|\biwr\b|\birm\b)/i.test(sample) && /(?:invoke-expression|\biex\b|start-process)/i.test(sample))
                 observations.add('Possible dropper · PowerShell download and execution terms appear together. Execution was not observed by this check.')
@@ -57,20 +57,32 @@ export function ReportEvidence({report,logs,requests}: {report: BrowserReport; l
     const timed=requests.filter(r=>Number.isFinite(r.durationMs) && (r.durationMs ?? -1) >= 0).sort((a,b)=>b.durationMs!-a.durationMs!)
     const max=timed[0]?.durationMs || 1
     return <>
-        <ReportPanel title='Logs' count={logs.length}><LogFeed logs={logs}/></ReportPanel>
+        <ReportPanel title='Logs' warning={findings({},logs).join(' · ')} count={logs.length}><LogFeed logs={logs}/></ReportPanel>
         <ReportPanel title='Load times' count={timed.length}>
-            <ol aria-label='Request durations, slowest first' className='max-h-80 space-y-3 overflow-auto text-xs'>
-                {timed.map((r,i)=><li key={i} className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1'>
-                    <span title={r.url} className='truncate'>{r.url?.replace(/^https?:\/\//,'')}</span>
-                    <span className='tabular-nums'>{Math.round(r.durationMs!)} ms</span>
-                    <div className='col-span-2 h-1 rounded-full bg-ui-raised'><div className='h-full rounded-full bg-ui-muted' style={{width:r.durationMs!*100/max+'%'}}/></div>
-                </li>)}
+            <ol aria-label='Request durations, slowest first' className='max-h-80 divide-y divide-ui-border/40 overflow-auto text-xs'>
+                {timed.map((r,i)=>{
+                    let host='',file=r.url
+                    try {
+                        const u=new URL(r.url!)
+                        host=u.hostname
+                        file=u.pathname.split('/').filter(Boolean).at(-1)||host
+                    }catch{ /* Preserve partial URLs. */ }
+                    return <li key={i} className='grid grid-cols-[minmax(0,1fr)_22%_4rem] items-center gap-3 py-2'>
+                        <span title={r.url} className='grid min-w-0 gap-0.5'>
+                            <span className='truncate text-ui-text'>{file}</span>
+                            {host && host!==file && <span className='truncate text-[11px] text-ui-muted'>{host}</span>}
+                        </span>
+                        <span className='h-1 overflow-hidden rounded-full bg-ui-raised'>
+                            <span className={'block h-full rounded-full '+(i===0?'bg-ui-success/80':'bg-ui-muted/35')} style={{width:r.durationMs!*100/max+'%'}}/>
+                        </span>
+                        <span className={'text-right tabular-nums '+(i===0?'text-ui-text':'text-ui-muted')}>{Math.round(r.durationMs!)} ms</span>
+                    </li>
+                })}
             </ol>
         </ReportPanel>
-        {selected && <ReportPanel title='Source code' count={pages.length}>
+        {selected && <ReportPanel title='Source code' warning={findings(report,[]).join(' · ')} count={pages.length}>
             {pages.length>1 && <select className='mb-2 w-full bg-ui-panel' aria-label='Captured page' value={index} onChange={e=>setIndex(Number(e.target.value))}>{pages.map(([url],i)=><option key={url} value={i}>{url}</option>)}</select>}
-            <p className='mb-2 text-xs text-ui-muted'>Captured HTML{selected[1].length>=80000?' · first 80,000 characters':''}</p>
-            <pre className='max-h-96 overflow-auto whitespace-pre-wrap break-all font-mono text-xs'>{selected[1]}</pre>
+            <CapturedSource html={selected[1]}/>
         </ReportPanel>}
     </>
 }
