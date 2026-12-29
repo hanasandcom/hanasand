@@ -1,26 +1,35 @@
 import { useEffect, useRef } from 'react'
 import { historyParts } from './historyLabel'
 
-function ScrollingText({text, reverse = false}: {text: string; reverse?: boolean}) {
+export function HistoryTarget({target}: {target: string}) {
+    const {domain,prefix,path} = historyParts(target)
     const ref = useRef<HTMLSpanElement>(null)
     useEffect(() => {
         const box = ref.current
-        const line = box?.firstElementChild
-        if (!box || !line) return
+        const line = box?.querySelector('span')
+        const label = box?.querySelector('bdi')
+        if (!box || !line || !label) return
         const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
         let animation: Animation | undefined
         function measure() {
-            if (!box || !line) return
+            if (!box || !line || !label) return
             animation?.cancel()
-            const distance = line.scrollWidth - box.clientWidth
-            box.style.maskImage = distance > 1 ? 'linear-gradient(to right, transparent, black min(12px,20%), black max(80%,100% - 12px), transparent)' : ''
-            if (distance <= 1 || reduced.matches) return
-            const start = 'translateX(0)'
-            const end = 'translateX(-' + distance + 'px)'
+            const distance = line.offsetWidth - 2 * parseFloat(line.style.paddingInline || '0') - box.clientWidth
+            box.style.maskImage = distance > 1 ? 'linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent)' : ''
+            const inset = distance > 1 ? 10 : 0
+            line.style.paddingInline = inset + 'px'
+            const first = Math.max(0, label.offsetLeft + label.offsetWidth - box.clientWidth + inset)
+            const last = Math.min(distance + inset * 2, label.offsetLeft - inset)
+            const from = Math.max(0,Math.min(first,last))
+            const to = Math.min(distance + inset * 2,Math.max(first,last))
+            const start = 'translateX(-' + from + 'px)'
+            const end = 'translateX(-' + to + 'px)'
+            line.style.transform = start
+            if (to - from <= 1 || reduced.matches) return
             animation = line.animate([
                 {transform:start}, {transform:start,offset:0.12},
                 {transform:end,offset:0.88}, {transform:end},
-            ], {duration:Math.max(4500,distance*45),iterations:Infinity,direction:reverse?'alternate-reverse':'alternate'})
+            ], {duration:Math.max(4500,(to-from)*45),iterations:Infinity,direction:'alternate'})
         }
         const observer = new ResizeObserver(measure)
         observer.observe(box)
@@ -31,17 +40,8 @@ function ScrollingText({text, reverse = false}: {text: string; reverse?: boolean
             animation?.cancel()
             reduced.removeEventListener('change',measure)
         }
-    },[text,reverse])
-    if (!text) return null
-    return <span ref={ref} className='min-w-0 overflow-hidden whitespace-pre text-ui-muted'><span className='inline-block w-max'>{text}</span></span>
-}
-
-export function HistoryTarget({target}: {target: string}) {
-    const {domain,prefix,path} = historyParts(target)
-    const long = domain.length > 36 && domain.endsWith('.onion')
-    return <span title={target} dir='ltr' className='flex min-w-0 items-baseline text-left text-sm'>
-        {prefix && <ScrollingText text={prefix} reverse />}
-        <bdi style={{color:'color-mix(in srgb, var(--ui-text) 55%, #3784ea)'}} className='max-w-full shrink-0 font-medium [overflow-wrap:anywhere]'>{long ? domain.slice(0,8)+'…'+domain.slice(-12) : domain}</bdi>
-        {(long || path) && <ScrollingText text={long ? ' · '+domain+path : path}/>}
+    },[target])
+    return <span ref={ref} title={target} dir='ltr' className='block min-w-0 overflow-hidden whitespace-nowrap text-left text-sm'>
+        <span className='relative inline-block w-max align-middle text-ui-text/55'>{prefix}<bdi className='text-ui-text'>{domain}</bdi>{path}</span>
     </span>
 }
