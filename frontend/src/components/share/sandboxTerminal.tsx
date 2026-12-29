@@ -1,3 +1,4 @@
+import { useSandboxWorkspace } from './useSandboxWorkspace'
 import TerminalSignal from './terminalSignal'
 import { ChevronDown, RefreshCw, SquareTerminal } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -7,9 +8,9 @@ import { useVmConsoleSession } from '@/components/vms/useVmConsoleSession'
 type Props = { name: string, onClose(): void, onStatus(status: string): void }
 
 export default function SandboxTerminal(props: Props) {
-    const { organizationId, loading, switching } = useWorkspace()
+    const { organizationId, pending } = useSandboxWorkspace(props.name)
     const [attempt, setAttempt] = useState(0)
-    if (loading || switching) return <div role='status' className='p-3 text-xs'>Connecting…</div>
+    if (pending) return <div role='status' className='p-3 text-xs'>Connecting…</div>
     return <Session key={JSON.stringify([organizationId, props.name, attempt])} {...props}
         organizationId={organizationId} retry={() => setAttempt(value => value + 1)} />
 }

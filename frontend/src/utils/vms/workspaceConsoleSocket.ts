@@ -2,7 +2,7 @@ import { authenticateConsoleSocket, vmConsoleSocketUrl } from '@/utils/vms/authe
 
 export class ConsoleAccessDenied extends Error {}
 
-export async function openWorkspaceConsoleSocket(apiWss: string, host: 'inspur' | 'ovh' | undefined, name: string | undefined, id: string, token: string, signal: AbortSignal, onOpen: () => void) {
+export async function openWorkspaceConsoleSocket(apiWss: string, host: 'inspur' | 'ovh' | undefined, name: string | undefined, id: string, token: string, signal: AbortSignal, onOpen: () => void, shellSlot?: number) {
     let ticket = ''
     if (!host) {
         const response = await fetch(`/api/vm-console-ticket/${encodeURIComponent(name || '')}`, { cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) })
@@ -14,7 +14,7 @@ export async function openWorkspaceConsoleSocket(apiWss: string, host: 'inspur' 
     const url = vmConsoleSocketUrl(apiWss, host, name)
     const socket = new WebSocket(url)
     socket.onopen = () => {
-        void authenticateConsoleSocket(socket, url, id, token, ticket).catch(() => socket.close())
+        void authenticateConsoleSocket(socket, url, id, token, ticket, shellSlot).catch(() => socket.close())
         onOpen()
     }
     return socket

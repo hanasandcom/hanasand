@@ -1,3 +1,4 @@
+import { claimShellSlot } from '@/utils/vms/shellSlot'
 import { useEffect, useRef, useState } from 'react'
 import { bindVmTerminal, openVmTerminal } from './openVmTerminal'
 import config from '@/config'
@@ -48,6 +49,8 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                 if (!disposed) { setOpening(false); setStatus(error instanceof Error ? error.message : 'Unable to open container.'); reconnect.current = () => window.location.reload() }
             })
             if (!prepared || disposed) return
+            const slot = name && !host ? await claimShellSlot(name, controller.signal) : undefined
+            if (disposed) return
             const opened = await openVmTerminal(() => disposed ? null : container.current)
             if (!opened || !container.current || disposed) { opened?.terminal.dispose(); return }
             let ready = false
@@ -87,7 +90,7 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
                 ready = false
                 failed = false
                 try {
-                    const nextSocket = await openWorkspaceConsoleSocket(config.url.api_wss, host, name, getCookie('id') || '', decodeURIComponent(getCookie('access_token') || ''), controller.signal, () => { if (!disposed && attempt === connectionAttempt) setStatus('Opening console…') })
+                    const nextSocket = await openWorkspaceConsoleSocket(config.url.api_wss, host, name, getCookie('id') || '', decodeURIComponent(getCookie('access_token') || ''), controller.signal, () => { if (!disposed && attempt === connectionAttempt) setStatus('Opening console…') }, slot)
                     if (disposed || attempt !== connectionAttempt) { nextSocket.close(); return }
                     socket = nextSocket
                     // Boot and service installation can outlast the initial workspace ticket.
