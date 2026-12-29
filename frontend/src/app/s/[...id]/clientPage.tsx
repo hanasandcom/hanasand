@@ -132,6 +132,7 @@ export default function ClientPage(props: ClientPageProps) {
                 />
             ) : null}
             <Terminal
+                sandboxName={props.sandboxName}
                 share={state.share} open={state.terminalOpen} setOpen={state.setTerminalOpen}
                 shareTerminalHeight={props.shareTerminalHeight} triggerChange={state.triggerTerminalChange}
                 setTriggerChange={state.setTriggerTerminalChange} setTerminalStatus={state.setTerminalStatus}

@@ -36,6 +36,7 @@ export default async function Page(props: {
     return (
         <div className='w-full h-[92.5vh]'>
             <SharePageClient
+                sandboxName={/^sandbox-[a-f0-9]{6}$/.test(alias) && project.share.alias === alias ? alias : undefined}
                 id={project.share.id}
                 share={typeof activeShare === 'string' || !activeShare ? project.share : activeShare}
                 openFolders={openFolders}

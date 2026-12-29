@@ -1,10 +1,10 @@
 import type { ReactNode, ComponentProps, Dispatch, SetStateAction } from 'react'
-import { CheckCircle2, CloudOff, Code2, FileCode2, Loader2, MessageSquare, Radio, TerminalSquare } from 'lucide-react'
+import { CheckCircle2, CloudOff, Code2, FileCode2, Loader2, MessageSquare, Radio } from 'lucide-react'
 import Code from '@/components/share/code'
 import OpenFiles from '@/components/share/files/openFiles'
 import ShareChat from '@/components/share/shareChat'
 import type { ShareConflict, SharePresenceUser } from '@/components/share/useShareCodeSocket'
-import { CollaborationStatus, normalizeTerminalStatus, StatusPill } from './workspaceStatus'
+import { CollaborationStatus, StatusPill } from './workspaceStatus'
 
 type SaveState = 'saved' | 'saving' | 'queued'
 type CodeProps = ComponentProps<typeof Code>
@@ -71,11 +71,7 @@ export default function ShareWorkspaceMain({ ui, presence, code, chat }: Props) 
                             label={ui.saveState === 'saving' ? 'Saving' : ui.saveState === 'queued' ? 'Queued' : 'Saved'}
                             tone={ui.saveState === 'saved' ? 'good' : 'warn'}
                         />
-                        <StatusPill
-                            icon={<TerminalSquare className='h-3.5 w-3.5' />}
-                            label={normalizeTerminalStatus(ui.terminalStatus)}
-                            tone={ui.terminalStatus.toLowerCase().includes('ready') ? 'good' : 'neutral'}
-                        />
+
                     </div>
                 )}
                 <button

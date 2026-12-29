@@ -8,6 +8,7 @@ import { getShareRuntimeCapability } from '@/utils/share/runtimeCapabilities'
 import postShare from '@/utils/share/post'
 
 export type ClientPageProps = {
+    sandboxName?: string
     id: string
     share: Share | null
     openFolders: string[]

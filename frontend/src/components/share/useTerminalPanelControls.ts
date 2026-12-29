@@ -1,4 +1,4 @@
-import type { Dispatch, MouseEvent as ReactMouseEvent, RefObject, SetStateAction } from 'react'
+import type { Dispatch, MouseEvent as ReactMouseEvent, SetStateAction } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { removeCookie, setCookie } from 'hanasand/cookies'
 import { DEFAULT_TERMINAL_HEIGHT, preferredTerminalHeight } from './terminalLifecycle'
@@ -9,7 +9,6 @@ type Props = {
     shareTerminalHeight: number
     triggerChange: boolean | 'close'
     setTriggerChange: Dispatch<SetStateAction<boolean | 'close'>>
-    commandInputRef: RefObject<HTMLInputElement | null>
 }
 
 export function useTerminalPanelControls({
@@ -18,7 +17,6 @@ export function useTerminalPanelControls({
     shareTerminalHeight,
     triggerChange,
     setTriggerChange,
-    commandInputRef,
 }: Props) {
     const [height, setHeight] = useState(shareTerminalHeight > 0 ? shareTerminalHeight : DEFAULT_TERMINAL_HEIGHT)
     const [isDragging, setIsDragging] = useState(false)
@@ -96,10 +94,9 @@ export function useTerminalPanelControls({
     useEffect(() => {
         if (open && !lastOpenRef.current) {
             setHeight(preferredTerminalHeight(shareTerminalHeight))
-            window.setTimeout(() => commandInputRef.current?.focus(), 120)
         }
         lastOpenRef.current = open
-    }, [commandInputRef, open, shareTerminalHeight])
+    }, [open, shareTerminalHeight])
 
     function handleResizeStart(event: ReactMouseEvent) {
         setIsDragging(true)

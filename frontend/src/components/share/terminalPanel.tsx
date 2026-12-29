@@ -1,13 +1,15 @@
-import type { MouseEvent, RefObject } from 'react'
+import type { MouseEvent } from 'react'
 import type useTerminal from '@/hooks/useTerminal'
 import type { TerminalLifecycle } from '@/hooks/useTerminal'
 import TerminalViewer from './terminalViewer'
-import TerminalCommandForm from './terminalCommandForm'
+import SandboxTerminal from './sandboxTerminal'
 import TerminalHeader from './terminalHeader'
 
 type TerminalController = ReturnType<typeof useTerminal>
 
 type Props = {
+    sandboxName?: string
+    setTerminalStatus(status: string): void
     open: boolean
     share: Share | null
     height: number
@@ -18,7 +20,6 @@ type Props = {
     lifecycle: TerminalLifecycle
     chunks: string[]
     isDone: boolean
-    commandInputRef: RefObject<HTMLInputElement | null>
     onToggle(): void
     onResizeStart(event: MouseEvent): void
     onClose(): void
@@ -29,6 +30,7 @@ type Props = {
 }
 
 export default function TerminalPanel({
+    sandboxName, setTerminalStatus,
     open,
     share,
     height,
@@ -39,7 +41,6 @@ export default function TerminalPanel({
     lifecycle,
     chunks,
     isDone,
-    commandInputRef,
     onToggle,
     onResizeStart,
     onClose,
@@ -80,31 +81,32 @@ export default function TerminalPanel({
                 >
                     <div className='mx-auto mt-1.25 h-1 w-10 rounded-full bg-ui-muted group-hover:bg-ui-primary/30' />
                 </div>
-                <TerminalHeader
-                    isConnected={isConnected}
-                    participants={participants}
-                    status={status}
-                    lifecycle={lifecycle}
-                    onReconnect={onReconnect}
-                    onRestart={onRestart}
-                    onClose={onClose}
-                />
-                <div className='relative min-h-0 w-full flex-1 overflow-hidden px-2 pb-2 pt-0 text-sm font-mono text-ui-muted'>
-                    {open && share && <TerminalViewer
-                        open={open}
-                        share={share}
-                        sendInput={sendInput}
-                        sendResize={sendResize}
-                        chunks={chunks}
-                        status={status}
-                        isDone={isDone}
-                    />}
-                    <TerminalCommandForm
-                        isConnected={isConnected}
-                        inputRef={commandInputRef}
-                        sendInput={sendInput}
-                    />
-                </div>
+                {sandboxName ? (
+                    open && <SandboxTerminal name={sandboxName} onClose={onClose} onStatus={setTerminalStatus} />
+                ) : (
+                    <>
+                        <TerminalHeader
+                            isConnected={isConnected}
+                            participants={participants}
+                            status={status}
+                            lifecycle={lifecycle}
+                            onReconnect={onReconnect}
+                            onRestart={onRestart}
+                            onClose={onClose}
+                        />
+                        <div className='relative min-h-0 w-full flex-1 overflow-hidden px-2 pb-2 pt-0 text-sm font-mono text-ui-muted'>
+                            {open && share && <TerminalViewer
+                                open={open}
+                                share={share}
+                                sendInput={sendInput}
+                                sendResize={sendResize}
+                                chunks={chunks}
+                                status={status}
+                                isDone={isDone}
+                            />}
+                        </div>
+                    </>
+                )}
             </div>
         </>
     )

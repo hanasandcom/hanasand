@@ -1,6 +1,6 @@
-import { ChevronDown, Eye, Power, RefreshCw, Wifi, WifiOff } from 'lucide-react'
+import { ChevronDown, Eye, Power, RefreshCw } from 'lucide-react'
 import type { TerminalLifecycle } from '@/hooks/useTerminal'
-import { lifecycleLabel, lifecycleTone } from './terminalLifecycle'
+import TerminalSignal from './terminalSignal'
 
 type Props = {
     isConnected: boolean
@@ -17,20 +17,8 @@ export default function TerminalHeader({ isConnected, participants, status, life
         <div className='flex min-h-[38px] shrink-0 flex-wrap justify-between gap-2 border-t border-ui-border bg-ui-panel px-3 py-1.5 text-xs text-ui-muted'>
             <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
                 <span className='font-semibold text-ui-text'>Browser terminal</span>
-                <span>{isConnected
-                    ? <Wifi className='h-3.5 w-3.5 text-ui-success' />
-                    : <WifiOff className='h-3.5 w-3.5 text-ui-text' />
-                }</span>
-                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${lifecycleTone(lifecycle)}`}>
-                    {lifecycleLabel(lifecycle)}
-                </span>
-                <span className='flex justify-between items-center gap-1'>
-                    <Eye className='h-3.5 w-3.5' />
-                    <h1>{participants}</h1>
-                </span>
-                <span className='max-w-[42vw] truncate text-ui-muted sm:max-w-[55vw]'>
-                    {status}
-                </span>
+                <TerminalSignal connected={isConnected && lifecycle !== 'connecting' && lifecycle !== 'preparing' && lifecycle !== 'error'} status={status} />
+                {participants > 1 && <span className='flex items-center gap-1'><Eye size={14} />{participants}</span>}
             </div>
             <div className='flex shrink-0 items-center gap-1'>
                 <button

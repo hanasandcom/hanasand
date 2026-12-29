@@ -1,3 +1,4 @@
+import { shareLineInput } from './shareLineInput'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { useCallback, useEffect, useRef } from 'react'
@@ -91,7 +92,7 @@ export function useShareTerminalViewer({ open, shareId, chunks, sendInput, sendR
         shareTerminalWindow.__shareTerminal = terminal
         shareTerminalWindow.__shareTerminalSendInput = content => { sendInput(content) }
 
-        const inputDisposable = terminal.onData(data => { sendInput(data) })
+        const inputDisposable = terminal.onData(shareLineInput(text => terminal.write(text), sendInput))
         writeTerminalChunks(terminal, latestChunksRef.current)
         renderedChunkCountRef.current = latestChunksRef.current.length
 

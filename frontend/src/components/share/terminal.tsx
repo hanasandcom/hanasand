@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import useTerminal, { type TerminalCredentials } from '@/hooks/useTerminal'
 import TerminalPanel from './terminalPanel'
 import { useTerminalPanelControls } from './useTerminalPanelControls'
 
 type ConsoleProps = {
+    sandboxName?: string
     open: boolean
     setOpen: React.Dispatch<React.SetStateAction<boolean>>
     share: Share | null
@@ -15,6 +16,7 @@ type ConsoleProps = {
 }
 
 export default function Terminal({
+    sandboxName,
     share,
     open,
     setOpen,
@@ -25,15 +27,13 @@ export default function Terminal({
     setTerminalCredentials,
 }: ConsoleProps) {
     const [isDone, setIsDone] = useState(false)
-    const commandInputRef = useRef<HTMLInputElement | null>(null)
-    const terminal = useTerminal({ share, active: open && Boolean(share) })
+    const terminal = useTerminal({ share, active: !sandboxName && open && Boolean(share) })
     const { height, isDragging, handleChange, handleResizeStart } = useTerminalPanelControls({
         open,
         setOpen,
         shareTerminalHeight,
         triggerChange,
         setTriggerChange,
-        commandInputRef,
     })
 
     useEffect(() => {
@@ -42,8 +42,8 @@ export default function Terminal({
     }, [])
 
     useEffect(() => {
-        setTerminalStatus(terminal.status)
-    }, [setTerminalStatus, terminal.status])
+        if (!sandboxName || !open) setTerminalStatus(terminal.status)
+    }, [sandboxName, open, setTerminalStatus, terminal.status])
 
     useEffect(() => {
         setTerminalCredentials(terminal.credentials)
@@ -51,6 +51,7 @@ export default function Terminal({
 
     return (
         <TerminalPanel
+            sandboxName={sandboxName} setTerminalStatus={setTerminalStatus}
             open={open}
             share={share}
             height={height}
@@ -61,7 +62,6 @@ export default function Terminal({
             lifecycle={terminal.lifecycle}
             chunks={terminal.chunks}
             isDone={isDone}
-            commandInputRef={commandInputRef}
             onToggle={handleChange}
             onResizeStart={handleResizeStart}
             onClose={() => setOpen(false)}
