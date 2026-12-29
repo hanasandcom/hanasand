@@ -43,6 +43,12 @@ export default async function getVM(req: FastifyRequest, res: FastifyReply) {
             return res.status(200).send([])
         }
 
+        // Console tickets need workspace membership, not a live guest probe.
+        // Keep the same access check and scoped query, including row cardinality.
+        if (id && (req.query as { view?: string })?.view === 'identity') {
+            return res.send(result.rows.map(({ name, organization_id }) => ({ name, organization_id })))
+        }
+
         const rows = (await withShareManagement(result.rows)).map(row => ({
             ...row,
             ...vmActionPermissions(row, viewer.admin),

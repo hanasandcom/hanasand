@@ -40,7 +40,7 @@ test('the VM lookup uses the verified session and issues fresh, session-bound ti
     const first = await request()
     expect(first.status).toBe(200)
     expect(first.headers.get('cache-control')).toBe('no-store')
-    expect(sent?.url).toEndWith('/vm/cashflow')
+    expect(sent?.url).toEndWith('/vm/cashflow?view=identity')
     expect(sent?.redirect).toBe('error')
     expect(sent?.headers.get('id')).toBe('user')
     expect(sent?.headers.get('authorization')).toBe('Bearer checked-session')

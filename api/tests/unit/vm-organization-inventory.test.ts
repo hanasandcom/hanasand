@@ -147,3 +147,19 @@ test('inventory separates VM rename permission from admin power access and block
         viewerAdmin = false
     }
 })
+
+test('console identity keeps workspace scoping and omits unrelated VM details', async () => {
+    organizationId = 'cashflow'
+    queries.length = 0
+    const scoped = await app.inject('/vm/cashflow-vm?view=identity')
+    expect(scoped.statusCode).toBe(200)
+    expect(queries[0]).toEqual({ sql: 'getVmByIdInOrganization.sql', params: ['cashflow-vm', 'cashflow', 'cashflow-member'] })
+    expect(scoped.json()).toEqual([{ name: 'cashflow-vm', organization_id: 'cashflow' }])
+    organizationId = null
+    inventory = []
+    expect((await app.inject('/vm/cashflow-vm?view=identity')).statusCode).toBe(404)
+    inventory = [{ name: 'personal', organization_id: null, owner: 'private', status: 'Running' }]
+    const personal = await app.inject('/vm/personal?view=identity')
+    expect(personal.json()).toEqual([{ name: 'personal', organization_id: null }])
+    inventory = []
+})

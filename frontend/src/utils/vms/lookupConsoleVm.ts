@@ -18,7 +18,7 @@ export async function lookupConsoleVm(
         // validated by requireApiSession may supply an explicit server assertion.
         const proof = await serverDeviceProofHeaders('identity' in source ? source.identity : undefined)
         if (!Object.keys(proof).length) return { status: 503 }
-        const response = await fetch(`${config.url.api}/vm/${encodeURIComponent(name)}`, {
+        const response = await fetch(`${config.url.api}/vm/${encodeURIComponent(name)}?view=identity`, {
             headers: {
                 ...proof, id: credentials.id, Authorization: `Bearer ${credentials.token}`,
                 ...(organizationId ? { 'x-organization-id': organizationId } : {}),
