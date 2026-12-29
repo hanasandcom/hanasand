@@ -2,9 +2,9 @@ import { useCommandSearch } from '@/components/header/siteSearch/CommandSearch'
 import { Pause, ArrowUp, ChevronDown, LoaderCircle } from 'lucide-react'
 import ChatComposerAttachments from './chatComposerAttachments'
 import { ComposerStatus } from './ComposerStatus'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { pastePrompt } from './pastePrompt'
 import type { AttachmentProgressState } from '../workbench/attachmentReaders'
 import type { QueuedPromptDisplay } from '../workbench/promptQueue'
 import { QueuedPromptList } from './QueuedPromptList'
@@ -114,6 +114,7 @@ export function ChatComposer({
                     <div className='flex items-end gap-2 px-3 pt-2'>
                         <textarea
                             ref={textareaRef}
+                            onPaste={event => pastePrompt(event, promptFiles, onPromptFilesChange, search.reset)}
                             data-ui-focus-managed-by='container'
                             value={value}
                             onChange={(event) => { search.reset(); onChange(event.target.value) }}
@@ -197,4 +198,3 @@ export function ChatComposer({
         </div>
     )
 }
-

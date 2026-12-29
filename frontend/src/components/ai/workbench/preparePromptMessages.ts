@@ -1,3 +1,4 @@
+import { pastedRequest } from '../chat/pastePrompt'
 import type { ReadingOptions } from './attachmentReaders'
 import { previousAttachmentRecords, previousConversationFiles } from './previousAttachments'
 import { previousPreviewTarget, previewTarget, openModelPreview } from '../chat/openModelPreview'
@@ -63,11 +64,12 @@ export async function preparePromptMessages(input: {
         hostname: window.location.hostname, url: `${window.location.origin}${window.location.pathname}`,
     }
     const model = clients.find(client => client.name === resolvedModel)
+    const pasted = pastedRequest(prompt, Array.from(files || []))
     const [[accountContext, coreMemory], deviceContext, attachment] = await Promise.all([
         fetchPromptUserContext(hasCurrentSession && !navigation && !agentThread, prompt),
         agentThread ? null : getAiDeviceContext(),
         navigation ? { images: [], text: '', timings: { retrievalMs: 0, extractionMs: 0 } }
-            : buildAttachmentContext(attachmentMessages, agentThread, files, imageDataUrls, prompt, uploadedFiles, input.reading),
+            : buildAttachmentContext(attachmentMessages, agentThread, pasted.files, imageDataUrls, prompt, uploadedFiles, input.reading),
     ])
     const messages = navigation ? [
         { role: 'system' as const, content: navigationContext(navigation) }, { role: 'user' as const, content: prompt },
@@ -77,6 +79,11 @@ export async function preparePromptMessages(input: {
         hasAuthenticatedSession: isAuthenticated && hasCurrentSession,
         accountContext, coreMemory, deviceContext, imageDataUrls: attachment.images,
     })
+    if (pasted.parts.length) {
+        const last = messages[messages.length - 1]
+        const content = typeof last.content === 'string' ? (last.content ? [{ type: 'text' as const, text: last.content }] : []) : last.content
+        last.content = [...pasted.parts, ...content]
+    }
     if (target && previewJob) {
         const result = await previewJob
         messages.unshift({ role: 'system', content: modelPreviewInstruction(target.name, result) })
