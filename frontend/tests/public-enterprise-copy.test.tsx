@@ -32,7 +32,8 @@ test('pricing and developer pages render their public buyer copy', async () => {
 
         for (const label of ['Starter', 'Developers', 'Operations', 'Hanasand AI', 'Sandbox', 'Load testing',
             'One free AI seat stays active', 'Monthly total', '49 kr', 'Request a quote', 'Threat Intelligence', 'Dark Web Monitoring',
-            'Security Scanner', 'Automatic failover', 'Checkout']) expect(pricing).toContain(label)
+            'Security Scanner', 'Automatic failover', 'Team']) expect(pricing).toContain(label)
+        expect(pricingMarkup).toContain('aria-label="Checkout · Threat Intelligence"')
         expect(pricing).not.toContain('Always running')
         expect(pricingMarkup.indexOf('Individual add-ons')).toBeGreaterThan(pricingMarkup.indexOf('Monthly total'))
         expect(pricingMarkup).toContain('href="/subscription#container-host-options"')
