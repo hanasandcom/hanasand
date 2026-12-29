@@ -45,8 +45,12 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
                 <TimingRow label='Response' value={timing?.completedMs} />
                 {typeof setup === 'number' && <TimingRow label='Setup' value={setup} />}
                 {startup?.setupPath && startup.setupPath !== 'unknown' && <><dt>Start</dt><dd className='text-right'>{startup.setupPath}</dd></>}
-                {!!startup?.reconnectCount && <><dt>Reconnects</dt><dd className='text-right'>{startup.reconnectCount}</dd></>}
-                {startup?.lastReconnectMs !== undefined && <TimingRow label='Last reconnect' value={startup.lastReconnectMs} />}
+                {typeof startup?.lastReconnectMs === 'number' && Number.isFinite(startup.lastReconnectMs)
+                    && startup.lastReconnectMs >= 0 && <>
+                    <dt>{(startup.reconnectCount ?? 0) > 1 ? 'Last reconnect' : 'Reconnect'}</dt>
+                    <dd className='text-right'>{startup.lastReconnectMs < 1000
+                        ? `${startup.lastReconnectMs}ms` : `${startup.lastReconnectMs / 1000}s`}</dd>
+                </>}
                 {startup?.createToConsoleReadyMs !== undefined && <TimingRow label='Console ready' value={startup.createToConsoleReadyMs} milestone />}
                 {startup?.pwdVerified && <TimingRow label='pwd returned' value={startup.createToPwdMs} milestone />}
             </> : <>

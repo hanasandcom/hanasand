@@ -24,7 +24,7 @@ test('one request dropdown includes setup without adding overlapping milestones'
     expect(metrics).toContain('popover="auto"')
     expect(header).toContain('10.3s')
     expect(header).not.toContain('1.3s')
-    for (const value of ['1.3s', '8.9s', 'at 3.6s', 'at 4.2s', 'warm', 'Reconnects']) expect(metrics).toContain(value)
+    for (const value of ['1.3s', '8.9s', 'at 3.6s', 'at 4.2s', 'warm', 'Reconnect', '773ms']) expect(metrics).toContain(value)
 })
 
 test('no completed response clock while setup is in progress', () => {
@@ -62,4 +62,15 @@ test('legacy tool creation timestamp cannot erase the response duration', () => 
     expect(panel).toContain('10.2s')
     expect(panel).toContain('1.3s')
     expect(panel).toContain('8.9s')
+})
+
+test('reconnect shows measured duration only, never a bare count', () => {
+    const render = (reconnectCount: number, lastReconnectMs?: number) => renderToStaticMarkup(
+        <InferenceTimingDetails timing={timing} project={{ ...project, metadata: { ...project.metadata,
+            projectStartupTiming: { reconnectCount, lastReconnectMs } } }} />)
+    expect(render(1, 1000)).toContain('>1s<')
+    expect(render(1, 773)).not.toContain('>1<')
+    expect(render(2, 1234)).toContain('Last reconnect')
+    expect(render(2, 1234)).toContain('>1.234s<')
+    expect(render(1)).not.toContain('Reconnect')
 })
