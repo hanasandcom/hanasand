@@ -25,3 +25,12 @@ test('only assistant prose changes sentence breaks', () => {
     expect(renderToStaticMarkup(<MarkdownBlock assistant content={content} />)).toContain('a — b')
     expect(renderToStaticMarkup(<MarkdownBlock content={content} />)).toContain('Online — it works.')
 })
+
+test('cards render only for structured assistant replies and keep unsafe URLs inert',()=>{
+    const show=(content: string,assistant=true)=>renderToStaticMarkup(<MarkdownBlock assistant={assistant} content={content}/>)
+    const text='**Oslo**\n\nRain\n\n- **Temperature:** 6°C\n- **Humidity:** 78%\n- **Source:** https://wttr.in/Oslo'
+    expect(show(text)).toContain('lucide-cloud-rain')
+    expect(show(text,false)).not.toContain('lucide-cloud-rain')
+    expect(show('**Venue**\n\nOpening soon\n\n- **Website:** javascript:alert(1)')).not.toContain('href=')
+    expect(show('**Venue**\n\nOpen\n\n- **Email:** hi@example.org\n- **Location:** Oslo')).toContain('mailto:hi@example.org')
+})

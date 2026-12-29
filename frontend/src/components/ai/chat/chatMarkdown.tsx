@@ -1,5 +1,6 @@
 'use client'
 
+import { parseCard, AnswerCard } from './answerCard'
 import { useState, type ReactElement, type ReactNode } from 'react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -46,10 +47,17 @@ function sentenceBreaks() {
     return visit
 }
 
-export function MarkdownBlock({ content, assistant, pages, onAttachmentReference }: {
-    content: string, assistant?: boolean, pages?: { host: string, favicon?: string }[],
+export function MarkdownBlock({ content, assistant, pages, sources, onAttachmentReference }: {
+    sources?: {url: string, read: boolean}[], content: string, assistant?: boolean, pages?: { host: string, favicon?: string }[],
     onAttachmentReference?: (reference: AttachmentReference) => void,
 }) {
+    const card=assistant && parseCard(content)
+    if(card) {
+        const site=card.rows.find(([key])=>key==='Website')?.[1]
+        const icon=pages?.find(page=>site==='https://'+page.host)?.favicon
+        const read=site && sources?.some(row=>row?.read === true && typeof row.url === 'string' && URL.canParse(row.url) && new URL(row.url).origin===site)
+        return <AnswerCard card={card} favicon={icon || (read ? site+'/favicon.ico' : undefined)}/>
+    }
     // A number followed by a period is otherwise parsed as an empty ordered list.
     if (/^\s*\d+\.\s*$/.test(content)) return <div className={markdownClassName}>{content}</div>
     return <div className={markdownClassName}>

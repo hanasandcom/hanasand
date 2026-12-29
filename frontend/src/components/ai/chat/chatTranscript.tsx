@@ -93,7 +93,7 @@ export function ChatTranscript({
                             ? <ProjectActivity message={message} onStartupTiming={onProjectStartupTiming} />
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                                 <div className='flex flex-wrap items-end gap-x-2 [&>div]:min-w-[min(10rem,100%)] [&>div]:flex-1'>
-                                    {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
+                                    {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages} sources={Array.isArray(message.metadata?.toolActivities) ? message.metadata.toolActivities.flatMap(item=>Array.isArray(item?.webActivity?.results) ? item.webActivity.results : []) : []}
                                         onAttachmentReference={setAttachmentReference}/> : null}
                                     {!rows.labels.length && timer}
                                 </div>
