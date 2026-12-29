@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { WorkspaceBrowserPanel } from './workspaceBrowserPanel'
 import { WorkspaceTerminalPanel } from './workspaceTerminalPanel'
-import { WorkspaceOtherPanel } from './workspaceOtherPanel'
 import { WorkspaceMainTabs } from './workspaceMainTabs'
 import { WorkspaceRepositorySections } from './workspaceRepositorySections'
 
@@ -55,7 +54,7 @@ export type WorkspacePaneProps = {
     onSelectShareFile: (path: string) => void | Promise<void>
 }
 
-type MainSection = 'repositories' | 'browsers' | 'terminals' | 'other'
+type MainSection = 'repositories' | 'browsers' | 'terminals'
 type RepositorySection = 'repositories' | 'activity' | 'access' | 'launch'
 
 export default function WorkspacePane(props: WorkspacePaneProps) {
@@ -97,8 +96,9 @@ export default function WorkspacePane(props: WorkspacePaneProps) {
                     visible={section === 'browsers' && Boolean(props.visible)} browser={props.browser}
                     isAuthenticated={isAuthenticated}
                 /></div>
-                <div hidden={section !== 'terminals'}><WorkspaceTerminalPanel messages={activeConversation?.messages || []} /></div>
-                <div hidden={section !== 'other'}><WorkspaceOtherPanel /></div>
+                {section === 'terminals' && props.visible && <WorkspaceTerminalPanel
+                    key={[props.currentUserId, activeConversation?.id].join(':')} signedIn={isAuthenticated}
+                    conversation={activeConversation} repos={props.importedRepos} shares={props.initialShares} />}
             </div>
         </aside>
     )

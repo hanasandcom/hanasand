@@ -1,10 +1,9 @@
-type MainSection = 'repositories' | 'browsers' | 'terminals' | 'other'
+type MainSection = 'repositories' | 'browsers' | 'terminals'
 
 const sections: Array<[MainSection, string]> = [
     ['repositories', 'Repositories'],
     ['browsers', 'Browsers'],
     ['terminals', 'Terminals'],
-    ['other', 'Other'],
 ]
 
 export function WorkspaceMainTabs({ section, onChange, onClose }: {
@@ -27,7 +26,7 @@ export function WorkspaceMainTabs({ section, onChange, onClose }: {
         <nav
             aria-label='AI tools'
             role='tablist'
-            className='grid shrink-0 grid-cols-4 gap-1 rounded-lg bg-ui-panel p-1 outline outline-ui-border'
+            className='grid shrink-0 grid-cols-3 gap-1 rounded-lg bg-ui-panel p-1 outline outline-ui-border'
         >
             {sections.map(([value, label], index) => <button
                 key={value}

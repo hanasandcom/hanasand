@@ -1,116 +1,92 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Server, Terminal } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Box, ExternalLink, Search, Server, SquareTerminal, X } from 'lucide-react'
+import { getHostOverview, type HostOverview } from '@/utils/sshKeys'
+import { aiClientRequest } from '@/utils/ai/client'
+import { terminalRows, type TerminalTarget } from './terminalInventory'
 
-type TerminalEntry = {
-    id: string
-    name: string
-    kind: string
-    state: string
-    output: string
-}
+const ShareShell = lazy(() => import('./workspaceShareShell'))
 
-export function WorkspaceTerminalPanel({ messages }: { messages: AIConversationMessage[] }) {
-    const entries = messages.flatMap((message, index): TerminalEntry[] => {
-        const metadata = message.metadata || {}
-        if (!isTerminalMessage(message)) return []
-        const targets = Array.isArray(metadata.targets)
-            ? metadata.targets.filter((target): target is Record<string, unknown> => Boolean(target && typeof target === 'object'))
-            : []
-        if (targets.length) return targets.map((target, targetIndex) => {
-            const name = firstString(target.name, target.hostname, target.vmName, target.hostName) || `Target ${targetIndex + 1}`
-            const kind = firstString(target.kind, target.type, target.targetType) || 'host'
-            const id = firstString(target.id, target.hostId, target.vmId) || `${message.id}-${targetIndex}`
-            return {
-                id,
-                name,
-                kind,
-                state: firstString(target.state, metadata.toolState) || 'ready',
-                output: firstString(target.output, target.detail, message.content),
-            }
-        })
-        return [{
-            id: firstString(metadata.targetId, metadata.terminalId, metadata.hostId, metadata.vmId) || message.id,
-            name: firstString(metadata.targetName, metadata.hostName, metadata.vmName, metadata.shareName, metadata.shareId)
-                || `${targetKind(metadata)} ${index + 1}`,
-            kind: targetKind(metadata),
-            state: firstString(metadata.toolState) || 'completed',
-            output: message.content,
-        }]
+export function WorkspaceTerminalPanel({ conversation, repos, shares, signedIn }: {
+    conversation: AIConversation | null, repos: AIImportedRepo[], shares: Share[], signedIn: boolean
+}) {
+    const [query, search] = useState('')
+    const [searching, showSearch] = useState(false)
+    const [hosts, setHosts] = useState<HostOverview[]>([])
+    const [targets, setTargets] = useState<AgentVmTarget[]>([])
+    const [loading, setLoading] = useState(signedIn)
+    const [error, setError] = useState('')
+    const [shell, setShell] = useState<TerminalTarget>()
+    const storage = 'ai-terminal-recent:' + conversation?.id
+    const [recent, setRecent] = useState<string[]>(() => {
+        try {
+            const ids = JSON.parse(sessionStorage.getItem(storage) || '[]')
+            if (Array.isArray(ids) && ids.every(id => typeof id === 'string')) return ids
+        } catch { /* Session storage disabled. */ }
+        return []
     })
-    const [selectedId, setSelectedId] = useState<string | null>(entries.at(-1)?.id || null)
-    const selected = entries.find((entry) => entry.id === selectedId) || entries.at(-1) || null
-
     useEffect(() => {
-        if (entries.length && !entries.some((entry) => entry.id === selectedId)) setSelectedId(entries.at(-1)?.id || null)
-    }, [entries.length, entries.at(-1)?.id, selectedId])
-
-    return <section aria-label='Terminal tabs' className='min-w-0 space-y-3'>
+        if (!signedIn) return
+        let active = true
+        const inventory = aiClientRequest('/vms/agent/targets', { cache: 'no-store' }).then(async response => {
+            if (!response.ok) throw Error()
+            const data = await response.json()
+            if (!Array.isArray(data.targets)) throw Error()
+            if (active) setTargets(data.targets)
+        }).catch(() => { if (active) setError('Could not refresh machines.') })
+        const physical = getHostOverview().then(data => { if (active) setHosts(data.hosts) }).catch(error => {
+            if (active && error?.status !== 403) setError('Could not refresh hosts.')
+        })
+        void Promise.all([inventory, physical]).then(() => { if (active) setLoading(false) })
+        return () => { active = false }
+    }, [signedIn])
+    const available: TerminalTarget[] = signedIn ? [
+        ...hosts.map(host => ({ id: host.id, name: host.name, kind: 'Host', state: host.status,
+            href: '/system/console?host=' + encodeURIComponent(host.id) })),
+        ...targets.map(vm => ({ id: vm.id, name: vm.name, state: vm.status,
+            kind: /container|lxc/i.test(vm.type) ? 'Container' : 'VM', href: '/vms/' + encodeURIComponent(vm.id) + '/console' })),
+        ...repos.map(repo => ({ id: repo.id, name: repo.fullName, kind: 'Repository', share: shares.find(s => s.id === repo.id) })),
+        ...shares.filter(s => s.alias && !repos.some(repo => repo.id === s.id) && !targets.some(vm => vm.id === s.alias))
+            .map(share => ({ id: share.id, name: share.alias, kind: 'Workspace', share })),
+    ] : []
+    const rows = terminalRows(available, conversation?.messages || [], query, recent)
+    function remember(target: TerminalTarget) {
+        const id = target.kind + ':' + target.id
+        const next = [id, ...recent.filter(value => value !== id)]
+        setRecent(next)
+        if (conversation?.id) try { sessionStorage.setItem(storage, JSON.stringify(next)) } catch { /* Optional history. */ }
+    }
+    return <section aria-label='Terminals' className='min-w-0 space-y-2'>
         <div className='flex items-center justify-between gap-2'>
-            <h3 className='text-sm font-medium text-ui-text'>Terminals</h3>
-            <span className='text-xs text-ui-muted'>{entries.length} open</span>
+            {searching ? <input autoFocus aria-label='Search terminals' placeholder='Search terminals' value={query}
+                className='min-w-0 flex-1 rounded-lg border border-ui-border bg-ui-panel px-2 py-1.5 text-sm'
+                onChange={e => search(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { search(''); showSearch(false) } }} />
+                : <h3 className='text-sm font-medium text-ui-text'>Terminals</h3>}
+            <button type='button' className='grid size-8 place-items-center rounded-lg text-ui-muted hover:bg-ui-panel hover:text-ui-text'
+                aria-label={searching ? 'Close search' : 'Search terminals'} onClick={() => { search(''); showSearch(!searching) }}>
+                {searching ? <X size={16} /> : <Search size={16} />}
+            </button>
         </div>
-        {entries.length ? <>
-            <div role='tablist' aria-label='Open VM and host terminals' className='flex min-w-0 gap-1 overflow-x-auto pb-1'>
-                {entries.map((entry) => <button
-                    key={entry.id}
-                    type='button'
-                    role='tab'
-                    aria-selected={selected?.id === entry.id}
-                    onClick={() => setSelectedId(entry.id)}
-                    className={[
-                        'max-w-40 shrink-0 truncate rounded-md px-2.5 py-2 text-xs',
-                        selected?.id === entry.id
-                            ? 'bg-ui-panel text-ui-text outline outline-ui-border'
-                            : 'text-ui-muted hover:bg-ui-panel hover:text-ui-text',
-                    ].join(' ')}
-                >
-                    {entry.name}
-                </button>)}
+        {signedIn && shell && <Suspense fallback='Connecting…'><ShareShell key={shell.id} target={shell} close={() => setShell(undefined)} /></Suspense>}
+        {error && <p role='alert' className='text-xs text-ui-muted'>{error}</p>}
+        {!rows.length && <p className='py-5 text-center text-xs text-ui-muted'>{loading ? 'Loading terminals…' : query ? 'No matching terminals.' : signedIn ? 'No terminals available.' : 'Sign in to see your terminals.'}</p>}
+        {rows.map((row, index) => {
+            const Icon = row.kind === 'Host' || row.kind === 'VM' ? Server : row.kind === 'Container' ? Box : SquareTerminal
+            const style = 'flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-ui-panel'
+            const label = <><Icon className='shrink-0 text-ui-muted' size={16} />
+                <span className='min-w-0 flex-1 truncate'>{row.name}<span className='block truncate text-xs text-ui-muted'>{row.kind}{row.state && ' · ' + row.state}</span></span></>
+            return <div key={row.kind + ':' + row.id}>
+                {(index === 0 || (row.rank < 0 && rows[index-1].rank >= 0)) &&
+                    <h4 className='px-2 py-1 text-xs text-ui-muted'>{row.rank >= 0 ? 'This chat' : 'Available'}</h4>}
+                {row.href ? <a href={row.href} target='_blank' rel='noopener noreferrer' className={style} onClick={() => remember(row)}>
+                    {label}<ExternalLink size={13} className='text-ui-muted' />
+                </a> : row.kind !== 'History' ? <button type='button' className={style} onClick={() => { remember(row); setShell(row) }}>{label}</button> : null}
+                {row.output && <details className='px-2 text-xs text-ui-muted'>
+                    <summary className='cursor-pointer py-1'>{row.kind === 'History' ? row.name + ' · ' : ''}Last output</summary>
+                    <pre className='max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere'>{row.output}</pre>
+                </details>}
             </div>
-            {selected ? <article className='min-w-0 overflow-hidden rounded-lg bg-ui-panel outline outline-ui-border'>
-                <div className='flex min-w-0 items-center gap-2 border-b border-ui-border/70 px-3 py-2 text-xs text-ui-muted'>
-                    {selected.kind === 'host' || selected.kind === 'vm'
-                        ? <Server className='h-3.5 w-3.5 shrink-0' />
-                        : <Terminal className='h-3.5 w-3.5 shrink-0' />}
-                    <span className='truncate'>{selected.kind} · {selected.name}</span>
-                    <span className='ml-auto shrink-0'>{selected.state}</span>
-                </div>
-                <pre className={[
-                    'max-h-[55dvh] min-h-40 overflow-auto whitespace-pre-wrap wrap-break-word p-3',
-                    'font-mono text-[11px] leading-5 text-ui-text',
-                ].join(' ')}>
-                    {selected.output || 'Waiting for terminal output…'}
-                </pre>
-            </article> : null}
-        </> : <p className={[
-            'rounded-lg bg-ui-panel p-3 text-xs leading-5 text-ui-muted',
-        ].join(' ')}>
-            VM, host and repository terminals opened in this chat will appear here.
-        </p>}
+        })}
     </section>
-}
-
-function isTerminalMessage(message: AIConversationMessage) {
-    const metadata = message.metadata || {}
-    const tool = typeof metadata.tool === 'string' ? metadata.tool : ''
-    return tool.includes('terminal') || tool.includes('host') || tool.includes('vm')
-        || metadata.targetType === 'host' || metadata.targetType === 'vm'
-        || (metadata.agentTool === true && /(host|vm|terminal)/i.test(message.content))
-        || typeof metadata.terminalTarget === 'string'
-        || (typeof metadata.agentToolName === 'string' && /host|vm|terminal/i.test(metadata.agentToolName))
-}
-
-function targetKind(metadata: Record<string, unknown>) {
-    const kind = firstString(metadata.targetType, metadata.kind)
-    if (kind === 'host' || kind === 'vm') return kind
-    const tool = firstString(metadata.tool, metadata.agentToolName).toLowerCase()
-    if (tool.includes('host')) return 'host'
-    if (tool.includes('vm')) return 'vm'
-    return 'repository terminal'
-}
-
-function firstString(...values: unknown[]) {
-    return values.find((value): value is string => typeof value === 'string' && value.trim().length > 0) || ''
 }
