@@ -60,6 +60,25 @@ COPY frontend/public ./public
 COPY frontend/scripts/pdf-worker.mjs ./scripts/
 RUN bun scripts/pdf-worker.mjs
 
+# Compile directly on the locked dependency layer, independently of runtime assets.
+FROM musl AS bundle
+ARG HANASAND_STAGE_BUILD=0
+ARG HANASAND_RELEASE_COMMIT=unknown
+ENV NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production RAYON_NUM_THREADS=12 TOKIO_WORKER_THREADS=8
+RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
+    --mount=type=bind,source=frontend,target=/input \
+    --mount=type=bind,source=api,target=/workspace/api \
+    --mount=type=cache,id=hanasand-frontend-bundle-v2,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
+    cp -a /input/. ./ && \
+    export HANASAND_REPO_ROOT=/workspace NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT && \
+    bun --bun run build:generate && \
+    HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
+    arch=$(bun -p 'process.arch') && img=".next/standalone/frontend/node_modules/@img" && \
+    if test -d "$img/sharp-linuxmusl-$arch" && test -d "$img/sharp-libvips-linuxmusl-$arch"; then \
+        rm -rf "$img/sharp-linux-$arch" "$img/sharp-libvips-linux-$arch"; \
+    fi && \
+    mkdir /out && cp -a .next/types /bundle-types && cp -a .next/standalone/. /out/ && cp -a .next/static /out/frontend/.next/static
+
 FROM oven/bun:1.5.0-alpine AS runner
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -74,30 +93,13 @@ ARG HANASAND_RELEASE_COMMIT=unknown
 LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT
 ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 
-# Build in a disposable mount. Next traces both glibc and musl Sharp libraries.
-# Omit the glibc pair only when both native Alpine packages are present.
-# Mount the entire stage by layer identity. Selecting just node_modules
-# makes a cache miss hash every dependency file before compilation.
-RUN --mount=type=bind,from=musl,target=/build,rw \
-    --mount=type=tmpfs,target=/build/workspace/frontend/.next \
-    --mount=type=bind,source=frontend,target=/input \
-    --mount=type=bind,source=api,target=/build/workspace/api \
-    --mount=type=cache,id=hanasand-frontend-musl-turbo,target=/build/workspace/frontend/.next/cache/turbopack,sharing=locked \
-    cd /build/workspace/frontend && cp -a /input/. ./ && \
-    export HANASAND_REPO_ROOT=/build/workspace NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT && \
-    bun --bun run build:generate && \
-    HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
-    arch=$(bun -p 'process.arch') && img=".next/standalone/frontend/node_modules/@img" && \
-    if test -d "$img/sharp-linuxmusl-$arch" && test -d "$img/sharp-libvips-linuxmusl-$arch"; then \
-        rm -rf "$img/sharp-linux-$arch" "$img/sharp-libvips-linux-$arch"; \
-    fi && \
-    cp -a .next/types /bundle-types && cp -a .next/standalone/. /app/ && cp -a .next/static /app/frontend/.next/static && \
-    diff -r public /app/frontend/public && ln -s frontend/public /app/public
-
-RUN --mount=type=bind,from=typed,source=/checked-types,target=/typed \
+COPY --from=bundle /out/ /app/
+RUN --mount=type=bind,from=bundle,source=/bundle-types,target=/bundle-types \
+    --mount=type=bind,from=bundle,source=/workspace/frontend/public,target=/generated-public \
+    --mount=type=bind,from=typed,source=/checked-types,target=/typed \
     --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
     --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
-    diff -ru /typed /bundle-types && rm -r /bundle-types
+    diff -ru /typed /bundle-types && diff -r /generated-public /app/frontend/public && ln -s frontend/public /app/public
 
 EXPOSE 3000
 
