@@ -10,6 +10,7 @@ export type BrowserReport = {
     target?: string
     finalUrl?: string
     exportedAt?: string
+    evidenceEvents?: Array<{type?: string; text?: string; message?: string; level?: string; source?: string}>
     consoleEvents?: string[]
     providerConsoleEvents?: string[]
     status?: { metrics?: RunMetrics; run?: string; connection?: string; capacity?: { activeSessions?: number; maxSessions?: number; queuedSessions?: number; queuePosition?: number } }

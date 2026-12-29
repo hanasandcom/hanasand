@@ -5,7 +5,7 @@ import { ReportLoading } from './ReportLoading'
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
 import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
-import BrowserDebug from '../BrowserDebug'
+import { RunStatus, VerdictText, consoleLines } from './ReportIdentity'
 import BrowserHistory from '../BrowserHistory'
 import { virusTotalVendorLabel } from '../browserProviderData'
 import { hasSuspiciousFindings, reportMarkdown } from './presentation'
@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { browserApiBase } from '../browserSetup'
 import type { BrowserReport } from './reportTypes'
 import { reportUrlTimeline, reportResourceUrls, reportIndicators, reportThreatAssociations, scriptIndicatorList } from './reportData'
-import { NetworkTable, ReportExport, ReportList, ReportPanel, ReportStatistics } from './ReportComponents'
+import { networkRows, NetworkCards, ReportExport, ReportList, ReportPanel, ReportStatistics } from './ReportComponents'
 
 export default function BrowserReportPageClient({ runId = '', token = '', resultId, clientId, onRerun, initialRun = '' }: { initialRun?: string; runId?: string; token?: string; resultId?: string; clientId?: string; onRerun?: (target: string, quick?: boolean) => void }) {
     const [report, setReport] = useState<BrowserReport | null>(null)
@@ -66,6 +66,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
     const verdict = missingVerdict(report) ? report.assessment : analystReport.verdict?.trim()
     const VerdictIcon = suspicious ? ShieldAlert : !verdict || /unavailable|unknown/i.test(verdict) ? ShieldQuestion : Shield
     const target = report.target || report.finalUrl || 'Saved run'
+    const logs = consoleLines(report)
     const heading = target.replace(/^https?:\/\//i,'').replace(/\/$/,'')
     const exported = report.exportedAt && new Date(report.exportedAt)
     const action = 'grid size-9 place-items-center rounded-full text-ui-muted transition hover:bg-ui-raised hover:text-ui-text'
@@ -90,19 +91,19 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                     <SitePreview report={report}/>
                     <div className='mt-7 flex flex-wrap items-center gap-2'>
                         <h1 title={target} className='min-w-0 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]'>{heading}</h1>
+                        <RunStatus run={report.status?.run} />
                         <SiteNetworkDetails site={report.siteNetwork} />
                     </div>
                     {report.finalUrl && report.finalUrl !== target && <p className='mt-2 text-sm text-ui-muted [overflow-wrap:anywhere]'>Redirected to {report.finalUrl}</p>}
                     <div className='mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ui-muted'>
                         {exported && Number.isFinite(exported.getTime()) && <time className='inline-flex items-center gap-1.5' dateTime={report.exportedAt} title={'Exported '+exported.toLocaleString()}><Clock3 className='size-3.5'/>{exported.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</time>}
-                        {report.status?.run && <span className='capitalize'>{report.status.run}</span>}
                         {report.status?.connection && <span>{report.status.connection}</span>}
                     </div>
                 </header>
                 <section aria-label='Summary' className='my-6'>
-                    <h2 className={'flex items-center gap-2 text-sm font-medium '+(suspicious?'text-ui-warning':'text-ui-text')}>
-                        <VerdictIcon className='size-[18px] shrink-0'/>
-                        {suspicious && (!verdict || /^Review required/i.test(verdict)) ? 'Suspicious activity observed' : verdict || 'Reviewing evidence…'}
+                    <h2 className={'flex items-start gap-2 text-sm leading-6 font-medium '+(suspicious?'text-ui-warning':'text-ui-text')}>
+                        <VerdictIcon className='mt-[3px] size-[18px] shrink-0'/>
+                        {suspicious && (!verdict || /^Review required/i.test(verdict)) ? 'Suspicious activity observed' : verdict ? <VerdictText report={report} text={verdict}/> : 'Reviewing evidence…'}
                     </h2>
                     {summary.narrative && <p className='mt-2 text-sm leading-6 text-ui-muted [overflow-wrap:anywhere]'>{summary.narrative}</p>}
                     {!!providers.length && <div className='mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ui-muted'>
@@ -155,11 +156,11 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                             </div>
                             {!(report.captures || []).some(capture => capture.image) ? <p className='text-sm text-ui-muted'>No screenshots saved.</p> : null}
                         </ReportPanel>
-                        <ReportPanel title='Network evidence' count={new Set([...networkRequests.map(item=>item.url),...resources]).size}>
-                            <NetworkTable requests={networkRequests} urls={resources} complete={typeof analystReport.networkEvidence?.requests === 'number' && analystReport.networkEvidence.requests <= new Set(networkRequests.map(request => request.url)).size} />
+                        <ReportPanel title='Network evidence' count={networkRows(networkRequests, resources).length}>
+                            <NetworkCards requests={networkRequests} urls={resources} complete={typeof analystReport.networkEvidence?.requests === 'number' && analystReport.networkEvidence.requests <= new Set(networkRequests.map(request => request.url)).size} />
                         </ReportPanel>
-                        <ReportPanel title='Console logs' count={report.consoleEvents?.length || 0}>
-                            <pre className='max-h-96 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-ui-muted'>{report.consoleEvents?.join('\n') || 'No console output saved from the inspected page.'}</pre>
+                        <ReportPanel title='Console logs' count={logs.length}>
+                            <pre className='max-h-96 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-ui-muted'>{logs.join('\n') || 'No console output saved from the inspected page.'}</pre>
                         </ReportPanel>
 
                         <ReportPanel title='Script artifacts' count={analystReport.scriptArtifacts?.length || 0}>
@@ -189,7 +190,6 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         </ReportPanel> : null}
                     </div>
                 </section>
-                <BrowserDebug className='!mt-0 !rounded-none !border-0 !bg-transparent [&>summary]:!px-0 [&>summary]:!font-normal [&>summary]:!text-ui-muted' indicatorCount={reportIndicators(report).length} logs={report.consoleEvents} />
             </section>
         </main>
     )

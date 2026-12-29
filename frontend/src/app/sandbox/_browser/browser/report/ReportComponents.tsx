@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type ReactNode } from 'react'
-import { ChartNoAxesCombined, Route, ShieldCheck, Images, Network, Terminal, FileCode2, ListChecks, Check, ChevronDown, Download, Minus, X } from 'lucide-react'
+import { ChartNoAxesCombined, Route, ShieldCheck, Images, Network, Terminal, FileCode2, ListChecks, LockKeyhole, ChevronDown, Download, X } from 'lucide-react'
 import BrowserRunMetrics, { type RunMetrics } from '../BrowserRunMetrics'
 
 export type NetworkRequestRow = {
@@ -113,21 +113,45 @@ export function networkRows(requests: NetworkRequestRow[], urls: string[]) {
     return [...rows.values()]
 }
 
-export function NetworkTable({ requests, urls, complete }: { requests: NetworkRequestRow[]; urls: string[]; complete: boolean }) {
+export function NetworkCards({ requests, urls, complete }: { requests: NetworkRequestRow[]; urls: string[]; complete: boolean }) {
     const rows = networkRows(requests, urls)
     if (!rows.length) return <p className='text-sm text-ui-muted'>No network activity saved.</p>
-    return <div className='max-h-[36rem] overflow-auto overscroll-contain rounded-md border border-ui-border'>
-        <table className='w-full min-w-[52rem] border-collapse text-left text-xs'>
-            <caption className='sr-only'>Network requests and extracted URLs</caption>
-            <thead className='sticky top-0 bg-ui-raised text-ui-muted'><tr>{['Certificate', 'URL', 'Method', 'Status', 'IP', 'MIME', 'Time', 'Signer'].map(label => <th key={label} scope='col' className='border-b border-ui-border px-2 py-2'>{label}</th>)}</tr></thead>
-            <tbody>{rows.map((row, index) => <tr key={index} className='border-b border-ui-border/60 align-top'>
-                <td className='p-2'>{row.tlsIssuer || row.tlsSubject ? <span title={`Certificate captured; trust validation not recorded. Subject: ${row.tlsSubject || 'Unknown'}. Issuer: ${row.tlsIssuer || 'Unknown'}.${row.tlsValidTo ? ` Expires: ${new Date(row.tlsValidTo * 1000).toISOString()}.` : ''}`}><Check className='h-4 w-4 text-ui-success' aria-label='Certificate captured' /></span> : <Minus className='h-4 w-4 text-ui-muted' aria-label='No certificate captured' />}</td>
-                <td className='max-w-lg break-all p-2 font-mono'>{row.url}</td>
-                <td className='p-2'>{row.observed ? row.method || 'GET' : ''}</td>
-                <td className={`p-2 ${row.failure ? 'text-ui-warning' : 'text-ui-muted'}`}>{row.observed ? row.failure || row.status || 'Requested' : complete ? 'Not contacted' : 'No captured request'}</td>
-                <td className='p-2 font-mono'>{row.ip}</td><td className='max-w-32 break-all p-2'>{row.mimeType}</td>
-                <td className='whitespace-nowrap p-2'>{row.durationMs !== undefined ? `${Math.round(row.durationMs)}ms` : ''}</td><td className='max-w-48 wrap-break-word p-2'>{row.tlsIssuer}</td>
-            </tr>)}</tbody>
-        </table>
-    </div>
+    return <ul aria-label='Network requests and extracted URLs' className='grid max-h-[36rem] min-w-0 grid-cols-1 gap-2 overflow-y-auto overscroll-contain'>
+        {rows.map(row=>{
+            const url=row.url || ''
+            let host=row.host, path=url
+            try {
+                const parsed=new URL(url)
+                host=parsed.host
+                path=parsed.pathname+parsed.search
+            } catch { /* Preserve partial URLs from captures. */ }
+            const certificate=row.tlsIssuer || row.tlsSubject
+            const problem=row.failure || (row.status || 0)>=400
+            const status=row.observed ? row.status || (row.failure?'Failed':'Requested') : complete?'Not contacted':'No captured request'
+            return <li key={(row.method||'')+' '+url} className='min-w-0 rounded-xl border border-ui-border/60 bg-ui-panel text-xs'>
+                <details className='group/request'>
+                    <summary className='flex cursor-pointer list-none items-center gap-3 p-3 hover:bg-ui-raised [&::-webkit-details-marker]:hidden'>
+                        <span className='grid min-w-0 flex-1 gap-1.5'>
+                            <span className='flex flex-wrap items-center gap-2'>
+                                {certificate && <LockKeyhole aria-label='Certificate captured' className='size-3.5 text-ui-muted'/>}
+                                <strong className='min-w-0 truncate text-sm font-medium'>{host || 'Resource'}</strong>
+                                {row.observed && <span className='font-mono text-ui-muted'>{row.method || 'GET'}</span>}
+                                <span className={'ml-auto rounded-md bg-ui-raised px-2 py-0.5 font-medium tabular-nums '+(problem?'text-ui-warning':row.status && row.status<300?'text-ui-success':'text-ui-muted')}>{status}</span>
+                            </span>
+                            <span title={url} className='truncate font-mono text-ui-muted'>{path}</span>
+                            <span className='flex flex-wrap gap-x-3 gap-y-1 text-ui-muted empty:hidden [overflow-wrap:anywhere]'>
+                                {row.mimeType && <span>{row.mimeType}</span>}
+                                {row.ip && <span>{row.ip}</span>}
+                                {row.durationMs!==undefined && <span className='ml-auto tabular-nums'>{Math.round(row.durationMs)} ms</span>}
+                            </span>
+                        </span>
+                        <ChevronDown className='size-4 shrink-0 text-ui-muted group-open/request:rotate-180'/>
+                    </summary>
+                    <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-ui-border/60 p-3 [overflow-wrap:anywhere]'>
+                        {Object.entries({URL:url,Failure:row.failure,Protocol:row.protocol,Port:row.port,ASN:row.asn,Initiator:row.initiator,Subject:row.tlsSubject,Issuer:row.tlsIssuer,Expires:row.tlsValidTo ? new Date(row.tlsValidTo*1000).toUTCString():undefined}).map(([key,value])=>value ? <div key={key} className='contents'><dt className='text-ui-muted'>{key}</dt><dd className='select-text'>{value}</dd></div>:null)}
+                    </dl>
+                </details>
+            </li>
+        })}
+    </ul>
 }
