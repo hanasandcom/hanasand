@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, RefreshCw } from 'lucide-react'
-import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useId } from 'react'
+import { Rectangle, type BarShapeProps, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import Link from 'next/link'
 
 type Meter = { key: string, limit: number | null, used: number | null, remaining: number | null, resetsAt?: string }
@@ -29,24 +30,34 @@ const sum = (values: number[]) => values.reduce((a,b)=>a+b,0)
 const number = (v: number) => v.toLocaleString('en-US')
 type Series = { label: string, values: number[] }
 function Chart({title,days,series,line=false}: {title: string, days: string[],series: Series[],line?: boolean}) {
+    const id = useId().replace(/:/g,'')
     const rows = days.map((day,i)=>({day,...Object.fromEntries(series.map(({values},j)=>['v'+j,values[i]]))}))
     const total = sum(series.map(s=>sum(s.values)))
     return <section className='min-w-0 border-t border-ui-border py-6'>
         <h2 className='text-sm text-ui-muted'>{title}</h2>
         <p className='mt-1 text-2xl font-semibold tabular-nums'>{number(total)}</p>
         {!total ? <p className='py-5 text-sm text-ui-muted'>No activity recorded for this period</p> : <>
-            <div className='mt-5 h-44 text-xs text-ui-muted'>
+            <div className='mt-5 h-48 sm:h-56 text-xs text-ui-muted'>
                 <ResponsiveContainer width='100%' height='100%'>
                     <ComposedChart data={rows} margin={{top:8,right:12,left:0,bottom:0}}>
-                        <CartesianGrid vertical={false} stroke='currentColor' strokeOpacity={0.14}/>
-                        <XAxis dataKey='day' tickFormatter={date} axisLine={false} tickLine={false} tick={{fill:'currentColor'}} minTickGap={24}/>
+                        <defs>{palette.map((color,i)=><linearGradient key={i} id={id+i} x2='0%' y2='100%'>
+                            <stop stopColor={color}/><stop offset='100%' stopColor={color} stopOpacity={0.68}/>
+                        </linearGradient>)}</defs>
+                        <CartesianGrid vertical={false} stroke='currentColor' strokeDasharray='3 5' strokeOpacity={0.16}/>
+                        <XAxis dataKey='day' tickMargin={8} tickFormatter={date} axisLine={false} tickLine={false} tick={{fill:'currentColor'}} minTickGap={24}/>
                         <YAxis width={46} axisLine={false} tickLine={false} allowDecimals={false} tick={{fill:'currentColor'}}
                             tickFormatter={n=>Intl.NumberFormat('en',{notation:'compact'}).format(n)}/>
-                        <Tooltip labelFormatter={v=>date(String(v))} cursor={{fill:'currentColor',opacity:0.08}}
-                            contentStyle={{background:'#191919',color:'#fff',border:'none',borderRadius:10}}/>
+                        <Tooltip labelFormatter={v=>date(String(v))} formatter={v=>number(Number(v))} cursor={{fill:'currentColor',opacity:0.055}}
+                            contentStyle={{background:'var(--ui-panel)',border:'1px solid var(--ui-border)',borderRadius:12,boxShadow:'0 6px 24px #0003',fontVariantNumeric:'tabular-nums'}}/>
                         {series.map(({label},i)=>line
-                            ? <Line key={i} name={label} dataKey={'v'+i} stroke={palette[i]} strokeWidth={2} dot={{r:2}} isAnimationActive={false}/>
-                            : <Bar key={i} name={label} dataKey={'v'+i} stackId='a' fill={palette[i]} maxBarSize={36} isAnimationActive={false}/>)}
+                            ? <Line key={i} name={label} dataKey={'v'+i} stroke={palette[i]} type='monotoneX' strokeLinecap='round' strokeWidth={2.5} dot={false} activeDot={{r:4}} isAnimationActive={false}/>
+                            : <Bar key={i} name={label} dataKey={'v'+i} stackId='a' fill={palette[i]} maxBarSize={32} isAnimationActive={false}
+                                shape={({x,y,width,height,index}: BarShapeProps)=>{
+                                    const top = !series.slice(i+1).some(s=>s.values[index]>0)
+                                    const radius = top ? Math.min(7,width/2,height/2) : 0
+                                    return <Rectangle x={x} y={y} width={width} height={height}
+                                        radius={[radius,radius,0,0]} fill={'url(#'+id+i+')'}/>
+                                }}/>)}
                     </ComposedChart>
                 </ResponsiveContainer>
             </div>
