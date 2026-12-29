@@ -2,30 +2,13 @@
 
 import Link from 'next/link'
 import { useEffect, useState, type FormEvent } from 'react'
-import { SlidersHorizontal, Bot, Building2, Boxes, Briefcase, Layers, Rocket, Check, CodeXml, Gauge, Globe, Radar, ScrollText, ShieldCheck, Users, Wrench } from 'lucide-react'
+import { SlidersHorizontal, Check } from 'lucide-react'
+import { products, productLinks, presets } from './packageProducts'
 import Quantity from './quantity'
 import { PaymentButton } from './checkoutButton'
 import { submitContactRequest } from '@/utils/contact/submitContactRequest'
-import { bundles, estimate, includedSeat, maximum, starter, type Package } from './estimate'
-const products = [
-    ['seats', Users, 'Workspace seats', 'first seat free'],
-    ['ai', Bot, 'Hanasand AI', 'million tokens / month'],
-    ['compute', Boxes, 'VMs & containers', '1 GiB instances'],
-    ['logs', ScrollText, 'Logs', 'GB / month'],
-    ['browser', Globe, 'Sandbox', 'runs / month'],
-    ['checks', Gauge, 'Load testing', 'checks / month'],
-    ['intel', Radar, 'Threat intelligence', 'searches / day'],
-    ['monitoring', ShieldCheck, 'Monitoring', 'watch terms'],
-    ['scanner', Wrench, 'Security Scanner', 'targets'],
-] as const
+import { estimate, includedSeat, maximum, starter, type Package } from './estimate'
 
-const productLinks: Record<keyof Package, string> = {
-    seats: '/s', ai: '/download', compute: '/vms', logs: '/logs/search',
-    browser: '/sandbox', checks: '/test', intel: '/ti', monitoring: '/findings', scanner: '/solutions/scanner',
-}
-
-const icons = { Starter: Boxes, Developers: CodeXml, Team: Users, Studio: Layers, Operations: ScrollText, Business: Briefcase, Scale: Rocket, Enterprise: Building2 }
-const presets = bundles.map(([name, , limits]) => [name, icons[name], limits] as const)
 const field = 'min-h-11 min-w-0 rounded-lg border border-ui-border bg-ui-panel px-3 text-base text-ui-text focus:border-ui-danger'
 const primary = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-60'
 export default function PackageBuilder({ testMode }: { testMode: boolean }) {
