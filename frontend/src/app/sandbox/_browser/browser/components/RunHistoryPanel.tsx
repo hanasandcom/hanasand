@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Check, ListChecks, LoaderCircle, MoreHorizontal, Share2, Square, Trash2 } from 'lucide-react'
 import { HistoryTarget } from '../HistoryTarget'
 import Link from 'next/link'
@@ -102,7 +102,44 @@ export function RunHistoryActions({ target, density, disabled, sharing, menuOpen
     onDelete: () => void
 }) {
     const size = density === 'panel' ? 'h-7 w-7' : 'h-8 w-8'
-    const menuTop = density === 'panel' ? 'top-8' : 'top-9'
+    const menuRef = useRef<HTMLDivElement>(null)
+    useLayoutEffect(() => {
+        const menu = menuRef.current
+        const button = menu?.previousElementSibling
+        if (!menuOpen || !menu || !(button instanceof HTMLButtonElement)) return
+        menu.showPopover?.()
+        const place = () => {
+            const anchor = button.getBoundingClientRect()
+            const bounds = button.closest('.overflow-y-auto')?.getBoundingClientRect()
+            const bottom = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight)
+            const {width,height} = menu.getBoundingClientRect()
+            const above = anchor.top - height - 4
+            const below = anchor.bottom + 4
+            const top = below + height > bottom - 6 && above >= 6 ? above : below
+            menu.style.top = Math.max(6, Math.min(top, window.innerHeight - height - 6)) + 'px'
+            menu.style.left = Math.max(6, Math.min(anchor.right - width, window.innerWidth - width - 6)) + 'px'
+        }
+        const dismiss = (event: PointerEvent) => {
+            if (event.target instanceof Node && !button.contains(event.target) && !menu.contains(event.target)) onToggleMenu()
+        }
+        const escape = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            onToggleMenu()
+            button.focus()
+        }
+        place()
+        window.addEventListener('resize',place)
+        window.addEventListener('scroll',place,true)
+        document.addEventListener('pointerdown',dismiss,true)
+        document.addEventListener('keydown',escape,true)
+        return () => {
+            window.removeEventListener('resize',place)
+            window.removeEventListener('scroll',place,true)
+            document.removeEventListener('pointerdown',dismiss,true)
+            document.removeEventListener('keydown',escape,true)
+        }
+    },[menuOpen,onToggleMenu])
     return <>
         <button type='button' disabled={disabled} onClick={onShare}
             className={`grid ${size} shrink-0 place-items-center rounded text-ui-muted hover:text-ui-text disabled:opacity-50`}
@@ -115,7 +152,7 @@ export function RunHistoryActions({ target, density, disabled, sharing, menuOpen
                 aria-label={`More options for ${target}`} aria-expanded={menuOpen} title='More options'>
                 <MoreHorizontal className='h-4 w-4' />
             </button>
-            {menuOpen ? <div className={`absolute right-0 ${menuTop} z-20 min-w-28 rounded-md border border-ui-border bg-ui-panel p-1 shadow-lg`}>
+            {menuOpen ? <div ref={menuRef} popover='manual' className='fixed inset-auto z-20 m-0 min-w-28 rounded-md border border-ui-border bg-ui-panel p-1 shadow-lg'>
                 <button type='button' onClick={onDelete} className='flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-ui-text hover:bg-ui-raised'>
                     <Trash2 className='h-3.5 w-3.5' />{density === 'panel' ? ' Delete' : 'Delete'}
                 </button>
