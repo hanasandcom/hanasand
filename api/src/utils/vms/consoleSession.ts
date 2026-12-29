@@ -25,6 +25,7 @@ export function startConsoleSession(name: string, send: (message: object) => boo
     let boot: Awaited<ReturnType<typeof openLxdBootConsole>> | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     let connecting = false
+    let openingBoot = false
     let bootTail = ''
     let partialEscape = ''
     let connected = false
@@ -55,6 +56,22 @@ export function startConsoleSession(name: string, send: (message: object) => boo
             restarting = true
             report('VM is restarting…')
         }
+    }
+    async function attachBoot() {
+        openingBoot = true
+        try {
+            let ended = false
+            const channel = await dependencies.boot(name, bootOutput, () => {
+                ended = true
+                boot = undefined
+                retry()
+            })
+            if (closed || ended) channel.close()
+            else boot = channel
+        } catch {
+            if (!closed) send({ type: 'boot-error', message: 'Boot log unavailable. Retrying automatically…' })
+            retry()
+        } finally { openingBoot = false }
     }
     async function connect() {
         if (closed) return
@@ -92,14 +109,8 @@ export function startConsoleSession(name: string, send: (message: object) => boo
                     return
                 }
             }
-            if (!boot) {
-                try {
-                    let ended = false
-                    const channel = await dependencies.boot(name, bootOutput, () => { ended = true; boot = undefined; retry() })
-                    if (closed || ended) channel.close()
-                    else boot = channel
-                } catch { if (!closed) send({ type: 'boot-error', message: 'Boot log unavailable. Retrying automatically…' }) }
-            }
+            // The read-only serial log can lag behind an already usable guest agent.
+            if (!boot && !openingBoot) void attachBoot()
             if (closed) return
             if (!shell) {
                 report(restarting ? 'VM is restarting… Waiting for the login console.' : connected ? 'Reconnecting to the VM…' : 'Opening console…')
@@ -120,7 +131,7 @@ export function startConsoleSession(name: string, send: (message: object) => boo
                 send({ type: 'ready', username: shell.username })
             }
             // Retry a missing serial channel without disturbing the connected shell.
-            if (!boot) retry()
+            if (!boot && !openingBoot) retry()
         } catch {
             report(restarting ? 'VM is restarting… Waiting for the login console.' : 'VM console unavailable. Retrying automatically…')
             retry()

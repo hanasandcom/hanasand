@@ -24,13 +24,24 @@ export async function poolInventory() {
 // LXD cannot rename a running guest. Never reuse an assigned physical ID.
 // Cache only briefly so other API processes discover new assignments too.
 let lookup: { until: number, entries: Promise<LxdInstance[]> } | undefined
-export function clearPoolLookup() { lookup = undefined }
+let recent: { until: number, name: string, guest: LxdInstance } | undefined
+export function clearPoolLookup() { lookup = recent = undefined }
+
+// An acknowledged assignment is authoritative. The subsequent details write
+// need not scan the entire host again just to rediscover that same mapping.
+export function rememberAssignment(vm: LxdInstance, name: string) {
+    clearPoolLookup()
+    recent = { name, until: Date.now() + 1000, guest: {
+        ...vm, config: { ...vm.config, [poolKey]: 'assigned', [claimKey]: name },
+    } }
+}
 
 async function poolClaim(name: string) {
     if (config.lxd_project || !process.env.VM_NGINX_POOL_SIZE) return
+    if (reserveName.test(name)) throw new Error('Reserved VM name.')
+    if (recent?.name === name && recent.until > Date.now()) return recent.guest
     if (!lookup || lookup.until <= Date.now()) lookup = { until: Date.now() + 1000, entries: poolInventory() }
     const items = await lookup.entries
-    if (reserveName.test(name)) throw new Error('Reserved VM name.')
     return items.find(vm => vm.config?.[claimKey] === name)
 }
 

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { assignProject, configure, health, projectHealth } from './nginxPoolScripts.ts'
 import config from '#constants'
 import { withDatabaseAdvisoryLock } from '#db'
-import { claimKey, clearPoolLookup, poolInventory, poolKey, reserveName } from './nginxInstances.ts'
+import { claimKey, clearPoolLookup, rememberAssignment, poolInventory, poolKey, reserveName } from './nginxInstances.ts'
 import type { LxdInstance } from './lxdDetails.ts'
 import { requestLxdJson, type LxdRequestOptions } from './lxdTransport.ts'
 import { waitForLxdOperation } from './lxdOperations.ts'
@@ -104,7 +104,8 @@ export async function claimNginx(name: string, options: VmProvisionOptions, hash
         } })
         // Name validation may have cached a miss. Let the console see the
         // pending claim immediately without exposing the guest before setup.
-        clearPoolLookup()
+        if (prepared) rememberAssignment(candidate, name)
+        else clearPoolLookup()
         return candidate
     })
     if (!vm) return false
@@ -115,7 +116,8 @@ export async function claimNginx(name: string, options: VmProvisionOptions, hash
         [poolKey]: 'assigned', [statusKey]: JSON.stringify(ok ? running
             : { status: 'Error', message: 'VM assignment failed.' }),
     } })
-    clearPoolLookup()
+    if (ok) rememberAssignment(vm, name)
+    else clearPoolLookup()
     if (!ok) throw new Error('VM assignment failed.')
     return true
 }

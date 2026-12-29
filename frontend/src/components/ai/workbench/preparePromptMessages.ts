@@ -20,6 +20,19 @@ export async function preparePromptMessages(input: {
 }) {
     const { conversation, contextMessages, isDraft, prompt, files, imageDataUrls, uploadedFiles, agentThread,
         simple, importedRepos, isAuthenticated, hasCurrentSession, resolvedModel, clients, conversations } = input
+    const starter = simple && starterRequest(prompt)
+    const starterInstruction = 'Use <hanasand-tool>{"action":"create_project"}</hanasand-tool> with no files for the prebuilt starter.'
+    // A new default project has no existing files or user-specific inputs.
+    // Keep the server-side model decision and the authenticated VM request.
+    if (starter && isAuthenticated && hasCurrentSession && !conversation.isGroup && !conversation.workspaceId
+        && !conversation.messages.length && !contextMessages.length && !conversation.shareIds?.length
+        && !agentThread && !files?.length && !uploadedFiles?.length && !imageDataUrls.length) {
+        input.reading?.signal?.throwIfAborted()
+        return { messages: [
+            { role: 'system' as const, content: starterInstruction },
+            { role: 'user' as const, content: prompt },
+        ], attachmentTimings: { retrievalMs: 0, extractionMs: 0 } }
+    }
     // Agent follow-ups receive a thread-specific history seeded with the parent
     // request's attachments. Use that history for retrieval so other agents' or
     // parent-only files cannot leak into this thread.
@@ -68,7 +81,6 @@ export async function preparePromptMessages(input: {
         const result = await previewJob
         messages.unshift({ role: 'system', content: modelPreviewInstruction(target.name, result) })
     }
-    if (simple && starterRequest(prompt)) messages.unshift({ role: 'system', content:
-        'Use <hanasand-tool>{"action":"create_project"}</hanasand-tool> with no files for the prebuilt starter.' })
+    if (starter) messages.unshift({ role: 'system', content: starterInstruction })
     return { messages, attachmentTimings: attachment.timings }
 }

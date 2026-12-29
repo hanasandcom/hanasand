@@ -143,3 +143,24 @@ test('a stalled warm claim falls back to the normal interval without opening a s
         expect(checks).toBe(13)
     } finally { session.close() }
 })
+
+test('a slow read-only serial channel never delays shell input and closes on late arrival', async () => {
+    let unblock!: () => void
+    const gate = new Promise<void>(resolve => { unblock = resolve })
+    const written: string[] = []
+    let ready = false, closed = 0
+    const session = startConsoleSession('sandbox-ade001', message => {
+        if ('type' in message && message.type === 'ready') ready = true
+        return true
+    }, {
+        state: async () => 'Running',
+        boot: async () => { await gate; return { close: () => { closed++ } } },
+        shell: async () => ({ username: 'sandbox-ade001', close: () => {}, resize: () => {}, write: value => { written.push(value) } }),
+    })
+    try {
+        await waitFor(() => ready)
+        session.write('pwd\r')
+        expect(written).toEqual(['pwd\r'])
+    } finally { session.close(); unblock() }
+    await waitFor(() => closed === 1)
+})
