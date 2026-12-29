@@ -41,7 +41,7 @@ export function TextThumbnail({ draft, id }: { draft?: File, id: string }) {
         return () => controller.abort()
     }, [draft, id])
     if (snippet === undefined) return <FileText className='mx-auto text-teal-400' size={22}/>
-    return <span aria-hidden className='block h-[7lh] overflow-hidden px-2 text-left font-mono text-[10px] leading-[13px] text-ui-text'>
+    return <span aria-hidden className='absolute inset-x-0 top-1.5 block h-[7lh] overflow-hidden px-2 text-left font-mono text-[10px] leading-[13px] text-ui-text'>
         <span className='float-right h-6 w-5'/>
         <span className='whitespace-pre-wrap wrap-anywhere'>{snippet || 'Empty file'}</span>
     </span>

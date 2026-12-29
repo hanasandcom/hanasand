@@ -33,7 +33,8 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
     const closeTimer = useRef<number | undefined>(undefined)
     const cardStyle = [
         'group relative flex flex-col size-32 shrink-0 overflow-hidden rounded-2xl border border-ui-border',
-        'bg-ui-canvas shadow-sm transition hover:border-ui-muted/50',
+        'shadow-sm transition hover:border-ui-muted/50',
+        type === 'Audio' ? 'bg-violet-400/10' : 'bg-ui-canvas',
     ].join(' ')
     const needed = (visible && !plainText) || open || playing
     useEffect(() => () => window.clearTimeout(closeTimer.current), [])
@@ -96,7 +97,7 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
                 show(true)
             }}
             className={'relative block min-h-0 w-full flex-1 overflow-hidden hover:bg-ui-muted/10 ' + (type === 'Audio'
-                ? 'bg-violet-400/10' : type === '3D' ? 'bg-linear-to-br from-sky-400/20 to-indigo-400/5' : 'bg-ui-panel/60')}>
+                ? '' : type === '3D' ? 'bg-linear-to-br from-sky-400/20 to-indigo-400/5' : 'bg-ui-panel/60')}>
                 {plainText && (draft || visible) ? <TextThumbnail key={id || name} draft={draft} id={id}/> :
                     type === 'PDF' && file ? <PdfPages file={file} small/> :
                         type === 'ZIP' && file ? <ArchivePreview entries={entries} size={file.size}/> :
@@ -105,19 +106,19 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
                             </Suspense> :
                                 <Icon className={type === 'Audio' ? 'mx-auto text-violet-400' : iconClass} size={22} strokeWidth={1.7}/>}
             </button>
-            {type === 'Audio' && file && <div className='shrink-0 px-2 pt-1'>
+            {type === 'Audio' && file && <div className='shrink-0 px-2 pb-7'>
                 <WavePlayer file={file} compact onPlaying={setPlaying}/>
             </div>}
-            <div className='flex min-w-0 shrink-0 items-center px-2 py-1 text-[11px] font-medium leading-[13px]' title={name}>
+            <div className='pointer-events-none absolute bottom-1.5 left-1.5 flex max-w-[calc(100%-0.75rem)] items-center rounded-full bg-ui-raised/90 px-1.5 py-0.5 text-[10px] font-medium leading-[14px] text-ui-text shadow-sm ring-1 ring-ui-border/60 backdrop-blur-sm' title={name}>
                 <span className='truncate'>{failed ? 'File unavailable' : name.slice(0, name.length - extension.length)}</span>
                 {!failed && extension && <span className='shrink-0'>{extension}</span>}
-                {!draft && <button type='button' aria-label={'File actions for ' + name} aria-expanded={menu} title='File actions'
-                    onClick={() => setMenu(value => !value)}
-                    className={['absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-ui-canvas/85 text-ui-text',
-                        'opacity-70 hover:bg-ui-muted/15 hover:text-ui-text sm:opacity-0 sm:group-hover:opacity-100'].join(' ')}>
-                    <MoreHorizontal size={15}/>
-                </button>}
             </div>
+            {!draft && <button type='button' aria-label={'File actions for ' + name} aria-expanded={menu} title='File actions'
+                onClick={() => setMenu(value => !value)}
+                className={['absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-ui-canvas/85 text-ui-text',
+                    'opacity-70 hover:bg-ui-muted/15 hover:text-ui-text sm:opacity-0 sm:group-hover:opacity-100'].join(' ')}>
+                <MoreHorizontal size={15}/>
+            </button>}
             {menu && <FileMenu file={file} name={name} open={() => {
                 window.clearTimeout(closeTimer.current)
                 setMenu(false)
