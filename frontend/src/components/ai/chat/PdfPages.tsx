@@ -46,7 +46,7 @@ export function PdfPages({ file, small = false, storageKey, fullscreen = false, 
 
     useEffect(() => {
         if (!doc || small || !storageKey || !scroll.current) return
-        try { scroll.current.scrollTop = Number(sessionStorage.getItem('ai-pdf-scroll:' + storageKey)) || 0 }
+        try { if (!initialPage) scroll.current.scrollTop = Number(sessionStorage.getItem('ai-pdf-scroll:' + storageKey)) || 0 }
         catch { /* Storage may be disabled. */ }
         let timer = 0
         const save = () => {
@@ -59,11 +59,13 @@ export function PdfPages({ file, small = false, storageKey, fullscreen = false, 
         const node = scroll.current
         node.addEventListener('scroll', save, { passive: true })
         return () => { node.removeEventListener('scroll', save); window.clearTimeout(timer) }
-    }, [doc, small, storageKey])
+    }, [doc, small, storageKey, initialPage])
 
     useEffect(() => {
         if (!doc || small || !initialPage || initialPage > doc.numPages) return
-        scroll.current?.querySelector(`[data-pdf-page="${initialPage}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        // Jump directly. Animating through unloaded sheets changes their heights mid-scroll.
+        const target = scroll.current?.querySelector(`[data-pdf-page="${initialPage}"]`)
+        target?.scrollIntoView({ behavior: 'instant', block: 'start' })
     }, [doc, initialPage, small])
 
     useEffect(() => {

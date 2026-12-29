@@ -54,6 +54,11 @@ test('a complete requested page is distinguished from a truncated page or transc
         })
         pdf.mockResolvedValue('Page 1 of 2\nalpha\nPage 2 of 2\n' + 'b'.repeat(65000))
         expect(await context('log.pdf', 'Quote page 2')).toMatchObject({ scope: 'requested page', complete: false })
+        pdf.mockResolvedValue('Page 1 of 2\n' + 'b'.repeat(65000) + '\nPage 2 of 2\nCobalt cabinet')
+        const result = await context('log.pdf', 'Which cabinet?')
+        expect(result.scope).toBe('selected passages')
+        expect(result.complete).toBeUndefined()
+        expect(result.excerpt).toContain('Page 2 of 2')
         expect(await context('log.mp3', '')).toMatchObject({ complete: false })
     } finally {
         pdf.mockRestore()
