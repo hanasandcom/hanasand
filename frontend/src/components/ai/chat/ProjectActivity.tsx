@@ -42,19 +42,24 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
         if (opened) dialog.current?.showModal()
     }, [opened])
     const lines = projectStages(message)
-    const savedTiming = (message.metadata?.projectStartupTiming || {}) as ProjectStartupTiming
+    const savedTiming = message.metadata?.projectStartupTiming as ProjectStartupTiming | undefined
     const setupPath = startupPathFromStages(lines)
+    // Ready, probe sent and command output can arrive within one React render.
+    // Keep them together while setup progress replaces the running tool message.
+    const [observed, setObserved] = useState<ProjectStartupTiming>({})
     const verifyPwd = typeof window !== 'undefined'
         && new URLSearchParams(window.location.search).get('measureConsoleStartup') === '1'
-        && !savedTiming.pwdProbeSentAt
+        && !savedTiming?.pwdProbeSentAt && !observed.pwdProbeSentAt
     useEffect(() => {
-        if (setupPath !== 'unknown' && savedTiming.setupPath !== setupPath) {
-            onStartupTiming?.(message.id, { setupPath })
+        if (running) return
+        const timing = { ...observed, ...(setupPath === 'unknown' ? {} : { setupPath }) }
+        if (Object.entries(timing).some(([key, value]) => savedTiming?.[key as keyof ProjectStartupTiming] !== value)) {
+            onStartupTiming?.(message.id, timing)
         }
-    }, [message.id, onStartupTiming, savedTiming.setupPath, setupPath])
+    }, [message.id, onStartupTiming, observed, running, savedTiming, setupPath])
     const elapsed = !running && !failed && Number.isFinite(message.metadata?.toolDurationMs)
         ? formatDuration(message.metadata?.toolDurationMs) : null
-    const StartIcon = savedTiming.setupPath === 'cold' ? Snowflake : Zap
+    const StartIcon = savedTiming?.setupPath === 'cold' ? Snowflake : Zap
     return <div className='grid min-w-0 gap-2'>
         <div className='flex min-w-0 items-center gap-2 text-sm text-ui-muted'>
             {running ? <div className='min-w-0 flex-1'>
@@ -75,20 +80,20 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
             </button>}
         </div>
         {running && <SetupProgress lines={lines} started={message.createdAt} />}
-        {(elapsed || savedTiming.consoleReadyAt) && <div role='group' aria-label='Project timing'
+        {(elapsed || savedTiming?.consoleReadyAt) && <div role='group' aria-label='Project timing'
             className='flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums text-ui-muted
                 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&>span]:whitespace-nowrap'>
             {elapsed && <span><Timer size={14} aria-hidden/>Setup {elapsed}</span>}
-            {savedTiming.consoleReadyAt && <>
-                <span><SquareTerminal size={14} aria-hidden/>Console {formatDuration(savedTiming.createToConsoleReadyMs)}</span>
-                {savedTiming.setupPath && savedTiming.setupPath !== 'unknown' &&
-                    <span><StartIcon size={14} aria-hidden/>{savedTiming.setupPath === 'warm' ? 'Warm' : 'Cold'} start</span>}
-                {!!savedTiming.reconnectCount && <span><RefreshCw size={14} aria-hidden/>
-                    {savedTiming.reconnectCount} reconnect{savedTiming.reconnectCount === 1 ? '' : 's'}
-                    {typeof savedTiming.lastReconnectMs === 'number' && ` (${formatDuration(savedTiming.lastReconnectMs)})`}
+            {savedTiming?.consoleReadyAt && <>
+                <span><SquareTerminal size={14} aria-hidden/>Console {formatDuration(savedTiming?.createToConsoleReadyMs)}</span>
+                {savedTiming?.setupPath && savedTiming?.setupPath !== 'unknown' &&
+                    <span><StartIcon size={14} aria-hidden/>{savedTiming?.setupPath === 'warm' ? 'Warm' : 'Cold'} start</span>}
+                {!!savedTiming?.reconnectCount && <span><RefreshCw size={14} aria-hidden/>
+                    {savedTiming?.reconnectCount} reconnect{savedTiming?.reconnectCount === 1 ? '' : 's'}
+                    {typeof savedTiming?.lastReconnectMs === 'number' && ` (${formatDuration(savedTiming?.lastReconnectMs)})`}
                 </span>}
-                {(savedTiming.pwdVerified || savedTiming.pwdProbeSentAt) && <span><CheckCheck size={14} aria-hidden/>
-                    {savedTiming.pwdVerified ? `pwd ${formatDuration(savedTiming.createToPwdMs)}` : 'Checking shell'}
+                {(savedTiming?.pwdVerified || savedTiming?.pwdProbeSentAt) && <span><CheckCheck size={14} aria-hidden/>
+                    {savedTiming?.pwdVerified ? `pwd ${formatDuration(savedTiming?.createToPwdMs)}` : 'Checking shell'}
                 </span>}
             </>}
         </div>}
@@ -104,11 +109,10 @@ export function ProjectActivity({ message, onStartupTiming }: { message: AIConve
                 </header>
                 {running && <SetupProgress lines={lines} started={message.createdAt} />}
                 <ProjectConsole owner={owner} key={targetVm} vm={targetVm} running={running}
-                    createStartedAt={typeof message.metadata?.submittedAt === 'string' ? message.metadata.submittedAt : message.createdAt} hasConsoleReady={Boolean(savedTiming.consoleReadyAt)}
-                    priorReadyCount={savedTiming.readyCount} priorReconnectCount={savedTiming.reconnectCount}
+                    createStartedAt={typeof message.metadata?.submittedAt === 'string' ? message.metadata.submittedAt : message.createdAt} hasConsoleReady={Boolean(savedTiming?.consoleReadyAt)}
+                    priorReadyCount={savedTiming?.readyCount} priorReconnectCount={savedTiming?.reconnectCount}
                     verifyPwd={verifyPwd}
-                    onTiming={timing => onStartupTiming?.(message.id, { ...timing,
-                        ...(timing.setupPath ? {} : setupPath !== 'unknown' ? { setupPath } : {}) })} />
+                    onTiming={timing => setObserved(previous => ({ ...previous, ...timing }))} />
             </div>
         </dialog>}
     </div>
