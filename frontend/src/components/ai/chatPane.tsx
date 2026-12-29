@@ -52,6 +52,7 @@ type ChatPaneProps = {
     showWorkspaceDetails: boolean
     workspaceDetailsOpen: boolean
     onToggleWorkspaceDetails: () => void
+    onNewConversation: () => void
     onToggleMobileChats: () => void
     onProjectStartupTiming?: (messageId: string, timing: import('@/components/vms/consoleStartupTiming').ProjectStartupTiming) => void
 }
@@ -60,7 +61,7 @@ export default function ChatPane({
     browser, activeConversation, importedRepos, composer, queuedPrompts, isAuthenticated, readOnly = false, provider, canUseChatGPT,
     onStop, composerAwaitingResponse, isThinking, blockedReason, modelAvailable, modelAvailability, promptFiles, promptBusy,
     promptError, attachmentProgress, onCancelUpload, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
-    onToggleWorkspaceDetails, onToggleMobileChats, onProviderChange, onPromptFilesChange,
+    onToggleWorkspaceDetails, onNewConversation, onToggleMobileChats, onProviderChange, onPromptFilesChange,
     onEditPrompt, onDeletePrompt, onMovePrompt, onComposerChange, onSend, onRetry, agentSend,
     onMoveQueuedPrompt, onEditQueuedPrompt, onDeleteQueuedPrompt, onSendQueuedPromptNext, onProjectStartupTiming,
 }: ChatPaneProps) {
@@ -79,6 +80,7 @@ export default function ChatPane({
                 showWorkspaceDetails={showWorkspaceDetails}
                 workspaceDetailsOpen={workspaceDetailsOpen}
                 onToggleWorkspaceDetails={onToggleWorkspaceDetails}
+                onNewConversation={onNewConversation}
                 onToggleMobileChats={onToggleMobileChats}
                 showArtifacts={showArtifacts}
                 latestArtifacts={latestArtifacts}

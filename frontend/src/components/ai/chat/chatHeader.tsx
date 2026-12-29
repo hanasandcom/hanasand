@@ -1,6 +1,6 @@
 'use client'
 
-import { PanelLeft, PanelRight, PanelRightOpen } from 'lucide-react'
+import { MessageSquarePlus, PanelLeft, PanelRight, PanelRightOpen } from 'lucide-react'
 import conversationTitle from '@/utils/ai/conversationTitle'
 
 type ChatHeaderProps = {
@@ -10,13 +10,14 @@ type ChatHeaderProps = {
     showWorkspaceDetails: boolean
     workspaceDetailsOpen: boolean
     onToggleWorkspaceDetails: () => void
+    onNewConversation: () => void
     onToggleMobileChats: () => void
     onToggleArtifacts: () => void
 }
 
 export function ChatHeader({
     conversation, showWorkspaceDetails, workspaceDetailsOpen, onToggleWorkspaceDetails,
-    onToggleMobileChats, showArtifacts, latestArtifacts, onToggleArtifacts,
+    onNewConversation, onToggleMobileChats, showArtifacts, latestArtifacts, onToggleArtifacts,
 }: ChatHeaderProps) {
 
     return <div className='relative z-10 w-full max-w-full border-b border-ui-border/70 px-4 py-2 sm:px-7'>
@@ -28,6 +29,10 @@ export function ChatHeader({
                 </div>
             </div>
             <div className='flex shrink-0 items-center gap-1'>
+                <button type='button' aria-label='New chat' title='New chat' onClick={onNewConversation}
+                    className='grid size-9 place-items-center rounded-lg text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text'>
+                    <MessageSquarePlus className='size-4' />
+                </button>
                 {showWorkspaceDetails ? <button
                     type='button'
                     onClick={onToggleWorkspaceDetails}

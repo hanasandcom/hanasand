@@ -51,7 +51,7 @@ test('empty chat keeps the prompt short and the composer primary', () => {
         showWorkspaceDetails={false}
         workspaceDetailsOpen={false}
         onToggleWorkspaceDetails={() => {}}
-        onToggleMobileChats={() => {}}
+        onNewConversation={() => {}} onToggleMobileChats={() => {}}
         onSend={() => {}}
     />)
     expect(html).toContain('What can I help with?')
@@ -99,8 +99,9 @@ test('browser tasks render as compact live cards without a separate details pane
     expect(complete).not.toContain('Page text')
 })
 test('chat header keeps shared hover and primary state tokens', () => {
-    const html = renderToStaticMarkup(<ChatHeader conversation={null} showWorkspaceDetails={false} workspaceDetailsOpen={false} onToggleWorkspaceDetails={() => {}} onToggleMobileChats={() => {}} showArtifacts={false} latestArtifacts={[]} onToggleArtifacts={() => {}} />)
+    const html = renderToStaticMarkup(<ChatHeader conversation={null} showWorkspaceDetails={false} workspaceDetailsOpen={false} onToggleWorkspaceDetails={() => {}} onNewConversation={() => {}} onToggleMobileChats={() => {}} showArtifacts={false} latestArtifacts={[]} onToggleArtifacts={() => {}} />)
 
+    expect(html).toContain('aria-label="New chat"')
     expect(html).not.toContain('Hanasand GPT')
     expect(html).not.toContain('Assistant for this conversation')
     expect(html).not.toContain('Review ready')

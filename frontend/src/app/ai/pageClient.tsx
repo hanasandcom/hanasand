@@ -31,6 +31,7 @@ export default function AIPageClient({
     const pathname = usePathname()
     const ai = useAiWorkbench(initialData, Boolean(shortcut))
     const { hydrateWorkspace, isAuthenticated, setIsAuthenticated, setStatusNotice } = ai
+    const newChat = () => { void ai.createNewConversation(); setMobileChatsOpen(false) }
     const [mobileChatsOpen, setMobileChatsOpen] = useState(false)
     const [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
     const portal = usePromptPortal(chatGPTEnabled, ai.activeConversation)
@@ -87,12 +88,12 @@ export default function AIPageClient({
                     <div className={showWorkspaceRail ? 'hidden min-h-0 lg:block' : 'hidden'}>
                         <PageChatSidebar
                             ai={ai}
-                            onNewConversation={() => { void ai.createNewConversation(); setMobileChatsOpen(false) }}
+                            onNewConversation={newChat}
                             onSelectConversation={selectFromSidebar}
                             onBranchConversation={branchChat}
                         />
                     </div>
-                    <ChatPane browser={usingChatGPT ? undefined : ai.browser}
+                    <ChatPane onNewConversation={newChat} browser={usingChatGPT ? undefined : ai.browser}
                         activeConversation={withImageSlots(visibleConversation, ai.imageBatches)}
                         onProjectStartupTiming={(messageId, timing) => persistProjectStartupTiming(
                             ai.activeConversation, messageId, timing, ai.updateLocalConversation, ai.persistMessage)}
@@ -104,8 +105,7 @@ export default function AIPageClient({
                         promptFiles={portal.files} promptBusy={usingChatGPT && portal.busy}
                         attachmentProgress={usingChatGPT ? null : ai.attachmentProgress} promptError={portal.error}
                         onCancelUpload={usingChatGPT ? undefined : ai.cancelUpload} requestControls={requestControls}
-                        showWorkspaceDetails={showWorkspaceRail} workspaceDetailsOpen={detailsOpen}
-                        onToggleWorkspaceDetails={() => setDetailsOpen(previous => !previous)}
+                        showWorkspaceDetails={showWorkspaceRail} workspaceDetailsOpen={detailsOpen} onToggleWorkspaceDetails={() => setDetailsOpen(previous => !previous)}
                         onToggleMobileChats={() => setMobileChatsOpen(previous => !previous)}
                         onProviderChange={changeProvider}
                         onPromptFilesChange={portal.setFiles}
@@ -187,7 +187,7 @@ export default function AIPageClient({
                     <div className='absolute inset-y-0 left-0 w-[min(19rem,85vw)] shadow-2xl'>
                         <PageChatSidebar
                             ai={ai}
-                            onNewConversation={() => { void ai.createNewConversation(); setMobileChatsOpen(false) }}
+                            onNewConversation={newChat}
                             onSelectConversation={selectFromSidebar}
                             onBranchConversation={branchChat}
                             onClose={() => setMobileChatsOpen(false)}
