@@ -6,6 +6,7 @@ import ThemeSwitch from '@/components/theme/themeSwitch'
 import { hasAppSidebar, isStudioPath } from '@/utils/routes/appRoutes'
 import Menu from '@/components/menu/menu'
 import Link from 'next/link'
+import { Bell } from 'lucide-react'
 import SiteSearch from './siteSearch'
 import AccountMenu from './accountMenu'
 import IdentitySignInLink from './identitySignInLink'
@@ -72,6 +73,9 @@ export default function Header({
                             </div>}
                             <ThemeSwitch />
                             <SiteSearch id={id} token={token} />
+                            {token && <Link href='/notifications' aria-label='Notifications' title='Notifications'
+                                className='hidden size-9 place-items-center rounded-lg text-ui-muted hover:bg-ui-raised md:grid'>
+                                <Bell size={17}/></Link>}
                             <AccountMenu
                                 token={token}
                                 id={id}
@@ -134,6 +138,9 @@ export default function Header({
                                 </IdentitySignInLink>
                             )}
                         <SiteSearch id={id} token={token} />
+                        {token && <Link href='/notifications' aria-label='Notifications' title='Notifications'
+                            className='hidden size-9 place-items-center rounded-lg text-ui-muted hover:bg-ui-raised md:grid'>
+                            <Bell size={17}/></Link>}
                         <span className='[&_button]:w-10'>
                             <ThemeSwitch />
                         </span>

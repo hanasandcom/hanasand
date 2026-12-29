@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { Dispatch, SetStateAction } from 'react'
 import type { ActivityItem, ActivitySubject, CollectionRequest, RowMessage } from '../types/activity'
 import type { OrganizationMember, OrganizationRole, OrganizationSettings, OrganizationSummary } from '../types/organization'
@@ -79,6 +80,11 @@ export function WorkspacePage(props: Props) {
                 <WorkspaceHealthStrip organization={organization} bundle={bundle} />
             </>}
             {activePage === 'settings' && <SettingsPanel settingsDraft={props.settingsDraft} setSettingsDraft={props.setSettingsDraft} settingsDirty={props.settingsDirty} canManage={canManage} busy={busy} rowMessage={props.rowMessages.settings} onSave={props.onSaveSettings} onReset={props.onResetSettings} />}
+            {activePage === 'team' && <nav className='flex flex-wrap gap-4 text-sm'>
+                <Link href='/subscription'>My seats & usage ↗</Link>
+                <Link href='/organizations/watchlists'>Shared watchlists ↗</Link>
+                <Link href='/organizations/events'>Team events ↗</Link>
+            </nav>}
             {activePage === 'team' && canManage && <InvitePanel emails={props.inviteEmails} setEmails={props.setInviteEmails} role={props.inviteRole} setRole={props.setInviteRole} invites={bundle.invites} members={bundle.members} canManage={canManage} busy={busy} rowMessages={props.rowMessages} selectedSubject={selectedSubject} onSelectSubject={onSelectSubject} onInvite={props.onCreateInvite} onInviteAction={props.onInviteAction} onCopyInvite={props.onCopyInvite} />}
             {activePage === 'team' && <MemberPanel members={bundle.members} canManage={canManage} busy={busy} rowMessages={props.rowMessages} selectedSubject={selectedSubject} onSelectSubject={onSelectSubject} onRoleChange={props.onRoleChange} onRemove={props.onRemoveMember} />}
             {activePage === 'watchlists' && <WatchlistPanel watchlists={bundle.watchlists} activeTerms={bundle.alertTerms} members={bundle.members} canManage={canEdit} canCleanup={canManage} busy={busy} draft={props.watchlistDraft} setDraft={props.setWatchlistDraft} suggestions={props.watchlistSuggestions} editing={props.editingWatchlist} setEditing={props.setEditingWatchlist} onCreate={props.onCreateWatchlist} onSave={props.onSaveWatchlist} onAction={props.onWatchlistAction} onDelete={props.onDeleteWatchlist} organization={organization} alerts={bundle.alerts} deliveries={bundle.deliveries} onCleanup={props.onCleanupWatchlists} onRefreshAlerts={props.onRefreshAlerts} onRequestFreshCollection={props.onRequestFreshCollection} onRefreshCollectionStatus={props.onRefreshCollectionStatus} collectionRequest={props.collectionRequest} rowMessages={props.rowMessages} draftDuplicate={props.watchlistDraftDuplicate} selectedSubject={selectedSubject} onSelectSubject={onSelectSubject} />}

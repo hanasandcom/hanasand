@@ -5,7 +5,7 @@ const hourBucket = (column: string) => `CASE WHEN ${column} >= date_trunc('hour'
 
 export async function accountUsage(user: string) {
     const [plan, counts, history, remote, watches, compute, activity, runs, messages] = await Promise.all([
-        run(`SELECT e.quotas,s.current_period_end FROM billing_entitlements e JOIN billing_subscriptions s
+        run(`SELECT e.quotas,s.current_period_start,s.current_period_end FROM billing_entitlements e JOIN billing_subscriptions s
             ON s.user_id=e.user_id AND s.plan_id=e.plan_id AND s.stripe_subscription_id=e.quotas->>'subscriptionId'
             WHERE e.user_id=$1 AND e.active AND e.plan_id='workspace-package' AND s.status='active'
             AND now()>=s.current_period_start AND now()<s.current_period_end`, [user]),
@@ -56,6 +56,7 @@ export async function accountUsage(user: string) {
     }
     function meter(key: string, limit: number | null, used: number | null, monthly = false) {
         return { key, limit, used, remaining: limit === null || used === null ? null : Math.max(0,limit-used),
+            startsAt: monthly ? contract?.current_period_start || null : null,
             resetsAt: monthly ? contract?.current_period_end || null : null }
     }
     const spent = (key: string) => Number(counts.rows.find(row => row.quota_key === key)?.used ?? 0)

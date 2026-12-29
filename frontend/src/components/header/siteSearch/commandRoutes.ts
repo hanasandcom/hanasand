@@ -29,6 +29,13 @@ export function commandRoutes(links: Route[], authenticated: boolean, internal =
             if (href.startsWith('/') && !href.startsWith('//') && !href.includes('\\')) permitted.set(href, label)
         }
     }
+    if (authenticated) {
+        permitted.set('/subscription?view=analytics', 'View usage analytics')
+        permitted.set('/automation/health?setup=schedule', 'Schedule a reminder')
+        permitted.set('/automation/health?setup=web', 'Check website uptime')
+        permitted.set('/automation/health?setup=deploy', 'Watch deployment events')
+        permitted.set('/automation/health?setup=logs', 'Watch error volume')
+    }
     const routes = new Map<string, Route>()
     for (const route of generatedSearchRoutes) {
         const href = canonicalAppPath(route.href)

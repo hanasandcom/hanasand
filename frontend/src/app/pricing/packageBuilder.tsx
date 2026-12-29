@@ -7,7 +7,6 @@ import Quantity from './quantity'
 import { PaymentButton } from './checkoutButton'
 import { submitContactRequest } from '@/utils/contact/submitContactRequest'
 import { bundles, estimate, includedSeat, maximum, starter, type Package } from './estimate'
-
 const products = [
     ['seats', Users, 'Workspace seats', 'first seat free'],
     ['ai', Bot, 'Hanasand AI', 'million tokens / month'],
@@ -27,10 +26,8 @@ const productLinks: Record<keyof Package, string> = {
 
 const icons = { Starter: Boxes, Developers: CodeXml, Team: Users, Studio: Layers, Operations: ScrollText, Business: Briefcase, Scale: Rocket, Enterprise: Building2 }
 const presets = bundles.map(([name, , limits]) => [name, icons[name], limits] as const)
-
 const field = 'min-h-11 min-w-0 rounded-lg border border-ui-border bg-ui-panel px-3 text-base text-ui-text focus:border-ui-danger'
 const primary = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-60'
-
 export default function PackageBuilder({ testMode }: { testMode: boolean }) {
     const [checkout, setCheckout] = useState(false)
     const [notice, setNotice] = useState('')
@@ -44,7 +41,6 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
     const quote = estimate(limits)
     const name = quote?.name ?? presets[index][0]
     const summary = products.map(([key, , label, unit]) => label + ': ' + limits[key] + ' ' + unit).join('\n')
-
     useEffect(() => {
         if (!new URLSearchParams(location.search).has('resume')) return
         try {
@@ -76,6 +72,11 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
                 return
             }
             const result = await response.json()
+            if (response.status === 422) {
+                setCheckout(false)
+                setNotice('Above your checkout limit. Change it in Usage & billing.')
+                return
+            }
             if (!response.ok || new URL(result.url).origin !== 'https://checkout.stripe.com') throw new Error()
             window.location.assign(result.url)
         } catch {

@@ -17,5 +17,6 @@ async function HealthChecks({ searchParams }: { searchParams?: Promise<Record<st
     const params = await searchParams
     const initial = await loadAutomations(typeof params?.monitor === 'string' ? params.monitor : undefined)
     const setup = Array.isArray(params?.setup) ? params.setup[0] : params?.setup
-    return <AutomationsClient initial={initial} setup={setup === 'dwm' ? 'dwm' : undefined} />
+    return <AutomationsClient key={setup || initial.detail?.automation.id} initial={initial}
+        setup={setup && ['dwm','web','deploy','logs','schedule'].includes(setup) ? setup : undefined} />
 }

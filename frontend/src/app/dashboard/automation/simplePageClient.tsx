@@ -7,21 +7,24 @@ import { createAutomation, deleteAutomation, fetchAutomation, fetchAutomations, 
 import type { InitialAutomationData } from '@/utils/automations/server'
 import useAutomationHistory from './useAutomationHistory'
 import ErrorNotice from '@/components/error/errorNotice'
-import { defaultAutomationDraft, newAutomationDraft, toAutomationDraft, validateAutomationDraft } from './automationDraft'
+import { workflowDraft } from './workflows'
+import { newAutomationDraft, toAutomationDraft, validateAutomationDraft } from './automationDraft'
 import AutomationListPanel from './automationListPanel'
 import { AutomationForm } from './automationForm'
 import { AutomationDetails } from './automationDetails'
 import { StatusSummary, WelcomeState } from './automationListPanel'
 
-export default function AutomationsClient({ setup, initialDomain, initial, mode = 'health', systemJobCount }: { setup?: 'dwm', initialDomain?: string, initial: InitialAutomationData, mode?: 'health' | 'cron', systemJobCount?: number }) {
+export default function AutomationsClient({ setup, initialDomain, initial, mode = 'health', systemJobCount }:
+{ setup?: string, initialDomain?: string, initial: InitialAutomationData, mode?: 'health' | 'cron', systemJobCount?: number }) {
     const router = useRouter()
     const [automations, setAutomations] = useState<AgentAutomation[]>(initial.automations)
     const [canManageSystem, setCanManageSystem] = useState(Boolean(initial.canManageSystem))
     const scope = mode === 'cron' ? 'personal' as const : undefined
     const [detailsOpen, setDetailsOpen] = useState(true)
     const [selected, setSelected] = useState<AgentAutomation | null>(setup || initialDomain ? null : initial.detail?.automation || initial.automations[0] || null)
-    const [draft, setDraft] = useState<AutomationPayload>(() => selected ? toAutomationDraft(selected) : { ...defaultAutomationDraft(), timezone: 'UTC',
-        ...(initialDomain ? { name: `Check ${initialDomain}`, targetUrl: `https://${initialDomain}` } : {}) })
+    const [draft, setDraft] = useState<AutomationPayload>(() => selected ? toAutomationDraft(selected)
+        : initialDomain ? { ...workflowDraft(), name: `Check ${initialDomain}`, targetUrl: `https://${initialDomain}` }
+        : setup === 'schedule' ? newAutomationDraft('cron') : workflowDraft(setup))
     const [historyFrom, setHistoryFrom] = useState('')
     const [historyTo, setHistoryTo] = useState('')
     const history = useAutomationHistory(selected?.id, historyFrom, historyTo, initial.detail, initial.error)
