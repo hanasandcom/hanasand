@@ -1,3 +1,4 @@
+export const includedSeat = 'One free AI seat stays active after you use all your monthly messages.'
 export const starter = { seats: 1, ai: 250, compute: 1, logs: 5, browser: 5, checks: 5, intel: 10, monitoring: 1, scanner: 1 }
 export type Package = typeof starter
 
@@ -17,5 +18,5 @@ export function estimate(limits: Package) {
         const extra = Math.ceil(Math.max(0, limits[key] - included) / units)
         return { key, price: extra * price, included, units, rate: price }
     })
-    return { items, total: items.reduce((sum, item) => sum + item.price, 49) }
+    return { items, freeAiSeats: 1, additionalSeats: limits.seats - 1, total: items.reduce((sum, item) => sum + item.price, 49) }
 }

@@ -106,3 +106,12 @@ test('monthly estimates separate AI, seats and log blocks', () => {
     expect(estimate({ ...starter, ai: 0 })).toBeNull()
     expect(estimate({ ...starter, seats: NaN })).toBeNull()
 })
+
+test('one fallback seat is included regardless of package size', () => {
+    for (const seats of [1, 5, 10, 150]) {
+        const quote = estimate({ ...starter, seats, ai: seats * starter.ai })
+        expect(quote?.freeAiSeats).toBe(1)
+        expect(quote?.additionalSeats).toBe(seats - 1)
+        expect(quote?.total).toBe(49 + (seats - 1) * 89)
+    }
+})

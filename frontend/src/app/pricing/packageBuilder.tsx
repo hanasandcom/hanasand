@@ -3,10 +3,10 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Bot, Boxes, Check, CodeXml, Gauge, Globe, Radar, ScrollText, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { submitContactRequest } from '@/utils/contact/submitContactRequest'
-import { estimate, starter, type Package } from './estimate'
+import { estimate, includedSeat, starter, type Package } from './estimate'
 
 const products = [
-    ['seats', Users, 'Workspace seats', 'people'],
+    ['seats', Users, 'Workspace seats', 'first seat free'],
     ['ai', Bot, 'Hanasand AI', 'messages / month'],
     ['compute', Boxes, 'VMs & containers', '1 GiB instances'],
     ['logs', ScrollText, 'Logs', 'GB / month'],
@@ -52,7 +52,7 @@ export default function PackageBuilder() {
             const result = await submitContactRequest({
                 name: String(data.get('name')).trim(), email: String(data.get('email')).trim(),
                 subject: 'Monthly subscription quote · ' + name,
-                message: 'Estimate: ' + quote.total + ' NOK / month\n' + summary + '\n' + String(data.get('notes') || '').trim(),
+                message: 'Estimate: ' + quote.total + ' NOK / month\n' + includedSeat + '\nAdditional seats: ' + quote.additionalSeats + '\n' + summary + '\n' + String(data.get('notes') || '').trim(),
                 source: '/pricing', website: String(data.get('website') || ''),
             })
             if (!result.ticketId) throw new Error()
@@ -80,7 +80,10 @@ export default function PackageBuilder() {
                         </button>
                     ))}
                 </div>
-                <p className='text-sm text-ui-muted'>250 AI messages per seat included. Set optional products to zero.</p>
+                <div className='flex items-start gap-3 text-sm'>
+                    <Bot className='shrink-0 text-ui-danger' size={18} aria-hidden />
+                    <div><p>{includedSeat}</p><p className='mt-1 text-ui-muted'>250 AI messages per seat included. Extra seats cost 89 kr/month.</p></div>
+                </div>
                 <div className='grid gap-x-10 md:grid-cols-2'>
                     {products.map(([key, Icon, title, unit]) => (
                         <label key={key} className='flex min-h-16 items-center gap-3 border-b border-ui-border/60'>
@@ -107,6 +110,7 @@ export default function PackageBuilder() {
                 </div>
                 <details className='text-sm text-ui-muted'>
                     <summary className='cursor-pointer py-2'>Rates and included usage</summary>
+                    {quote && <p className='py-2'>AI access after the allowance · {quote.freeAiSeats} seat · 0 kr</p>}
                     <p className='py-2'>Base package · 49 kr/month. Extra usage is priced in whole blocks.</p>
                     {quote?.items.map(({ key, price, units, rate, included }, i) => (
                         <div key={key} className='flex justify-between gap-3 border-t border-ui-border/50 py-2'>
