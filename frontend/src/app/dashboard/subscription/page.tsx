@@ -11,7 +11,7 @@ export default function SubscriptionPage() {
         <DashboardPage>
             <SubscriptionStatus />
 
-            <section className='grid gap-3 md:grid-cols-2 xl:grid-cols-4' aria-label='Available plans'>
+            <section className='grid gap-3 md:grid-cols-2' aria-label='Available plans'>
                 {commercialAccessPlans.map(plan => <CommercialPlanCard key={plan.id} plan={plan} surface='dashboard' />)}
             </section>
             <ContainerHostPlans />

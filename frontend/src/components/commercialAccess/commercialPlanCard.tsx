@@ -21,7 +21,7 @@ export default function CommercialPlanCard({ plan, surface }: { plan: Plan, surf
             <p className='mt-2 min-h-12 text-sm leading-5 text-ui-muted'>{plan.summary}</p>
             <p className={`mt-4 text-base font-normal normal-case${dashboard ? ' text-ui-text' : ''}`}>{plan.priceNok} kr / month</p>
             <p className='mt-1 text-sm font-semibold text-ui-primary'>{plan.quota}</p>
-            <Link href={`/api/billing/checkout?plan=${plan.id}`} className={purchaseClass}>Buy now</Link>
+            <Link prefetch={false} href={`/api/billing/checkout?plan=${plan.id}`} className={purchaseClass}>Buy now</Link>
             <div className='mt-4 border-t border-ui-border pt-3'>
                 <p className={`text-sm font-semibold${dashboard ? ' text-ui-text' : ''}`}>What's included</p>
                 <ul className='mt-3 grid gap-2 text-sm text-ui-muted'>

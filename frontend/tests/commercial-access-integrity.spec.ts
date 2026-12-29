@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { estimate, starter } from '../src/app/pricing/estimate'
 
 const root = process.cwd()
 
@@ -52,15 +53,16 @@ test('pricing and subscription use one truthful commercial access contract', asy
     const homepage = await readFile(path.join(root, 'src/app/page.tsx'), 'utf8')
     const contact = await readFile(path.join(root, 'src/components/contact/contact.tsx'), 'utf8')
 
-    expect(pricing).toContain('import { commercialAccessPlans } from \'@/utils/commercialAccess\'')
+    expect(pricing).toContain('import { commercialAccessPlans, containerAccessPlans } from \'@/utils/commercialAccess\'')
     expect(subscription).toContain('import { commercialAccessPlans } from \'@/utils/commercialAccess\'')
-    expect(contract).toContain('priceNok: 299')
+    expect(contract).not.toContain('id: \'scanner\'')
     expect(contract).toContain('priceNok: 499')
     expect(contract).toContain('priceNok: 199')
-    expect(contract).toContain('priceNok: 99')
+    expect(contract).toContain('priceNok: 49')
     expect(contract).toContain('100 searches per day')
     expect(contract).toContain('25 watch terms')
-    expect(pricing).toContain('surface=\'marketing\'')
+    expect(pricing).toContain('<PackageBuilder />')
+    expect(pricing).toContain('<CheckoutButton plan={plan.id} />')
     expect(subscription).toContain('surface=\'dashboard\'')
     expect(planCard).toContain('Buy now')
     expect(planCard).toContain('/api/billing/checkout?plan=')
@@ -93,4 +95,14 @@ test('contact requests use the durable idempotent API intake', async () => {
     expect(persistence).toContain('sendSystemMail')
     expect(api).toContain('delivery: notificationStatus === \'notified\' ? \'notified\' : \'stored\'')
     expect(schema).toContain('CREATE TABLE IF NOT EXISTS commercial_contact_requests')
+})
+
+test('monthly estimates separate AI, seats and log blocks', () => {
+    expect(estimate(starter)?.total).toBe(49)
+    expect(estimate({ ...starter, logs: 0, ai: 500 })?.total).toBe(78)
+    expect(estimate({ ...starter, seats: 2, ai: 500 })?.total).toBe(138)
+    expect(estimate({ ...starter, logs: 15 })?.total).toBe(73)
+    expect(estimate({ ...starter, logs: 16 })?.total).toBe(97)
+    expect(estimate({ ...starter, ai: 0 })).toBeNull()
+    expect(estimate({ ...starter, seats: NaN })).toBeNull()
 })

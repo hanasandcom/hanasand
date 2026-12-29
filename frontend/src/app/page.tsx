@@ -35,18 +35,12 @@ export default function Page() {
         <main className='home-page min-h-full text-ui-text'>
             <LogoutClient logoutServer={false} />
             <HomepageAI />
-            <HomepageTools pair={['workspaces', 'compute']} />
-            <HomepageTools pair={['testing', 'logs']} />
-
-            <section id='threat-actors' aria-labelledby='actors-title' className='mx-auto grid max-w-[784px] items-center gap-8 border-t border-ui-border px-4 py-10 md:px-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
+            <section id='threat-actors' aria-labelledby='actors-title' className='mx-auto grid max-w-[784px] items-center gap-8 border-t border-ui-border px-4 py-8 md:px-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
                 <div className='grid min-w-0 grid-cols-1 gap-5'>
                     <h2 id='actors-title' className='text-3xl font-medium tracking-[-0.04em] md:text-4xl'>Threat actors</h2>
-                    <p className='max-w-lg text-base leading-7 text-ui-muted'>
-                        See which groups have mentioned your company or vendors. Review recent reports and follow the links to their sources.
-                    </p>
                     <form action='/ti' className='home-search flex w-full max-w-xl items-center gap-3 rounded-full border px-4 py-1.5'>
                         <Search className='h-4 w-4 shrink-0 text-ui-muted' />
-                        <input name='q' aria-label='Search threat intelligence' placeholder='Search a company, vendor, or domain' className='h-11 min-w-0 flex-1 bg-transparent text-sm text-ui-text outline-none placeholder:text-ui-muted/70' />
+                        <input name='q' aria-label='Search threat intelligence' placeholder='Company or domain' className='h-11 min-w-0 flex-1 bg-transparent text-sm text-ui-text outline-none placeholder:text-ui-muted/70' />
                         <button type='submit' className='home-search-button rounded-full px-4 py-2 text-sm font-semibold transition'>Search</button>
                     </form>
                     <nav aria-label='Monitoring' className='grid sm:grid-cols-2'>
@@ -61,6 +55,9 @@ export default function Page() {
                     <HomepageActivityFeed initialFeed={incidentFeed} />
                 </section>
             </section>
+
+            <HomepageTools pair={['workspaces', 'compute']} />
+            <HomepageTools pair={['testing', 'logs']} />
 
             <HomepageTools pair={['sandbox', 'passwords']} />
 

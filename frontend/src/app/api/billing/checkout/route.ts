@@ -8,19 +8,24 @@ import serverDeviceProofHeaders from '@/utils/auth/serverDeviceProofHeaders'
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request) {
-    const selected = new URL(request.url).searchParams.get('plan')
+    const params = new URL(request.url).searchParams
+    const json = params.get('format') === 'json'
+    const selected = params.get('plan')
     const plan = commercialAccessPlans.find(item => item.id === selected)
     if (!plan) return NextResponse.json({ error: 'Unknown plan.' }, { status: 400 })
 
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://hanasand.com').replace(/\/$/, '')
 
+    const signIn = () => json
+        ? NextResponse.json({ error: 'Sign in required.' }, { status: 401 })
+        : NextResponse.redirect(new URL('/login?path=/subscription', siteUrl))
     const cookieStore = await cookies()
     const token = cookieStore.get('access_token')?.value
     const id = cookieStore.get('id')?.value
-    if (!token || !id) return NextResponse.redirect(new URL('/login?next=/subscription', siteUrl))
+    if (!token || !id) return signIn()
 
     const session = await tokenIsValid(token, id)
-    if (!session.valid) return NextResponse.redirect(new URL('/login?next=/subscription', siteUrl))
+    if (!session.valid) return signIn()
 
     const billingResponse = await fetch(`${authApiUrl().replace(/\/$/, '')}/billing/subscription`, {
         headers: { ...await serverDeviceProofHeaders({ id, token }), Authorization: `Bearer ${token}`, id },
@@ -59,5 +64,6 @@ export async function GET(request: Request) {
     })
     const payload = await response.json() as { url?: string; error?: { message?: string } }
     if (!response.ok || !payload.url) return NextResponse.json({ error: payload.error?.message || 'Stripe checkout could not be created.' }, { status: 502 })
+    if (json) return NextResponse.json({ url: payload.url }, { headers: { 'Cache-Control': 'no-store' } })
     return NextResponse.redirect(payload.url)
 }

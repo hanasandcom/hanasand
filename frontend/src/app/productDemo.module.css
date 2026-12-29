@@ -46,3 +46,11 @@
 }
 @keyframes reveal { from { opacity: 0; transform: translateY(5px); } }
 @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.demo .heading { padding-block: 10px; min-height: 57px; }
+.body[data-running=false] > *, .body[data-running=false] li, .body[data-running=false] polyline { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .body[data-running=true] [data-type] { animation: typing 2s steps(20) both; }
+  .body[data-running=true] [data-progress] { transform-origin: left; animation: fill 2.4s linear both; }
+}
+@keyframes typing { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }

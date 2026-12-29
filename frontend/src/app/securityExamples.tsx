@@ -1,102 +1,86 @@
-import { useState } from 'react'
-import { ArrowDown, Check, Globe, LockKeyhole, ShieldAlert, Wheat } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Globe, LoaderCircle, LockKeyhole, ShieldAlert } from 'lucide-react'
 
 type Props = { view: number }
+type Lookup = { path: string, title: string, status: number, redirected: boolean }
 
-const requests = [
-    ['14:23:08', 200, '/menu', 43, 'Menu served from cache'],
-    ['14:23:09', 404, '/pastries', 12, 'Broken link in the navigation'],
-    ['14:23:11', 200, '/pickup', 812, 'Waiting for available pickup times'],
-    ['14:23:13', 503, '/orders', 1250, 'Order service unavailable'],
-    ['14:23:17', 200, '/orders', 86, 'Order service recovered'],
-] as const
-
-export function LogStream({ view }: Props) {
-    const rows = requests.filter(([, status, , ms]) => view === 0 || (view === 1 ? status >= 400 : ms >= 500))
-    const [active, select] = useState(0)
+export function Sandbox({ view, setTarget }: Props & { setTarget: (path: string) => void }) {
+    const [path, choose] = useState('/')
+    const [attempt, retry] = useState(0)
+    const [result, setResult] = useState<Lookup>()
+    const [error, fail] = useState(false)
+    const started = view > 0
+    useEffect(() => {
+        if (!started) return
+        const controller = new AbortController()
+        async function lookup() {
+            try {
+                const response = await fetch(path, { credentials: 'omit', cache: 'no-store', signal: controller.signal })
+                const html = await response.text()
+                const title = html.match(/<title>([^<]*)<\/title>/i)?.[1].replaceAll('&amp;', '&') || 'No page title'
+                if (!controller.signal.aborted) setResult({ path: new URL(response.url).pathname, title, status: response.status, redirected: response.redirected })
+            } catch {
+                if (!controller.signal.aborted) fail(true)
+            }
+        }
+        void lookup()
+        return () => controller.abort()
+    }, [started, path, attempt])
+    function reset() { setResult(undefined); fail(false); retry(attempt + 1) }
     return (
-        <div>
-            <p className='mb-2 font-mono text-ui-muted'>{['GET · 5 requests', 'status ≥ 400', 'duration ≥ 500 ms'][view]}</p>
-            <ul>{rows.map(([time, status, path, ms], index) => (
-                <li key={time}>
-                    <button aria-pressed={index === active} onClick={() => select(index)}
-                        className='flex min-h-9 w-full items-center gap-[4%] rounded-md px-1 font-mono hover:bg-ui-raised aria-pressed:bg-ui-raised'>
-                        <span className='text-ui-muted'>{time}</span>
-                        <span className={status >= 400 ? 'text-ui-danger' : ''}>{status}</span>
-                        {path}<span className='ml-auto text-ui-muted'>{ms}ms</span>
-                    </button>
-                </li>
-            ))}</ul>
-            <p className='mt-3 border-t border-ui-border pt-3' aria-live='polite'>{rows[active][4]}</p>
-        </div>
-    )
-}
-
-const hops = [
-    ['301', 'go.example/pickup', 'Permanent redirect'],
-    ['302', 'bakery.example/order', 'Temporary redirect'],
-    ['200', 'checkout.example/menu', 'Page loaded'],
-] as const
-
-export function Sandbox({ view }: Props) {
-    if (view === 1) return (
-        <div className='overflow-hidden rounded-lg border border-ui-border'>
-            <p className='flex items-center gap-2 bg-ui-raised p-3 font-mono'><Globe size={14} />checkout.example/menu</p>
-            <div className='grid justify-items-center gap-2 bg-[#fff2d9] px-3 py-6 text-[#542311]'>
-                <Wheat size={32} /><strong className='font-serif text-2xl'>Fjord Bakery</strong>
-                <p>Pickup orders open at 08:00</p>
+        <div className='grid gap-4'>
+            <div className='flex flex-wrap gap-3'>
+                {['/', '/sandbox', '/developers'].map(url => (
+                    <button key={url} className='min-h-9 text-ui-muted aria-pressed:text-ui-text aria-pressed:underline underline-offset-4'
+                        aria-pressed={url === path} onClick={() => { choose(url); setTarget(url); reset() }}>{url === '/' ? 'Home' : url.slice(1)}</button>
+                ))}
             </div>
-            <p className='px-3 py-2 text-xs text-ui-muted'>Page capture · Scripts disabled in preview</p>
+            <div className='flex items-center gap-2 rounded-lg border border-ui-border bg-ui-canvas p-3 font-mono'>
+                <Globe size={16} className='shrink-0' /><span data-type={view === 0 ? '' : undefined}>hanasand.com{path}</span>
+            </div>
+            {!started ? <p>Choose Browse to fetch the public page.</p> : error ? <button onClick={reset}>Lookup failed · Retry</button> :
+                !result || view === 1 ? <div className='grid gap-2'>
+                    <p className='font-mono'>{result ? 'Received HTML · Reading page title' : 'Fetching page…'}</p>
+                    <div className='h-1 bg-ui-raised'><div data-progress className='h-full bg-ui-danger' /></div>
+                    {result && <p>HTTP {result.status} · Open Report for details</p>}
+                </div> : <div className='grid gap-2'>
+                    <p className='font-mono text-ui-muted'>HTTP {result.status} · {result.redirected ? 'Redirected to ' + result.path : 'No redirect'}</p>
+                    <strong>{result.title}</strong>
+                    <button className='min-h-9 justify-self-start hover:underline' onClick={reset}>Check again ↻</button>
+                </div>}
+            <p className='text-xs text-ui-muted'>Public page check · Open Sandbox for an isolated session.</p>
         </div>
-    )
-    if (view === 2) return (
-        <div>
-            <p className='mb-4 flex justify-between'>Request timeline <span className='text-ui-muted'>420 ms</span></p>
-            {['/pickup', '/order', '/menu', '/style.css', '/logo.svg'].map((path, i) => (
-                <div key={path} className='flex items-center gap-3 py-2 font-mono'>
-                    <span className='w-20'>{path}</span>
-                    <div className='grow border-x border-ui-border'>
-                        <div className='h-2 rounded-sm bg-ui-danger' style={{ marginLeft: [0, 10, 25, 65, 65][i] + '%', width: [10, 15, 40, 35, 14][i] + '%' }} />
-                    </div>
-                </div>
-            ))}
-        </div>
-    )
-    return (
-        <ol>
-            {hops.map(([status, url, action], i) => (
-                <li key={url}>
-                    {i > 0 && <ArrowDown className='my-1 ml-4 text-ui-muted' size={17} />}
-                    <div className='flex items-center gap-3'>
-                        <span className='rounded-lg border border-ui-border px-2 py-2 font-mono'>{status}</span>
-                        <div><p className='font-mono'>{url}</p><p className='text-ui-muted'>{action}</p></div>
-                    </div>
-                </li>
-            ))}
-        </ol>
     )
 }
 
 export function Password({ view }: Props) {
-    const prefix = view ? 'A8F26' : '5BAA6'
-    const Icon = view ? Check : ShieldAlert
+    const [match, setMatch] = useState(true)
+    const Icon = match ? ShieldAlert : Check
     return (
-        <div>
-            <p className='mb-3 flex items-center gap-2'><LockKeyhole size={16} />Sample hash</p>
-            <div className='flex items-center gap-1 rounded-lg border border-ui-border bg-ui-canvas p-3 font-mono text-lg'>
-                <span className='tracking-widest text-ui-danger'>{prefix}</span>
-                <span aria-label='Remaining characters hidden' className='truncate tracking-widest text-ui-muted'>{'•'.repeat(35)}</span>
+        <div className='grid gap-4'>
+            <div className='flex gap-4'>
+                {['Leaked sample', 'Unique sample'].map((label, i) => (
+                    <button key={label} aria-pressed={match === !i} onClick={() => setMatch(!i)}
+                        className='min-h-9 text-ui-muted aria-pressed:text-ui-text aria-pressed:underline underline-offset-4'>{label}</button>
+                ))}
             </div>
-            <div className='my-4 flex justify-between gap-2 text-ui-muted'>
-                <span>Sent for lookup <strong className='block font-mono text-ui-danger'>{prefix}</strong></span>
-                <span className='text-right'>Kept on device <strong className='block text-ui-text'>35 characters</strong></span>
+            <div className='flex items-center gap-3 rounded-xl border border-ui-border bg-ui-canvas p-4'>
+                <LockKeyhole size={17} aria-hidden />
+                <span className='font-mono text-base tracking-widest' data-type={view === 0 ? '' : undefined} aria-label='Masked sample'>{'•'.repeat(match ? 8 : 14)}</span>
             </div>
-            <div className='flex items-start gap-3 border-t border-ui-border pt-4'>
-                <Icon className={view ? 'shrink-0' : 'shrink-0 text-ui-danger'} size={20} />
-                <div><strong>{view ? 'No match in this sample' : 'Found in a leak'}</strong>
-                    <p className='mt-1 text-ui-muted'>{view ? 'Use a unique password for each account.' : 'Change it everywhere you used it.'}</p>
+            {view === 0 ? <p className='text-ui-muted'>Sample password · No personal input</p> : view === 1 ? (
+                <div className='grid gap-3'>
+                    <p className='flex items-center gap-2'><LoaderCircle className='motion-safe:animate-spin' size={16} />Searching sample breach records…</p>
+                    <div className='h-1 bg-ui-raised'><div data-progress className='h-full bg-ui-danger' /></div>
                 </div>
-            </div>
+            ) : (
+                <div className='flex items-start gap-3'>
+                    <Icon className={match ? 'shrink-0 text-ui-danger' : 'shrink-0'} size={20} />
+                    <div><strong>{match ? 'Found in a leak' : 'No match in this sample'}</strong>
+                        <p className='mt-1 text-ui-muted'>{match ? 'Change it everywhere you used it.' : 'Keep this password unique to one account.'}</p>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
