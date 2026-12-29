@@ -58,7 +58,7 @@ export function ChatTranscript({
                     const project = original.role === 'assistant' && next?.role === 'tool' && next.metadata?.tool === 'create_project' ? next : undefined
                     const stream = original.pending && original.role === 'assistant'
                         ? streamingTool(original.content) : undefined
-                    const { content, agents } = agentTranscript(stream?.text ?? original.content, original.metadata?.toolActivities)
+                    const { content, agents } = agentTranscript(original.error && busyError.test(original.content) ? 'Server busy' : stream?.text ?? original.content, original.metadata?.toolActivities)
                     const message = content === original.content ? original : { ...original, content }
                     const rows = activityRows(message.metadata?.toolActivities, message.pending)
                     const timer = !message.pending && <InferenceTimingDetails project={project}
@@ -93,7 +93,7 @@ export function ChatTranscript({
                             ? <ProjectActivity message={message} onStartupTiming={onProjectStartupTiming} />
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                                 <div className='flex flex-wrap items-end gap-x-2 [&>div]:min-w-[min(10rem,100%)] [&>div]:flex-1'>
-                                    {message.content && !titleOnly ? <MarkdownBlock content={message.error && busyError.test(message.content) ? 'Server busy' : message.content} assistant pages={browser?.pages}
+                                    {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
                                         onAttachmentReference={setAttachmentReference}/> : null}
                                     {!rows.labels.length && timer}
                                 </div>

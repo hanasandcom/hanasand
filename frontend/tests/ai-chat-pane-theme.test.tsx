@@ -186,7 +186,7 @@ test('browser verification preview omits redundant status and page description t
     expect(issues).not.toContain('Console five')
 })
 
-test('transcript keeps errored messages on the danger theme', () => {
+test('transcript shows failures without a red border', () => {
     const html = renderToStaticMarkup(<ChatTranscript conversation={{
         id: 'conversation-1', ownerId: 'user-1', title: 'Review', preferredModel: null, activeModel: null,
         modelStrategy: 'auto', workspaceId: null, workspaceKind: null, shareIds: [], workspaceMeta: {},
@@ -195,6 +195,6 @@ test('transcript keeps errored messages on the danger theme', () => {
         metrics: {} as GPT_ModelMetrics, createdAt: '2026-10-17T00:00:00Z', updatedAt: '2026-10-17T00:00:00Z',
     }} scrollRef={{ current: null }} hasReadyModel={false} isAuthenticated={false} isThinking={false} onEditPrompt={noPreview} onDeletePrompt={noPreview} onMovePrompt={noPreview} onPreview={noPreview} />)
 
-    expect(html).toContain('rounded-xl border border-ui-danger/30')
+    expect(html).not.toContain('border-ui-danger')
     expect(html).toContain('Request failed')
 })
