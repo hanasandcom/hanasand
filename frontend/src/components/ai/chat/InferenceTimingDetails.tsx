@@ -82,7 +82,7 @@ function ProjectPhases({ response, shell, total, trace, start, end }: {
     const split = Math.round(boundary / 100)
     const origin = Number.isFinite(start) ? start : typeof end === 'number' ? end - total : NaN
     const waits = typeof end === 'number' ? projectWaits(trace, origin + boundary, end) : []
-    if (waits.length && origin + total > end) waits.push(['Terminal wait', origin + total - end])
+    if (typeof end === 'number' && waits.length && origin + total > end) waits.push(['Terminal wait', origin + total - end])
     let elapsed = boundary
     let previous = split
     const rows = waits.map(([label, duration]) => {
