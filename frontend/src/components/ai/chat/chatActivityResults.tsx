@@ -38,7 +38,7 @@ export function activityRows(activities: unknown, pending?: boolean) {
     const labels = safe.filter((item, index) => !(safe[index + 1]?.execution && !item.execution &&
         (item.state !== 'error' || safe[index + 1].state === 'error') && /^Running (host|VM) command$/i.test(item.label)) && !item.id.startsWith('agent-') && item.id !== 'team-plan'
         && (item.state === 'error' || ((pending || item.state === 'completed')
-            && !/^(?:working on (?:your|the) request|using browser)[.…]*$/i.test(item.label.trim()))))
+            && (item.webActivity || !/^working on (?:your|the) request[.…]*$/i.test(item.label.trim())))))
     return { safe, labels }
 }
 

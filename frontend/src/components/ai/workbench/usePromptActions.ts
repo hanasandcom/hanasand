@@ -1,3 +1,4 @@
+import { promptTitle } from '@/utils/ai/conversationTitle'
 import { useCallback, useRef, useState } from 'react'
 import { getCookie } from 'hanasand/cookies'
 import { aiClientRequest } from '@/utils/ai/client'
@@ -82,7 +83,7 @@ export function usePromptActions(
                 resolvedModel, clients, conversations: conversationsRef.current })
             if (signal.aborted || (queuedSubmission && state.activeConversationIdRef.current !== conversation.id)) return
             if (recovery && !stillSilent(state, conversation.id, assistantMessage.id)) return
-            const optimisticTitle = conversation.isGroup || conversation.messages.length ? conversation.title : prompt.slice(0, 72)
+            const optimisticTitle = conversation.isGroup || conversation.messages.length || (conversation.title && conversation.title !== 'New chat') ? conversation.title : promptTitle(prompt, promptFiles?.[0]?.name)
             const optimistic = {
                 ...conversation, activeModel: resolvedModel, title: optimisticTitle, updatedAt: new Date().toISOString(),
                 messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),

@@ -15,6 +15,8 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
     const previous = activities[activityIndex]
     const update = sanitizeProgressLabel(message.toolProgressLabel, worker ? 800 : 120)
     const toolLabel = sanitizeProgressLabel(message.toolLabel, 120)
+    const webLabel = toolId.startsWith('browser_task_') ? 'Using browser'
+        : toolId.startsWith('search_web_') ? 'Searching the web' : undefined
     const steps = previous?.steps || []
     const timing = message.execution
     const now = Date.now()
@@ -30,7 +32,7 @@ export function applyToolProgress(conversation: AIConversation, message: GptSock
         ...(!worker && update && update !== steps.at(-1) ? { steps: [...steps.slice(-11), update] } : {}),
         // Failed calls are emitted with toolLabel but no progress label. Keeping
         // that identity prevents a real failed tool from appearing as generic work.
-        label: update || toolLabel || previous?.label || 'Working on your request',
+        label: update || toolLabel || previous?.label || webLabel || 'Working on your request',
         state: message.toolState || 'running',
         ...(message.toolTargets?.length ? { targets: message.toolTargets.map((target) => ({
             id: target.id,
