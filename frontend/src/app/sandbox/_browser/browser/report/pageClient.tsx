@@ -8,7 +8,7 @@ import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'l
 import { ReportChat, AskReport, SavedFindings } from './ReportChat'
 import { ReportPictures } from './ReportPictures'
 import { ReportEvidence } from './ReportEvidence'
-import { RunStatus, VerdictText, consoleLines } from './ReportIdentity'
+import { extraNarrative, RunStatus, VerdictText, consoleLines } from './ReportIdentity'
 import BrowserHistory from '../BrowserHistory'
 import { virusTotalVendorLabel } from '../browserProviderData'
 import { hasSuspiciousFindings, reportMarkdown } from './presentation'
@@ -66,6 +66,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
     const timeline = reportUrlTimeline(report)
     const providers = (analystReport.providerReports || []).filter(provider => !/webcrack/i.test(provider.tool || '') || provider.deobfuscatedCode || provider.status === 'Provider error')
     const verdict = missingVerdict(report) ? report.assessment : analystReport.verdict?.trim()
+    const narrative=extraNarrative(summary.narrative,verdict)
     const VerdictIcon = suspicious ? ShieldAlert : !verdict || /unavailable|unknown/i.test(verdict) ? ShieldQuestion : Shield
     const target = report.target || report.finalUrl || 'Saved run'
     const logs = consoleLines(report)
@@ -100,7 +101,6 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         {report.finalUrl && report.finalUrl !== target && <p className='mt-2 text-sm text-ui-muted [overflow-wrap:anywhere]'>Redirected to {report.finalUrl}</p>}
                         <div className='mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ui-muted'>
                             {exported && Number.isFinite(exported.getTime()) && <time className='inline-flex items-center gap-1.5' dateTime={report.exportedAt} title={'Exported '+exported.toLocaleString()}><Clock3 className='size-3.5'/>{exported.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</time>}
-                            {report.status?.connection && <span>{report.status.connection}</span>}
                         </div>
                     </header>
                     <section aria-label='Summary' className='my-6'>
@@ -108,7 +108,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                             <VerdictIcon className='mt-[3px] size-[18px] shrink-0'/>
                             {suspicious && (!verdict || /^Review required/i.test(verdict)) ? 'Suspicious activity observed' : verdict ? <VerdictText report={report} text={verdict}/> : 'Reviewing evidence…'}
                         </h2>
-                        {summary.narrative && <p className='mt-2 text-sm leading-6 text-ui-muted [overflow-wrap:anywhere]'>{summary.narrative}</p>}
+                        {narrative && <p className='mt-2 text-sm leading-6 text-ui-muted [overflow-wrap:anywhere]'>{narrative}</p>}
                         {!!providers.length && <div className='mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ui-muted'>
                             {providers.map((provider,i)=><span key={i}>{provider.tool || 'Provider'} · {provider.error ? 'Check failed' : provider.verdict || provider.status || 'No result'}</span>)}
                         </div>}

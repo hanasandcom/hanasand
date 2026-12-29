@@ -39,3 +39,8 @@ test('source separates elements and preserves quoted attribute values',()=>{
     const pretty=formatSource('<html><body><img alt="a > b"><p>hello</p></body></html>')
     expect(pretty).toContain('    <img alt="a > b">\n    <p>\n      hello')
 })
+
+import {extraNarrative} from '../src/app/sandbox/_browser/browser/report/ReportIdentity'
+test('summary drops redundant verdict boilerplate but keeps unique evidence',()=>{
+    expect(extraNarrative('Loaded https://example.org/ and captured 2 screenshots. No signs of suspicious activity was observed. A redirect was recorded.', 'No signs of suspicious activity.')).toBe('A redirect was recorded.')
+})

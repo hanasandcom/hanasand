@@ -33,3 +33,13 @@ export function consoleLines(report: BrowserReport) {
         return ['['+(event.level || (event.type==='pageerror'?'error':'log'))+'] '+(event.source==='provider'?'Provider · ':'')+line]
     })
 }
+
+export function extraNarrative(text?: string,verdict?: string){
+    let body=text?.trim().replace(/in this capture/gi,'during this run')||''
+    if(!verdict)return body
+    body=body.replace(/^Loaded https?:\/\/\S+ and captured \d+ screenshots?\.\s*/i,'')
+    if(/^No signs of suspicious activity\.?$/i.test(verdict)){
+        body=body.replace(/No signs of suspicious activity (?:was|were) observed\./i,'').trim()
+    }
+    return body===verdict?'':body
+}
