@@ -1,5 +1,6 @@
 'use client'
 import { useShortcutPrompt, type Shortcut } from './useShortcutPrompt'
+import { BrowserDock, FloatingChat } from '@/components/ai/browserDock'
 import { useMemo, useState } from 'react'
 import {useWebDraft} from '@/components/ai/workbench/webDraft'
 import { usePathname, useRouter } from 'next/navigation'
@@ -31,9 +32,8 @@ export default function AIPageClient({
     const ai = useAiWorkbench(initialData, Boolean(shortcut))
     const { hydrateWorkspace, isAuthenticated, setIsAuthenticated, setStatusNotice } = ai
     const newChat = () => { void ai.createNewConversation(); setMobileChatsOpen(false) }
-    const [mobileChatsOpen, setMobileChatsOpen] = useState(false), [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
+    const [detailsOpen, setDetailsOpen] = useState(false), [mobileChatsOpen, setMobileChatsOpen] = useState(false), [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
     const sharedPortal = usePromptPortal(chatGPTEnabled, ai.activeConversation)
-    const [detailsOpen, setDetailsOpen] = useState(false)
     const showWorkspaceRail = mode !== 'landing' && (!shortcut || shortcut.fullscreen)
     const activeConversationId = ai.activeConversation?.id || ''
     const { provider, preferences, setPreferences, changeProvider } = useConversationProvider(activeConversationId)
@@ -84,7 +84,7 @@ export default function AIPageClient({
                     resumeNotice={ai.resumeNotice}
                     onDismissResumeNotice={() => ai.setResumeNotice(null)}
                 />}
-                <div className={`grid min-h-0 w-full max-w-full flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden ${showWorkspaceRail ? (detailsOpen ? 'lg:grid-cols-[14rem_minmax(0,1fr)_22rem]' : 'lg:grid-cols-[14rem_minmax(0,1fr)]') : ''}`}>
+                <BrowserDock enabled={showWorkspaceRail} open={detailsOpen} setOpen={setDetailsOpen} tab={ai.browser?.pages.filter(p=>p.live && p.conversationId===activeConversationId).at(-1)?.browserId}>
                     <div className={showWorkspaceRail ? 'hidden min-h-0 lg:block' : 'hidden'}>
                         <PageChatSidebar
                             ai={ai}
@@ -93,7 +93,7 @@ export default function AIPageClient({
                             onBranchConversation={branchChat}
                         />
                     </div>
-                    <ChatPane onNewConversation={newChat} browser={usingChatGPT ? undefined : ai.browser}
+                    <FloatingChat title={visibleConversation?.title}><ChatPane onNewConversation={newChat} browser={usingChatGPT ? undefined : ai.browser}
                         activeConversation={withImageSlots(visibleConversation, ai.imageBatches)}
                         onProjectStartupTiming={(messageId, timing) => persistProjectStartupTiming(
                             ai.activeConversation, messageId, timing, ai.updateLocalConversation, ai.persistMessage)}
@@ -123,7 +123,7 @@ export default function AIPageClient({
                             ai.sendPrompt(visibleConversation?.messages, null, undefined, undefined, { id: crypto.randomUUID(), files: [], prompt })}
                         agentSend={usingChatGPT ? undefined : (history, prompt, files, agentThread, done) =>
                             ai.sendPrompt(history, null, done, undefined, { id: crypto.randomUUID(), files, prompt, agentThread })}
-                    />
+                    /></FloatingChat>
                     {showWorkspaceRail ? (
                         <>
                             {detailsOpen ? <button
@@ -181,7 +181,7 @@ export default function AIPageClient({
                             </div>
                         </>
                     ) : null}
-                </div>
+                </BrowserDock>
                 {mobileChatsOpen ? <div className='absolute inset-0 z-40 lg:hidden'>
                     <button type='button' aria-label='Close chats' onClick={() => setMobileChatsOpen(false)} className='absolute inset-0 bg-ui-scrim/60' />
                     <div className='absolute inset-y-0 left-0 w-[min(19rem,85vw)] shadow-2xl'>

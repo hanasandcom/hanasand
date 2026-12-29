@@ -1,34 +1,36 @@
+import { useDock } from '../browserDock'
+import { DockedPage } from './dockedPage'
 import { BrowserTransition } from './browserTransition'
 import { closePreview } from './previewMotion'
 import { IdleTabs, BrowserHeading } from './browserHeading'
 import { BrowserApproval, BrowserDownloads } from './browserControls'
-import { TabActions, reorder } from './browserTabActions'
+import { TabActions } from './browserTabActions'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserToolbar } from './browserToolbar'
 import { ResearchProgress, pageScroll, Viewport, useViewport, viewportPoint } from './browserViewport'
 export { viewportPoint }
-import { ExternalLink, Globe2, Maximize, Minimize, X } from 'lucide-react'
+import { ExternalLink, Maximize, Minimize, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
-type Props = { focusTab?: string, pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
-export function BrowserPages({ focusTab, pending, browser, conversationId, messageId }: Props) {
+type Props = { docked?: boolean, focusTab?: string, pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
+export function BrowserPages({ docked, focusTab, pending, browser, conversationId, messageId }: Props) {
     const pages = browser.pages.filter(page => page.conversationId === conversationId)
     if (!pages.length || pages.at(-1)?.assistantMessageId !== messageId) return null
     const live = pages.filter(page => page.live)
     const idle = pages.filter(page => !page.dismissed)
     return <>
-        <Page idle={idle} focusTab={focusTab} pending={pending} key={conversationId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
+        <Page docked={docked} idle={idle} focusTab={focusTab} pending={pending} key={conversationId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
         <BrowserDownloads pages={pages} />
     </>
 }
-const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
-function Page({ idle, focusTab, pages: original, send, pending }: { idle: BrowserPage[], focusTab?: string, pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
+import {DockedTabs, tabKey} from './dockedTabs'
+function Page({ docked, idle, focusTab, pages: original, send, pending }: { docked?: boolean, idle: BrowserPage[], focusTab?: string, pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
     const storage = 'browser-selection:' + original[0].conversationId
     const [order, setOrder] = useState<string[]>(() => {
         try { return JSON.parse(localStorage.getItem(storage + ':order') || '[]') } catch { return [] }
     })
     const rank = (item: BrowserPage) => order.includes(tabKey(item)) ? order.indexOf(tabKey(item)) : order.length
+    const layout=useDock()
     const pages = [...original].sort((a,b) => rank(a) - rank(b))
-    const drag = useRef('')
     const [selected, setSelected] = useState(() => {
         try { return localStorage.getItem(storage) || '' } catch { return '' }
     })
@@ -73,10 +75,10 @@ function Page({ idle, focusTab, pages: original, send, pending }: { idle: Browse
     const homepage = /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(page.host) ? 'https://' + page.host + '/' : null
     const label = page.host || page.title || 'Browser'
     const action = (input: BrowserInput) => {
-        if (!live || !dialog.current?.open) return
+        if (!live || (!docked && !dialog.current?.open)) return
         setNotice(send(page, input) ? '' : 'This browser is no longer connected.')
     }
-    useViewport(screen, expanded, active, page, action)
+    useViewport(screen, expanded || !!docked, active, page, action)
     const expand = (full = false) => { send(page, { type: 'select' }); setWide(full); setExpanded(true); dialog.current?.showModal() }
     const header = <BrowserHeading page={page} label={label} />
     const close = () => {
@@ -109,25 +111,7 @@ function Page({ idle, focusTab, pages: original, send, pending }: { idle: Browse
         event.preventDefault()
         event.stopPropagation()
     }
-    const tabs = <div role='group' aria-label='Browser tabs' className='flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
-        {pages.map(item => <button key={tabKey(item)} type='button' aria-pressed={item === page}
-            draggable onDragStart={event => {
-                drag.current = tabKey(item)
-                event.dataTransfer.setData('text/plain', item.host)
-            }} onDragEnd={() => { drag.current = '' }} onDragOver={event => event.preventDefault()}
-            onDrop={event => {
-                event.preventDefault()
-                const next = reorder(pages.map(tabKey), drag.current, tabKey(item))
-                setOrder(next)
-                try { localStorage.setItem(storage + ':order', JSON.stringify(next)) } catch { /* Private browsing. */ }
-            }}
-            title={item.title || item.host} onClick={() => { send(item, { type: 'select' }); select(tabKey(item)); setNotice('') }}
-            className={'flex min-w-24 max-w-48 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs '
-                + (item === page ? 'bg-ui-text/10 text-ui-text' : 'text-ui-muted hover:bg-ui-text/5')}>
-            {item.favicon ? <img src={item.favicon} width={15} height={15} alt='' /> : <Globe2 size={15} />}
-            <span className='truncate'>{item.host.replace(/^www\./, '')}{item.live ? '' : ' · Closed'}</span>
-        </button>)}
-    </div>
+    const tabs = <DockedTabs {...{pages,page,send,storage,select,setOrder,setNotice}}/>
     const canHide = live && !pages.some(item => item.approval)
     const compact = canHide && !expanded && (view === 'compact' || (!pending && view === 'auto'))
     const icons = <IdleTabs pages={[...pages, ...idle.filter(item => live && !item.live && item.restore)]}
@@ -136,6 +120,36 @@ function Page({ idle, focusTab, pages: original, send, pending }: { idle: Browse
             select(tabKey(item)); setView('open')
         }} />
     if (!live && page.restore) return icons
+    if (!docked && layout?.open && live) return null
+    const surface = (
+        <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
+            className={docked ? 'relative w-full overflow-hidden bg-ui-canvas' : 'relative mx-auto overflow-hidden rounded-lg bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'}
+            style={frame && !docked ? { maxWidth: wide ? `calc((100dvh - 112px) * ${frame.width / frame.height})` : 70 * frame.width / frame.height + 'dvh' } : undefined}
+            onClick={e => {
+                if (!frame || !live) return
+                e.currentTarget.focus()
+                action({ type: 'click', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
+            }}
+            onPointerMove={e => {
+                if (!frame || !live || performance.now() - lastMove.current < 40) return
+                lastMove.current = performance.now()
+                action({ type: 'move', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
+            }}
+            onKeyDown={e => {
+                if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !live) return
+                if (frame && ['PageDown', 'PageUp'].includes(e.key)) action(pageScroll(frame, e.key))
+                else if (e.key.length === 1) action({ type: 'text', text: e.key })
+                else if (['Enter', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete'].includes(e.key)) {
+                    action({ type: 'key', key: e.key })
+                } else return
+                e.preventDefault()
+                e.stopPropagation()
+            }}>
+            <Viewport page={page} expanded />
+        </div>
+    )
+    if (docked && layout) return <DockedPage layout={layout} tabs={tabs} menu={menu} toolbar={toolbar}
+        onKeyDown={shortcuts} page={page} send={send} notice={notice}>{surface}</DockedPage>
     return <BrowserTransition compact={compact} tabs={icons}>
         <div onKeyDown={shortcuts} className='my-2 w-full min-w-0 max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
             <div className='mb-2 flex min-w-0 items-center gap-1'>
@@ -168,31 +182,7 @@ function Page({ idle, focusTab, pages: original, send, pending }: { idle: Browse
                         <button type='button' aria-label='Close browser preview' title='Close preview' onClick={() => closePreview(dialog.current)}><X size={20} /></button>
                     </header>
                     {toolbar}<BrowserApproval key={page.approval?.id} page={page} send={send} />
-                    <div ref={screen} role='application' tabIndex={0} aria-label={'Interactive page for ' + label}
-                        className='relative mx-auto overflow-hidden rounded-lg bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
-                        style={frame ? { maxWidth: wide ? `calc((100dvh - 112px) * ${frame.width / frame.height})` : 70 * frame.width / frame.height + 'dvh' } : undefined}
-                        onClick={e => {
-                            if (!frame || !live) return
-                            e.currentTarget.focus()
-                            action({ type: 'click', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
-                        }}
-                        onPointerMove={e => {
-                            if (!frame || !live || performance.now() - lastMove.current < 40) return
-                            lastMove.current = performance.now()
-                            action({ type: 'move', ...viewportPoint(frame, e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY) })
-                        }}
-                        onKeyDown={e => {
-                            if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || !live) return
-                            if (frame && ['PageDown', 'PageUp'].includes(e.key)) action(pageScroll(frame, e.key))
-                            else if (e.key.length === 1) action({ type: 'text', text: e.key })
-                            else if (['Enter', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete'].includes(e.key)) {
-                                action({ type: 'key', key: e.key })
-                            } else return
-                            e.preventDefault()
-                            e.stopPropagation()
-                        }}>
-                        <Viewport page={page} expanded />
-                    </div>
+                    {surface}
                     {notice && <p role='alert'>{notice}</p>}
                 </>}
             </dialog>

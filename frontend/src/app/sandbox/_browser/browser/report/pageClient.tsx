@@ -1,5 +1,7 @@
 'use client'
 
+import { SitePreview, loadAssessment, missingVerdict, screenshot } from './reportAssessment'
+import { ReportLoading } from './ReportLoading'
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
 import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
@@ -35,18 +37,20 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                 if (!response.ok) throw new Error('Report not found.')
                 return await response.json() as BrowserReport
             })
-            .then(setReport)
+            .then(async value=>{
+                setReport(value)
+                const updated=await loadAssessment(value,endpoint,runId,controller.signal).catch(()=>({...value,assessment:'Assessment unavailable. Reopen to retry.'}))
+                if(!controller.signal.aborted) setReport(updated)
+            })
             .catch(error => { if (error.name !== 'AbortError') setError(error instanceof Error ? error.message : 'Failed to load report.') })
         return () => controller.abort()
-    }, [endpoint, resultId])
+    }, [endpoint, resultId, runId])
 
     if (error) {
         return <main className='min-h-app-viewport bg-ui-canvas p-6 text-ui-text'><div className='mx-auto max-w-3xl rounded-lg border border-ui-border bg-ui-panel p-6'>{error}</div></main>
     }
 
-    if (!report) {
-        return <main className='min-h-app-viewport bg-ui-canvas p-6 text-ui-muted'><div className='mx-auto max-w-3xl rounded-lg border border-ui-border bg-ui-panel p-6'>Loading browser report...</div></main>
-    }
+    if (!report) return <ReportLoading/>
 
     const analystReport = report.analystReport || {}
     const summary = report.analystSummary || {}
@@ -59,7 +63,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
     const timeline = reportUrlTimeline(report)
     const pictures = (report.captures || []).filter(capture => capture.image)
     const providers = (analystReport.providerReports || []).filter(provider => !/webcrack/i.test(provider.tool || '') || provider.deobfuscatedCode || provider.status === 'Provider error')
-    const verdict = analystReport.verdict?.trim()
+    const verdict = missingVerdict(report) ? report.assessment : analystReport.verdict?.trim()
     const VerdictIcon = suspicious ? ShieldAlert : !verdict || /unavailable|unknown/i.test(verdict) ? ShieldQuestion : Shield
     const target = report.target || report.finalUrl || 'Saved run'
     const heading = target.replace(/^https?:\/\//i,'').replace(/\/$/,'')
@@ -83,6 +87,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         </div>
                     </div>
                     {report.runs && report.runs.length > 1 ? <label className='mt-3 flex flex-wrap items-center gap-2 text-sm'>Run<select aria-label='Saved run' className='rounded-md border border-ui-border bg-ui-canvas p-2' value={report.runId} onChange={event => setSelectedRun(event.target.value)}>{report.runs.map(run => <option key={run.id} value={run.id}>{new Date(run.startedAt).toLocaleString()} · {run.status}</option>)}</select></label> : null}
+                    <SitePreview report={report}/>
                     <div className='mt-7 flex flex-wrap items-center gap-2'>
                         <h1 title={target} className='min-w-0 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]'>{heading}</h1>
                         <SiteNetworkDetails site={report.siteNetwork} />
@@ -97,14 +102,14 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                 <section aria-label='Summary' className='my-6'>
                     <h2 className={'flex items-center gap-2 text-sm font-medium '+(suspicious?'text-ui-warning':'text-ui-text')}>
                         <VerdictIcon className='size-[18px] shrink-0'/>
-                        {suspicious && (!verdict || /^Review required/i.test(verdict)) ? 'Suspicious activity observed' : verdict || 'No verdict recorded'}
+                        {suspicious && (!verdict || /^Review required/i.test(verdict)) ? 'Suspicious activity observed' : verdict || 'Reviewing evidence…'}
                     </h2>
                     {summary.narrative && <p className='mt-2 text-sm leading-6 text-ui-muted [overflow-wrap:anywhere]'>{summary.narrative}</p>}
                     {!!providers.length && <div className='mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ui-muted'>
                         {providers.map((provider,i)=><span key={i}>{provider.tool || 'Provider'} · {provider.error ? 'Check failed' : provider.verdict || provider.status || 'No result'}</span>)}
                     </div>}
                 </section>
-                <section className='grid min-w-0 gap-0'>
+                <section className='clear-both grid min-w-0 gap-0'>
                     <div className='grid min-w-0'>
                         <ReportPanel title='URL timeline' count={timeline.length}>
                             <ReportList items={timeline.map(item => [
@@ -140,7 +145,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                                             <p className='text-sm font-semibold'>{capture.reason === 'domcontentloaded' ? 'Screenshot' : capture.label || capture.kind || 'Screenshot'}</p>
                                             <p className='truncate font-mono text-xs text-ui-muted'>{capture.url || capture.title || ''}</p>
                                         </div>
-                                        {capture.image ? <img src={capture.image} alt={`${capture.label || 'Browser'} screenshot`} className='max-h-64 w-full rounded border border-ui-border object-contain' /> : null}
+                                        {capture.image ? <img src={screenshot(capture.image)} alt={`${capture.label || 'Browser'} screenshot`} className='max-h-64 w-full rounded border border-ui-border object-contain' /> : null}
                                         {capture.frameQuality ? <p className={`text-xs font-semibold ${capture.frameQuality.looksBlank ? 'text-ui-text' : 'text-ui-success'}`}>{capture.frameQuality.looksBlank ? 'Blank-looking frame' : 'Rendered frame'} · {capture.frameQuality.visibleTextLength || 0} chars · {capture.frameQuality.elementCount || 0} elements</p> : null}
                                         {capture.evidence?.textExcerpt ? <details><summary className='cursor-pointer text-xs'>Page text</summary><pre className='mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs'>{capture.evidence.textExcerpt}</pre></details> : null}
                                         {capture.evidence?.sourceCode ? <details><summary className='cursor-pointer text-xs'>Source code</summary><pre className='mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs'>{capture.evidence.sourceCode}</pre></details> : null}

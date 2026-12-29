@@ -3,6 +3,7 @@ import type { SiteNetwork } from '../SiteNetworkDetails'
 import type { RunMetrics } from '../BrowserRunMetrics'
 
 export type BrowserReport = {
+    assessment?: string
     siteNetwork?: SiteNetwork
     runId?: string
     runs?: Array<{ id: string; startedAt: string; status: string }>

@@ -1,5 +1,6 @@
 'use client'
 
+import { useDock } from './browserDock'
 import { useEffect, useState } from 'react'
 import { WorkspaceBrowserPanel } from './workspaceBrowserPanel'
 import { WorkspaceTerminalPanel } from './workspaceTerminalPanel'
@@ -59,6 +60,9 @@ type RepositorySection = 'repositories' | 'activity' | 'access' | 'launch'
 
 export default function WorkspacePane(props: WorkspacePaneProps) {
     const [section, setSection] = useState<MainSection>('repositories')
+    const dock=useDock()
+    const autoTab=dock?.autoTab
+    useEffect(()=>{ if(autoTab) setSection('browsers') },[autoTab])
     const [repositorySection, setRepositorySection] = useState<RepositorySection>('repositories')
     const { activeConversation, isAuthenticated, onClose } = props
 
@@ -79,7 +83,7 @@ export default function WorkspacePane(props: WorkspacePaneProps) {
                 'overflow-hidden rounded-lg bg-ui-raised p-3 outline outline-ui-border lg:h-full lg:max-h-none',
             ].join(' ')}
         >
-            <WorkspaceMainTabs section={section} onChange={setSection} onClose={onClose} />
+            {!dock?.full && <WorkspaceMainTabs section={section} onChange={setSection} onClose={onClose} />}
             <div
                 id='ai-tools-panel-content'
                 role='tabpanel'
@@ -91,7 +95,7 @@ export default function WorkspacePane(props: WorkspacePaneProps) {
                     repositorySection={repositorySection}
                     onSectionChange={setRepositorySection}
                 /> : null}
-                <div hidden={section !== 'browsers'}><WorkspaceBrowserPanel
+                <div className='h-full' hidden={section !== 'browsers'}><WorkspaceBrowserPanel
                     key={String(isAuthenticated) + activeConversation?.id} conversationId={activeConversation?.id || 'workspace'}
                     visible={section === 'browsers' && Boolean(props.visible)} browser={props.browser}
                     isAuthenticated={isAuthenticated}

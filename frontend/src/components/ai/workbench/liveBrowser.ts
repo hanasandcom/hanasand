@@ -4,6 +4,7 @@ import type { WorkbenchState } from './useWorkbenchState'
 
 export type BrowserInput = { type: 'approve' | 'decline', id: string }
     | { type: 'pause' | 'resume' | 'restore' | 'select' | 'close' | 'back' | 'forward' | 'reload' }
+    | { type: 'resize', width: number, height: number }
     | { type: 'navigate' | 'new_tab', url: string }
     | { type: 'click' | 'move', x: number, y: number } | { type: 'scroll', x: number, y: number, deltaY: number }
     | { type: 'key', key: string } | { type: 'text', text: string }

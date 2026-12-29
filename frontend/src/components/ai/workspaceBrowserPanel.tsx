@@ -1,5 +1,6 @@
 'use client'
 
+import { useDock } from './browserDock'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { activeBrowserBrokerBase } from '@/app/sandbox/_browser/browser/browserSetup'
 import { getOrCreateBrowserClientId } from '@/app/sandbox/_browser/browser/browserClientId'
@@ -18,6 +19,9 @@ export function WorkspaceBrowserPanel({ conversationId, isAuthenticated, browser
     const [pending, setPending] = useState(0)
     const chat = browser?.pages.filter(page => page.conversationId === conversationId && page.live) || []
     const pages = [...chat, ...local]
+    const setBrowsing=useDock()?.setBrowsing
+    const showing=visible && pages.length>0
+    useEffect(()=>{setBrowsing?.(showing)},[showing,setBrowsing])
     useEffect(() => {
         const current = tabs.current
         return () => { for (const tab of current.values()) tab.stop() }
@@ -90,15 +94,15 @@ export function WorkspaceBrowserPanel({ conversationId, isAuthenticated, browser
             case 'move': return post({ ...input, type: 'pointer', event: 'pointermove' })
             case 'scroll': return post({ ...input, type: 'wheel' })
             case 'text': return post({ ...input, type: 'insert_text' })
-            case 'click': case 'key': return post(input)
+            case 'resize': case 'click': case 'key': return post(input)
             default: return false
         }
     }, [browser?.send, open])
-    return <section aria-label='Browser tabs' className='w-full min-w-0 space-y-2'>
+    return <section aria-label='Browser tabs' className='flex h-full min-w-0 flex-col gap-2'>
         {!pages.length && <WorkspaceOpenBrowserForm onOpenUrl={open} canOpen />}
         {pending > 0 && <div role='status' className='text-xs text-ui-muted'>Connecting…</div>}
         {error && <div role='alert' className='text-xs text-ui-danger'>{error}</div>}
-        {visible && pages.length > 0 && <BrowserPages focusTab={focusTab} pending conversationId={conversationId}
+        {visible && pages.length > 0 && <BrowserPages docked focusTab={focusTab} pending conversationId={conversationId}
             messageId={pages[pages.length - 1].assistantMessageId} browser={{ pages, send, receive: browser?.receive || (() => {}) }} />}
     </section>
 }
