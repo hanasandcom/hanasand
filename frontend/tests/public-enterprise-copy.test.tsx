@@ -82,7 +82,9 @@ test('public header navigation and footer render the buyer destinations', () => 
     expect(headerMarkup).toContain('href="/developers"')
     expect(footer).toContain('aria-label="Footer"')
     expect(footer).toContain('Check Password')
-    expect(footer).toContain('href="/pwned"')
+    for (const href of ['/pwned', '/about', '/trust', '/help', '/tools', '/status', '/cookie-settings']) {
+        expect(footer).toContain(`href="${href}"`)
+    }
     for (const label of ['About', 'Contact', 'Pricing']) expect(footer).toContain(label)
     expect(footer).not.toContain('Eirik')
     expect(footer).not.toContain('Articles')
