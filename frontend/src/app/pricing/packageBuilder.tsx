@@ -107,20 +107,16 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
     )
     return (
         <form onSubmit={submit} className='grid gap-6'>
-            <fieldset disabled={sending || checkout} className='grid min-w-0 gap-4'>
-                <legend className='sr-only'>Monthly package</legend>
+            <fieldset aria-label="Monthly package" disabled={sending || checkout} className='grid min-w-0 gap-4'>
                 <div className='flex min-h-13 items-center gap-2 rounded-xl border border-ui-border bg-ui-panel p-1.5 pl-4 text-sm'>
                     <span className='min-w-0 grow truncate font-medium'>{name}</span>
                     <output className='tabular-nums'>{quote ? quote.total + ' kr' : 'Check quantities'}</output>
                     <span className='text-xs text-ui-muted'>/ mo</span>
                     <button type='button' aria-label='Customize plan' title='Customize plan' className='p-2 text-ui-muted hover:text-ui-text' onClick={()=>{
-                        const el = document.querySelector<HTMLDetailsElement>('#custom-plan')
-                        if (el) el.open = !el.open
+                        document.getElementById('custom-plan')?.toggleAttribute('open')
                     }}><SlidersHorizontal size={16}/></button>
-                    <div className='rounded-lg bg-ui-raised'>
-                        <PaymentButton label={(testMode ? 'Test checkout' : 'Checkout') + ' · ' + name}
-                            busy={checkout} disabled={sending || !quote} onClick={buy} />
-                    </div>
+                    <PaymentButton label={(testMode ? 'Test checkout' : 'Checkout') + ' · ' + name}
+                        busy={checkout} disabled={sending || !quote} onClick={buy} />
                 </div>
                 {notice && <p role='alert' className='text-sm text-ui-danger'>{notice}</p>}
                 <div className='flex flex-wrap items-center justify-between gap-2'>
