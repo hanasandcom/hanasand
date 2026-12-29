@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type ReactNode } from 'react'
-import { ChartNoAxesCombined, Check, ChevronDown, Download, Minus, X } from 'lucide-react'
+import { ChartNoAxesCombined, Route, ShieldCheck, Images, Network, Terminal, FileCode2, ListChecks, Check, ChevronDown, Download, Minus, X } from 'lucide-react'
 import BrowserRunMetrics, { type RunMetrics } from '../BrowserRunMetrics'
 
 export type NetworkRequestRow = {
@@ -24,11 +24,22 @@ export type NetworkRequestRow = {
     at?: string
 }
 
-export function ReportPanel({ title, children }: { title: string; children: ReactNode }) {
+const symbols: Record<string, typeof Route> = {
+    'URL timeline': Route, Providers: ShieldCheck, Screenshots: Images, 'Network evidence': Network,
+    'Console logs': Terminal, 'Script artifacts': FileCode2,
+}
+
+export function ReportPanel({ title, children, count }: { title: string; children: ReactNode; count?: number }) {
+    if (count === 0) return null
+    const Icon = symbols[title] || ListChecks
     return (
-        <details className='min-w-0 rounded-lg border border-ui-border bg-ui-panel'>
-            <summary className='cursor-pointer p-4 text-sm font-semibold text-ui-primary'>{title}</summary>
-            <div className='border-t border-ui-border p-4'>{children}</div>
+        <details className='group/row min-w-0 border-t border-ui-border'>
+            <summary className='flex cursor-pointer list-none items-center gap-3 py-3.5 text-sm text-ui-muted transition hover:text-ui-text group-open/row:text-ui-text [&::-webkit-details-marker]:hidden'>
+                <Icon aria-hidden className='size-4'/><span className='mr-auto font-medium text-ui-text'>{title}</span>
+                {count !== undefined && <span className='text-xs tabular-nums'>{count}</span>}
+                <ChevronDown className='size-4 transition-transform group-open/row:rotate-180'/>
+            </summary>
+            <div className='min-w-0 pb-4 [overflow-wrap:anywhere]'>{children}</div>
         </details>
     )
 }
@@ -42,7 +53,7 @@ export function ReportList({ items, empty }: { items: string[]; empty: string })
 export function ReportStatistics({ metrics }: { metrics: RunMetrics }) {
     const dialog = useRef<HTMLDialogElement>(null)
     return <>
-        <button type='button' aria-label='Statistics' title='Statistics' onClick={() => dialog.current?.showModal()} className='rounded-md border border-ui-border p-2 text-ui-text hover:border-ui-primary'><ChartNoAxesCombined className='h-5 w-5' /></button>
+        <button type='button' aria-label='Statistics' title='Statistics' onClick={() => dialog.current?.showModal()} className='grid size-9 place-items-center rounded-full text-ui-muted transition hover:bg-ui-raised hover:text-ui-text'><ChartNoAxesCombined className='h-5 w-5' /></button>
         <dialog ref={dialog} aria-labelledby='report-statistics-title' onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }} className='fixed inset-0 m-auto max-h-[80dvh] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-lg border border-ui-border bg-ui-panel p-5 text-ui-text shadow-xl backdrop:bg-ui-backdrop'>
             <div className='mb-4 flex items-center justify-between gap-4'>
                 <h2 id='report-statistics-title' className='text-lg font-semibold'>Statistics</h2>
@@ -83,7 +94,7 @@ export function ReportExport({ report, markdown }: { report: object; markdown: s
     }
 
     return <div className='relative'>
-        <button type='button' aria-expanded={open} disabled={busy} onClick={() => setOpen(value => !value)} className='flex items-center gap-2 ui-button ui-button-secondary px-3 py-2 text-sm'><Download className='h-4 w-4' />Export<ChevronDown className='h-4 w-4' /></button>
+        <button type='button' aria-label='Export' title='Export' aria-expanded={open} disabled={busy} onClick={() => setOpen(value => !value)} className='grid size-9 place-items-center rounded-full text-ui-muted transition hover:bg-ui-raised hover:text-ui-text'><Download className='size-[18px]' /></button>
         {open ? <div aria-label='Export formats' className='absolute right-0 z-20 mt-1 grid min-w-36 rounded-md border border-ui-border bg-ui-panel p-1 shadow-lg' onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>{(['markdown', 'json', 'pdf'] as const).map(format => <button key={format} type='button' disabled={busy} onClick={() => void download(format)} className='rounded px-3 py-2 text-left text-sm hover:bg-ui-raised'>{format === 'markdown' ? 'Markdown' : format.toUpperCase()}</button>)}</div> : null}
         {error ? <p role='alert' className='mt-2 text-xs text-ui-text'>{error}</p> : null}
     </div>

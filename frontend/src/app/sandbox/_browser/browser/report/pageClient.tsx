@@ -2,6 +2,7 @@
 
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
+import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
 import BrowserDebug from '../BrowserDebug'
 import BrowserHistory from '../BrowserHistory'
 import { virusTotalVendorLabel } from '../browserProviderData'
@@ -55,45 +56,67 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
     const networkRequests = [...(report.captures || []).filter(capture => capture.kind !== 'tool').flatMap(capture => capture.networkSummary?.recentRequests || []), ...(analystReport.networkEvidence?.recentRequests || [])]
     const markdown = reportMarkdown(analystReport.markdown || `# Browser report\n\n${report.target || ''}\n\n${summary.narrative || ''}\n\n## Network\n${networkRequests.map(request => [request.method, request.status, request.url].filter(Boolean).join(' ')).join('\n')}`, suspicious)
 
+    const timeline = reportUrlTimeline(report)
+    const pictures = (report.captures || []).filter(capture => capture.image)
+    const providers = (analystReport.providerReports || []).filter(provider => !/webcrack/i.test(provider.tool || '') || provider.deobfuscatedCode || provider.status === 'Provider error')
+    const verdict = analystReport.verdict?.trim()
+    const VerdictIcon = suspicious ? ShieldAlert : !verdict || /unavailable|unknown/i.test(verdict) ? ShieldQuestion : Shield
+    const target = report.target || report.finalUrl || 'Saved run'
+    const heading = target.replace(/^https?:\/\//i,'').replace(/\/$/,'')
+    const exported = report.exportedAt && new Date(report.exportedAt)
+    const action = 'grid size-9 place-items-center rounded-full text-ui-muted transition hover:bg-ui-raised hover:text-ui-text'
+    const resources = reportResourceUrls(report)
     return (
-        <main className='min-h-full bg-ui-canvas px-4 py-6 text-ui-text'>
-            <section className='mx-auto grid max-w-6xl gap-4'>
-                <header className='rounded-lg border border-ui-border bg-ui-panel p-4'>
-                    <div className='flex flex-wrap items-center justify-between gap-3'>
-                        <Link href='/sandbox' className='rounded-md border border-ui-border px-3 py-2 text-sm font-semibold text-ui-text hover:border-ui-primary'>Back to sandbox</Link>
-                        <div className='flex flex-wrap items-center gap-2'>
+        <main className='min-h-full bg-ui-canvas px-4 py-6 text-ui-text sm:px-6 sm:py-10'>
+            <section className='mx-auto w-full max-w-2xl'>
+                <header>
+                    <div className='-mx-2 flex flex-wrap items-center justify-between gap-1'>
+                        <Link href='/sandbox' aria-label='Back to sandbox' className='flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-ui-muted hover:bg-ui-raised hover:text-ui-text'><ArrowLeft className='size-4'/>Sandbox</Link>
+                        <div className='flex items-center'>
                             <ReportStatistics metrics={{ ...report.status?.metrics, event: report.status?.metrics?.event || report.status?.run, capacity: report.status?.capacity }} />
-                            {onRerun && report.target ? <div className='flex flex-wrap gap-2'>{clientId ? <BrowserHistory clientId={clientId} /> : null}<button type='button' onClick={() => onRerun(report.target!, true)} className='ui-button ui-button-secondary px-3 py-2 text-sm'>Quick run</button><button type='button' onClick={() => onRerun(report.target!)} className='ui-button ui-button-secondary px-3 py-2 text-sm'>Run again</button></div> : null}
+                            {clientId && <BrowserHistory clientId={clientId} />}
+                            {onRerun && report.target && <>
+                                <button type='button' className={action} title='Quick run' aria-label='Quick run' onClick={() => onRerun(report.target!,true)}><Zap className='size-[18px]'/></button>
+                                <button type='button' className={action} title='Run again' aria-label='Run again' onClick={() => onRerun(report.target!)}><RotateCw className='size-[18px]'/></button>
+                            </>}
                             <ReportExport report={report} markdown={markdown} />
                         </div>
                     </div>
                     {report.runs && report.runs.length > 1 ? <label className='mt-3 flex flex-wrap items-center gap-2 text-sm'>Run<select aria-label='Saved run' className='rounded-md border border-ui-border bg-ui-canvas p-2' value={report.runId} onChange={event => setSelectedRun(event.target.value)}>{report.runs.map(run => <option key={run.id} value={run.id}>{new Date(run.startedAt).toLocaleString()} · {run.status}</option>)}</select></label> : null}
-                    <div className='mt-2 flex flex-wrap items-center gap-2'><h1 className='break-all text-2xl font-semibold'>{report.target || 'Saved browser run'}</h1><SiteNetworkDetails site={report.siteNetwork} /></div>
-                    <p className='mt-2 break-all font-mono text-xs text-ui-muted'>Final URL: {report.finalUrl || report.target || 'unknown'}</p>
-                    <div className='mt-3 flex flex-wrap gap-2 text-xs'>
-                        <span className='rounded border border-ui-border bg-ui-raised px-2 py-1'>{/^Review required/i.test(analystReport.verdict || '') ? suspicious ? 'Suspicious activity observed' : 'No signs of suspicious activity.' : analystReport.verdict || 'Verdict unavailable'}</span>
-                        {report.status?.run ? <span className='rounded border border-ui-border bg-ui-raised px-2 py-1'>Run {report.status.run}</span> : null}
-                        {report.status?.connection ? <span className='rounded border border-ui-border bg-ui-raised px-2 py-1'>Connection {report.status.connection}</span> : null}
-                        {report.exportedAt ? <span className='rounded border border-ui-border bg-ui-raised px-2 py-1'>Exported {report.exportedAt}</span> : null}
+                    <div className='mt-7 flex flex-wrap items-center gap-2'>
+                        <h1 title={target} className='min-w-0 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]'>{heading}</h1>
+                        <SiteNetworkDetails site={report.siteNetwork} />
+                    </div>
+                    {report.finalUrl && report.finalUrl !== target && <p className='mt-2 text-sm text-ui-muted [overflow-wrap:anywhere]'>Redirected to {report.finalUrl}</p>}
+                    <div className='mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ui-muted'>
+                        {exported && Number.isFinite(exported.getTime()) && <time className='inline-flex items-center gap-1.5' dateTime={report.exportedAt} title={'Exported '+exported.toLocaleString()}><Clock3 className='size-3.5'/>{exported.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</time>}
+                        {report.status?.run && <span className='capitalize'>{report.status.run}</span>}
+                        {report.status?.connection && <span>{report.status.connection}</span>}
                     </div>
                 </header>
-
-                <section className='grid min-w-0 gap-4'>
-                    <div className='grid gap-4'>
-                        <ReportPanel title='Summary'>
-                            <p className='text-sm leading-6 text-ui-muted'>{summary.narrative || 'No analyst summary was saved with this report.'}</p>
-                        </ReportPanel>
-                        <ReportPanel title='URL timeline'>
-                            <ReportList items={reportUrlTimeline(report).map(item => [
+                <section aria-label='Summary' className='my-6'>
+                    <h2 className={'flex items-center gap-2 text-sm font-medium '+(suspicious?'text-ui-warning':'text-ui-text')}>
+                        <VerdictIcon className='size-[18px] shrink-0'/>
+                        {suspicious && (!verdict || /^Review required/i.test(verdict)) ? 'Suspicious activity observed' : verdict || 'No verdict recorded'}
+                    </h2>
+                    {summary.narrative && <p className='mt-2 text-sm leading-6 text-ui-muted [overflow-wrap:anywhere]'>{summary.narrative}</p>}
+                    {!!providers.length && <div className='mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ui-muted'>
+                        {providers.map((provider,i)=><span key={i}>{provider.tool || 'Provider'} · {provider.error ? 'Check failed' : provider.verdict || provider.status || 'No result'}</span>)}
+                    </div>}
+                </section>
+                <section className='grid min-w-0 gap-0'>
+                    <div className='grid min-w-0'>
+                        <ReportPanel title='URL timeline' count={timeline.length}>
+                            <ReportList items={timeline.map(item => [
                                 item.capturedAt || '',
                                 item.reason || 'capture',
                                 item.url || '',
                                 item.title || '',
                             ].filter(Boolean).join(' · '))} empty='No URL timeline saved.' />
                         </ReportPanel>
-                        <ReportPanel title='Providers'>
+                        <ReportPanel title='Providers' count={providers.length}>
                             <div className='grid gap-2'>
-                                {(analystReport.providerReports || []).filter(provider => !/webcrack/i.test(provider.tool || '') || provider.deobfuscatedCode || provider.status === 'Provider error').map(provider => provider.deobfuscatedCode ? (
+                                {providers.map(provider => provider.deobfuscatedCode ? (
                                     <div key={`${provider.tool}-${provider.url}`}><h2 className='mb-2 text-sm font-semibold'>{provider.tool}</h2><pre className='max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md border border-ui-border bg-ui-canvas p-3 font-mono text-xs'>{provider.deobfuscatedCode}</pre></div>
                                 ) : (
                                     <div key={`${provider.tool}-${provider.url}`} className='rounded-md border border-ui-border bg-ui-raised p-3 text-sm'>
@@ -109,9 +132,9 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                                 ))}
                             </div>
                         </ReportPanel>
-                        <ReportPanel title='Screenshots'>
+                        <ReportPanel title='Screenshots' count={pictures.length}>
                             <div className='grid gap-3 sm:grid-cols-2'>
-                                {(report.captures || []).filter(capture => capture.image).map(capture => (
+                                {pictures.map(capture => (
                                     <article key={`${capture.kind}-${capture.capturedAt}-${capture.url}`} className='grid gap-2 rounded-md border border-ui-border bg-ui-raised p-3'>
                                         <div className='min-w-0'>
                                             <p className='text-sm font-semibold'>{capture.reason === 'domcontentloaded' ? 'Screenshot' : capture.label || capture.kind || 'Screenshot'}</p>
@@ -127,14 +150,14 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                             </div>
                             {!(report.captures || []).some(capture => capture.image) ? <p className='text-sm text-ui-muted'>No screenshots saved.</p> : null}
                         </ReportPanel>
-                        <ReportPanel title='Network evidence'>
-                            <NetworkTable requests={networkRequests} urls={reportResourceUrls(report)} complete={typeof analystReport.networkEvidence?.requests === 'number' && analystReport.networkEvidence.requests <= new Set(networkRequests.map(request => request.url)).size} />
+                        <ReportPanel title='Network evidence' count={new Set([...networkRequests.map(item=>item.url),...resources]).size}>
+                            <NetworkTable requests={networkRequests} urls={resources} complete={typeof analystReport.networkEvidence?.requests === 'number' && analystReport.networkEvidence.requests <= new Set(networkRequests.map(request => request.url)).size} />
                         </ReportPanel>
-                        <ReportPanel title='Console logs'>
+                        <ReportPanel title='Console logs' count={report.consoleEvents?.length || 0}>
                             <pre className='max-h-96 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-ui-muted'>{report.consoleEvents?.join('\n') || 'No console output saved from the inspected page.'}</pre>
                         </ReportPanel>
 
-                        <ReportPanel title='Script artifacts'>
+                        <ReportPanel title='Script artifacts' count={analystReport.scriptArtifacts?.length || 0}>
                             <ReportList items={(analystReport.scriptArtifacts || []).map(script => [
                                 script.assessment || 'script',
                                 script.scriptId || script.source || 'sample',
@@ -161,7 +184,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         </ReportPanel> : null}
                     </div>
                 </section>
-                <BrowserDebug className='mt-4' indicatorCount={reportIndicators(report).length} logs={report.consoleEvents} />
+                <BrowserDebug className='!mt-0 !rounded-none !border-0 !bg-transparent [&>summary]:!px-0 [&>summary]:!font-normal [&>summary]:!text-ui-muted' indicatorCount={reportIndicators(report).length} logs={report.consoleEvents} />
             </section>
         </main>
     )
