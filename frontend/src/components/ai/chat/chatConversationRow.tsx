@@ -190,7 +190,7 @@ export function ChatConversationRow({
     )
 }
 
-function formatTranscript(conversation: AIConversation) {
+export function formatTranscript(conversation: AIConversation) {
     return conversation.messages
         .map((message) => `${message.role === 'user' ? message.authorUsername || 'You' : message.role === 'assistant' ? 'Assistant' : 'Tool'}:\n${message.content}`)
         .join('\n\n')

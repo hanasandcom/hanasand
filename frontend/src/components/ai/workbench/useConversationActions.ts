@@ -55,6 +55,7 @@ export function useConversationActions({
         })
     }, [setConversations])
 
+    const changes = useRef(new Map<string, Promise<void>>())
     const patchConversation = useCallback(async (id: string, patch: Partial<AIConversation>) => {
         updateLocalConversation(id, patch)
 
@@ -63,16 +64,19 @@ export function useConversationActions({
         }
 
         setStatusNotice(null)
-        void aiClientRequest(`/ai/conversations/${id}`, {
+        const change = (changes.current.get(id) || Promise.resolve()).then(() => aiClientRequest(`/ai/conversations/${id}`, {
             method: 'PUT',
             body: JSON.stringify(conversationPatch(id, patch)),
-        }).then((response) => {
+        })).then((response) => {
             if (!response.ok) {
                 throw new Error('Unable to save conversation changes.')
             }
         }).catch((error) => {
             setStatusNotice(error instanceof Error ? error.message : 'Unable to save conversation changes.')
         })
+        changes.current.set(id, change)
+        await change
+        if (changes.current.get(id) === change) changes.current.delete(id)
     }, [isAuthenticated, setStatusNotice, updateLocalConversation])
 
     const renameConversation = useCallback(async (id: string, title: string) => {
@@ -80,10 +84,10 @@ export function useConversationActions({
         await patchConversation(id, { title: nextTitle })
     }, [patchConversation])
 
-    const archiveConversation = useCallback(async (id: string, archived: boolean) => {
+    const archiveConversation = useCallback(async (id: string, archived: boolean, batch = [id]) => {
         await patchConversation(id, { archivedAt: archived ? new Date().toISOString() : null })
         if (archived && resolvedActiveConversationId === id) {
-            const nextConversation = conversations.find((conversation) => conversation.id !== id && !conversation.archivedAt)
+            const nextConversation = conversations.find((conversation) => !batch.includes(conversation.id) && !conversation.archivedAt)
             if (nextConversation) {
                 setActiveConversationId(nextConversation.id)
             } else {
@@ -92,7 +96,7 @@ export function useConversationActions({
         }
     }, [conversations, createConversationFallback, patchConversation, resolvedActiveConversationId, setActiveConversationId])
 
-    const deleteConversation = useCallback(async (id: string) => {
+    const deleteConversation = useCallback(async (id: string, batch = [id]) => {
         const existing = conversations.find((conversation) => conversation.id === id)
         if (!existing) {
             return
@@ -100,8 +104,8 @@ export function useConversationActions({
 
         setConversations((prev) => prev.filter((conversation) => conversation.id !== id))
         if (resolvedActiveConversationId === id) {
-            const nextConversation = conversations.find((conversation) => conversation.id !== id && !conversation.archivedAt)
-                || conversations.find((conversation) => conversation.id !== id)
+            const nextConversation = conversations.find((conversation) => !batch.includes(conversation.id) && !conversation.archivedAt)
+                || conversations.find((conversation) => !batch.includes(conversation.id))
                 || null
             setActiveConversationId(nextConversation?.id || null)
         }

@@ -22,8 +22,8 @@ export function IdleTabs({ pages, open, add }: Props) {
                 {item.favicon ? <img className='size-4 rounded-sm' src={item.favicon} alt='' /> : <Globe2 size={16} />}
             </button>)}
         </div>
-        <button type='button' aria-label='New tab' disabled={pages.length >= 5}
-            title={pages.length >= 5 ? 'Five tabs open' : 'New tab'} onClick={() => add()}
+        <button type='button' aria-label='New tab'
+            title='New tab' onClick={() => add()}
             className='grid size-8 place-items-center rounded-full text-ui-muted hover:bg-ui-text/10 disabled:opacity-40'><Plus size={16} /></button>
         <ResearchProgress pages={pages} pending={false} />
     </div>

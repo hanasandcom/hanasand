@@ -43,6 +43,8 @@ test('chat rows keep pin and archive as the only inline lifecycle controls', () 
     }))
 
     expect(html).toContain('truncate')
+    expect(html).toContain('aria-label="Select chats"')
+    expect(html).toContain('data-chat-id="chat-1"')
     expect(html).toContain('group-hover:pr-[3.75rem]')
     expect(html).toContain('absolute right-2 top-1/2')
     expect(html).toContain('Pin A long conversation title that must be truncated')

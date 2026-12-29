@@ -139,7 +139,7 @@ export default function AIPageClient({
                                 'lg:relative lg:inset-auto lg:z-auto lg:col-span-1 lg:h-full lg:max-h-none',
                                 'lg:w-full lg:p-0 lg:shadow-none',
                             ].join(' ')}>
-                                <WorkspacePane
+                                <WorkspacePane browser={ai.browser} visible={detailsOpen}
                                     activeConversation={ai.activeConversation}
                                     isAuthenticated={ai.isAuthenticated}
                                     importedRepos={ai.importedRepos}

@@ -52,7 +52,7 @@ export function ChatContextMenu({
             ref={menuRef}
             role='menu'
             aria-label={`${title} actions`}
-            className='fixed z-50 max-h-[min(80vh,30rem)] w-72 overflow-y-auto rounded-2xl border border-ui-border/90 bg-ui-panel/95 p-2 text-sm text-ui-text shadow-[0_18px_56px_rgba(0,0,0,0.55)] ring-1 ring-white/5 backdrop-blur-xl'
+            className='fixed z-50 max-h-[min(80vh,30rem)] w-72 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-2xl border border-ui-border/90 bg-ui-panel/95 p-2 text-sm text-ui-text shadow-[0_18px_56px_rgba(0,0,0,0.55)] ring-1 ring-white/5 backdrop-blur-xl'
             style={{ left: position.x, top: position.y }}
             onKeyDown={(event) => { if (event.key === 'Tab') onClose() }}
         >

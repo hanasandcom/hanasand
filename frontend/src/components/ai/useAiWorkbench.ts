@@ -166,7 +166,7 @@ export default function useAiWorkbench(initialData: AIWorkbenchInitialData, star
         isAuthenticated: state.isAuthenticated,
         setIsAuthenticated: state.setIsAuthenticated,
         patchConversation,
-        renameConversation,
+        renameConversation, replaceConversation,
         inviteCollaborator,
         rollbackRelease,
         removeCollaborator,

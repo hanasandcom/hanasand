@@ -1,5 +1,5 @@
 import useAiWorkbench from '@/components/ai/useAiWorkbench'
-import { branchChatWithProvider } from '@/components/ai/workbench/branchConversation'
+import { branchChatWithProvider, branchConversation } from '@/components/ai/workbench/branchConversation'
 import type { useConversationProvider } from '@/components/ai/workbench/useConversationProvider'
 
 export function useAIPageNavigation(ai: ReturnType<typeof useAiWorkbench>, mode: string,
@@ -15,9 +15,25 @@ export function useAIPageNavigation(ai: ReturnType<typeof useAiWorkbench>, mode:
             selectConversation(id)
             closeMobileChats()
         },
-        branchChat: (conversation: AIConversation) => branchChatWithProvider(
-            conversation, providerState.provider, providerState.preferences,
-            providerState.setPreferences, ai.setStatusNotice, (path) => router.push(path),
-        ),
+        branchChat: async (conversation: AIConversation, batch?: AIConversation[]) => {
+            if (batch) {
+                const preferences = { ...providerState.preferences }
+                let failed = 0
+                for (const source of batch) {
+                    try {
+                        const branch = await branchConversation(source)
+                        ai.replaceConversation(branch)
+                        preferences[branch.id] = providerState.preferences[source.id] || providerState.provider
+                    } catch { failed++ }
+                }
+                providerState.setPreferences(preferences)
+                ai.setStatusNotice(failed ? failed + ' chats could not be branched.' : 'Branches created.')
+                return
+            }
+            return branchChatWithProvider(
+                conversation, providerState.provider, providerState.preferences,
+                providerState.setPreferences, ai.setStatusNotice, (path) => router.push(path),
+            )
+        },
     }
 }

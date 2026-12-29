@@ -8,6 +8,8 @@ import { WorkspaceMainTabs } from './workspaceMainTabs'
 import { WorkspaceRepositorySections } from './workspaceRepositorySections'
 
 export type WorkspacePaneProps = {
+    browser?: import('./workbench/liveBrowser').LiveBrowser
+    visible?: boolean
     activeConversation: AIConversation | null
     importedRepos: AIImportedRepo[]
     importInput: string
@@ -91,7 +93,8 @@ export default function WorkspacePane(props: WorkspacePaneProps) {
                     onSectionChange={setRepositorySection}
                 /> : null}
                 <div hidden={section !== 'browsers'}><WorkspaceBrowserPanel
-                    messages={activeConversation?.messages || []}
+                    key={String(isAuthenticated) + activeConversation?.id} conversationId={activeConversation?.id || 'workspace'}
+                    visible={section === 'browsers' && Boolean(props.visible)} browser={props.browser}
                     isAuthenticated={isAuthenticated}
                 /></div>
                 <div hidden={section !== 'terminals'}><WorkspaceTerminalPanel messages={activeConversation?.messages || []} /></div>

@@ -9,19 +9,19 @@ import { ResearchProgress, pageScroll, Viewport, useViewport, viewportPoint } fr
 export { viewportPoint }
 import { ExternalLink, Globe2, Maximize, Minimize, RotateCcw, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
-type Props = { pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
-export function BrowserPages({ pending, browser, conversationId, messageId }: Props) {
+type Props = { focusTab?: string, pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
+export function BrowserPages({ focusTab, pending, browser, conversationId, messageId }: Props) {
     const pages = browser.pages.filter(page => page.conversationId === conversationId)
     if (!pages.length || pages.at(-1)?.assistantMessageId !== messageId) return null
     const live = pages.filter(page => page.live)
     const idle = pages.filter(page => !page.dismissed)
     return <>
-        <Page pending={pending} key={conversationId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
+        <Page focusTab={focusTab} pending={pending} key={conversationId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
         <BrowserDownloads pages={pages} />
     </>
 }
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
-function Page({ pages: original, send, pending }: { pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
+function Page({ focusTab, pages: original, send, pending }: { focusTab?: string, pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
     const storage = 'browser-selection:' + original[0].conversationId
     const [order, setOrder] = useState<string[]>(() => {
         try { return JSON.parse(localStorage.getItem(storage + ':order') || '[]') } catch { return [] }
@@ -36,6 +36,7 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         setSelected(id)
         try { localStorage.setItem(storage, id) } catch { /* Storage disabled. */ }
     }
+    useEffect(() => { if (focusTab) select(focusTab) }, [focusTab])
     const page = pages.find(item => tabKey(item) === selected) ?? pages.find(item => item.live) ?? pages[0]
     const active = tabKey(page)
     const [wide, setWide] = useState(false)
@@ -50,7 +51,7 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         if (added) { select(added); adding.current = null }
     }, [ids, storage])
     const duplicate = () => {
-        if (!page.url || !page.live || pages.length >= 5) return
+        if (!page.url || !page.live) return
         adding.current = new Set(pages.map(tabKey))
         send(page, { type: 'new_tab', url: page.url })
     }
@@ -61,7 +62,7 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         setClosed(items => items.slice(0, -1))
     }
     const [view, setView] = useState<'auto' | 'compact' | 'open' | 'add'>('auto')
-    const toolbar = page.live && <BrowserToolbar startAdding={view === 'add'} onStarted={() => setView('open')} key={active} page={page} send={send} full={pages.length >= 5}
+    const toolbar = page.live && <BrowserToolbar startAdding={view === 'add'} onStarted={() => setView('open')} key={active} page={page} send={send} full={false}
         onAdd={() => { setView('open'); adding.current = new Set(pages.map(tabKey)) }} />
     const [notice, setNotice] = useState('')
     const [expanded, setExpanded] = useState(false)
@@ -86,8 +87,8 @@ function Page({ pages: original, send, pending }: { pending: boolean, pages: Bro
         if (next) select(tabKey(next))
         else closePreview(dialog.current)
     }
-    const menu = live && <TabActions close={close} duplicate={pages.length < 5 && page.url ? duplicate : undefined}
-        reopen={pages.length < 5 && closed.length ? reopen : undefined} />
+    const menu = live && <TabActions close={close} duplicate={page.url ? duplicate : undefined}
+        reopen={closed.length ? reopen : undefined} />
     const shortcuts = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (!event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
         const root = dialog.current?.open ? dialog.current : event.currentTarget
