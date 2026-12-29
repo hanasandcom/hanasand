@@ -62,7 +62,7 @@ export const scenes: Scene[] = [
 ]
 
 function timeline(scene: Scene) {
-    const frames: Array<{ prompt: string; command: string; rows: number; done: number; answer: string; delay: number; line?: string; preview?: boolean }> = []
+    const frames: Array<{ prompt: string; command: string; rows: number; done: number; answer: string; delay: number; line?: string }> = []
     const agents = scene.label === 'Subagents'
     for (let i = 0; i <= scene.prompt.length; i++) {
         frames.push({ prompt: scene.prompt.slice(0, i), command: '', rows: 0, done: 0, answer: '', delay: i === scene.prompt.length ? 350 : 42 })
@@ -92,14 +92,14 @@ function timeline(scene: Scene) {
         frames.push({ prompt, command, rows: rows.length, done: rows.length, answer: answer.slice(0, i), delay: i === answer.length ? 3200 : 24 })
     }
     if (scene.label === 'Bakery') {
-        const last = frames[frames.length - 1]
-        last.delay = 1100
-        frames.push({ ...last, preview: true, delay: 7200 })
+        frames[frames.length - 1].delay = 8300
     }
     let end = 0
     return frames.map(frame => {
         end += frame.delay
-        return { ...frame, end }
+        // The service is online before the final HTTP check runs.
+        const preview = scene.label === 'Bakery' && frame.done >= rows.length - 1
+        return { ...frame, end, preview }
     })
 }
 
