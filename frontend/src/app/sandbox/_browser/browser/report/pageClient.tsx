@@ -1,12 +1,12 @@
 'use client'
 
-import { SitePreview, loadAssessment, missingVerdict, screenshot } from './reportAssessment'
+import { SitePreview, loadAssessment, missingVerdict } from './reportAssessment'
 import { ReportLoading } from './ReportLoading'
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
 import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
 import { ReportChat, AskReport, SavedFindings } from './ReportChat'
-import { SourceDisclosure } from './CapturedSource'
+import { ReportPictures } from './ReportPictures'
 import { ReportEvidence } from './ReportEvidence'
 import { RunStatus, VerdictText, consoleLines } from './ReportIdentity'
 import BrowserHistory from '../BrowserHistory'
@@ -64,7 +64,6 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
     const markdown = reportMarkdown(analystReport.markdown || `# Browser report\n\n${report.target || ''}\n\n${summary.narrative || ''}\n\n## Network\n${networkRequests.map(request => [request.method, request.status, request.url].filter(Boolean).join(' ')).join('\n')}`, suspicious)
 
     const timeline = reportUrlTimeline(report)
-    const pictures = (report.captures || []).filter(capture => capture.image)
     const providers = (analystReport.providerReports || []).filter(provider => !/webcrack/i.test(provider.tool || '') || provider.deobfuscatedCode || provider.status === 'Provider error')
     const verdict = missingVerdict(report) ? report.assessment : analystReport.verdict?.trim()
     const VerdictIcon = suspicious ? ShieldAlert : !verdict || /unavailable|unknown/i.test(verdict) ? ShieldQuestion : Shield
@@ -144,24 +143,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                                     ))}
                                 </div>
                             </ReportPanel>
-                            <ReportPanel title='Screenshots' count={pictures.length}>
-                                <div className='grid gap-3 sm:grid-cols-2'>
-                                    {pictures.map(capture => (
-                                        <article key={`${capture.kind}-${capture.capturedAt}-${capture.url}`} className='grid gap-2 rounded-md border border-ui-border bg-ui-raised p-3'>
-                                            <div className='min-w-0'>
-                                                <p className='text-sm font-semibold'>{capture.reason === 'domcontentloaded' ? 'Screenshot' : capture.label || capture.kind || 'Screenshot'}</p>
-                                                <p className='truncate font-mono text-xs text-ui-muted'>{capture.url || capture.title || ''}</p>
-                                            </div>
-                                            {capture.image ? <img src={screenshot(capture.image)} alt={`${capture.label || 'Browser'} screenshot`} className='max-h-64 w-full rounded border border-ui-border object-contain' /> : null}
-                                            {capture.frameQuality ? <p className={`text-xs font-semibold ${capture.frameQuality.looksBlank ? 'text-ui-text' : 'text-ui-success'}`}>{capture.frameQuality.looksBlank ? 'Blank-looking frame' : 'Rendered frame'} · {capture.frameQuality.visibleTextLength || 0} chars · {capture.frameQuality.elementCount || 0} elements</p> : null}
-                                            {capture.evidence?.textExcerpt ? <details><summary className='cursor-pointer text-xs'>Page text</summary><pre className='mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs'>{capture.evidence.textExcerpt}</pre></details> : null}
-                                            {capture.evidence?.sourceCode ? <SourceDisclosure html={capture.evidence.sourceCode}/> : null}
-                                            <p className='text-xs text-ui-muted'>{capture.capturedAt || ''}{capture.reason ? ` · ${capture.reason}` : ''}</p>
-                                        </article>
-                                    ))}
-                                </div>
-                                {!(report.captures || []).some(capture => capture.image) ? <p className='text-sm text-ui-muted'>No screenshots saved.</p> : null}
-                            </ReportPanel>
+                            <ReportPictures report={report}/>
                             <ReportPanel title='Network evidence' count={networkRows(networkRequests, resources).length}>
                                 <NetworkCards requests={networkRequests} urls={resources} complete={typeof analystReport.networkEvidence?.requests === 'number' && analystReport.networkEvidence.requests <= new Set(networkRequests.map(request => request.url)).size} />
                             </ReportPanel>
