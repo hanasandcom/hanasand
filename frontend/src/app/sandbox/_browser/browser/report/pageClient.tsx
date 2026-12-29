@@ -5,6 +5,7 @@ import { ReportLoading } from './ReportLoading'
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
 import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
+import { ReportEvidence, findings } from './ReportEvidence'
 import { RunStatus, VerdictText, consoleLines } from './ReportIdentity'
 import BrowserHistory from '../BrowserHistory'
 import { virusTotalVendorLabel } from '../browserProviderData'
@@ -67,6 +68,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
     const VerdictIcon = suspicious ? ShieldAlert : !verdict || /unavailable|unknown/i.test(verdict) ? ShieldQuestion : Shield
     const target = report.target || report.finalUrl || 'Saved run'
     const logs = consoleLines(report)
+    const observations = findings(report, logs)
     const heading = target.replace(/^https?:\/\//i,'').replace(/\/$/,'')
     const exported = report.exportedAt && new Date(report.exportedAt)
     const action = 'grid size-9 place-items-center rounded-full text-ui-muted transition hover:bg-ui-raised hover:text-ui-text'
@@ -105,6 +107,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         <VerdictIcon className='mt-[3px] size-[18px] shrink-0'/>
                         {suspicious && (!verdict || /^Review required/i.test(verdict)) ? 'Suspicious activity observed' : verdict ? <VerdictText report={report} text={verdict}/> : 'Reviewing evidence…'}
                     </h2>
+                    {observations.map(note=><p key={note} className='mt-3 text-sm leading-5 text-ui-muted'><ShieldAlert className='mr-2 inline size-4 text-ui-warning'/>{note}</p>)}
                     {summary.narrative && <p className='mt-2 text-sm leading-6 text-ui-muted [overflow-wrap:anywhere]'>{summary.narrative}</p>}
                     {!!providers.length && <div className='mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ui-muted'>
                         {providers.map((provider,i)=><span key={i}>{provider.tool || 'Provider'} · {provider.error ? 'Check failed' : provider.verdict || provider.status || 'No result'}</span>)}
@@ -159,9 +162,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         <ReportPanel title='Network evidence' count={networkRows(networkRequests, resources).length}>
                             <NetworkCards requests={networkRequests} urls={resources} complete={typeof analystReport.networkEvidence?.requests === 'number' && analystReport.networkEvidence.requests <= new Set(networkRequests.map(request => request.url)).size} />
                         </ReportPanel>
-                        <ReportPanel title='Console logs' count={logs.length}>
-                            <pre className='max-h-96 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-ui-muted'>{logs.join('\n') || 'No console output saved from the inspected page.'}</pre>
-                        </ReportPanel>
+                        <ReportEvidence report={report} logs={logs} requests={networkRows(networkRequests, [])}/>
 
                         <ReportPanel title='Script artifacts' count={analystReport.scriptArtifacts?.length || 0}>
                             <ReportList items={(analystReport.scriptArtifacts || []).map(script => [

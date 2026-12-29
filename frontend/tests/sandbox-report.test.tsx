@@ -18,3 +18,18 @@ test('cards distinguish extracted URLs from failed requests and retain details',
     const html=render(<NetworkCards requests={[{url:'https://example.org/app.js',failure:'timeout',tlsIssuer:'issuer'}]} urls={['https://other.org']} complete/>)
     for(const value of ['timeout','issuer','Not contacted','/app.js','<details']) expect(html).toContain(value)
 })
+
+import {ReportEvidence,findings} from '../src/app/sandbox/_browser/browser/report/ReportEvidence'
+test('saved assessments avoid repeating a clean conclusion',()=>{
+    const html=render(<VerdictText report={{target:'https://vg.no/'}} text='www.vg.no is a newspaper. No security alerts were triggered during capture. The page loaded normally with connections to Schibsted infrastructure and Google Fonts. No concrete threats were identified in this capture.'/>)
+    expect(html).toEndWith('is a newspaper. No threats were found in this capture.</span>')
+})
+test('captured HTML stays inert and device checks are distinct from download warnings',()=>{
+    const report={captures:[{evidence:{sourceCode:'<script>navigator.platform</script>'}}]}
+    expect(findings(report,[])).toHaveLength(1)
+    expect(findings(report,[])[0]).toContain('Device check')
+    const html=render(<ReportEvidence report={report} logs={['[error] broken']} requests={[{durationMs:30,url:'https://example.org'}]}/>)
+    for(const word of ['&lt;script&gt;','30 ms','broken','Load times','Source code','Logs']) expect(html).toContain(word)
+    expect(html).not.toContain('<script>')
+    expect(findings({captures:[{evidence:{textExcerpt:'PowerShell Invoke-WebRequest Invoke-Expression'}}]},[])[0]).toContain('Possible dropper')
+})

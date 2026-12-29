@@ -26,7 +26,7 @@ export type NetworkRequestRow = {
 
 const symbols: Record<string, typeof Route> = {
     'URL timeline': Route, Providers: ShieldCheck, Screenshots: Images, 'Network evidence': Network,
-    'Console logs': Terminal, 'Script artifacts': FileCode2,
+    Logs: Terminal, 'Load times': ChartNoAxesCombined, 'Source code': FileCode2, 'Script artifacts': FileCode2,
 }
 
 export function ReportPanel({ title, children, count }: { title: string; children: ReactNode; count?: number }) {

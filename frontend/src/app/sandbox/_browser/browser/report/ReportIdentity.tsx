@@ -9,6 +9,7 @@ export function RunStatus({run}: {run?: string}) {
 }
 
 export function VerdictText({text,report}: {text: string;report: BrowserReport}) {
+    text = text.replace(/No security alerts were triggered during capture\. (?:The page loaded normally with connections to [^.]+\. )?No concrete threats were identified in this capture\.$/i, 'No threats were found in this capture.')
     let url: URL
     try { url = new URL(report.finalUrl || report.target || '') } catch { return text }
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) return text
