@@ -1,104 +1,76 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Building2, CheckCircle2, Radar, ShieldCheck, Waypoints } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { buildRouteMetadata } from '../seo'
 
 export const metadata: Metadata = buildRouteMetadata({
     title: 'About Hanasand',
-    description: 'Hanasand builds company exposure monitoring and threat intelligence from recent, reviewable records.',
+    description: 'Meet Eirik Hanasand and follow the history of Hanasand, from a shared code editor to AI and threat intelligence.',
     path: '/about',
-    keywords: ['hanasand about', 'threat intelligence company', 'ransomware monitoring'],
+    keywords: ['Hanasand', 'Eirik Hanasand', 'product history'],
 })
 
-const principles = [
+const milestones = [
     {
-        title: 'Direct monitoring finds the mention',
-        detail: 'Public indexes help corroborate coverage while direct source checks, freshness logic, and company watchlists create the alert value.',
-        icon: Radar,
+        date: '2025-10', month: 'October 2025', title: 'Code sharing and password checks', href: '/s',
+        detail: 'Version 1.2 added a shared code editor, a password breach checker, image uploads and short links.',
     },
     {
-        title: 'Clean fields make alerts usable',
-        detail: 'Every alert should tell the buyer the group, company, data mentioned, timing, source, sector, country, review status, and delivery history.',
-        icon: Waypoints,
+        date: '2025-11', month: 'November 2025', title: 'Virtual machines', href: '/vms',
+        detail: 'The dashboard gained a list of virtual machines and a page for each machine.',
     },
     {
-        title: 'Alerts should be fast and usable',
-        detail: 'The goal is alerts a security team can route, review, and act on quickly.',
-        icon: ShieldCheck,
+        date: '2026-04', month: 'April 2026', title: 'Monitoring and logs', href: '/monitor',
+        detail: 'I added service monitoring and a log viewer, and updated the load testing tool.',
     },
-]
-
-const focus = [
-    'Recent ransomware attacks and leak-site changes',
-    'Company, domain, brand, subsidiary, and supplier watchlists',
-    'Group overviews shaped for UI navigation and analyst review',
-    'Password checks that send only a short hash prefix',
+    {
+        date: '2026-04', month: 'April 2026', title: 'Hanasand AI', href: '/ai',
+        detail: 'By April, chat let you switch models, search the web and return to earlier conversations.',
+    },
+    {
+        date: '2026-05', month: 'May 2026', title: 'Threat Intelligence', href: '/ti',
+        detail: 'I built a tool to collect reports from leak sites and make them searchable by company.',
+    },
+    {
+        date: '2026-07', month: 'July 2026', title: 'Sandbox', href: '/sandbox',
+        detail: 'I added an isolated browser for opening suspicious links and inspecting the network requests a site makes.',
+    },
 ]
 
 export default function AboutPage() {
     return (
-        <main className='min-h-app-viewport bg-ui-canvas text-ui-text'>
-            <section className='border-b border-ui-border bg-ui-panel'>
-                <div className='mx-auto grid max-w-7xl gap-10 px-4 py-14 md:px-8 md:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:items-center'>
-                    <div className='grid gap-5'>
-                        <p className='text-sm font-semibold uppercase text-ui-primary'>Company</p>
-                        <h1 className='text-4xl font-semibold tracking-normal md:text-6xl'>Hanasand monitors company exposure across leak sites and source changes.</h1>
-                        <p className='max-w-2xl text-lg leading-8 text-ui-muted'>
-                            The product centers on high-speed, reviewable threat intelligence: recent mentions, group context, company matching, and clean delivery.
+        <main className='bg-ui-canvas text-ui-text'>
+            <div className='mx-auto max-w-4xl px-5 py-12 sm:px-8 sm:py-20'>
+                <h1 className='text-4xl font-medium tracking-[-0.05em] sm:text-5xl'>About Hanasand</h1>
+                <section className='mt-10 grid gap-3 border-t border-ui-border py-8 sm:grid-cols-[11rem_1fr] sm:gap-8'>
+                    <h2 className='text-lg font-medium tracking-tight'>The team</h2>
+                    <div className='max-w-xl space-y-4 leading-7'>
+                        <p>
+                            I’m Eirik Hanasand. I build and run Hanasand on my own, from the code you use in
+                            your browser to the servers it runs on.
                         </p>
-                        <div className='flex flex-wrap gap-3'>
-                            <Link href='/ti' className='inline-flex h-11 items-center gap-2 rounded-lg bg-ui-text px-4 text-sm font-semibold text-ui-canvas transition hover:opacity-90'>
-                                Open intelligence search
-                                <ArrowRight className='h-4 w-4' />
-                            </Link>
-                            <Link href='/contact' className='inline-flex h-11 items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-4 text-sm font-semibold text-ui-text transition hover:border-ui-primary'>
-                                Contact sales
-                            </Link>
-                        </div>
+                        <a href='mailto:contact@hanasand.com' className='inline-flex items-center gap-1 underline underline-offset-4'>
+                            contact@hanasand.com <ArrowUpRight aria-hidden className='size-4 text-ui-danger' />
+                        </a>
                     </div>
-
-                    <div className='grid gap-3 rounded-lg border border-ui-border bg-ui-raised p-4 shadow-md'>
-                        <div className='rounded-lg border border-ui-border bg-ui-panel p-5'>
-                            <div className='flex items-center gap-3'>
-                                <span className='grid h-12 w-12 place-items-center rounded-lg border border-ui-border bg-ui-raised text-ui-primary'>
-                                    <Building2 className='h-5 w-5' />
-                                </span>
+                </section>
+                <section className='border-t border-ui-border pt-8'>
+                    <h2 className='text-lg font-medium tracking-tight'>Product history</h2>
+                    <ol className='divide-y divide-ui-border'>
+                        {milestones.map(({ date, month, title, href, detail }) => (
+                            <li key={href} className='grid gap-2 py-5 sm:grid-cols-[11rem_1fr] sm:gap-8'>
+                                <time dateTime={date} className='text-sm leading-6 text-ui-muted'>{month}</time>
                                 <div>
-                                    <h2 className='text-lg font-semibold'>Current product focus</h2>
-                                    <p className='text-sm text-ui-muted'>Monitoring workflows for buyers who need recent exposure activity.</p>
+                                    <Link href={href} className='inline-flex items-center gap-1 font-medium hover:underline'>
+                                        {title} <ArrowUpRight aria-hidden className='size-4 shrink-0 text-ui-danger' />
+                                    </Link>
+                                    <p className='mt-1 max-w-xl text-sm leading-6 text-ui-muted'>{detail}</p>
                                 </div>
-                            </div>
-                            <div className='mt-5 grid gap-3'>
-                                {focus.map((item) => (
-                                    <div key={item} className='flex items-start gap-2 text-sm leading-6 text-ui-text'>
-                                        <CheckCircle2 className='mt-1 h-4 w-4 shrink-0 text-ui-success' />
-                                        <span>{item}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section className='bg-ui-canvas'>
-                <div className='mx-auto grid max-w-7xl gap-4 px-4 py-12 md:px-8 lg:grid-cols-3'>
-                    {principles.map((item) => {
-                        const Icon = item.icon
-                        return (
-                            <article key={item.title} className='grid gap-4 rounded-lg border border-ui-border bg-ui-panel p-5 shadow-sm'>
-                                <span className='grid h-11 w-11 place-items-center rounded-lg border border-ui-border bg-ui-raised text-ui-primary'>
-                                    <Icon className='h-5 w-5' />
-                                </span>
-                                <div className='grid gap-2'>
-                                    <h2 className='text-lg font-semibold'>{item.title}</h2>
-                                    <p className='text-sm leading-6 text-ui-muted'>{item.detail}</p>
-                                </div>
-                            </article>
-                        )
-                    })}
-                </div>
-            </section>
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+            </div>
         </main>
     )
 }
