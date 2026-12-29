@@ -1,3 +1,4 @@
+import ProductDemo from './productDemo'
 import Link from 'next/link'
 import { ArrowRight, Boxes, CodeXml, Gauge, Globe, KeyRound, ScrollText } from 'lucide-react'
 
@@ -34,35 +35,38 @@ const tools = {
     },
 } as const
 
-type Tool = keyof typeof tools
+export type Tool = keyof typeof tools
 
 export default function HomepageTools({ pair }: { pair: [Tool, Tool] }) {
     return (
-        <div className='home-section'>
-            <div className='mx-auto grid max-w-[784px] px-4 md:px-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16'>
-                {pair.map(id => {
-                    const { title, icon: Icon, description, links } = tools[id]
-                    return (
-                        <section key={id} id={id} aria-labelledby={id + '-title'}
-                            className='flex min-w-0 flex-col border-ui-border/60 py-8 last:border-t md:py-10 xl:py-12 xl:last:border-t-0'>
-                            <h2 id={id + '-title'} className='flex items-center gap-3 text-2xl font-medium tracking-[-0.04em] md:text-3xl'>
-                                <Icon aria-hidden className='size-5 shrink-0 text-ui-danger' />
-                                {title}
-                            </h2>
-                            <p className='mt-3 max-w-lg grow text-base leading-7 text-ui-muted'>{description}</p>
-                            <div className='mt-4 flex flex-wrap gap-x-6 text-sm font-semibold'>
-                                {links.map(([label, href], index) => (
-                                    <Link key={href} href={href} prefetch={false}
-                                        className='inline-flex min-h-11 items-center gap-2 text-ui-muted first:text-ui-text hover:underline'>
-                                        {label}
-                                        {index === 0 && <ArrowRight aria-hidden className='size-4 text-ui-danger' />}
-                                    </Link>
-                                ))}
+        <>
+            {pair.map(id => {
+                const { title, icon: Icon, description, links } = tools[id]
+                return (
+                    <section key={id} id={id} aria-labelledby={id + '-title'}
+                        className='home-section'>
+                        <div className='mx-auto grid max-w-[784px] items-center gap-5 px-4 py-9 md:gap-8 md:px-10 md:py-12 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
+                            <div>
+                                <h2 id={id + '-title'} className='flex items-center gap-3 text-3xl font-medium tracking-[-0.04em] md:text-4xl'>
+                                    <Icon aria-hidden className='size-5 shrink-0 text-ui-danger' />
+                                    {title}
+                                </h2>
+                                <p className='mt-3 max-w-lg text-base leading-7 md:text-lg text-ui-muted'>{description}</p>
+                                <div className='mt-4 flex flex-wrap gap-x-6 text-sm font-semibold'>
+                                    {links.map(([label, href], index) => (
+                                        <Link key={href} href={href} prefetch={false}
+                                            className='inline-flex min-h-11 items-center gap-2 text-ui-muted first:text-ui-text hover:underline'>
+                                            {label}
+                                            {index === 0 && <ArrowRight aria-hidden className='size-4 text-ui-danger' />}
+                                        </Link>
+                                    ))}
+                                </div>
                             </div>
-                        </section>
-                    )
-                })}
-            </div>
-        </div>
+                            <ProductDemo tool={id} />
+                        </div>
+                    </section>
+                )
+            })}
+        </>
     )
 }
