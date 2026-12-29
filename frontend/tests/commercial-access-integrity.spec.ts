@@ -61,7 +61,7 @@ test('pricing and subscription use one truthful commercial access contract', asy
     expect(contract).toContain('priceNok: 49')
     expect(contract).toContain('100 searches per day')
     expect(contract).toContain('25 watch terms')
-    expect(pricing).toContain('<PackageBuilder />')
+    expect(pricing).toContain('<PackageBuilder testMode=')
     expect(pricing).toContain('<CheckoutButton plan={plan.id} />')
     expect(subscription).toContain('surface=\'dashboard\'')
     expect(planCard).toContain('Buy now')
@@ -98,9 +98,12 @@ test('contact requests use the durable idempotent API intake', async () => {
 })
 
 test('monthly estimates separate AI, seats and log blocks', () => {
+    expect(estimate({ ...starter, seats: 101 })).toBeNull()
+    expect(estimate({ ...starter, logs: 10000000000 })).toBeNull()
+    expect(estimate({ ...starter, ai: 5.5 })).toBeNull()
     expect(estimate(starter)?.total).toBe(49)
-    expect(estimate({ ...starter, logs: 0, ai: 500 })?.total).toBe(78)
-    expect(estimate({ ...starter, seats: 2, ai: 500 })?.total).toBe(138)
+    expect(estimate({ ...starter, logs: 0, ai: 10 })?.total).toBe(68)
+    expect(estimate({ ...starter, seats: 2, ai: 10 })?.total).toBe(138)
     expect(estimate({ ...starter, logs: 15 })?.total).toBe(73)
     expect(estimate({ ...starter, logs: 16 })?.total).toBe(97)
     expect(estimate({ ...starter, ai: 0 })).toBeNull()
@@ -108,7 +111,7 @@ test('monthly estimates separate AI, seats and log blocks', () => {
 })
 
 test('one fallback seat is included regardless of package size', () => {
-    for (const seats of [1, 5, 10, 150]) {
+    for (const seats of [1, 5, 10, 100]) {
         const quote = estimate({ ...starter, seats, ai: seats * starter.ai })
         expect(quote?.freeAiSeats).toBe(1)
         expect(quote?.additionalSeats).toBe(seats - 1)
