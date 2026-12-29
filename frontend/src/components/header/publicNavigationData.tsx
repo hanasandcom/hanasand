@@ -55,6 +55,7 @@ export const solutionItems = [
 ]
 
 export const developerItems = [
+    { title: 'TypeScript client', detail: 'Use the API in your project.', href: '/developers#clients', icon: Code2 },
     {
         title: 'API',
         detail: 'Get started with the Hanasand API.',
