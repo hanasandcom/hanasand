@@ -73,7 +73,7 @@ test('repository drawer shows only the selected section instead of stacking ever
     expect(html).toContain('Add a repository (optional)')
     expect(html).not.toContain('REPOSITORIES')
     expect(html).not.toContain('Review access')
-    expect(html).not.toContain('Run launch check')
+    expect(html).not.toContain('Deploy to staging')
     expect(html).not.toContain('Launch report')
 })
 
@@ -106,16 +106,16 @@ test('access panel reports seat usage once', () => {
         onInviteCollaborator: noop, onRemoveCollaborator: noop,
     }))
 
-    expect(html).toContain('0/5 used')
+    expect(html).toContain('0/5 seats used')
     expect(html).toContain('You')
     expect(html).not.toContain('Collaborator seats remaining')
     expect(html).toContain('aria-label="Collaborator role"')
     expect(html).toContain('appearance-none')
-    expect(html).toContain('overflow-hidden rounded-lg')
-    expect(html).toContain('block h-11 w-full max-w-full min-w-0 truncate appearance-none')
-    expect(html).toContain('pointer-events-none absolute right-2.5')
-    expect(html).toContain('h-11')
-    expect(html.match(/rounded-lg bg-ui-raised/g)?.length).toBe(1)
+    expect(html).toContain('Copy link')
+    expect(html).not.toContain('Session link:')
+    expect(html).toContain('People with access')
+    expect(html).toContain('aria-label="Invite collaborator"')
+    expect(html).toContain('type="submit" disabled=""')
 })
 
 test('activity tab explains when no repository activity has been recorded', () => {
@@ -123,8 +123,8 @@ test('activity tab explains when no repository activity has been recorded', () =
         lastWorkspaceAction: null, lastWorkspaceActionAt: null, lastChangedPath: null, recentPaths: [],
     }))
 
-    expect(html).toContain('No activity yet.')
-    expect(html).toContain('Code changes will appear here when a repository is updated.')
+    expect(html).toContain('No recent changes.')
+    expect(html).not.toContain('Code changes will appear here when a repository is updated.')
 })
 
 test('activity tab shows recent change details when activity exists', () => {
@@ -148,8 +148,8 @@ test('launch options stay collapsed and empty launch history renders no empty ca
         onRollbackRelease: noop,
     }))
 
-    expect(launchHtml).toContain('Run launch check')
-    expect(launchHtml).toContain('More launch options and checks')
+    expect(launchHtml).toContain('Deploy to staging')
+    expect(launchHtml).toContain('Deployment settings')
     expect(launchHtml).toContain('Launch checklist')
     expect(launchHtml).not.toContain('<details open')
     expect(launchHtml).not.toContain('No launch attempts recorded')

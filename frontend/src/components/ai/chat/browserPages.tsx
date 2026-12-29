@@ -77,6 +77,7 @@ function Page({ idle, focusTab, pages: original, send, pending }: { idle: Browse
         setNotice(send(page, input) ? '' : 'This browser is no longer connected.')
     }
     useViewport(screen, expanded, active, page, action)
+    const expand = (full = false) => { send(page, { type: 'select' }); setWide(full); setExpanded(true); dialog.current?.showModal() }
     const header = <BrowserHeading page={page} label={label} />
     const close = () => {
         if (live) {
@@ -136,10 +137,11 @@ function Page({ idle, focusTab, pages: original, send, pending }: { idle: Browse
         }} />
     if (!live && page.restore) return icons
     return <BrowserTransition compact={compact} tabs={icons}>
-        <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
-            <div className='mb-2 flex items-center gap-2'>
+        <div onKeyDown={shortcuts} className='my-2 w-full min-w-0 max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
+            <div className='mb-2 flex min-w-0 items-center gap-1'>
                 {pages.length > 1 ? tabs : header}
                 {!expanded && menu}
+                {!expanded && <button type='button' title='Fullscreen' aria-label='Fullscreen' className='grid size-8 shrink-0 place-items-center rounded-full text-ui-muted hover:bg-ui-canvas' onClick={() => expand(true)}><Maximize size={15} /></button>}
                 {canHide && <button type='button' title='Hide preview' aria-label='Hide browser preview' onClick={() => setView('compact')}
                     className='rounded-full p-2 text-ui-muted hover:bg-ui-canvas'><X size={15} /></button>}
             </div>
@@ -147,7 +149,7 @@ function Page({ idle, focusTab, pages: original, send, pending }: { idle: Browse
             {!expanded && <ResearchProgress pages={pages} pending={pending} />}
             <button type='button' aria-label={'Open browser preview for ' + label}
                 className='relative block w-full overflow-hidden rounded-xl bg-ui-canvas focus-visible:ring-2 focus-visible:ring-ui-primary'
-                onClick={() => { send(page, { type: 'select' }); setExpanded(true); dialog.current?.showModal() }}>
+                onClick={() => expand()}>
                 <Viewport page={page} />
             </button>
             <dialog ref={dialog} onCancel={event => { event.preventDefault(); closePreview(dialog.current) }} onClose={() => { setExpanded(false); setWide(false); setNotice('') }} aria-label={'Browser · ' + label}

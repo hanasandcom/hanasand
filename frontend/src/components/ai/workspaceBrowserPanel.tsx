@@ -67,7 +67,7 @@ export function WorkspaceBrowserPanel({ conversationId, isAuthenticated, browser
             if (tab.history[tab.index] !== address.href) tab.history.splice(++tab.index, Infinity, address.href)
             const page: BrowserPage = { conversationId, assistantMessageId: id, browserId: id, toolId: id,
                 title: String(data.title || address.hostname).slice(0,160), host: address.hostname, url: address.href,
-                live: true, frame: { image, width, height }, lastUpdate: Date.now() }
+                manual: true, live: true, frame: { image, width, height }, lastUpdate: Date.now() }
             setLocal(rows => rows.some(row => row.browserId === id) ? rows.map(row => row.browserId === id ? page : row) : [...rows, page])
         }
     }, [conversationId, isAuthenticated])
@@ -94,8 +94,8 @@ export function WorkspaceBrowserPanel({ conversationId, isAuthenticated, browser
             default: return false
         }
     }, [browser?.send, open])
-    return <section aria-label='Browser tabs' className='min-w-0 space-y-3'>
-        <WorkspaceOpenBrowserForm onOpenUrl={open} canOpen />
+    return <section aria-label='Browser tabs' className='w-full min-w-0 space-y-2'>
+        {!pages.length && <WorkspaceOpenBrowserForm onOpenUrl={open} canOpen />}
         {pending > 0 && <div role='status' className='text-xs text-ui-muted'>Connecting…</div>}
         {error && <div role='alert' className='text-xs text-ui-danger'>{error}</div>}
         {visible && pages.length > 0 && <BrowserPages focusTab={focusTab} pending conversationId={conversationId}

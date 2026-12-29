@@ -24,13 +24,13 @@ export function WorkspaceDeployPanel({ availableVmTargets, activeRepo, activeCon
     return (<>
         <Panel
             icon={<ServerCog className='h-4 w-4' />}
-            title='Launch check'
-            subtitle='Choose a target and run a check.'
+            title='Deploy to VM'
+            subtitle={activeRepo ? activeRepo.fullName : 'Attach a repository to deploy.'}
         >
-            <div className='grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2'>
+            <div className='grid grid-cols-2 gap-2'>
                 {(['staging', 'production'] as AIDeploymentEnvironment[]).map((environment) => (
                     <button
-                        key={environment}
+                        key={environment} aria-pressed={deployEnvironment === environment}
                         type='button'
                         onClick={() => setDeployEnvironment(environment)}
                         className={`rounded-lg px-3 py-2 text-sm font-semibold outline transition-colors ${deployEnvironment === environment ? 'bg-ui-primary/12 text-ui-primary outline-ui-primary/20' : 'bg-ui-raised text-ui-muted outline-ui-border hover:text-ui-text'}`}
@@ -40,11 +40,15 @@ export function WorkspaceDeployPanel({ availableVmTargets, activeRepo, activeCon
                 ))}
             </div>
             <div className='grid grid-cols-[minmax(0,1fr)_5rem] gap-2'>
-                <input value={deployVmName} onChange={(event) => setDeployVmName(event.target.value)} placeholder='Launch target' className='min-w-0 rounded-lg bg-ui-panel px-3 py-2 text-sm text-ui-text outline outline-ui-border placeholder:text-ui-muted' />
-                <input value={deployPort} onChange={(event) => setDeployPort(event.target.value)} placeholder='3000' inputMode='numeric' className='min-w-0 rounded-lg bg-ui-panel px-3 py-2 text-sm text-ui-text outline outline-ui-border placeholder:text-ui-muted' />
+                <label className='grid min-w-0 grid-cols-1 gap-1.5 text-xs text-ui-muted'>Target VM
+                    <input value={deployVmName} onChange={(event) => setDeployVmName(event.target.value)} placeholder='VM name' className='min-w-0 rounded-lg bg-ui-panel px-3 py-2 text-sm text-ui-text border border-ui-border placeholder:text-ui-muted' />
+                </label>
+                <label className='grid min-w-0 grid-cols-1 gap-1.5 text-xs text-ui-muted'>Port
+                    <input value={deployPort} onChange={(event) => setDeployPort(event.target.value)} placeholder='3000' inputMode='numeric' className='min-w-0 rounded-lg bg-ui-panel px-3 py-2 text-sm text-ui-text border border-ui-border placeholder:text-ui-muted' />
+                </label>
             </div>
             <details className='rounded-lg bg-ui-raised px-3 py-2 text-xs text-ui-muted outline outline-ui-border'>
-                <summary className='cursor-pointer font-medium text-ui-text'>More launch options and checks</summary>
+                <summary className='cursor-pointer font-medium text-ui-text'>Deployment settings</summary>
                 <div className='mt-3 grid gap-3'>
                     <div className='min-w-0 overflow-hidden rounded-lg bg-ui-panel px-3 py-3 outline outline-ui-border'>
                         <div className='flex min-w-0 items-center gap-2 text-ui-text'>
@@ -97,12 +101,13 @@ export function WorkspaceDeployPanel({ availableVmTargets, activeRepo, activeCon
                     </div> : null}
                 </div>
             </details>
+            <p className='text-xs text-ui-muted'>Deploys the repository to this VM, then checks the app’s health.</p>
             <WorkspacePrimaryAction
                 onClick={() => onStartDeployment({ vmName: deployVmName, port: deployPort, healthPath: deployHealthPath, accessPolicy: deployAccessPolicy, environment: deployEnvironment })}
-                disabled={deployPending}
+                disabled={deployPending || !activeRepo || !deployVmName.trim()}
                 hover
             >
-                {deployPending ? 'Checking launch target...' : 'Run launch check'}
+                {deployPending ? 'Deploying…' : 'Deploy to ' + deployEnvironment}
             </WorkspacePrimaryAction>
             {deployments.length ? (
                 <div className='max-h-48 space-y-2 overflow-y-auto pr-1'>

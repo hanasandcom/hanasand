@@ -176,7 +176,7 @@ test('workspace pane actions render with shared theme tokens and expected labels
     expect(html).toContain('>Repositories</h2>'); expect(html).toContain('>Repositories</button>')
     expect(html).toContain('>Activity</button>')
     expect(html).toContain('>Access</button>')
-    expect(html).toContain('>Launch</button>')
+    expect(html).toContain('>Deploy</button>')
     expect(html).not.toMatch(/Invite an editor or reviewer|Launch (?:report|history|check)|Invite collaborator|Run launch check/i)
     expect(html).not.toContain('title=\'Shares\'')
     expect(html).not.toMatch(/rounded-(?:xl|2xl|3xl)/)

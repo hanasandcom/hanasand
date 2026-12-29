@@ -12,20 +12,20 @@ export function useDeploymentActions(state: WorkbenchState, activeConversation: 
         environment: AIDeploymentEnvironment
     }) => {
         if (!activeConversation) {
-            setStatusNotice('Open a conversation before starting a launch check.')
+            setStatusNotice('Open a conversation before deploying.')
             return
         }
         if (!isAuthenticated) {
-            setStatusNotice('Sign in to run a launch check.')
+            setStatusNotice('Sign in to deploy.')
             return
         }
         const targetVmName = vmName.trim()
         if (!targetVmName) {
-            setStatusNotice('Choose a launch target before starting a check.')
+            setStatusNotice('Choose a target VM before deploying.')
             return
         }
         setDeployPending(true)
-        setStatusNotice('Starting remote launch check...')
+        setStatusNotice('Starting deployment…')
         try {
             const response = await aiClientRequest('/ai/deployments', {
                 method: 'POST',
@@ -44,17 +44,17 @@ export function useDeploymentActions(state: WorkbenchState, activeConversation: 
                 error?: string
             } | null
             if (!response.ok && !payload?.deployment) {
-                throw new Error(payload?.error || 'Unable to start launch check.')
+                throw new Error(payload?.error || 'Unable to start deployment.')
             }
             if (payload?.deployment) {
                 setDeployments((prev) => [payload.deployment!, ...prev.filter((deployment) => deployment.id !== payload.deployment!.id)])
                 if (payload.quota) setDeployQuota(payload.quota)
                 setStatusNotice(payload.deployment.status === 'running'
                     ? 'Launch healthcheck passed. Preview is reachable from the target.'
-                    : payload.deployment.failureReason || 'Launch check requires a manual follow-up step.')
+                    : payload.deployment.failureReason || 'Deployment requires a manual follow-up step.')
             }
         } catch (error) {
-            setStatusNotice(error instanceof Error ? error.message : 'Unable to start launch check.')
+            setStatusNotice(error instanceof Error ? error.message : 'Unable to start deployment.')
         } finally {
             setDeployPending(false)
         }

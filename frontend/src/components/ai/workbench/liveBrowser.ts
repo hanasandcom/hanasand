@@ -11,7 +11,7 @@ type Frame = { image: string, width: number, height: number }
 export type BrowserPage = BrowserControls & {
     conversationId: string, assistantMessageId: string, toolId: string, browserId: string, title: string, host: string,
     url?: string, restore?: string, notice?: string, live: boolean, frame?: Frame, lastUpdate: number, favicon?: string
-    dismissed?: boolean, timeline?: string[],
+    manual?: boolean, dismissed?: boolean, timeline?: string[],
     cursor?: { x: number, y: number, clicked: boolean, source: 'ai' | 'user' }
 }
 

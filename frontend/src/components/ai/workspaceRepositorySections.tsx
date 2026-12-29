@@ -14,7 +14,7 @@ const sections: Array<[RepositorySection, string]> = [
     ['repositories', 'Files'],
     ['activity', 'Activity'],
     ['access', 'Access'],
-    ['launch', 'Launch'],
+    ['launch', 'Deploy'],
 ]
 
 export function WorkspaceRepositorySections({ props, repositorySection, onSectionChange }: {
@@ -99,7 +99,7 @@ export function WorkspaceRepositorySections({ props, repositorySection, onSectio
                 lastChangedPath={metadata.lastChangedPath}
                 recentPaths={metadata.recentPaths}
             /> : null}
-            {repositorySection === 'access' ? <WorkspaceCollaborationPanel
+            {repositorySection === 'access' ? <WorkspaceCollaborationPanel key={activeConversation?.id}
                 activeConversation={activeConversation}
                 currentUserId={props.currentUserId}
                 collaboratorPending={props.collaboratorPending}

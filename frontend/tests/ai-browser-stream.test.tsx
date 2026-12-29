@@ -50,7 +50,7 @@ test('address bar handles public hostnames and rejects credentials and scripts',
     expect(addressTarget('https://name:password@example.org')).toBeUndefined()
     const pages = applyBrowserEvent([], event)
     const html = renderToStaticMarkup(<BrowserPages pending browser={{ pages, receive() {}, send: () => true }} conversationId='c' messageId='a' />)
-    for (const label of ['New tab', 'Address', 'Back', 'Forward', 'Reload']) expect(html).toContain('aria-label="' + label + '"')
+    for (const label of ['New tab', 'Fullscreen', 'Address', 'Back', 'Forward', 'Reload']) expect(html).toContain('aria-label="' + label + '"')
 })
 
 import { reorder } from '../src/components/ai/chat/browserTabActions'

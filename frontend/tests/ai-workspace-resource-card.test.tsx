@@ -32,11 +32,13 @@ test('repository panel associates selected styling with imported and file-backed
 function expectCardState(html: string, label: string, selected: boolean) {
     const labelPosition = html.indexOf(label)
     expect(labelPosition, `rendered label: ${label}`).toBeGreaterThanOrEqual(0)
-    const cardStart = html.lastIndexOf('<div class="rounded-lg px-3 py-3 outline ', labelPosition)
+    const share = label.endsWith('-share')
+    const cardStart = html.lastIndexOf(share ? '<div class="min-w-0 rounded-lg border ' : '<div class="rounded-lg px-3 py-3 outline ', labelPosition)
     expect(cardStart, `card wrapper for ${label}`).toBeGreaterThanOrEqual(0)
     const cardEnd = html.indexOf('>', cardStart)
     const classes = html.slice(cardStart, cardEnd)
-    expect(classes).toContain(selected ? 'bg-ui-primary/10 outline-ui-primary/18' : 'bg-ui-panel outline-ui-border')
+    if (share) expect(classes).toContain(selected ? 'border-ui-primary/40 bg-ui-primary/5' : 'border-ui-border bg-ui-panel')
+    else expect(classes).toContain(selected ? 'bg-ui-primary/10 outline-ui-primary/18' : 'bg-ui-panel outline-ui-border')
 }
 
 function repository(id: string, fullName: string): AIImportedRepo {

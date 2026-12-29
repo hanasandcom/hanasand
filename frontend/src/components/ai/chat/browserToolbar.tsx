@@ -22,7 +22,7 @@ export function BrowserToolbar({ startAdding, onStarted, page, send, full, onAdd
     const style = 'grid size-8 shrink-0 place-items-center rounded-full text-ui-muted hover:bg-ui-text/10 hover:text-ui-text'
     const navigation = [['back', 'Back', ArrowLeft], ['forward', 'Forward', ArrowRight], ['reload', 'Reload', RotateCw]] as const
     return <>
-        <form className='mb-2 flex items-center gap-0.5' onSubmit={event => {
+        <form className='mb-2 flex min-w-0 items-center gap-0.5' onSubmit={event => {
             event.preventDefault()
             const url = addressTarget(address.current?.value || '')
             if (!url) return setError('Enter a website address.')
@@ -44,8 +44,8 @@ export function BrowserToolbar({ startAdding, onStarted, page, send, full, onAdd
                     reset()
                     event.currentTarget.blur()
                 }}
-                className='mx-1 h-8 min-w-0 flex-1 rounded-full bg-ui-canvas px-3 text-xs text-ui-text focus:ring-1 focus:ring-ui-border' />
-            {!adding && <BrowserControl page={page} send={send} />}
+                className='mx-1 h-8 w-0 min-w-0 flex-1 rounded-full bg-ui-canvas px-3 text-xs text-ui-text focus:ring-1 focus:ring-ui-border' />
+            {!adding && !page.manual && <BrowserControl page={page} send={send} />}
             {draft !== undefined && <button type='submit' aria-label='Go' className={style}><ArrowRight size={15} /></button>}
             {adding ? <button type='button' className={style} onClick={reset} aria-label='Cancel new tab'><X size={15} /></button>
                 : <button type='button' className={style} disabled={full} aria-label='New tab'
