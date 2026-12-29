@@ -24,7 +24,7 @@ test('one request dropdown includes setup without adding overlapping milestones'
     expect(metrics).toContain('popover="auto"')
     expect(header).toContain('10.3s')
     expect(header).not.toContain('1.3s')
-    for (const value of ['1.3s', '8.9s', 'at 3.6s', 'at 4.2s', 'warm', 'Reconnect', '773ms']) expect(metrics).toContain(value)
+    for (const value of ['1.3s', '2.9s', '6.1s', 'at 3.6s', 'at 4.2s', 'warm', 'Reconnect', '773ms']) expect(metrics).toContain(value)
 })
 
 test('no completed response clock while setup is in progress', () => {
@@ -61,7 +61,11 @@ test('legacy tool creation timestamp cannot erase the response duration', () => 
     expect(button).toContain('10.2s')
     expect(panel).toContain('10.2s')
     expect(panel).toContain('1.3s')
-    expect(panel).toContain('8.9s')
+    expect(panel).toContain('2.9s')
+    expect(panel).toContain('6.0s')
+    expect(panel).not.toContain('8.9s')
+    expect(panel.indexOf('Remaining setup')).toBeLessThan(panel.indexOf('Total'))
+    expect(panel.indexOf('Total')).toBeLessThan(panel.indexOf('Events'))
 })
 
 test('reconnect shows measured duration only, never a bare count', () => {
@@ -73,4 +77,17 @@ test('reconnect shows measured duration only, never a bare count', () => {
     expect(render(2, 1234)).toContain('Last reconnect')
     expect(render(2, 1234)).toContain('>1.234s<')
     expect(render(1)).not.toContain('Reconnect')
+})
+
+test('phase durations add up even when rounded and without a shell measurement', () => {
+    for (const shell of [4249, 4251, undefined]) {
+        const saved = { ...project, metadata: { ...project.metadata, projectCompletedAt: start + 10351,
+            projectStartupTiming: { pwdVerified: shell !== undefined, createToPwdMs: shell } } }
+        const html = renderToStaticMarkup(<InferenceTimingDetails timing={{ ...timing, completedMs: 1349 }} project={saved} />)
+        const values = Array.from(html.split('</button>')[1].split('Events')[0].matchAll(/>(\d+\.\d)s</g),
+            match => Math.round(Number(match[1]) * 10))
+        expect(values.length).toBe(shell === undefined ? 3 : 4)
+        const total = values.pop()
+        expect(values.reduce((a, b) => a + b, 0)).toBe(total)
+    }
 })

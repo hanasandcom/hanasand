@@ -9,6 +9,8 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
     useEffect(() => () => listeners.current?.abort(), [])
     if (project?.metadata?.toolState === 'running') return null
     const startup = project?.metadata?.projectStartupTiming as ProjectStartupTiming | undefined
+    const hasEvents = startup && ((startup.setupPath && startup.setupPath !== 'unknown')
+        || startup.lastReconnectMs !== undefined || startup.createToConsoleReadyMs !== undefined || startup.pwdVerified)
     const setup = project?.metadata?.toolDurationMs
     const submitted = project?.metadata?.submittedAt
     const start = timing?.requestedAt ?? (typeof submitted === 'string' ? Date.parse(submitted) : NaN)
@@ -42,8 +44,10 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
             overflow-auto rounded-xl border border-ui-border bg-ui-panel p-3 text-ui-muted shadow-lg
             [&:popover-open]:grid grid-cols-[1fr_auto] gap-x-5 gap-y-1'>
             {project ? <>
-                <TimingRow label='Response' value={timing?.completedMs} />
-                {typeof setup === 'number' && <TimingRow label='Setup' value={setup} />}
+                <ProjectPhases response={timing?.completedMs} total={total}
+                    shell={startup?.pwdVerified ? startup.createToPwdMs : undefined} />
+                <TimingRow label='Total' value={total} strong />
+                {hasEvents && <dt className='col-span-2 mt-1 border-t border-ui-border pt-2 font-medium'>Events</dt>}
                 {startup?.setupPath && startup.setupPath !== 'unknown' && <><dt>Start</dt><dd className='text-right'>{startup.setupPath}</dd></>}
                 {typeof startup?.lastReconnectMs === 'number' && Number.isFinite(startup.lastReconnectMs)
                     && startup.lastReconnectMs >= 0 && <>
@@ -59,10 +63,24 @@ export function InferenceTimingDetails({ timing, project }: { timing?: Inference
                 <TimingRow label='Queue' value={timing?.queueMs} />
                 <TimingRow label='First token' value={timing?.firstTokenMs} />
                 <TimingRow label='Model' value={timing?.modelMs} />
+                <TimingRow label='Total' value={total} strong />
             </>}
-            <TimingRow label='Total' value={total} strong />
         </dl>
     </section>
+}
+
+function ProjectPhases({ response, shell, total }: { response?: number, shell?: number, total: number }) {
+    if (response === undefined || !Number.isFinite(response) || response < 0 || response > total) return null
+    // Round the boundaries once so displayed intervals sum to the displayed total.
+    const responseEnd = Math.round(response / 100)
+    const finish = Math.round(total / 100)
+    const verified = shell !== undefined && shell >= response && shell <= total
+    const split = verified ? Math.round(shell / 100) : responseEnd
+    return <>
+        <TimingRow label='Response' value={responseEnd * 100} />
+        {verified && <TimingRow label='Shell startup' value={(split - responseEnd) * 100} />}
+        {finish > split && <TimingRow label={verified ? 'Remaining setup' : 'Project setup'} value={(finish - split) * 100} />}
+    </>
 }
 
 function positionTiming(button: HTMLButtonElement, id: string, controller: AbortController) {
@@ -93,5 +111,5 @@ function TimingRow({ label, value, strong = false, milestone = false }: { milest
 }
 
 function seconds(value?: number) {
-    return value === undefined ? '—' : `${(value / 1000).toFixed(1)}s`
+    return value === undefined ? '—' : `${(Math.round(value / 100) / 10).toFixed(1)}s`
 }
