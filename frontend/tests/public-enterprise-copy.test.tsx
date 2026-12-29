@@ -31,10 +31,10 @@ test('pricing and developer pages render their public buyer copy', async () => {
         const developers = visibleText(renderToStaticMarkup(await DevelopersPage()))
 
         for (const label of ['Starter', 'Developers', 'Operations', 'Hanasand AI', 'Sandbox', 'Load testing',
-            'One free AI seat stays active', 'Monthly estimate', '49 kr', 'Request a quote', 'Threat Intelligence', 'Dark Web Monitoring',
+            'One free AI seat stays active', 'Monthly total', '49 kr', 'Request a quote', 'Threat Intelligence', 'Dark Web Monitoring',
             'Security Scanner', 'Automatic failover', 'Checkout']) expect(pricing).toContain(label)
         expect(pricing).not.toContain('Always running')
-        expect(pricingMarkup.indexOf('Individual add-ons')).toBeGreaterThan(pricingMarkup.indexOf('Monthly estimate'))
+        expect(pricingMarkup.indexOf('Individual add-ons')).toBeGreaterThan(pricingMarkup.indexOf('Monthly total'))
         expect(pricingMarkup).toContain('href="/subscription#container-host-options"')
         expect(pricingMarkup).toContain('id="monitoring"')
         expect(pricingMarkup).toContain('id="threat-intelligence"')

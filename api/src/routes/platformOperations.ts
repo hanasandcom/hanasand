@@ -39,7 +39,7 @@ import { deleteAutomation, getAutomation, getAutomations, postAutomation, postAu
 import { getSystemCronJobs, postSystemCronMonitor, putSystemCronJob } from '../handlers/systemCron.ts'
 import { getCommercialContactRequests, postCommercialContactRequest } from '../handlers/commercialContactRequests.ts'
 import { getAptUpdates } from '../handlers/aptUpdates.ts'
-import { createBillingPortal, getBillingSubscription, receiveStripeWebhook } from '../handlers/billing.ts'
+import { assignPackageSeats, createBillingPortal, getBillingSubscription, receiveStripeWebhook } from '../handlers/billing.ts'
 
 import type { FastifyInstance } from 'fastify'
 
@@ -67,6 +67,7 @@ export function registerPlatformOperationsRoutes(fastify: FastifyInstance) {
     fastify.get('/billing/container-products', getContainerProducts)
     fastify.post('/billing/container-checkout', createContainerCheckout)
     fastify.get('/billing/subscription', getBillingSubscription)
+    fastify.post('/billing/package-seats', assignPackageSeats)
     fastify.post('/billing/portal', createBillingPortal)
     fastify.post('/billing/webhook', receiveStripeWebhook)
 

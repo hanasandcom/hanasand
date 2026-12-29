@@ -80,6 +80,7 @@ export async function getBillingSubscription(req: FastifyRequest, reply: Fastify
     const quotaKeys: BillingQuotaKey[] = ['searchesPerDay', 'watchTerms', 'monitoredTargets']
     const quotas = await Promise.all(quotaKeys.map(key => getBillingQuota(auth.id!, key)))
     return reply.send({
+        packageSubscription: await packageStatus(auth.id),
         subscription: subscription ? {
             planId: subscription.plan_id,
             status: subscription.status,
@@ -97,7 +98,10 @@ export async function createBillingPortal(req: FastifyRequest, reply: FastifyRep
     if (!auth.valid || !auth.id) return reply.status(401).send({ error: 'Unauthorized.' })
     const secret = process.env.STRIPE_SECRET_KEY
     if (!secret) return reply.status(503).send({ error: 'Billing is temporarily unavailable.' })
-    const customer = await run('SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1', [auth.id])
+    const customer = await run(`SELECT stripe_customer_id FROM (
+        SELECT stripe_customer_id, 1 AS priority FROM billing_subscriptions WHERE user_id=$1 AND plan_id=$2 AND status='active'
+        UNION ALL SELECT stripe_customer_id, 2 FROM billing_customers WHERE user_id=$1
+    ) customers ORDER BY priority LIMIT 1`, [auth.id, packagePlan()])
     const customerId = customer.rows[0]?.stripe_customer_id as string | undefined
     if (!customerId) return reply.status(409).send({ error: 'Complete a purchase before opening billing management.' })
     const body = new URLSearchParams({
@@ -122,4 +126,42 @@ function resetAtFor(period: BillingQuotaPeriod) {
     return period === 'day'
         ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
         : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+}
+
+function packagePlan() {
+    return process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_') ? 'workspace-package' : 'workspace-package-test'
+}
+
+async function colleagues(owner: string) {
+    return (await run(`SELECT DISTINCT u.id, u.username FROM organization_members m
+        JOIN organization_members peer USING (organization_id) JOIN users u ON u.id=peer.user_id
+        WHERE m.user_id=$1 AND m.role IN ('admin','owner') AND m.status='active'
+        AND peer.status='active' AND u.active AND u.id<>$1 ORDER BY u.username`, [owner])).rows
+}
+
+async function packageStatus(owner: string) {
+    const result = await run(`SELECT e.quotas, e.active, COALESCE(u.used,0) AS used
+        FROM billing_entitlements e JOIN billing_subscriptions s ON s.user_id=e.user_id AND s.plan_id=e.plan_id
+        AND s.stripe_subscription_id=e.quotas->>'subscriptionId'
+        LEFT JOIN billing_usage u ON u.user_id=e.user_id AND u.quota_key='aiTokens' AND u.period_start=s.current_period_start
+        WHERE e.user_id=$1 AND e.plan_id=$2 AND s.status NOT IN ('canceled','incomplete_expired','incomplete')`, [owner, packagePlan()])
+    const row = result.rows[0]
+    if (!row) return null
+    const { seats, members, tier, aiTokens, monthlyNok } = row.quotas
+    return { seats, members, tier, aiTokens, monthlyNok, used: row.used, active: row.active,
+        eligible: row.active && seats > 1 ? await colleagues(owner) : [] }
+}
+
+export async function assignPackageSeats(req: FastifyRequest, reply: FastifyReply) {
+    if (req.headers['x-impersonation-token']) return reply.status(403).send()
+    const auth = await tokenWrapper(req, reply)
+    if (!auth.valid || !auth.id) return reply.status(401).send()
+    const members = (req.body as { members?: unknown })?.members
+    if (!Array.isArray(members) || members.length > 99 || new Set(members).size !== members.length) return reply.status(400).send()
+    const available = new Set((await colleagues(auth.id)).map(row => row.id))
+    if (members.some(id => !available.has(id))) return reply.status(400).send()
+    const updated = await run(`UPDATE billing_entitlements SET quotas=jsonb_set(quotas,'{members}',$2::jsonb),updated_at=now()
+        WHERE user_id=$1 AND active AND plan_id='workspace-package' AND (quotas->>'seats')::int > $3`,
+    [auth.id, JSON.stringify(members), members.length])
+    return updated.rowCount ? reply.send({ members }) : reply.status(409).send()
 }

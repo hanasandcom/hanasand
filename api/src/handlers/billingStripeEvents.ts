@@ -1,3 +1,4 @@
+import { syncPackage } from './billingPackage.ts'
 import { applyContainerStripeEvent } from './containerBilling.ts'
 import run from '#db'
 
@@ -14,6 +15,18 @@ type StripeEvent = { id: string, type?: string, data?: { object?: Record<string,
 
 export async function applyStripeEvent(event: StripeEvent, query: typeof run) {
     const object = event.data!.object!
+    if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+        const parent = object.parent as { subscription_details?: { subscription?: string, metadata?: Record<string,string> } } | undefined
+        const details = parent?.subscription_details || object.subscription_details as { metadata?: Record<string,string>, subscription?: string } | undefined
+        if (details?.metadata?.plan_id === 'workspace-package') {
+            return syncPackage({ customer: object.customer, metadata: details.metadata, subscription: details.subscription || object.subscription }, query)
+        }
+        return
+    }
+    if ((object.metadata as { plan_id?: string } | undefined)?.plan_id === 'workspace-package'
+        && (event.type === 'checkout.session.completed' || event.type?.startsWith('customer.subscription.'))) {
+        return syncPackage(object, query)
+    }
     if (await applyContainerStripeEvent(event.type || '', object)) return
     if (event.type === 'checkout.session.completed') {
         const userId = text((object.metadata as Record<string, unknown> | undefined)?.user_id)

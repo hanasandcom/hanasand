@@ -8,10 +8,12 @@ import CheckoutButton from './checkoutButton'
 
 export const metadata: Metadata = buildRouteMetadata({
     title: 'Pricing',
-    description: 'Choose AI usage, workspace seats, compute, logs and security tools. Request a monthly quote or buy individual add-ons.',
+    description: 'Choose AI usage, workspace seats, compute, logs and security tools. Subscribe monthly or request a quote.',
     path: '/pricing',
     keywords: ['Hanasand pricing', 'AI workspaces', 'log volume', 'monitoring'],
 })
+
+export const dynamic = 'force-dynamic'
 
 export default function PricingPage() {
     return (
@@ -20,7 +22,7 @@ export default function PricingPage() {
                 <h1 className='text-4xl font-medium tracking-tight'>Pricing</h1>
                 <Link href='/subscription' className='inline-flex items-center gap-2 text-sm hover:underline'>Manage subscriptions <ArrowUpRight size={16} /></Link>
             </header>
-            <PackageBuilder />
+            <PackageBuilder testMode={!process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_')} />
             <section>
                 <h2 className='mb-2 text-xl font-semibold'>Individual add-ons</h2>
                 {commercialAccessPlans.map(plan => {

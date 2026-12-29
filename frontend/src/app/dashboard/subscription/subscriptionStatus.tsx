@@ -3,6 +3,10 @@
 import { useEffect, useState } from 'react'
 
 type BillingStatus = {
+    packageSubscription?: {
+        seats: number, members: string[], tier: string, monthlyNok: number, active: boolean,
+        aiTokens: number, used: number, eligible: { id: string, username: string }[]
+    }
     subscription: {
         planId: string
         status: string
@@ -15,12 +19,36 @@ export default function SubscriptionStatus() {
     const [status, setStatus] = useState<BillingStatus | null>(null)
     const [opening, setOpening] = useState(false)
 
+    const [saving, setSaving] = useState(false)
+    const [notice, setNotice] = useState('')
     useEffect(() => {
-        fetch('/api/billing/status', { cache: 'no-store' })
-            .then(response => response.ok ? response.json() as Promise<BillingStatus> : null)
-            .then(setStatus)
-            .catch(() => undefined)
+        let stopped = false
+        let timer: ReturnType<typeof setTimeout>
+        async function refresh(attempt: number) {
+            const response = await fetch('/api/billing/status', { cache: 'no-store' })
+            const data: BillingStatus | null = response.ok ? await response.json() : null
+            if (stopped) return
+            setStatus(data)
+            if (!data?.packageSubscription && attempt < 8 && location.search.includes('checkout=success')) {
+                timer = setTimeout(() => void refresh(attempt + 1).catch(() => undefined), 2000)
+            }
+        }
+        void refresh(0).catch(() => undefined)
+        return () => { stopped = true; clearTimeout(timer) }
     }, [])
+
+    const plan = status?.packageSubscription
+    async function assign(members: string[]) {
+        if (!plan || !status || saving) return
+        setSaving(true)
+        setNotice('')
+        try {
+            const response = await fetch('/api/billing/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ members }) })
+            if (!response.ok) throw new Error()
+            setStatus({ ...status, packageSubscription: { ...plan, members } })
+        } catch { setNotice('Could not save seats. Refresh and try again.') }
+        finally { setSaving(false) }
+    }
 
     if (!status?.subscription) return null
 
@@ -30,6 +58,9 @@ export default function SubscriptionStatus() {
             const response = await fetch('/api/billing/portal', { method: 'POST' })
             const payload = await response.json() as { url?: string }
             if (payload.url) window.location.assign(payload.url)
+            else setNotice('Billing portal unavailable.')
+        } catch {
+            setNotice('Billing portal unavailable.')
         } finally {
             setOpening(false)
         }
@@ -45,6 +76,25 @@ export default function SubscriptionStatus() {
             <button type='button' onClick={openPortal} disabled={opening} className='inline-flex h-9 items-center rounded-md border border-ui-border bg-ui-raised px-3 text-sm font-semibold text-ui-text hover:border-ui-primary disabled:opacity-60'>
                 {opening ? 'Opening…' : 'Manage billing'}
             </button>
+            {plan && <div className='w-full border-t border-ui-border pt-3 text-sm'>
+                <p>{plan.tier} · {plan.monthlyNok} kr/month · {plan.seats} seats</p>
+                {plan.active ? <>
+                    <p>{(plan.aiTokens - plan.used).toLocaleString('en-US')} tokens left · Owner keeps AI access at zero</p>
+                    {plan.seats > 1 && <fieldset disabled={saving}>
+                        <legend>Assigned seats · {plan.members.length + 1}/{plan.seats} including you</legend>
+                        {!plan.eligible.length && <p>Add team members to an organization you manage to assign seats.</p>}
+                        {Array.from(new Set([...plan.eligible.map(user => user.id), ...plan.members])).map(id => (
+                            <label key={id} className='flex items-center gap-2 py-2'>
+                                <input type='checkbox' checked={plan.members.includes(id)}
+                                    disabled={!plan.members.includes(id) && plan.members.length >= plan.seats - 1}
+                                    onChange={event => assign(event.target.checked ? [...plan.members, id] : plan.members.filter(value => value !== id))} />
+                                {plan.eligible.find(user => user.id === id)?.username || 'Former member'}
+                            </label>
+                        ))}
+                    </fieldset>}
+                </> : <p>Paid access inactive</p>}
+            </div>}
+            {notice && <p role='alert'>{notice}</p>}
         </section>
     )
 }
