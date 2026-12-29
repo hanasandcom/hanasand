@@ -56,6 +56,8 @@ export default function registerInternalVmConsole(fastify: FastifyInstance) {
                     check()
                 }),
                 isOpen: () => socket.readyState === WebSocket.OPEN,
+                pauseInput: () => { (socket as WebSocket & { _socket?: { pause(): void } })._socket?.pause() },
+                resumeInput: () => { (socket as WebSocket & { _socket?: { resume(): void } })._socket?.resume() },
             })
             stopConsoleActivity = startVmConsoleActivity(name)
         }).catch(error => {

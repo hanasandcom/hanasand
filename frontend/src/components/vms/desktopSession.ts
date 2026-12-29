@@ -2,12 +2,13 @@ import { SpiceMainConn } from 'spice-client'
 
 export function desktopSession(panel: HTMLElement, socket: WebSocket, connected: () => void) {
     const channels: EventTarget[] = []
+    const channelStates: Array<{ readyState: number }> = []
     let disposed = false
     const uri = {
         openChannel() {
             const channel = channels.length
             function write(data: string | null) {
-                if (disposed || socket.readyState !== WebSocket.OPEN) return
+                if (disposed || socket.readyState !== WebSocket.OPEN || channelStates[channel]?.readyState >= 2) return
                 socket.send(JSON.stringify({ type: 'input', data: JSON.stringify({ channel, data }) }))
             }
             const stream = Object.assign(new EventTarget(), {
@@ -18,9 +19,14 @@ export function desktopSession(panel: HTMLElement, socket: WebSocket, connected:
                         write(btoa(String.fromCharCode(...bytes.subarray(i, i + 8192))))
                     }
                 },
-                close() { write(null) },
+                close() {
+                    if (this.readyState >= 2) return
+                    this.readyState = 2
+                    write(null)
+                },
             })
             channels.push(stream)
+            channelStates.push(stream)
             write('open')
             return stream
         },
@@ -49,7 +55,15 @@ export function desktopSession(panel: HTMLElement, socket: WebSocket, connected:
             if (disposed) return
             const stream = channels[channel]
             if (!stream) return
-            if (value === null) { socket.close(); return }
+            if (value === null) {
+                if (channel === 0) { socket.close(); return }
+                const channelState = channelStates[channel]
+                if (channelState && channelState.readyState !== 3) {
+                    channelState.readyState = 3
+                    stream.dispatchEvent(new Event('close'))
+                }
+                return
+            }
             if (value === 'open') {
                 Object.assign(stream, { readyState: 1 })
                 stream.dispatchEvent(new Event('open'))

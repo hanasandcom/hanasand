@@ -84,3 +84,60 @@ export function createDesktopBackpressureRelay<T>(options: {
         close,
     }
 }
+
+export function createDesktopInputQueue(options: {
+    write: (data: Buffer) => boolean
+    pause: () => void
+    resume: () => void
+    maxQueuedBytes?: number
+}) {
+    const queue: Buffer[] = []
+    const maxQueuedBytes = options.maxQueuedBytes ?? 4 * 1024 * 1024
+    let queuedBytes = 0
+    let blocked = false
+    let closed = false
+
+    const pause = () => {
+        if (blocked) return
+        blocked = true
+        options.pause()
+    }
+    return {
+        push(data: Buffer) {
+            if (closed) return
+            if (queue.length || blocked) {
+                if (queuedBytes + data.length > maxQueuedBytes) throw new Error('Desktop input is backpressured')
+                queue.push(data)
+                queuedBytes += data.length
+                pause()
+                return
+            }
+            if (!options.write(data)) pause()
+        },
+        drain() {
+            if (closed) return
+            const wasBlocked = blocked
+            blocked = false
+            while (queue.length) {
+                const data = queue[0]
+                if (options.write(data)) {
+                    queue.shift()
+                    queuedBytes -= data.length
+                    continue
+                }
+                queue.shift()
+                queuedBytes -= data.length
+                pause()
+                return
+            }
+            if (wasBlocked) options.resume()
+        },
+        close() {
+            const wasBlocked = blocked
+            closed = true
+            queue.length = 0
+            queuedBytes = 0
+            if (wasBlocked) options.resume()
+        },
+    }
+}

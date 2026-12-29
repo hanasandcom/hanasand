@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test'
-import { createDesktopBackpressureRelay } from '../../src/utils/vms/desktopBackpressure.ts'
+import { createDesktopBackpressureRelay, createDesktopInputQueue } from '../../src/utils/vms/desktopBackpressure.ts'
 
 test('pauses the SPICE source while the browser drains and resumes in byte order', async () => {
     let writable = false
@@ -77,4 +77,29 @@ test('flushes queued display data before the end marker', async () => {
     await Promise.all([pending, ending])
     await relay.push('ignored')
     expect(sent).toEqual(['frame', 'end'])
+})
+
+test('queues input while a SPICE channel is backpressured and resumes the browser in order', () => {
+    let writable = false
+    let paused = 0
+    let resumed = 0
+    const sent: string[] = []
+    const input = createDesktopInputQueue({
+        write: data => {
+            sent.push(data.toString())
+            return writable
+        },
+        pause: () => { paused++ },
+        resume: () => { resumed++ },
+    })
+
+    input.push(Buffer.from('first'))
+    input.push(Buffer.from('second'))
+    expect(paused).toBe(1)
+
+    writable = true
+    input.drain()
+    expect(sent).toEqual(['first', 'second'])
+    expect(resumed).toBe(1)
+    input.close()
 })

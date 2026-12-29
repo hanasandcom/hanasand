@@ -65,6 +65,8 @@ export default function registerVmConsole(fastify: FastifyInstance) {
         const displayTransport = {
             waitForDrain: waitForDisplayDrain,
             isOpen: () => socket.readyState === WebSocket.OPEN,
+            pauseInput: () => { (socket as WebSocket & { _socket?: { pause(): void } })._socket?.pause() },
+            resumeInput: () => { (socket as WebSocket & { _socket?: { resume(): void } })._socket?.resume() },
         }
         const close = () => {
             stopConsoleActivity?.()
