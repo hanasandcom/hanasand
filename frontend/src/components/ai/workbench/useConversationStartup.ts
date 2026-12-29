@@ -103,6 +103,10 @@ export function useConversationStartup(state: WorkbenchState, startFresh = false
 
     const createNewConversation = useCallback(async () => {
         const storedDraft = readPendingConversationDraft()
+        const previous = pendingConversationDraftRef.current || storedDraft?.conversation
+        if (previous?.messages.length) {
+            setConversations(rows => rows.some(row => row.id === previous.id) ? rows : [previous, ...rows])
+        }
         const conversation = reusePendingConversationDraft(pendingConversationDraftRef.current, storedDraft, createConversation)
         if (pendingConversationDraftRef.current?.id !== conversation.id) {
             setPendingConversationDraft(conversation)
@@ -113,7 +117,7 @@ export function useConversationStartup(state: WorkbenchState, startFresh = false
         }
         setActiveConversationId(conversation.id)
         setStatusNotice(null)
-    }, [pendingConversationDraftRef, setActiveConversationId, setPendingConversationDraft, setStatusNotice])
+    }, [pendingConversationDraftRef, setActiveConversationId, setPendingConversationDraft, setStatusNotice, setConversations])
 
     useEffect(() => {
         createNewConversationRef.current = createNewConversation

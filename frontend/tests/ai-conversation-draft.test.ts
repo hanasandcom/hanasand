@@ -119,3 +119,10 @@ test('guest reload keeps a completed visualization and never updates a different
     assert.deepEqual(readPendingConversationDraft(storage)?.conversation.messages, [reply])
     assert.equal(completeGuestTurn(conversation, draft.id, reply), null)
 })
+
+test('New chat only reuses empty drafts, including during an active guest reply', () => {
+    const sent = { ...draft, messages: [{ role: 'user', content: 'hello' } as AIConversationMessage] }
+    const create = () => ({ ...draft, id: 'fresh' })
+    assert.equal(reusePendingConversationDraft(sent, null, create).id, 'fresh')
+    assert.equal(reusePendingConversationDraft(null, { conversation: sent, composer: '' }, create).id, 'fresh')
+})

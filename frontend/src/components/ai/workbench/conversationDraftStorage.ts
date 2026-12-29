@@ -17,7 +17,8 @@ export function reusePendingConversationDraft(
     stored: StoredConversationDraft | null,
     create: () => AIConversation
 ) {
-    return current || stored?.conversation || create()
+    const draft = current || stored?.conversation
+    return draft && !draft.messages.length ? draft : create()
 }
 
 export function promoteDraftOnce<T>(draftId: string, runningPromotions: Map<string, Promise<T>>, promote: () => Promise<T>) {

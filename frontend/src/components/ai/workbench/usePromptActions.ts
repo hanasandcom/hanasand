@@ -163,10 +163,10 @@ export function usePromptActions(
             }
             if (isDraft && state.isAuthenticated) {
                 void promotion?.then(() => {
-                    setPendingConversationDraft(null)
+                    if (state.pendingConversationDraftRef.current?.id === conversation.id) setPendingConversationDraft(null)
                 }).catch((error) => {
                     const latestConversation = conversationsRef.current.find((item) => item.id === conversation.id)
-                    if (latestConversation) setPendingConversationDraft(latestConversation)
+                    if (latestConversation && state.pendingConversationDraftRef.current?.id === conversation.id) setPendingConversationDraft(latestConversation)
                     setStatusNotice(error instanceof Error && error.message === 'Chat history is still syncing.'
                         ? 'Your message was sent, but chat history is still syncing. The draft is still here.'
                         : 'Your message was sent, but the chat could not be saved. The draft is still here.')
