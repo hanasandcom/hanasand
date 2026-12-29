@@ -1,15 +1,15 @@
 import { stripVTControlCharacters } from 'node:util'
 import { desktopConsole } from './desktopConsole.ts'
-import { getLocalLxdInstance, lxdRequest } from './lxd.ts'
+import { getLocalLxdInstance } from './lxd.ts'
 import { openLxdBootConsole, openLxdConsole } from './lxdConsole.ts'
 import { poolAssignmentPending } from './nginxInstances.ts'
 
 const defaults = {
-    state: async (name: string) => {
+    state: async (name: string): Promise<string | null | Awaited<ReturnType<typeof getLocalLxdInstance>>> => {
         // A pending reserve has no public instance yet. Recheck the shared inventory
         // cache without issuing state requests for the nonexistent logical name.
         if (await poolAssignmentPending(name)) return null
-        return (await lxdRequest<{ status: string }>(`/1.0/instances/${encodeURIComponent(name)}/state`, { timeout: 10000 })).metadata.status
+        return getLocalLxdInstance(name)
     },
     shell: openLxdConsole,
     boot: openLxdBootConsole,
@@ -78,9 +78,14 @@ export function startConsoleSession(name: string, send: (message: object) => boo
         if (connecting) { retry(); return }
         connecting = true
         try {
+            let instance: Awaited<ReturnType<typeof getLocalLxdInstance>> | undefined
             let state: string | null
             try {
-                state = await dependencies.state(name)
+                const observed = await dependencies.state(name)
+                if (observed && typeof observed === 'object') {
+                    instance = observed
+                    state = observed.status ?? null
+                } else state = observed
             } catch {
                 if (closed) return
                 report('Waiting for the VM host to prepare this VM…')
@@ -101,10 +106,8 @@ export function startConsoleSession(name: string, send: (message: object) => boo
                 retry()
                 return
             }
-            if (dependencies === defaults && !boot && !shell) {
-                const vm = await getLocalLxdInstance(name)
-                if (closed) return
-                if (vm.config?.['user.hanasand.desktop'] === 'argon') {
+            if (instance && !boot && !shell) {
+                if (instance.config?.['user.hanasand.desktop'] === 'argon') {
                     desktop = desktopConsole(name, send, binaryDisplay, displayTransport)
                     return
                 }
@@ -120,7 +123,7 @@ export function startConsoleSession(name: string, send: (message: object) => boo
                     shell = undefined
                     report(restarting ? 'VM is restarting…' : 'Console disconnected. Checking VM…')
                     retry()
-                }, terminalKey)
+                }, terminalKey, instance)
                 if (closed || ended) { channel.close(); retry(); return }
                 shell = channel
                 connected = true

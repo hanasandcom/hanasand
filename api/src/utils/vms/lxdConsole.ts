@@ -1,7 +1,7 @@
 import { StringDecoder } from 'node:string_decoder'
 import WebSocket from 'ws'
 import config from '#constants'
-import { lxdProjectPath, lxdRequest } from './lxd.ts'
+import { getLocalLxdInstance, lxdProjectPath, lxdRequest } from './lxd.ts'
 
 export function consoleUsername(name: string) {
     // Match the account used by the VM SSH gateway; never derive it from the website user.
@@ -33,11 +33,12 @@ exec runuser --login "$name"`
 
 type ExecOperation = { metadata: { fds: Record<string, string> }; id: string }
 
-export async function openLxdConsole(name: string, onOutput: (data: string) => void, onExit: () => void, terminalKey?: string) {
-    const state = await lxdRequest<{ status: string }>(`/1.0/instances/${encodeURIComponent(name)}/state`, { timeout: 10000 })
-    if (state.metadata.status !== 'Running') throw new Error('Start this VM before opening its console.')
-    const info = await lxdRequest<{ config?: Record<string, string> }>(`/1.0/instances/${encodeURIComponent(name)}`)
-    const username = consoleUsername(info.metadata.config?.['user.hanasand.disk_login'] || name)
+export async function openLxdConsole(name: string, onOutput: (data: string) => void, onExit: () => void, terminalKey?: string,
+    observed?: Awaited<ReturnType<typeof getLocalLxdInstance>>) {
+    // Use the same live observation for power state, desktop detection and login.
+    const instance = observed ?? await getLocalLxdInstance(name)
+    if (instance.name !== name || instance.status !== 'Running') throw new Error('Start this VM before opening its console.')
+    const username = consoleUsername(instance.config?.['user.hanasand.disk_login'] || name)
     const result = await lxdRequest<ExecOperation>(`/1.0/instances/${encodeURIComponent(name)}/exec`, {
         method: 'POST', timeout: 10000,
         body: {

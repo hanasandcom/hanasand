@@ -164,3 +164,20 @@ test('a slow read-only serial channel never delays shell input and closes on lat
     } finally { session.close(); unblock() }
     await waitFor(() => closed === 1)
 })
+
+test('a single running instance observation is reused for the shell attempt', async () => {
+    const instance = { name: 'sandbox-123456', status: 'Running', config: {}, etag: 'abc' }
+    let received: unknown
+    const session = startConsoleSession(instance.name, () => true, {
+        state: async () => instance,
+        boot: async () => ({ close() {} }),
+        shell: async (name, _output, _exit, _key, observed) => {
+            received = observed
+            return { username: name, write() {}, resize() {}, close() {} }
+        },
+    })
+    try {
+        await Bun.sleep(5)
+        expect(received).toBe(instance)
+    } finally { session.close() }
+})
