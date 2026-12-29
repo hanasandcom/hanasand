@@ -31,14 +31,14 @@ export default function AIPageClient({
     const ai = useAiWorkbench(initialData, Boolean(shortcut))
     const { hydrateWorkspace, isAuthenticated, setIsAuthenticated, setStatusNotice } = ai
     const newChat = () => { void ai.createNewConversation(); setMobileChatsOpen(false) }
-    const [mobileChatsOpen, setMobileChatsOpen] = useState(false)
-    const [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
-    const portal = usePromptPortal(chatGPTEnabled, ai.activeConversation)
+    const [mobileChatsOpen, setMobileChatsOpen] = useState(false), [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
+    const sharedPortal = usePromptPortal(chatGPTEnabled, ai.activeConversation)
     const [detailsOpen, setDetailsOpen] = useState(false)
     const showWorkspaceRail = mode !== 'landing' && (!shortcut || shortcut.fullscreen)
     const activeConversationId = ai.activeConversation?.id || ''
     const { provider, preferences, setPreferences, changeProvider } = useConversationProvider(activeConversationId)
-    const draft=useWebDraft(isAuthenticated && !shortcut ? ai.currentUserId : null, ai.draftReady?'new':activeConversationId,ai.setComposer,portal.setFiles)
+    const draft=useWebDraft(isAuthenticated && !shortcut ? ai.currentUserId : null, ai.draftReady?'new':activeConversationId,ai.setComposer,sharedPortal.setFiles)
+    const portal = {...sharedPortal,setFiles:(files: FileList | null)=>{sharedPortal.setFiles(files);draft.edit(ai.composer,Array.from(files||[]))}}
     const usingChatGPT = chatGPTEnabled && provider === 'chatgpt'
     const visibleConversation = useMemo(() => {
         if (!ai.activeConversation || !portal.chatGPTConversation) return ai.activeConversation
@@ -65,7 +65,7 @@ export default function AIPageClient({
             return
         }
         if (adapterState.readOnly) return
-        return ai.sendPrompt(visibleConversation?.messages, portal.files, () => { draft.edit('',[]); portal.setFiles(null); shortcut?.onSubmitted() })
+        return ai.sendPrompt(visibleConversation?.messages, portal.files, () => { draft.edit('',[]); sharedPortal.setFiles(null); shortcut?.onSubmitted() })
     }
     useShortcutPrompt(shortcut, ai, adapterState.modelAvailable && !adapterState.blockedReason, sendPrompt)
     const queueActions = useAIPageQueueActions(ai, portal, usingChatGPT)
@@ -108,7 +108,7 @@ export default function AIPageClient({
                         showWorkspaceDetails={showWorkspaceRail} workspaceDetailsOpen={detailsOpen} onToggleWorkspaceDetails={() => setDetailsOpen(previous => !previous)}
                         onToggleMobileChats={() => setMobileChatsOpen(previous => !previous)}
                         onProviderChange={changeProvider}
-                        onPromptFilesChange={files=>{portal.setFiles(files);draft.edit(ai.composer,Array.from(files||[]))}}
+                        onPromptFilesChange={portal.setFiles}
                         onEditPrompt={id => { const item = portal.items.find(candidate => candidate.id === id); if (item) portal.edit(item) }}
                         onDeletePrompt={id => queueActions.mutate('delete', id)}
                         onMovePrompt={(id, direction) => queueActions.mutate('reorder', id, { direction })}
