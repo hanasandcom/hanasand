@@ -5,7 +5,7 @@ COPY .git/HEAD /tmp/hanasand-source-head
 RUN if [ "$HANASAND_STAGE_BUILD" = "1" ]; then test -s /tmp/hanasand-source-head; else test "$(cat /tmp/hanasand-source-head)" = "ref: refs/heads/main" || { echo "Production image builds are allowed only from the main branch." >&2; exit 1; }; fi
 
 
-WORKDIR /workspace/frontend
+WORKDIR /workspace/installed
 
 COPY frontend/patches ./patches
 COPY frontend/package.json frontend/bun.lock* frontend/bunfig.toml ./
@@ -27,30 +27,38 @@ ENV NODE_ENV=production
 ENV HANASAND_REPO_ROOT=/workspace
 ENV NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT
 
-# Each branch sees the same source and its own generated files. Mount the
-# large trees in memory instead of snapshotting them into intermediate layers.
+# Writable bind mounts give each check a private working copy. BuildKit
+# discards changes at the end of RUN, so only publish gate results outside.
 FROM source AS tests
-RUN --mount=type=bind,source=frontend,target=/input \
-    --mount=type=tmpfs,target=/workspace/frontend/src \
-    --mount=type=tmpfs,target=/workspace/frontend/tests \
-    --mount=type=tmpfs,target=/workspace/frontend/public \
-    cp -a /input/. ./ && bun run test && touch /tests-passed
+RUN --mount=type=bind,source=frontend,target=/workspace/frontend,rw \
+    ln -s /workspace/installed/node_modules ./node_modules && \
+    bun run test && touch /tests-passed
 
 FROM source AS lint
-RUN --mount=type=bind,source=frontend,target=/input \
-    --mount=type=tmpfs,target=/workspace/frontend/src \
-    --mount=type=tmpfs,target=/workspace/frontend/tests \
-    --mount=type=tmpfs,target=/workspace/frontend/public \
-    --mount=type=cache,id=hanasand-frontend-lint,target=/workspace/frontend/node_modules/.cache,sharing=locked \
-    cp -a /input/. ./ && bun run lint:source && touch /lint-passed
+RUN --mount=type=bind,source=frontend,target=/workspace/frontend,rw \
+    --mount=type=cache,id=hanasand-frontend-lint,target=/workspace/installed/node_modules/.cache,sharing=locked \
+    ln -s /workspace/installed/node_modules ./node_modules && \
+    bun run lint:source && touch /lint-passed
 
 FROM source AS typed
-RUN --mount=type=bind,source=frontend,target=/input \
-    --mount=type=tmpfs,target=/workspace/frontend/src \
-    --mount=type=tmpfs,target=/workspace/frontend/tests \
-    --mount=type=tmpfs,target=/workspace/frontend/public \
-    --mount=type=cache,id=hanasand-frontend-types,target=/workspace/frontend/node_modules/.cache,sharing=locked \
-    cp -a /input/. ./ && bun run build:generate && bun run typecheck:build && test -s .next/types/validator.ts
+RUN --mount=type=bind,source=frontend,target=/workspace/frontend,rw \
+    --mount=type=cache,id=hanasand-frontend-types,target=/workspace/installed/node_modules/.cache,sharing=locked \
+    ln -s /workspace/installed/node_modules ./node_modules && \
+    bun run build:generate && bun run typecheck:build && test -s .next/types/validator.ts && cp -a .next/types /checked-types
+
+# Keep the locked Alpine dependency tree in a layer even if BuildKit evicts
+# mutable cache mounts. The runtime receives only Next's traced dependencies.
+FROM oven/bun:1.5.0-alpine AS musl
+WORKDIR /workspace/frontend
+COPY frontend/patches ./patches
+COPY frontend/package.json frontend/bun.lock* frontend/bunfig.toml ./
+RUN --mount=type=cache,id=hanasand-musl-packages,target=/root/.bun/install/cache,sharing=locked \
+    NODE_ENV=development bun install --frozen-lockfile
+
+FROM musl AS assets
+COPY frontend/public ./public
+COPY frontend/scripts/pdf-worker.mjs ./scripts/
+RUN bun scripts/pdf-worker.mjs
 
 FROM oven/bun:1.5.0-alpine AS runner
 WORKDIR /app
@@ -59,6 +67,7 @@ ENV NODE_ENV=production
 RUN apk add --no-cache varnish
 COPY frontend/default.vcl /etc/varnish/default.vcl
 COPY frontend/entrypoint.sh /app/entrypoint.sh
+COPY --from=assets /workspace/frontend/public /app/frontend/public
 # Serve a single copy of static assets from the standalone application.
 ARG HANASAND_STAGE_BUILD=0
 ARG HANASAND_RELEASE_COMMIT=unknown
@@ -67,14 +76,14 @@ ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 
 # Build in a disposable mount. Next traces both glibc and musl Sharp libraries.
 # Omit the glibc pair only when both native Alpine packages are present.
-RUN --mount=type=tmpfs,target=/build \
-    --mount=type=cache,id=hanasand-musl-packages,target=/root/.bun/install/cache,sharing=locked \
-    --mount=type=cache,id=hanasand-musl-modules,target=/build/workspace/frontend/node_modules,sharing=locked \
+# Mount the entire stage by layer identity. Selecting just node_modules
+# makes a cache miss hash every dependency file before compilation.
+RUN --mount=type=bind,from=musl,target=/build,rw \
+    --mount=type=tmpfs,target=/build/workspace/frontend/.next \
     --mount=type=bind,source=frontend,target=/input \
     --mount=type=bind,source=api,target=/build/workspace/api \
     --mount=type=cache,id=hanasand-frontend-musl-turbo,target=/build/workspace/frontend/.next/cache/turbopack,sharing=locked \
     cd /build/workspace/frontend && cp -a /input/. ./ && \
-    NODE_ENV=development bun install --frozen-lockfile && \
     export HANASAND_REPO_ROOT=/build/workspace NEXT_PUBLIC_HANASAND_RELEASE_COMMIT=$HANASAND_RELEASE_COMMIT && \
     bun --bun run build:generate && \
     HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
@@ -83,9 +92,9 @@ RUN --mount=type=tmpfs,target=/build \
         rm -rf "$img/sharp-linux-$arch" "$img/sharp-libvips-linux-$arch"; \
     fi && \
     cp -a .next/types /bundle-types && cp -a .next/standalone/. /app/ && cp -a .next/static /app/frontend/.next/static && \
-    mkdir -p /app/frontend/public && cp -a public/. /app/frontend/public/ && ln -s frontend/public /app/public
+    diff -r public /app/frontend/public && ln -s frontend/public /app/public
 
-RUN --mount=type=bind,from=typed,source=/workspace/frontend/.next/types,target=/typed \
+RUN --mount=type=bind,from=typed,source=/checked-types,target=/typed \
     --mount=type=bind,from=tests,source=/tests-passed,target=/tests-passed \
     --mount=type=bind,from=lint,source=/lint-passed,target=/lint-passed \
     diff -ru /typed /bundle-types && rm -r /bundle-types
