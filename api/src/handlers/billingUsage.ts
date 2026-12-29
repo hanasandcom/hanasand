@@ -1,5 +1,8 @@
 import run from '#db'
 
+const hourBucket = (column: string) => `CASE WHEN ${column} >= date_trunc('hour',now(),'UTC') - interval '23 hours'
+    THEN to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:00:00"Z"') END`
+
 export async function accountUsage(user: string) {
     const [plan, counts, history, remote, watches, compute, activity, runs, messages] = await Promise.all([
         run(`SELECT e.quotas,s.current_period_end FROM billing_entitlements e JOIN billing_subscriptions s
@@ -17,31 +20,31 @@ export async function accountUsage(user: string) {
         run(`SELECT count(*)::int AS used FROM organization_watchlist_items WHERE archived_at IS NULL AND status<>'archived'
             AND organization_id IN (SELECT organization_id FROM organization_members WHERE user_id=$1 AND status='active')`, [user]),
         run('SELECT count(*)::int AS used FROM vms WHERE owner=$1 AND deleted_at IS NULL', [user]),
-        run(`SELECT (created_at AT TIME ZONE 'UTC')::date::text AS day, key, count(*) AS amount
+        run(`SELECT (created_at AT TIME ZONE 'UTC')::date::text AS day, key, ${hourBucket('created_at')} AS bucket, grouping(${hourBucket('created_at')}) AS daily, count(*) AS amount
             FROM (
                 SELECT created_at,'aiRuns' AS key FROM ai_usage_events WHERE owner_id=$1 AND kind='ai_run_completed'
                 UNION ALL SELECT created_at,'browserRuns' FROM browser_runs WHERE owner_id=$1
                 UNION ALL SELECT created_at,'newTests' FROM load_tests WHERE owner_id=$1
-            ) activity WHERE created_at >= now()-interval '30 days' GROUP BY 1,2`, [user]),
-        run(`SELECT (e.created_at AT TIME ZONE 'UTC')::date::text AS day,
+            ) activity WHERE created_at >= now()-interval '30 days' GROUP BY GROUPING SETS ((1,2),(1,2,3))`, [user]),
+        run(`SELECT (e.created_at AT TIME ZONE 'UTC')::date::text AS day, ${hourBucket('e.created_at')} AS hour,
             coalesce(nullif(e.metadata->>'model',''),'Other') AS model,
             left(coalesce(c.title,'Untitled'),80) AS title,c.id AS chat,
-            coalesce(e.metadata->>'platform','Unknown') AS platform,
+            coalesce(e.metadata->>'platform','Unknown') AS platform,count(*)::int AS runs,
             sum((e.metadata->>'promptTokens')::numeric)::float8 AS input,
             sum((e.metadata->>'generatedTokens')::numeric)::float8 AS output,
             sum((e.metadata->>'toolCalls')::numeric)::float8 AS tools
             FROM ai_usage_events e LEFT JOIN ai_conversations c ON c.id=coalesce(e.conversation_id,e.metadata->>'chatId') AND c.owner_id=e.owner_id
             WHERE e.owner_id=$1 AND e.kind='ai_run_completed' AND e.created_at>=now()-interval '30 days'
-            GROUP BY 1,2,3,4,5`, [user]),
-        run(`SELECT (m.created_at AT TIME ZONE 'UTC')::date::text AS day,
+            GROUP BY 1,2,3,4,5,6`, [user]),
+        run(`SELECT (m.created_at AT TIME ZONE 'UTC')::date::text AS day, ${hourBucket('m.created_at')} AS hour,
             coalesce(nullif(m.model_name,''),'Other') AS model,coalesce(m.metadata->>'usagePlatform','Unknown') AS platform,count(*)::int AS messages
             FROM ai_messages m JOIN ai_conversations c ON c.id=m.conversation_id
             WHERE c.owner_id=$1 AND m.role='assistant' AND m.created_at>=now()-interval '30 days'
-            AND NOT m.pending GROUP BY 1,2,3`, [user]),
+            AND NOT m.pending GROUP BY 1,2,3,4`, [user]),
     ])
     const contract = plan.rows[0]
     const q = contract?.quotas
-    const rows = [...history.rows, ...activity.rows].map(row => ({ key: String(row.key), day: String(row.day), amount: Number(row.amount) }))
+    const rows = [...history.rows, ...activity.rows.filter(r=>Number(r.daily)===1)].map(row => ({ key: String(row.key), day: String(row.day), amount: Number(row.amount) }))
     const volumes = remote.rows.find(row => row.metric === 'logs')
     if (q && volumes) {
         for (const [day, bytes] of Object.entries(volumes.days)) rows.push({ day, key: 'logBytes', amount: Number(bytes) })
@@ -65,5 +68,6 @@ export async function accountUsage(user: string) {
         meter('logBytes', q.logs * 1_000_000_000, reading('logs'), true),
         meter('monitoredTargets', q.scanner, reading('monitoredTargets')),
     )
-    return { runs: runs.rows, messages: messages.rows, meters, watches: Number(watches.rows[0].used), history: rows.sort((a,b) => a.day.localeCompare(b.day)) }
+    const hourly = activity.rows.filter(r=>r.bucket).map(r=>({day:r.bucket,key:r.key,amount:Number(r.amount)}))
+    return { hourly, runs: runs.rows, messages: messages.rows, meters, watches: Number(watches.rows[0].used), history: rows.sort((a,b) => a.day.localeCompare(b.day)) }
 }
