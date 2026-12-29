@@ -91,6 +91,7 @@ services:
   # release. They let the proxy switch to a fully healthy pair before the
   # canonical frontend and API containers are replaced.
   frontend-candidate:
+    image: ${HANASAND_FRONTEND_CANDIDATE_IMAGE:-hanasand}
     extends:
       service: frontend
     container_name: ${HANASAND_FRONTEND_CANDIDATE_CONTAINER:-hanasand_frontend_candidate}
