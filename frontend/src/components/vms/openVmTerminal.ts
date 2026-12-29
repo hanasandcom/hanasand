@@ -59,10 +59,15 @@ export function bindVmTerminal(
     }
     const terminalElement = element
     terminalElement.addEventListener('wheel', stopFollowing, { passive: true })
+    let lastWidth = 0
+    let lastHeight = 0
     const sendSize = () => {
         if (!alive()) return
         const following = followOutput
+        if (!element.clientWidth || !element.clientHeight) return
         fit.fit()
+        lastWidth = element.clientWidth
+        lastHeight = element.clientHeight
         followOutput = following
         if (following) terminal.scrollToBottom()
         const socket = connected()
@@ -73,13 +78,18 @@ export function bindVmTerminal(
     // Coalesce panel transitions. Reflowing every intermediate width can leave
     // the terminal showing the old status line while tmux is resizing.
     let resizeTimer: ReturnType<typeof setTimeout>
-    const observer = new ResizeObserver(() => {
+    const scheduleFit = () => {
         clearTimeout(resizeTimer)
         resizeTimer = setTimeout(sendSize, 80)
-    })
+    }
+    const observer = new ResizeObserver(scheduleFit)
+    window.addEventListener('resize', scheduleFit)
+    window.addEventListener('focus', scheduleFit)
+    element.addEventListener('focusin', scheduleFit)
     observer.observe(element)
     const input = terminal.onData(data => {
         followOutput = true
+        if (element.clientWidth !== lastWidth || element.clientHeight !== lastHeight) sendSize()
         const socket = connected()
         if (socket?.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify({ type: 'input', data }))
@@ -88,6 +98,9 @@ export function bindVmTerminal(
     const dispose = () => {
         clearTimeout(resizeTimer)
         observer.disconnect()
+        window.removeEventListener('resize', scheduleFit)
+        window.removeEventListener('focus', scheduleFit)
+        element.removeEventListener('focusin', scheduleFit)
         terminalElement.removeEventListener('wheel', stopFollowing)
         input.dispose()
         selection.dispose()

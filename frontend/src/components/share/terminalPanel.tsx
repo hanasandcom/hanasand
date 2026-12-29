@@ -70,7 +70,7 @@ export default function TerminalPanel({
             )}
             <div
                 data-testid='share-terminal-panel'
-                className={`fixed inset-x-0 z-100 flex w-screen max-w-none flex-col overflow-hidden bg-ui-canvas text-ui-text shadow-lg transition-all duration-150 ease-in-out ${open ? 'visible' : 'invisible'}`}
+                className={`fixed inset-x-0 z-100 flex w-screen max-w-none flex-col overflow-hidden bg-ui-canvas text-ui-text shadow-lg transition-[height] duration-150 ease-in-out ${open ? 'visible' : 'invisible'}`}
                 style={{ bottom: 0, height: open ? `${height}px` : '0px' }}
             >
                 <div

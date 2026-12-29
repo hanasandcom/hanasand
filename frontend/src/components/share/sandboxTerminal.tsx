@@ -34,10 +34,12 @@ function Session({ name, organizationId, retry, onStatus, onClose }: Props & { o
                     Switch workspace <OrganizationSwitcher />
                 </div>
             )}
-            <div ref={container} data-testid='share-terminal-xterm' aria-label={name + ' terminal'}
-                onKeyDown={event => event.stopPropagation()}
-                onPointerDown={event => event.currentTarget.querySelector('textarea')?.focus()}
-                className='min-h-0 flex-1 overflow-hidden px-2 pb-2' />
+            <div className='min-h-0 flex-1 overflow-hidden px-2 pb-2'>
+                <div ref={container} data-testid='share-terminal-xterm' aria-label={name + ' terminal'}
+                    onKeyDown={event => event.stopPropagation()}
+                    onPointerDown={event => event.currentTarget.querySelector('textarea')?.focus()}
+                    className='h-full w-full overflow-hidden' />
+            </div>
         </>
     )
 }
