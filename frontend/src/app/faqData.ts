@@ -81,6 +81,11 @@ export const faqs = [
     },
 ] as const
 
-export const homepageFaqs = faqs.slice(0, 10)
+export const homepageFaqs = [
+    { category: 'Build', question: 'Where can I start a project?', answer: 'Open Workspace from Explore all tools to start a shared project. Use Repositories to work with existing code.' },
+    { category: 'Run', question: 'How do I investigate a slow service?', answer: 'Start with Service checks. If you have system access, compare the response time with Log search and review the affected container.' },
+    { category: 'Secure', question: 'Which tools can I try before signing in?', answer: 'Try Threat Search, Browser Sandbox or Password check. Filter Explore all tools by Public to see more options.' },
+    ...faqs.slice(0, 7),
+]
 
 export const faqCategories = ['Basics', 'Monitoring', 'Alerts', 'Routing', 'Trust'] as const

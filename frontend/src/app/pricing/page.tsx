@@ -22,9 +22,11 @@ export default function PricingPage() {
                 <h1 className='text-3xl font-bold tracking-tight'>Pricing</h1>
                 <Link href='/subscription' className='inline-flex items-center gap-2 text-sm text-ui-muted hover:text-ui-text'>Usage & billing <ArrowUpRight size={16} /></Link>
             </header>
+            <p className='text-sm leading-6 text-ui-muted'>Choose a monthly package or adjust the quantities to see your total in NOK. Try the <Link href='/pwned' className='underline'>free password check</Link> without an account.</p>
             <PackageBuilder testMode={!process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_')} />
             <details className='border-t border-ui-border'>
                 <summary className='cursor-pointer list-none py-4 text-sm text-ui-muted after:float-right after:content-["＋"] [&::-webkit-details-marker]:hidden'>Individual add-ons</summary>
+                <p className='pb-3 text-sm text-ui-muted'>These purchases have separate checkouts. Their prices are outside the package total above.</p>
                 {commercialAccessPlans.map(plan => {
                     const Icon = plan.id === 'monitoring' ? ShieldCheck : Radar
                     return (

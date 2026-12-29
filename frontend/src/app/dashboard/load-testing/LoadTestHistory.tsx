@@ -35,6 +35,7 @@ export function LoadTestHistory({ historyView, onHistoryViewChange, scans }: Pro
                 readyMessage={mine ? 'Personal checks are ready.' : 'Global check state is updating.'}
                 scans={scans}
                 mine={mine}
+                showLogSearch
                 surface='premium'
                 className='min-h-[22rem] shadow-none'
                 listClassName='max-h-[24rem]'

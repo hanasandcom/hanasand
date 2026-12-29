@@ -80,7 +80,9 @@ export function WatchlistsView({ organizationId, state, workflowActions }: { org
 
             <section id='watchlist-editor' className='rounded-lg border border-ui-border bg-ui-panel p-4 shadow-sm'>
                 <h2 className='mb-3 text-base font-semibold text-ui-text'>Add watchlist terms</h2>
-                {workflowActions}
+                {state.status === 'ready' && !state.error ? workflowActions : <p className='text-sm text-ui-muted'>
+                    {state.status === 'loading' ? 'Loading saved terms…' : 'Reload watchlists before editing terms.'}
+                </p>}
             </section>
         </div>
     )

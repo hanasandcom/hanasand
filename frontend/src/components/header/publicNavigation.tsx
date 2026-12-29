@@ -14,6 +14,7 @@ export function PublicDesktopNavigation() {
             className='mr-auto hidden items-center gap-3 xl:flex'
         >
             {navigationGroups.map((group) => <PublicDropdown key={group.label} {...group} />)}
+            <Link className='text-sm font-semibold text-ui-muted hover:text-ui-text' href='/pricing'>Pricing</Link>
         </nav>
     )
 }

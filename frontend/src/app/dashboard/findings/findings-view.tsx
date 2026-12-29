@@ -9,8 +9,9 @@ import { DeliveryPanel } from './delivery-panel'
 import type { PortalAlert, OperationsSnapshot, DeliveryItem, CasesState, WatchlistOverviewState } from './types'
 import type { DwmDataHealth, FindingsView as FindingsViewType } from './view-types'
 
-export function FindingsView({ view, organizationId, activeSourceCount, sourceCount, sharedCaptureCount, snapshot, operations, deliveries, busyAction, testDelivery, sendAlert, selectedAlert, selectedOrganizationId, webhookState, alerts, dataHealth, initialAlertId, actionMessage, onRefresh, caseHref, actorSearchRef, actorQuery, onActorQuery, onRetry, casesState, isAdmin, watchlistState, workflowActions }: {
+export function FindingsView({ view, initialQuery, organizationId, activeSourceCount, sourceCount, sharedCaptureCount, snapshot, operations, deliveries, busyAction, testDelivery, sendAlert, selectedAlert, selectedOrganizationId, webhookState, alerts, dataHealth, initialAlertId, actionMessage, onRefresh, caseHref, actorSearchRef, actorQuery, onActorQuery, onRetry, casesState, isAdmin, watchlistState, workflowActions }: {
     view: FindingsViewType
+    initialQuery?: string
     organizationId?: string
     activeSourceCount: number
     sourceCount: number
@@ -58,7 +59,7 @@ export function FindingsView({ view, organizationId, activeSourceCount, sourceCo
     }
 
     if (view === 'overview') {
-        return <MonitoringOverview alerts={alerts} dataHealth={dataHealth}
+        return <MonitoringOverview key={initialQuery} initialQuery={initialQuery} alerts={alerts} dataHealth={dataHealth}
             organizationId={organizationId} initialAlertId={initialAlertId} actionMessage={actionMessage}
             onRefresh={onRefresh}
             caseHref={caseHref} />

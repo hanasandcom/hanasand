@@ -5,6 +5,8 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { UvmAssetCriticality, UvmDashboard, UvmFinding, UvmFindingGroup, UvmFindingTriageHistoryPage, UvmFindingUpdate } from '@/utils/monitoring/types'
 import { filterAndSortUvmFindings, type UvmFindingFilters } from './uvmPanelFindingOrdering'
 import { formatDate } from './uvmPanelHelpers'
+import { useWorkspace } from '@/components/organizations/workspaceProvider'
+import { CreateCase } from '../cases/create-case'
 import { UvmHelp } from './uvmPanelHelp'
 
 type FindingCardSharedProps = {
@@ -49,6 +51,7 @@ export function FindingCard({ finding, scoped, criticality, update, showRelatedS
     showRelatedSignals?: boolean
 }) {
     const { busy, setFindingUpdates, findingTriageHistoryAction, onViewRun } = actions
+    const { organizationId } = useWorkspace()
     const evidence = finding.observedInRun?.evidence || finding.evidence
     return <article className='rounded-md border border-ui-border bg-ui-raised p-3'>
         <div className='flex flex-wrap items-start justify-between gap-2'>
@@ -58,6 +61,10 @@ export function FindingCard({ finding, scoped, criticality, update, showRelatedS
             </div>
             <span className='flex items-center gap-2 text-xs font-semibold'>{finding.status.replaceAll('_', ' ')}<UvmHelp label='Remediation plan' text={`Owner/team is a free-form label. Due dates do not change severity; findings resolve only after eligible scan evidence.${scoped ? ' Edits apply to this organization-wide finding across assessments.' : ''}`} /></span>
         </div>
+        {organizationId && <CreateCase key={organizationId} organizationId={organizationId} draft={{
+            title: finding.title,
+            summary: [`Scanner finding ${finding.id}`, finding.assetId && `Asset ${finding.assetId}`, finding.engine, finding.severity, ...finding.cveIds].filter(Boolean).join(' · '),
+        }} />}
         {showRelatedSignals && finding.relatedSignals?.length ? <details className='mt-2 text-xs'>
             <summary className='cursor-pointer text-ui-muted'>Possible matches from other engines (showing up to 5)</summary>
             <p className='mt-1 text-ui-muted'>Same asset, CVE and network endpoint. Review before treating these as one issue; records stay separate.</p>

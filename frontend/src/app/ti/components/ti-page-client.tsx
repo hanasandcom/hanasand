@@ -1,5 +1,6 @@
 'use client'
 
+import { InvestigationLinks } from '@/components/ti/InvestigationLinks'
 import { usePublicTiPageEffects } from '../pageClientShared'
 import { addSavedSearch, parseSavedSearches, persistSavedSearches, removeSavedSearch, TI_SAVED_SEARCHES_KEY, type SavedSearch } from '../savedSearches'
 import { getCookie } from 'hanasand/cookies'
@@ -161,6 +162,7 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
                 onRemoveSavedSearch={handleRemoveSavedSearch}
             />
 
+            {visible && !busy && <InvestigationLinks source='ti' value={visible.query} />}
             {busy ? <SearchLoading query={query} /> : visible ? <Results result={visible} error={error} /> : <EmptyState />}
         </div>
     )

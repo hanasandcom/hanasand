@@ -1,5 +1,6 @@
 'use client'
 
+import { eventExample } from './eventExample'
 import Link from 'next/link'
 import { createPortal } from 'react-dom'
 import { ArrowRight, CheckCircle2, LoaderCircle, Plus, ShieldCheck } from 'lucide-react'
@@ -138,7 +139,10 @@ export default function ApiKeyOnboarding({ server }: { server: string }) {
 
     const selected = organizations.find(organization => organization.id === organizationId)
     const activeKey = apiKeys.find(apiKey => apiKey.enabled)
-    const firstRequest = `curl "${server}/actors?page=1&limit=20" \\\n  -H "X-API-Key: ${secret || '$HANASAND_API_KEY'}"`
+    const canReadActors = activeKey?.scopes.some(scope => scope.method === 'GET' && scope.route === '/api/v1/actors')
+    const canSendEvents = activeKey?.scopes.some(scope => scope.method === 'POST' && scope.route === '/mill')
+    const firstRequest = canReadActors ? `curl "${server}/actors?page=1&limit=20" \\\n  -H "X-API-Key: ${secret || '$HANASAND_API_KEY'}"`
+        : canSendEvents || !activeKey ? eventExample : ''
 
     const headerActionClass = 'inline-flex h-11 items-center gap-2 rounded-lg bg-ui-text px-4 text-sm font-semibold text-ui-canvas transition hover:opacity-90 disabled:opacity-60'
 
@@ -155,7 +159,7 @@ export default function ApiKeyOnboarding({ server }: { server: string }) {
                 <div className='max-w-3xl'>
                     <p className='text-sm font-semibold uppercase text-ui-primary'>Customer onboarding</p>
                     <h2 className='mt-2 text-3xl font-semibold'>Organization, API key, first request.</h2>
-                    <p className='mt-3 text-sm leading-7 text-ui-muted'>Each key is for one organization, expires after 90 days, and is shown only once.</p>
+                    <p className='mt-3 text-sm leading-7 text-ui-muted'>New keys allow event intake through POST /mill. Each key is for one organization, expires after 90 days, and is shown only once.</p>
                 </div>
 
                 {state === 'loading' ? <StateLine icon={<LoaderCircle className='h-4 w-4 animate-spin' />} text='Checking your signed-in organizations.' /> : null}

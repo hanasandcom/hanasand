@@ -8,7 +8,7 @@ import { readShareRoutePreferences } from '@/utils/share/routePreferences'
 
 export default async function Page(props: {
     params: Promise<{ id: string[] }>
-    searchParams: Promise<{ file?: string }>
+    searchParams: Promise<{ file?: string, chat?: string }>
 }) {
     const params = await props.params
     const searchParams = await props.searchParams
@@ -52,7 +52,7 @@ export default async function Page(props: {
                 shareTerminalHeight={shareTerminalHeight}
                 serverOpenFiles={openFiles}
                 autoCreate={false}
-                initialChatOpen={false}
+                initialChatOpen={searchParams.chat === '1'}
                 replaceUrlOnCreate={false}
             />
         </div>

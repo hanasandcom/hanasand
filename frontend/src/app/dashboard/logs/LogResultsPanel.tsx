@@ -1,3 +1,5 @@
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { containerLink } from '@/utils/toolHandoffs'
 import Link from 'next/link'
 import { Copy, RefreshCw } from 'lucide-react'
 import type { LogEvent as Event, LogSearchResult as Result } from '@/utils/logs/search'
@@ -120,6 +122,10 @@ function LogEventRow({
             {event.normalized.detections.map(rule => <Link key={rule.rule_id} href={`/rules/${encodeURIComponent(rule.rule_id)}`} className='text-xs font-medium text-ui-primary'>{rule.summary}</Link>)}
         </div>}
         {expanded && <div id={`log-details-${event.id}`} className='mt-3 rounded-md border border-ui-border bg-ui-raised p-3'>
+            <div className='mb-2 flex flex-wrap items-center gap-x-4 gap-y-1'>
+                {event.normalized.service && <Link href={containerLink(event.normalized.service)} prefetch={false} className='text-xs font-semibold text-ui-primary hover:underline'>Find matching container</Link>}
+                <AskAboutResource question='How should I investigate this log event?' facts={{ service: event.normalized.service, timestamp: event.event_timestamp, severity: event.normalized.severity, type: event.normalized.log_type }} />
+            </div>
             <p className='mb-2 text-xs text-ui-muted'>
                 {typeof event.normalized.rules_checked === 'number' ? `Event checked ${event.normalized.rules_checked} enabled rules. ` : ''}
                 Full event and detection evidence:

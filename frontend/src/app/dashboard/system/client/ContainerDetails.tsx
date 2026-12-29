@@ -1,3 +1,5 @@
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { serviceLogsLink } from '@/utils/toolHandoffs'
 import Link from 'next/link'
 import { ExternalLink, RefreshCcw } from 'lucide-react'
 import type { RuntimeLog } from '@/utils/logs/types'
@@ -32,7 +34,10 @@ export function ContainerDetails({ container, globalReason, logs, logsReason, lo
                 <p className='mt-1 text-xs text-ui-muted'>{containerDisplayName(container.name)}</p>
                 <details className='mt-2 text-xs text-ui-muted'><summary className='cursor-pointer'>Image details</summary><p className='mt-1 break-all'>{container.image || 'image pending'}</p></details>
             </div>
-            <HealthPill health={health} />
+            <div className='grid justify-items-end gap-1'>
+                <HealthPill health={health} />
+                <AskAboutResource question='How should I investigate this container’s health?' facts={{ container: container.name, status: container.status, restarts: container.restart_count, cpu: cpu.value, memory: memory.value }} />
+            </div>
         </div>
         <div className='mt-4 grid gap-2 sm:grid-cols-2'>
             <Fact label='CPU' value={cpu.value} reason={cpu.reason} />
@@ -49,7 +54,7 @@ export function ContainerDetails({ container, globalReason, logs, logsReason, lo
         <div className='mt-4 overflow-hidden rounded-md border border-ui-border bg-ui-canvas' data-system-container-logs-disclosure>
             <div className='flex items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-ui-text'>
                 <span>Recent logs</span>
-                <Link href={`/logs?service=${encodeURIComponent(container.name)}`} className='inline-flex items-center gap-1 text-xs font-semibold text-ui-primary hover:underline'>See more<ExternalLink className='h-3.5 w-3.5' /></Link>
+                <Link href={serviceLogsLink(container.name)} className='inline-flex items-center gap-1 text-xs font-semibold text-ui-primary hover:underline'>Search last hour<ExternalLink className='h-3.5 w-3.5' /></Link>
             </div>
             {logsReason && <p className='mx-3 mt-2 rounded-md border border-ui-warning/35 bg-ui-warning/10 px-3 py-2 text-sm text-ui-warning'>{logsReason}</p>}
             <div className='max-h-72 overflow-auto border-t border-ui-border p-3 font-mono text-xs text-ui-text' data-system-container-log-tail>

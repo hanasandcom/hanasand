@@ -4,11 +4,12 @@ import { Braces, FileJson, KeyRound, ShieldCheck } from 'lucide-react'
 import { buildRouteMetadata } from '../seo'
 import { requestOpenApiDocument } from '@/app/api/openapi/upstream'
 import CopyCodeButton from './copyCodeButton'
+import MonitoringGuide from './monitoringGuide'
 import ApiKeyOnboarding from './apiKeyOnboarding'
 
 export const metadata: Metadata = buildRouteMetadata({
     title: 'Developers',
-    description: 'Use the Hanasand API to search threat intelligence and retrieve actors, incidents, findings, and sources.',
+    description: 'Set up an organization key, send security events, search threat intelligence and configure alert delivery.',
     path: '/developers',
     keywords: ['hanasand developers', 'threat intelligence api', 'public intelligence api'],
 })
@@ -58,14 +59,24 @@ if (error) throw new Error(error.error.message)`
                 </div>
             </section>
 
+            <nav aria-label='Developer guides' className='mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-3 px-4 py-4 text-sm font-medium md:px-8'>
+                <Link href='#api-access'>Get a key</Link>
+                <Link href='#security-monitoring'>Send security events</Link>
+                <Link href='#endpoints'>Intelligence endpoints</Link>
+                <Link href='#clients'>TypeScript client</Link>
+                <Link href='#webhooks'>Alert delivery</Link>
+            </nav>
             <ApiKeyOnboarding server={server} />
+
+            <MonitoringGuide />
 
             <section className='border-b border-ui-border'>
                 <div className='mx-auto grid max-w-7xl items-start gap-5 px-4 py-6 md:px-8 lg:grid-cols-2'>
-                    <CodeBlock title='Authenticated request' code={requestExample} />
+                    <CodeBlock title='Intelligence API request' code={requestExample} />
                     <div className='rounded-lg border border-ui-border bg-ui-panel p-5'>
-                        <div className='flex items-center gap-2'><KeyRound className='h-5 w-5 text-ui-primary' /><h2 className='text-lg font-semibold'>Authentication</h2></div>
-                        <p className='mt-3 text-sm leading-7 text-ui-muted'>Send a provisioned key in <code className='font-semibold text-ui-text'>{apiKeyHeader}</code>. Single search is anonymously rate-limited; batch search and most collection routes accept an exact method-and-route key scope or an authenticated session. organization-specific alerts require an organization API key.</p>
+                        <div className='flex items-center gap-2'><KeyRound className='h-5 w-5 text-ui-primary' /><h2 className='text-lg font-semibold'>Intelligence API authentication</h2></div>
+                        <p className='mt-3 text-sm leading-7 text-ui-muted'>Check the method and path in your key scopes before running the example. An event intake key alone cannot read intelligence. You can also <Link href='/ti' className='underline'>search in the browser</Link>.</p>
+                        <p className='mt-3 text-sm leading-7 text-ui-muted'>Send a provisioned key in <code className='font-semibold text-ui-text'>{apiKeyHeader}</code>. Single search is anonymously rate-limited; batch search and most collection routes accept an exact method-and-route key scope or an authenticated session. Organization-specific alerts require an organization API key.</p>
                         <p className='mt-3 text-sm leading-7 text-ui-muted'>Responses include <code>X-Request-Id</code> and quota headers. API responses are <code>no-store</code>; a batch returns HTTP 207 when one or more queries fail.</p>
                     </div>
                 </div>
@@ -97,6 +108,15 @@ if (error) throw new Error(error.error.message)`
                 </div>
             </section>
 
+            <section id='webhooks' className='mx-auto grid max-w-7xl scroll-mt-24 gap-3 px-4 py-8 md:px-8'>
+                <h2 className='text-2xl font-semibold'>Deliver monitoring alerts</h2>
+                <p className='max-w-3xl text-sm leading-6 text-ui-muted'>Sign in and select the organization that owns your watchlist. Add a company or domain, choose a delivery destination and check the delivery history after the next match.</p>
+                <div className='flex flex-wrap gap-5 text-sm font-medium'>
+                    <Link href='/findings' className='underline'>Manage watchlist</Link>
+                    <Link href='/automation?setup=dwm' className='underline'>Configure delivery</Link>
+                    <Link href='/findings/delivery' className='underline'>Delivery history</Link>
+                </div>
+            </section>
         </main>
     )
 }
@@ -128,5 +148,5 @@ async function loadContract(): Promise<OpenApiDocument | null> {
 }
 
 function Unavailable() {
-    return <main className='min-h-app-viewport bg-ui-canvas px-4 py-16 text-ui-text'><div className='mx-auto max-w-3xl rounded-lg border border-ui-border bg-ui-panel p-8'><FileJson className='h-6 w-6 text-ui-warning' /><h1 className='mt-4 text-3xl font-semibold'>API reference unavailable</h1><p className='mt-3 text-ui-muted'>The live API contract could not be loaded. No cached or handwritten reference is being shown.</p></div></main>
+    return <main className='min-h-app-viewport bg-ui-canvas px-4 py-16 text-ui-text'><div className='mx-auto max-w-3xl rounded-lg border border-ui-border bg-ui-panel p-8'><FileJson className='h-6 w-6 text-ui-warning' /><h1 className='mt-4 text-3xl font-semibold'>API reference unavailable</h1><p className='mt-3 text-ui-muted'>The live API contract could not be loaded. Try again later.</p><div className='mt-4' id='api-key-header-action' /></div><ApiKeyOnboarding server='https://api.hanasand.com/api/v1' /><MonitoringGuide /></main>
 }

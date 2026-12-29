@@ -6,6 +6,7 @@ import isPublicProductPath from '@/utils/routes/isPublicProductPath'
 
 type Route = { label: string, href: string, titles?: string[] }
 const aliases: Record<string, string[]> = {
+    '/tools': ['tools', 'products', 'directory', 'build run secure'],
     '/vms': ['vm', 'vms', 'virtual machines', 'virtuelle maskiner', 'virtuell maskin'],
     '/system/hosts': ['hosts', 'verter', 'servere'],
     '/mail': ['email', 'e-post', 'epost', 'innboks', 'inbox'],
@@ -35,7 +36,7 @@ export function commandRoutes(links: Route[], authenticated: boolean, internal =
         if (!permitted.has(href)) {
             if (href.startsWith('/studio') && !permitted.has('/studio')) continue
             if (href === '/vm' && !permitted.has('/vms')) continue
-            if (gated.has(href) && !isPublicProductPath(href)) continue
+            if (gated.has(href) && !publicPages.has(href) && href !== '/s' && !isPublicProductPath(href)) continue
             if (!authenticated && !isPublicProductPath(href) && !publicPages.has(href)) continue
             if (!internal && protectedPaths.some(prefix => appPagePath(href).startsWith(prefix))) continue
         }

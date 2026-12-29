@@ -1,3 +1,4 @@
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import Link from '@/components/organizations/workspaceLink'
 import { ArrowLeft } from 'lucide-react'
 import type { DeliveryRow } from './evidenceTypes'
@@ -20,6 +21,7 @@ export function CaseHeader({ caseRecord, alert, organizationId, latestDelivery, 
                 <p className='mt-1 wrap-break-word text-xs text-ui-muted'>{caseMeta}</p>
             </div>
             <div className='flex flex-wrap gap-2'>
+                <AskAboutResource question='Summarize this case and list the evidence still needed.' facts={{ title: caseRecord.title, status: caseRecord.status, priority: caseRecord.priority, deliveries: deliveryCount }} />
                 <CasePill label='Status' value={caseRecord.status || 'open'} tone={caseRecord.status === 'closed' ? 'neutral' : 'ready'} />
                 <CasePill label='Priority' value={caseRecord.priority || alert?.severity || 'medium'} tone={alert?.severity === 'critical' ? 'warn' : 'neutral'} />
                 <CasePill label='Delivery' value={latestDelivery?.status || (deliveryCount ? 'attempted' : 'not sent')} tone={latestDelivery?.status === 'delivered' ? 'ready' : latestDelivery?.status === 'failed' ? 'warn' : 'neutral'} />

@@ -11,6 +11,9 @@ export const publicRoutes = [
     '/privacy',
     '/findings',
     '/terms',
+    '/tools',
+    '/trust',
+    '/help',
     '/ti',
 ]
 

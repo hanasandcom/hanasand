@@ -13,7 +13,7 @@ import HomepageAI from './homepageAI'
 export const revalidate = 300
 
 export const metadata: Metadata = buildRouteMetadata({
-    title: 'Hanasand AI and Threat Intelligence',
+    title: 'Build, run and secure your systems with AI',
     description: 'Code with Hanasand AI, deploy VMs and containers, test services, search logs, and investigate threats in an isolated browser.',
     path: '/',
     keywords: ['hanasand', 'threat intelligence', 'ransomware monitoring', 'dark web monitoring', 'company exposure alerts'],
@@ -25,7 +25,7 @@ const consoleActions = [
     { label: 'Search intelligence', href: '/ti' },
     { label: 'API docs', href: '/developers' },
     { label: 'Dashboard', href: '/dashboard' },
-    { label: 'Route notifications', href: '/automation?setup=dwm' },
+    { label: 'Route notifications', href: '/findings/actions' },
 ]
 
 export default function Page() {

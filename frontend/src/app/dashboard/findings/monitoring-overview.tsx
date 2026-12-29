@@ -1,5 +1,7 @@
 'use client'
 
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { investigationDomain, investigationTerm } from '@/components/ti/investigation'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import Link from '@/components/organizations/workspaceLink'
@@ -36,7 +38,8 @@ function Pages({ count, page, setPage }: { count: number, page: number, setPage:
     </nav>
 }
 
-export function MonitoringOverview({ alerts, dataHealth, organizationId, initialAlertId, actionMessage, onRefresh, caseHref }: {
+export function MonitoringOverview({ alerts, initialQuery = '', dataHealth, organizationId, initialAlertId, actionMessage, onRefresh, caseHref }: {
+    initialQuery?: string
     alerts: PortalAlert[]
     dataHealth: DwmDataHealth
     organizationId?: string
@@ -46,7 +49,7 @@ export function MonitoringOverview({ alerts, dataHealth, organizationId, initial
     caseHref: (alert: PortalAlert) => string | undefined
 }) {
     const [filter, setFilter] = useState('all')
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = useState(initialQuery)
     const [page, setPage] = useState(0)
     const rows = alerts.filter(alert => (filter === 'all' || needsReview(alert)) && [alert.company, alert.actor, alert.matchedTerm.value].some(value => matchesSearchQuery(value, query)))
         .sort((a, b) => (Date.parse(b.lastSeenAt || b.firstSeenAt) || 0) - (Date.parse(a.lastSeenAt || a.firstSeenAt) || 0))
@@ -93,6 +96,8 @@ export function MonitoringOverview({ alerts, dataHealth, organizationId, initial
             {dataHealth.alerts.state === 'live' && <div className='divide-y divide-ui-border'>{rows.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(alert => {
                 const href = caseHref(alert)
                 const evidence = alert.evidence || []
+                const domain = investigationDomain(alert.matchedTerm.value)
+                const subject = investigationTerm(alert.company) || investigationTerm(alert.matchedTerm.value)
                 return <article key={alert.id} className='min-w-0 p-4' data-finding-id={alert.id}>
                     <div className='flex flex-wrap items-start justify-between gap-3'>
                         <div className='min-w-0'><h3 className='wrap-break-word font-semibold text-ui-text'>{alert.company || alert.matchedTerm.value}</h3><p className='mt-1 text-xs text-ui-muted'>Matched {alert.matchedTerm.value} · {stateLabel(alert.severity)} · {stateLabel(alert.reviewState)}</p></div>
@@ -104,6 +109,12 @@ export function MonitoringOverview({ alerts, dataHealth, organizationId, initial
                         <summary className={`${link} cursor-pointer`}>Investigate finding</summary>
                         <p className='mt-3 text-sm text-ui-muted'>{alert.recommendedAction}</p>
                         {alert.actor && <Link className={`${link} mt-2 inline-block`} href={actorProfileHref(alert.actor)}>Open {alert.actor} profile</Link>}
+                        <div className='mt-3 flex flex-wrap items-center gap-4'>
+                            <AskAboutResource question='Help me triage this exposure and identify missing evidence.' facts={{ subject, severity: alert.severity, evidenceCount: evidence.length }} />
+                            {domain && <Link className={link} href={`/sandbox?domain=${domain}`}>Open in sandbox</Link>}
+                            {!href && subject && <Link className={link} href={`/cases?investigate=${encodeURIComponent(subject)}`}>Draft case</Link>}
+                            <Link className={link} href={`/findings/delivery?alert=${encodeURIComponent(alert.id)}${organizationId ? '&org=' + encodeURIComponent(organizationId) : ''}`}>Delivery history</Link>
+                        </div>
                         {!evidence.length && <p className='mt-3 text-sm text-ui-muted'>No retained evidence is attached to this finding.</p>}
                         <ul className='mt-3 grid gap-3'>{evidence.map(item => <li key={item.id} className='min-w-0 rounded-md border border-ui-border bg-ui-canvas p-3'>
                             <p className='text-sm font-semibold text-ui-text'>{item.sourceName} <span className='font-normal text-ui-muted'>· {stateLabel(item.captureMode)}</span></p>

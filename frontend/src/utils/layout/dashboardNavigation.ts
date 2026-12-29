@@ -32,6 +32,12 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
     const link = (label: string, href: string, visible = true): NavigationItem => ({ label, href, visible })
     const group = (label: string, items: NavigationItem[], visible = true): NavigationItem => ({ label, items, visible })
     const sections = [
+        group('Tools', [
+            link('Explore all tools', '/tools'),
+            link('Hanasand AI', '/ai'),
+            link('Workspace', '/s'),
+            link('Repositories', '/repositories'),
+        ]),
         group('Security & intelligence', [
             group('Investigations', [
                 link('Cases', '/cases'),
@@ -47,7 +53,6 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
                 link('Findings', '/findings'),
                 link('Delivery', '/findings/actions'),
                 link('Virtual Machines', '/system/virtual-machines', hasVMs),
-                link('Repositories', '/repositories'),
             ]),
             group('Collection', [
                 link('Feeds', '/ti/sources', isAdmin),

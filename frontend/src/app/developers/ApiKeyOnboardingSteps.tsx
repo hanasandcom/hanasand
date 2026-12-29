@@ -74,7 +74,7 @@ export function ApiKeyStep({ selected, activeKey, busy, confirmRevoke, onCreate,
                     <p className='font-semibold'>{activeKey.name}</p>
                     <p className='mt-1 font-mono text-xs text-ui-muted'>hsk_{activeKey.keyPrefix}_…</p>
                     <p className='mt-2 text-xs text-ui-muted'>
-                        {activeKey.scopes.length} read scopes · expires {formatApiKeyDate(activeKey.expiresAt)} · last used {formatApiKeyDate(activeKey.lastUsedAt)}
+                        {activeKey.scopes.map(scope => scope.method + ' ' + scope.route).join(', ') || 'No scopes'} · expires {formatApiKeyDate(activeKey.expiresAt)} · last used {formatApiKeyDate(activeKey.lastUsedAt)}
                     </p>
                 </div>
                 <button
@@ -129,7 +129,7 @@ export function FirstRequestStep({ secret, code }: { secret: string, code: strin
             </div>
         ) : (
             <div className='mt-4 grid gap-3'>
-                <p className='text-sm leading-6 text-ui-muted'>Create a key to receive the real secret and a ready-to-run request. Existing secrets cannot be displayed again.</p>
+                <p className='text-sm leading-6 text-ui-muted'>Save your key in HANASAND_API_KEY. You can only copy the secret when you create it.</p>
                 <FirstRequest code={code} />
             </div>
         )}
@@ -144,9 +144,10 @@ export function StateLine({ icon, text }: { icon: ReactNode, text: string }) {
 }
 
 function FirstRequest({ code }: { code: string }) {
+    if (!code) return <p className='text-sm text-ui-muted'>Check your key scopes against the endpoint list.</p>
     return <div className='overflow-hidden rounded-lg border border-ui-border bg-ui-panel'>
         <div className='flex items-center justify-between gap-2 border-b border-ui-border/40 px-3 py-2 text-xs font-semibold text-ui-text'>
-            <span>Run from your terminal</span>
+            <span>{code.includes('/mill') ? 'Sends a sample login · use a test organization' : 'Run from your terminal'}</span>
             <CopyCodeButton value={code} />
         </div>
         <pre className='overflow-x-auto whitespace-pre-wrap p-3 text-xs leading-6 text-ui-muted'>{code}</pre>

@@ -1,3 +1,4 @@
+import { previewEndpoint } from '@/utils/toolHandoffs'
 import { removeCookie, setCookie } from 'hanasand/cookies'
 import type { ShareRuntimeCapability } from '@/utils/share/runtimeCapabilities'
 import { X } from 'lucide-react'
@@ -161,6 +162,12 @@ export default function RenderSite({
                 ></iframe>
             )}
 
+            {renderSite && width > 0 && capability.canPreview && share?.alias && previewEndpoint(share.alias) && (
+                <a href={`/test?preview=${encodeURIComponent(share.alias)}`} target='_blank' rel='noopener noreferrer'
+                    className='absolute top-2 right-12 inline-flex h-8 items-center rounded-lg border border-ui-border bg-ui-panel px-2 text-xs font-semibold text-ui-text hover:underline'>
+                    Check endpoint
+                </a>
+            )}
             {renderSite && (
                 <button type='button' aria-label='Hide site' title='Hide site' onClick={handleChange}
                     className='absolute top-2 right-2 grid size-8 place-items-center rounded-lg border border-ui-border bg-ui-panel text-ui-text'>

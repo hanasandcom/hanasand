@@ -15,9 +15,9 @@ import EndpointCheckPanel from './EndpointCheckPanel'
 
 const freeTryLimit = 5
 const freeTryStorageKey = 'hanasand:load-testing-free-tries-v2'
-export default function TestPageClient({ serverId, created, missingTestId }: { serverId?: string, created?: string, missingTestId?: string }) {
+export default function TestPageClient({ initialEndpoint = '', serverId, created, missingTestId }: { initialEndpoint?: string, serverId?: string, created?: string, missingTestId?: string }) {
     const router = useRouter()
-    const [path, setPath] = useState('')
+    const [path, setPath] = useState(initialEndpoint)
     const [recentScans, setRecentScans] = useState<Test[]>([])
     const [freeTriesUsed, setFreeTriesUsed] = useState(0)
     const [loadTestQuota, setLoadTestQuota] = useState<LoadTestQuota | null>(null)

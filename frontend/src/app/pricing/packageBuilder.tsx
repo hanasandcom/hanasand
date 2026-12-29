@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState, type FormEvent } from 'react'
 import { SlidersHorizontal, Bot, Building2, Boxes, Briefcase, Layers, Rocket, Check, CodeXml, Gauge, Globe, Radar, ScrollText, ShieldCheck, Users, Wrench } from 'lucide-react'
 import Quantity from './quantity'
@@ -18,6 +19,11 @@ const products = [
     ['monitoring', ShieldCheck, 'Monitoring', 'watch terms'],
     ['scanner', Wrench, 'Security Scanner', 'targets'],
 ] as const
+
+const productLinks: Record<keyof Package, string> = {
+    seats: '/s', ai: '/download', compute: '/vms', logs: '/logs/search',
+    browser: '/sandbox', checks: '/test', intel: '/ti', monitoring: '/findings', scanner: '/solutions/scanner',
+}
 
 const icons = { Starter: Boxes, Developers: CodeXml, Team: Users, Studio: Layers, Operations: ScrollText, Business: Briefcase, Scale: Rocket, Enterprise: Building2 }
 const presets = bundles.map(([name, , limits]) => [name, icons[name], limits] as const)
@@ -139,15 +145,22 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
                 </div>
                 {testMode && <p className='text-xs text-ui-muted'>Stripe test mode · No real payments</p>}
                 <div className='mt-3 grid gap-4 border-t border-ui-border pt-5 text-sm'>
-                    <span className='text-ui-muted'>Included</span>
-                    {products.slice(0,4).map(([key, Icon, title]) => <div key={key} className='flex items-center gap-3'>
-                        <Icon size={16} className='text-ui-muted'/>{title}
-                        <span className='ml-auto tabular-nums'>{limits[key]}{key==='logs'?' GB':key==='ai'?'M tokens':''}</span>
-                    </div>)}
+                    <h2 className='font-semibold'>{name} allowances</h2>
+                    <div className='grid gap-x-6 sm:grid-cols-2'>
+                        {products.map(([key, Icon, title, unit]) => (
+                            <Link key={key} href={productLinks[key]} prefetch={false} className='group flex items-center gap-3 border-b border-ui-border/60 py-3'>
+                                <Icon size={16} aria-hidden className='shrink-0 text-ui-muted' />
+                                <span className='group-hover:underline'>{title}
+                                    <span className='block text-xs text-ui-muted'>{unit}</span>
+                                </span>
+                                <span className='ml-auto font-medium tabular-nums'>{limits[key]}</span>
+                            </Link>
+                        ))}
+                    </div>
+                    <p className='text-xs leading-5 text-ui-muted'>{includedSeat} Sign in to manage your usage and billing.</p>
                 </div>
                 <details id='custom-plan' className='group'>
                     <summary className='flex cursor-pointer list-none items-center justify-between py-2 text-sm text-ui-muted [&::-webkit-details-marker]:hidden'>Customize plan<SlidersHorizontal size={15}/></summary>
-                    <p className='pb-2 text-sm text-ui-muted'>{includedSeat}</p>
                     <div className='grid gap-x-10 md:grid-cols-2'>
                         {products.map(([key, Icon, title, unit]) => (
                             <div key={key} className='flex min-h-14 items-center gap-3 border-b border-ui-border/60'>

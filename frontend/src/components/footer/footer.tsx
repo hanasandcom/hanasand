@@ -16,7 +16,7 @@ const footerGroups = [
             { label: 'Monitoring', href: '/findings', icon: BellRing },
             { label: 'Threat Intelligence', href: '/ti', icon: Radar },
             { label: 'Organizations', href: '/organizations', icon: ShieldCheck },
-            { label: 'Actors', href: '/ti', icon: Waypoints },
+            { label: 'All tools', href: '/tools', icon: Waypoints },
         ],
     },
     {
@@ -40,7 +40,8 @@ const footerGroups = [
         links: [
             { label: 'About', href: '/about', icon: BookOpen },
             { label: 'Contact', href: '/contact', icon: ArrowUpRight },
-            { label: 'Pricing', href: '/pricing', icon: Gauge },
+            { label: 'Trust', href: '/trust', icon: ShieldCheck },
+            { label: 'Help', href: '/help', icon: BookOpen },
         ],
     },
 ]
@@ -51,21 +52,20 @@ export default function Footer() {
     const year = new Date().getFullYear()
     const [releaseCommit, setReleaseCommit] = useState(process.env.NEXT_PUBLIC_HANASAND_RELEASE_COMMIT || '')
     const isValidReleaseCommit = /^[0-9a-f]{7,40}$/i.test(releaseCommit)
-    const [publicStatus, setPublicStatus] = useState<ServiceStatus['overall'] | 'unknown'>('unknown')
+    const [publicStatus, setPublicStatus] = useState<ServiceStatus['overall'] | 'unknown' | 'checking'>('checking')
 
     useEffect(() => {
         let mounted = true
         const refreshStatus = async() => {
             try {
                 const response = await fetch('/api/status?summary=true', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
-                if (!response.ok) {
-                    return
-                }
+                if (!response.ok) throw new Error('Status unavailable')
                 const revision = response.headers.get('x-frontend-release')
                 if (mounted && revision && /^[0-9a-f]{7,40}$/i.test(revision)) setReleaseCommit(revision)
                 const status = await response.json() as ServiceStatus
-                if (mounted && (status.monitoring === 'live' || status.checks.some(check => check.checked_at && check.status !== 'unknown'))) setPublicStatus(status.overall)
-            } catch { /* Keep the last received service status during a refresh failure. */ }
+                const current = status.monitoring === 'live' || status.checks.some(check => check.checked_at && check.status !== 'unknown')
+                if (mounted) setPublicStatus(current ? status.overall : 'unknown')
+            } catch { if (mounted) setPublicStatus('unknown') }
         }
 
         void refreshStatus()
@@ -136,7 +136,8 @@ export default function Footer() {
     )
 }
 
-function footerStatusCopy(status: ServiceStatus['overall'] | 'unknown') {
+function footerStatusCopy(status: ServiceStatus['overall'] | 'unknown' | 'checking') {
+    if (status === 'checking') return { label: 'Checking status', dotClass: 'bg-ui-muted' }
     if (status === 'up') {
         return { label: 'All services running', dotClass: 'bg-ui-success' }
     }

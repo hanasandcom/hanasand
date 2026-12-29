@@ -1,3 +1,4 @@
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import Link from 'next/link'
 import { StopCircle } from 'lucide-react'
 import { DashboardPanel, DashboardTable } from 'hanasand/dashboard'
@@ -55,7 +56,7 @@ function VmTableRow({ vm, metrics }: { vm: VM, metrics?: VMMetrics }) {
     return <tr className='text-ui-text'>
         <td className='py-3 pr-3 font-semibold text-ui-text'>{vm.name}</td><td className='px-3 py-3'>{owner}</td>
         <td className='px-3 py-3'>{cpu}</td><td className='px-3 py-3'>{memory}</td>
-        <td className='px-3 py-3'>{vm.status || 'Checking'}</td><td className='py-3 pl-3 text-right'><Link href={`/vms/${vm.name}`} className='text-sm font-semibold text-ui-primary hover:underline'>Open</Link></td>
+        <td className='px-3 py-3'>{vm.status || 'Checking'}</td><td className='py-3 pl-3 text-right'><div className='flex items-center justify-end gap-3'><AskAboutResource question='What should I check next for this VM?' facts={{ vm: vm.name, status: vm.status, cpu, memory }} /><Link href={`/vms/${vm.name}`} className='text-sm font-semibold text-ui-primary hover:underline'>Open</Link></div></td>
     </tr>
 }
 
@@ -70,7 +71,7 @@ function VmCard({ vm, metrics }: { vm: VM, metrics?: VMMetrics }) {
             <div className='min-w-0'><dt className='text-xs text-ui-muted'>Owner</dt><dd className='mt-0.5 wrap-break-word'>{owner}</dd></div>
             <div className='min-w-0'><dt className='text-xs text-ui-muted'>CPU</dt><dd className='mt-0.5'>{cpu}</dd></div>
             <div className='min-w-0'><dt className='text-xs text-ui-muted'>Memory</dt><dd className='mt-0.5 wrap-break-word'>{memory}</dd></div>
-            <div className='flex items-end justify-end'><Link href={`/vms/${vm.name}`} aria-label={`Open ${vm.name}`} className='inline-flex min-h-9 items-center rounded-md px-3 font-semibold text-ui-primary hover:bg-ui-canvas hover:underline'>Open</Link></div>
+            <div className='flex flex-wrap items-center justify-end gap-2'><AskAboutResource question='What should I check next for this VM?' facts={{ vm: vm.name, status: vm.status, cpu, memory }} /><Link href={`/vms/${vm.name}`} aria-label={`Open ${vm.name}`} className='inline-flex min-h-9 items-center rounded-md px-3 font-semibold text-ui-primary hover:bg-ui-canvas hover:underline'>Open</Link></div>
         </dl>
     </li>
 }

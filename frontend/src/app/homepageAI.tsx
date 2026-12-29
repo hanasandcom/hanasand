@@ -12,19 +12,25 @@ export default function HomepageAI() {
     const [windows, setWindows] = useState(false)
     const command = windows ? 'irm https://hanasand.com/install.ps1 | iex' : 'curl -fsSL https://hanasand.com/install.sh | sh'
     return (
-        <section aria-labelledby='home-ai-title'>
+        <section aria-label='Hanasand AI'>
             <div className='mx-auto grid max-w-[784px] items-center gap-5 px-4 py-5 md:gap-8 md:px-10 md:py-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
                 <div className='min-w-0'>
                     <div className='flex items-center justify-between gap-2'>
-                        <h1 id='home-ai-title' className='text-[clamp(28px,9vw,36px)] font-medium tracking-[-0.055em] md:text-5xl xl:text-6xl'>Hanasand AI</h1>
+                        <Link href='/tools' className='text-sm font-semibold text-ui-primary hover:underline'>Explore all tools →</Link>
                         <Link href='/download' aria-label='Download the app'
                             className='inline-flex min-h-10 items-center gap-1.5 rounded-full border border-ui-border px-3 text-xs font-semibold hover:bg-ui-raised'>
                             <Download size={15} aria-hidden /> Download
                         </Link>
                     </div>
-                    <p className='mt-4 hidden text-lg leading-7 text-ui-muted md:block'>
-                        See where your VMs run, check host load, and send subagents to investigate in parallel.
-                    </p>
+                    <h1 id='home-ai-title' className='mt-5 text-balance text-4xl font-medium leading-tight tracking-[-0.045em] md:text-5xl'>
+                        Build, run and secure your systems with AI.
+                    </h1>
+                    <p className='mt-4 leading-7 text-ui-muted'>Use Hanasand AI to review code, trace service errors and investigate threats.</p>
+                    <nav aria-label='Explore by task' className='mt-4 flex flex-wrap gap-5 text-sm font-semibold'>
+                        <Link className='hover:underline' href='/tools?area=Build'>Build software</Link>
+                        <Link className='hover:underline' href='/tools?area=Run'>Run services</Link>
+                        <Link className='hover:underline' href='/tools?area=Secure'>Investigate threats</Link>
+                    </nav>
                     <div className='mt-4 flex rounded-xl border border-ui-border bg-ui-panel p-1 md:mt-6'
                         role='tablist' aria-label='Get started with Hanasand AI'>
                         {['Install', 'Chat'].map(label => (

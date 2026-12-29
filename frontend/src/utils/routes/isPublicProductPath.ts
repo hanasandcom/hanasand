@@ -13,6 +13,10 @@ export default function isPublicProductPath(path: string | null | undefined) {
 
     return pathname === '/'
         || pathname === '/pricing'
+        || pathname === '/tools'
+        || pathname === '/trust'
+        || pathname === '/help'
+        || pathname.startsWith('/tools/')
         || pathname === '/findings'
         || pathname.startsWith('/solutions/')
         || pathname === '/contact'

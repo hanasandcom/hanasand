@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { investigationTerm } from '@/components/ti/investigation'
+import { ensureTerm } from './workflow-terms'
 import { DwmWorkflowActions } from './workflow-actions'
 import { FindingsView } from './findings-view'
 import { filterAlerts, normalizeQueueFilter, orderAlerts } from './queue-model'
@@ -67,7 +69,7 @@ export function Findings({
     const { busyAction, actionMessage, sendAlert, testDelivery } = useFindingsActions({ tenantId, organizationId, alerts, setLocalDeliveries, setRefreshVersion, refreshPage: () => router.refresh() })
     const pendingInitialAlertId = useRef(initialAlertId)
     const [queueFilter, setQueueFilter] = useState<QueueFilter>(() => normalizeQueueFilter(searchParams.get('filter')))
-    const [queueQuery] = useState(() => searchParams.get('q')?.slice(0, 120) ?? '')
+    const queueQuery = searchParams.get('q')?.slice(0, 120) ?? ''
     const queue = useMemo(() => filterAlerts(orderAlerts(alerts), queueFilter, queueQuery), [alerts, queueFilter, queueQuery])
     const selectedAlert = queue.find(alert => alert.id === selectedId) ?? queue[0]
     const selectedOrganizationId = selectedAlert ? alertOrganizationId(selectedAlert, organizationId) : organizationId
@@ -79,6 +81,7 @@ export function Findings({
     const watchlistMatchCount = operations?.counts.watchlistMatchCount || latestCaptureWatchlistMatchCount(latestCaptures) || alertWatchlistMatchCount(alerts)
     const watchlistEditorTarget = watchlistOverviewState.data?.watchlists.find(item => item.name === 'Default company exposure watchlist') ?? watchlistOverviewState.data?.watchlists[0]
     const watchlistEditorTerms = view === 'watchlists' ? watchlistEditorTarget?.terms.map(term => term.value) ?? [] : snapshot.watchlist.map(term => term.value)
+    const suggestedTerm = view === 'watchlists' ? investigationTerm(searchParams.get('term')) : ''
     const webhookState = deliverySummaryLabel(localDeliveries)
     const workflowTelemetry = {
         activeSourceCount,
@@ -93,10 +96,10 @@ export function Findings({
     const workflowActions = view === 'cases' ? null : (
         <DwmWorkflowActions
             headingLevel={view === 'actions' ? 1 : 2}
-            key={`${tenantId}:${watchlistEditorTarget?.id ?? ''}:${watchlistEditorTerms.join('\u0000')}`}
+            key={`${tenantId}:${suggestedTerm}:${watchlistEditorTarget?.id ?? ''}:${watchlistEditorTerms.join('\u0000')}`}
             tenantId={tenantId}
             organizationId={view === 'watchlists' ? organizationId : selectedOrganizationId}
-            initialTerms={watchlistEditorTerms}
+            initialTerms={suggestedTerm ? ensureTerm(watchlistEditorTerms.join('\n'), suggestedTerm).split('\n') : watchlistEditorTerms}
             watchlistId={view === 'watchlists' ? watchlistEditorTarget?.id : undefined}
             telemetry={workflowTelemetry}
             variant={view === 'watchlists' ? 'watchlist-editor' : 'workflow'}
@@ -159,7 +162,7 @@ export function Findings({
     }, [tenantId, organizationId, refreshVersion, view])
 
     return <FindingsView
-        view={view} organizationId={organizationId} activeSourceCount={activeSourceCount} sourceCount={sourceCount}
+        view={view} initialQuery={queueQuery} organizationId={organizationId} activeSourceCount={activeSourceCount} sourceCount={sourceCount}
         sharedCaptureCount={sharedCaptureCount} snapshot={snapshot} operations={operations} deliveries={localDeliveries}
         busyAction={busyAction} testDelivery={testDelivery} sendAlert={sendAlert} selectedAlert={selectedAlert}
         selectedOrganizationId={selectedOrganizationId} webhookState={webhookState} alerts={alerts} dataHealth={dataHealth}

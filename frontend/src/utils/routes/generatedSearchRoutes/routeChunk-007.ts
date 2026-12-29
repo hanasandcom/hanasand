@@ -19,6 +19,12 @@ export const routeChunk007 = [
         href: '/ti/profiles',
     },
     {
+        id: 'route:/tools',
+        title: 'Tools',
+        detail: 'Page · /tools',
+        href: '/tools',
+    },
+    {
         id: 'route:/upload',
         title: 'Upload',
         detail: 'Page · /upload',

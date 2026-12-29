@@ -2,14 +2,15 @@
 
 import { useMemo, useState } from 'react'
 import { Cpu, HardDrive, MemoryStick, ServerCog } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { selectContainer } from '@/utils/toolHandoffs'
+import { useRouter, useSearchParams } from 'next/navigation'
 import ErrorNotice from '@/components/error/errorNotice'
 import { AppConfirmDialog } from '@/components/ui/appDialog'
 import useClearStateAfter from '@/hooks/useClearStateAfter'
 import { getCookie } from 'hanasand/cookies'
 import stopAllVms from '@/utils/vms/fetch/stopAllVms'
 import restartDocker from '@/utils/vms/fetch/restartDocker'
-import { containerHealth, formatBytes, normalizeDockerTelemetry } from './systemPresentation'
+import { containerHealth, formatBytes } from './systemPresentation'
 import { ContainersSection } from './client/ContainersSection'
 import { VirtualMachinesSection } from './client/VirtualMachinesSection'
 import { SystemOverviewControls } from './client/SystemOverviewControls'
@@ -22,16 +23,21 @@ import type { SystemDashboardProps, SystemSummary } from './client/types'
 import { formatLoad } from './client/presentation'
 import { copyTextToClipboard } from '@/utils/copyTextToClipboard'
 
-export default function SystemDashboard({ id, token, systemTelemetry, dockerTelemetry: initialDockerTelemetry, vms, vmMetrics, section }: SystemDashboardProps) {
+export default function SystemDashboard(props: SystemDashboardProps) {
+    const requested = useSearchParams().get('container')
+    return <SystemResourceView key={requested} {...props} requested={requested} />
+}
+
+function SystemResourceView({ requested, id, token, systemTelemetry, dockerTelemetry: initialDockerTelemetry, vms, vmMetrics, section }: SystemDashboardProps & { requested: string | null }) {
     const router = useRouter()
     const { condition: message, setCondition: setMessage } = useClearStateAfter()
-    const [selectedContainerId, setSelectedContainerId] = useState(() => normalizeDockerTelemetry(initialDockerTelemetry).containers[0]?.id || '')
+    const [selectedContainerId, setSelectedContainerId] = useState('')
     const [restartContainer, setRestartContainer] = useState<DockerContainer | null>(null)
     const [stopAllVmsOpen, setStopAllVmsOpen] = useState(false)
     const telemetry = useSystemTelemetry({ id, token, systemTelemetry, dockerTelemetry: initialDockerTelemetry, onError: setMessage })
     const containers = useMemo(() => telemetry.dockerTelemetry.containers.filter((container): container is DockerContainer =>
         Boolean(container) && !['exited', 'dead', 'removing'].includes((container.state || container.status || '').toLowerCase())), [telemetry.dockerTelemetry.containers])
-    const selectedContainer = containers.find(container => container.id === selectedContainerId) || containers[0] || null
+    const selectedContainer = selectContainer(containers, selectedContainerId, requested)
     const { logs, logsReason, logsLoading, loadContainerLogs } = useContainerLogs(id, token, selectedContainer?.name)
     const normalizedVms = Array.isArray(vms) ? vms.filter((vm): vm is VM => Boolean(vm)) : []
     const normalizedMetrics = Array.isArray(vmMetrics) ? vmMetrics.filter((metric): metric is VMMetrics => Boolean(metric)) : []
@@ -57,7 +63,7 @@ export default function SystemDashboard({ id, token, systemTelemetry, dockerTele
     async function handleRestartContainer(container: DockerContainer) {
         setRestartContainer(null)
         setMessage(await restartDocker(container.id))
-        await telemetry.refreshAll(selectedContainerId, setSelectedContainerId)
+        await telemetry.refreshAll(selectedContainer?.id || requested || '', setSelectedContainerId)
     }
 
     async function handleStopAll() {
@@ -80,7 +86,7 @@ export default function SystemDashboard({ id, token, systemTelemetry, dockerTele
 
     return <div className='relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4'>
         <SystemOverviewControls summary={summary} refreshing={telemetry.refreshing} autoRefresh={telemetry.autoRefresh}
-            onRefresh={() => void telemetry.refreshAll(selectedContainerId, setSelectedContainerId)} onToggleAutoRefresh={() => telemetry.setAutoRefresh(value => !value)} />
+            onRefresh={() => void telemetry.refreshAll(selectedContainer?.id || requested || '', setSelectedContainerId)} onToggleAutoRefresh={() => telemetry.setAutoRefresh(value => !value)} />
         <div className='max-w-3xl'><ErrorNotice compact variant='info' message={message as string | null} /></div>
         <AppConfirmDialog open={Boolean(restartContainer)} title={restartContainer ? `Restart ${restartContainer.name}?` : 'Restart container?'}
             body='Active requests in this container may be interrupted.' confirmLabel='Restart' onCancel={() => setRestartContainer(null)}
@@ -92,6 +98,7 @@ export default function SystemDashboard({ id, token, systemTelemetry, dockerTele
             {telemetry.systemUnavailableReason && <TelemetryWarning source='Host' reason={telemetry.systemUnavailableReason} />}
         </div> : null}
         {section === 'virtual-machines' ? <SystemTriage runningContainers={runningContainers} containerCount={containers.length} runningVms={runningVms} {...triage} /> : null}
+        {section === 'containers' && requested && !selectedContainer && <p role='status' className='break-all text-sm text-ui-muted'>No running container matches {requested}. Select a container below.</p>}
         {section === 'containers' ? <ContainersSection containers={containers} selectedContainer={selectedContainer}
             unavailableReason={telemetry.dockerTelemetry.unavailable_reason} logs={logs} logsReason={logsReason} logsLoading={logsLoading}
             onSelect={inspectContainer} onCopy={copyContainer} onRestart={setRestartContainer} onRefreshLogs={container => void loadContainerLogs(container)} /> : null}

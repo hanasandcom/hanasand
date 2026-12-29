@@ -1,5 +1,6 @@
 'use client'
 
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import { Activity, ChevronDown, CircleCheckBig, Hourglass, ServerCrash } from 'lucide-react'
 import LogViewer from './logViewer'
 import type { ReactNode } from 'react'
@@ -36,6 +37,7 @@ export default function TestContent({ test, showLogs, showErrors }: TestContentP
             <div className='flex items-start justify-between gap-3 border-b border-ui-border pb-3'>
                 <div className='min-w-0'>
                     <h1 className='text-lg font-semibold text-ui-text'>Results</h1>
+                    {(isDone || isFailed) && <AskAboutResource question='Explain these service check results and suggest the next diagnostic step.' facts={{ status: test.status, requests: metrics.requests, failureRate: metrics.failureRate, p95: metrics.duration?.p95, errors: errors.length }} />}
                 </div>
                 <div className='flex shrink-0 items-center gap-3'>
                     <div className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${statusTone}`}>

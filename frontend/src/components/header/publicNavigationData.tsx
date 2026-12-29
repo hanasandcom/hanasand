@@ -4,6 +4,8 @@ import {
     BookOpen,
     Code2,
     Gauge,
+    Layers,
+    Server,
     LockKeyhole,
     Radar,
     ShieldAlert,
@@ -11,10 +13,17 @@ import {
 } from 'lucide-react'
 
 export const productItems = [
+    { title: 'Explore all tools', detail: 'Search by task and check access.', href: '/tools', icon: Layers },
+    { title: 'Build', detail: 'AI, workspaces, repositories and APIs.', href: '/tools?area=Build', icon: Code2 },
+    { title: 'Run', detail: 'Machines, containers, checks and logs.', href: '/tools?area=Run', icon: Server },
+    { title: 'Secure', detail: 'Threats, investigations and monitoring.', href: '/tools?area=Secure', icon: ShieldCheck },
+]
+
+export const solutionItems = [
     {
         title: 'Dark Web Monitoring',
         detail: 'Notifies you when your company appears on the dark web.',
-        href: '/findings',
+        href: '/tools/findings',
         icon: BellRing,
     },
     {
@@ -92,7 +101,8 @@ export const resourceItems = [
 ]
 
 export const navigationGroups = [
-    { label: 'Product', items: productItems },
+    { label: 'Products', items: productItems },
+    { label: 'Solutions', items: solutionItems },
     { label: 'Developers', items: developerItems },
     { label: 'Resources', items: resourceItems },
 ]

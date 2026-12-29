@@ -1,4 +1,5 @@
 'use client'
+import { useSandboxTarget } from './useSandboxTarget'
 import { BrowserControlSocket } from './controlSocket'
 import BrowserReportPageClient from './report/pageClient'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -24,8 +25,9 @@ import { useBrowserViewportInput } from './components/useBrowserViewportInput'
 import { useBrowserStreamMonitor } from './components/useBrowserStreamMonitor'
 import { embeddedBrowserRequest, embeddedSessionTimeout } from './embeddedBrowserRequest'
 export default function BrowserPageClient({ initialData, resultId, resultRunId }: { initialData: BrowserInitialData; resultId?: string; resultRunId?: string }) {
-    const [formReady, setFormReady] = useState(false); const [embedded, setEmbedded] = useState(false)
-    const [target, setTarget] = useState(''); const [sessionState, setSessionState] = useState<SessionState>('prompt')
+    const { target, setTarget, formReady } = useSandboxTarget()
+    const [embedded, setEmbedded] = useState(false)
+    const [sessionState, setSessionState] = useState<SessionState>('prompt')
     const [socketState, setSocketState] = useState<SocketState>('closed')
     const [profiles, setProfiles] = useState<SandboxProfile[]>(defaultProfiles)
     const [selectedProfileId, setSelectedProfileId] = useState(defaultProfiles[0].id)
@@ -130,9 +132,6 @@ export default function BrowserPageClient({ initialData, resultId, resultRunId }
     const fallbackInteractive = sessionState === 'live' && socketState === 'open' && !streamUrl && !activeTool && Boolean(activeViewportImage)
     const waitingForFrame = runIsActive && !activeViewportImage && !streamUrl
     const waitingSeconds = runStartedAt && runIsActive && waitingForFrame ? Math.floor((clockNow - runStartedAt) / 1000) : 0
-    useEffect(() => {
-        setFormReady(true)
-    }, [])
     useEffect(() => {
         if (!clockIsActive) return
         setClockNow(Date.now())

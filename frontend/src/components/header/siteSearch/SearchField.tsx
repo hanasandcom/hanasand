@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Loader2, Search, Sparkles } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { currentTool, relatedTools } from '@/utils/routes/toolCatalog'
+import { usePathname, useRouter } from 'next/navigation'
 import { useCommandRoutes } from './CommandSearch'
 import { matchCommand } from './commandRoutes'
 import { directIntelligence, intelligenceTarget } from './intelligence'
@@ -28,6 +29,8 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
     const term = query.trim().toLowerCase()
     const direct = directIntelligence(term)
     const routes = useCommandRoutes()
+    const tool = currentTool(usePathname())
+    const related = tool && !term ? relatedTools(tool).filter(item => routes.some(route => route.href === item.href)) : []
     const { cases, actors, savedSearches, watchTerms, loading, casesLoading } = useSearchData(true, token, direct ? '' : term)
     const matches = term && !direct ? matchCommand(routes, term) : []
     const partial = Boolean(matches.length && matches[0].score < 3)
@@ -37,7 +40,10 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
     const profiles = direct ? [direct] : actors
     const tickets = token ? filterItems(cases, term).slice(0, 6) : []
     const groups: SearchGroup[] = [
-        { title: 'ROUTES', icon: 'route', items: pages },
+        { title: 'RELATED TOOLS', icon: 'route', items: related.map(item => ({
+            id: 'tool:' + item.slug, title: item.title, href: item.href, detail: item.description,
+        })) },
+        { title: 'ROUTES', icon: 'route', items: pages.filter(page => !related.some(item => item.href === page.href)) },
         { title: 'THREAT INTELLIGENCE', icon: 'actor', items: profiles },
         { title: 'CASES', icon: 'case', items: tickets },
         { title: 'SAVED SEARCHES', icon: 'route', items: filterItems(savedSearches, term).slice(0, 4) },
@@ -103,6 +109,10 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
             {children}
         </div>
         <div className='max-h-[60dvh] overflow-auto p-3'>
+            {tool && !term && <button type='button' className='mb-2 flex w-full items-center gap-2 rounded-lg bg-ui-raised p-3 text-left text-sm'
+                onClick={() => { setQuery(tool.prompt); select(null) }}>
+                <Sparkles size={16} aria-hidden /> Draft an AI question · {tool.prompt}
+            </button>}
             {unmatched && !pending && <button type='button' disabled={submitted} onClick={() => { select(null); setSubmitted(true) }}
                 className='flex w-full items-center gap-3 rounded-lg bg-ui-raised px-3 py-3 text-sm text-ui-text'>
                 <Sparkles className='h-4 w-4' />{submitted ? 'Checking…' : 'Ask AI'}<span className='ml-auto text-ui-muted'>Enter ↵</span>

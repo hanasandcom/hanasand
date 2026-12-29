@@ -1,5 +1,6 @@
 'use client'
 
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import Link from '@/components/organizations/workspaceLink'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -118,6 +119,7 @@ export function MonitoringCaseDetail({ caseId, organizationId }: { caseId: strin
                 <h1 className='min-w-0 flex-1 wrap-break-word text-xl font-semibold leading-tight sm:text-2xl'>
                     {item?.title || caseId}
                 </h1>
+                {item && <AskAboutResource question='Summarize this incident and suggest what to verify next.' facts={{ title: item.title, occurrences: item.occurrences, lastSeen: item.lastSeenAt }} />}
                 {item && <CaseControls item={item} busy={busy} save={save} setTab={setTab} setResolving={setResolving} />}
             </div>
             <p role='status' className='sr-only'>{busy ? 'Saving…' : notice}</p>
