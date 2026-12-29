@@ -39,3 +39,15 @@ test('three successful browser visits stay in history even without a separate se
     expect(html.match(/Page text/g)).toHaveLength(3)
     expect(html).toContain('https://paper3.example/')
 })
+
+test('capacity errors are plain Server busy text and other failures keep their cause', () => {
+    const noop = () => {}
+    const render = (content: string) => renderToStaticMarkup(<ChatTranscript conversation={{ messages: [
+        { id: 'answer', role: 'assistant', content, error: true },
+    ] } as unknown as AIConversation} isThinking={false} scrollRef={{ current: null }} suggestions={[]} onSelectSuggestion={noop}
+    onEditPrompt={noop} onDeletePrompt={noop} onMovePrompt={noop} onPreview={noop} />)
+    const html = render('The model queue is full. This request did not start.')
+    expect(html).toContain('Server busy')
+    expect(html).not.toContain('border-ui-danger')
+    expect(render('File missing')).toContain('File missing')
+})

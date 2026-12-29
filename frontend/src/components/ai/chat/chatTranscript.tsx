@@ -80,7 +80,7 @@ export function ChatTranscript({
                         ? 'ml-auto text-left text-ui-text'
                         : message.role === 'tool'
                             ? 'rounded-xl border border-ui-border bg-ui-raised px-4 py-3.5 text-ui-muted'
-                            : message.error ? 'rounded-xl border border-ui-danger/30 px-4 py-3.5 text-ui-text' : 'text-ui-text'
+                            : 'text-ui-text'
                     return <article key={message.id} aria-label={articleLabel} className={`group/reply max-w-3xl ${articleClass}`}>
                         {message.role === 'user' ? <>
                             {author && <div className='mb-1.5 text-right text-xs font-medium text-ui-muted'>{author}</div>}
@@ -93,7 +93,7 @@ export function ChatTranscript({
                             ? <ProjectActivity message={message} onStartupTiming={onProjectStartupTiming} />
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
                                 <div className='flex flex-wrap items-end gap-x-2 [&>div]:min-w-[min(10rem,100%)] [&>div]:flex-1'>
-                                    {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
+                                    {message.content && !titleOnly ? <MarkdownBlock content={message.error && busyError.test(message.content) ? 'Server busy' : message.content} assistant pages={browser?.pages}
                                         onAttachmentReference={setAttachmentReference}/> : null}
                                     {!rows.labels.length && timer}
                                 </div>
@@ -173,3 +173,5 @@ function PromptActions({ id, onEdit, onDelete, onMove }: { id: string, onEdit: (
 }
 
 const actionButton = 'grid h-7 w-7 place-items-center rounded-full text-ui-muted hover:bg-ui-canvas hover:text-ui-text'
+
+const busyError = /^(?:The model queue is full\.|All operation slots are busy\.|Model request failed with status (?:429|503)\b|Server busy\b)/i
