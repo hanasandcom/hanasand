@@ -1,31 +1,47 @@
-import ContainerHostPlans from '@/components/vms/containerHostPlans'
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { ArrowUpRight, KeyRound, Radar, Server, ShieldCheck } from 'lucide-react'
 import { buildRouteMetadata } from '../seo'
-import { commercialAccessPlans } from '@/utils/commercialAccess'
-import CommercialPlanCard from '@/components/commercialAccess/commercialPlanCard'
+import { commercialAccessPlans, containerAccessPlans } from '@/utils/commercialAccess'
+import PackageBuilder from './packageBuilder'
+import CheckoutButton from './checkoutButton'
 
 export const metadata: Metadata = buildRouteMetadata({
     title: 'Pricing',
-    description: 'Clear monthly plans for Hanasand threat intelligence, monitoring, scanning, and API access.',
+    description: 'Choose AI usage, workspace seats, compute, logs and security tools. Request a monthly quote or buy individual add-ons.',
     path: '/pricing',
-    keywords: ['hanasand pricing', 'threat monitoring pricing', 'security scanner pricing'],
+    keywords: ['Hanasand pricing', 'AI workspaces', 'log volume', 'monitoring'],
 })
 
 export default function PricingPage() {
     return (
-        <main className='min-h-app-viewport bg-ui-canvas px-4 py-14 text-ui-text md:px-8'>
-            <div className='mx-auto grid max-w-7xl gap-8'>
-                <header className='mx-auto grid max-w-3xl gap-3 text-center'>
-                    <p className='text-sm font-semibold uppercase text-ui-primary'>Pricing</p>
-                    <h1 className='text-4xl font-semibold md:text-6xl'>Know more. Respond faster.</h1>
-                    <p className='text-lg leading-8 text-ui-muted'>Search threats. Watch your exposure. Scan your attack surface. Investigate what you find.</p>
-                </header>
-                <section className='grid gap-3 md:grid-cols-2 xl:grid-cols-4' aria-label='Available plans'>
-                    {commercialAccessPlans.map(plan => <CommercialPlanCard key={plan.id} plan={plan} surface='marketing' />)}
-                </section>
-                <ContainerHostPlans />
-                <p className='text-center text-xs text-ui-muted'>Secure checkout is handled by Stripe.</p>
-            </div>
+        <main className='mx-auto grid min-h-app-viewport max-w-5xl content-start gap-8 px-4 py-10 text-ui-text md:px-10 md:py-16'>
+            <header className='flex flex-wrap items-center justify-between gap-3'>
+                <h1 className='text-4xl font-medium tracking-tight'>Pricing</h1>
+                <Link href='/subscription' className='inline-flex items-center gap-2 text-sm hover:underline'>Manage subscriptions <ArrowUpRight size={16} /></Link>
+            </header>
+            <PackageBuilder />
+            <section>
+                <h2 className='mb-2 text-xl font-semibold'>Individual add-ons</h2>
+                {commercialAccessPlans.map(plan => {
+                    const Icon = plan.id === 'monitoring' ? ShieldCheck : Radar
+                    return (
+                        <div key={plan.id} className='flex flex-wrap items-center gap-3 border-b border-ui-border/60 py-4'>
+                            <Icon size={18} aria-hidden className='text-ui-danger' />
+                            <div className='min-w-40 grow text-sm font-medium'>{plan.name}<p className='text-xs font-normal text-ui-muted'>{plan.quota}</p></div>
+                            <span className='text-sm'>{plan.priceNok} kr / month</span>
+                            <CheckoutButton plan={plan.id} />
+                        </div>
+                    )
+                })}
+                <Link href='/subscription#container-host-options' className='flex flex-wrap items-center gap-3 border-b border-ui-border/60 py-5 text-sm hover:underline'>
+                    <Server size={18} className='text-ui-danger' />Automatic failover
+                    <span className='ml-auto'>{containerAccessPlans[0].priceNok} kr / container / month</span><ArrowUpRight size={16} />
+                </Link>
+                <Link href='/pwned' className='flex items-center gap-3 py-5 text-sm hover:underline'>
+                    <KeyRound size={18} className='text-ui-danger' />Password check<span className='ml-auto'>Free</span><ArrowUpRight size={16} />
+                </Link>
+            </section>
         </main>
     )
 }

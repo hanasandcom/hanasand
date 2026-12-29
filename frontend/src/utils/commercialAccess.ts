@@ -15,14 +15,6 @@ export const commercialAccessPlans = [
         summary: 'Monitor relevant public intelligence and turn matches into alerts and cases.',
         features: ['Customer watchlists', 'Evidence-backed alerts', 'Case workflow', 'Source health and freshness'],
     },
-    {
-        id: 'scanner',
-        name: 'Security Scanner',
-        priceNok: 299,
-        quota: '10 monitored targets',
-        summary: 'Run scheduled security checks against approved websites and review the findings.',
-        features: ['Scheduled scans', 'Severity-based findings', 'Scan history', 'Run-now controls'],
-    },
 ] as const
 
 export const containerAccessPlans = [

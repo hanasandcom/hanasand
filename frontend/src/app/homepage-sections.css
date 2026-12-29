@@ -24,7 +24,7 @@
   border-color: var(--ui-border) !important;
   border-radius: 16px;
   background: var(--ui-panel) !important;
-  box-shadow: 0 24px 80px var(--ui-shadow) !important;
+  box-shadow: none !important;
 }
 
 .home-page [data-home-incident-panel] [class*='bg-ui-panel'] {
