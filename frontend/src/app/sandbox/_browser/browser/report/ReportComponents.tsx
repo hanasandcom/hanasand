@@ -27,7 +27,7 @@ export type NetworkRequestRow = {
 }
 
 const symbols: Record<string, typeof Route> = {
-    'URL timeline': Route, Providers: ShieldCheck, Screenshots: Images, 'Network evidence': Network,
+    'Navigation': Route, 'Redirects': Route, Providers: ShieldCheck, Screenshots: Images, 'Network evidence': Network,
     Logs: Terminal, 'Load times': ChartNoAxesCombined, 'Source code': FileCode2, 'Script artifacts': FileCode2,
 }
 

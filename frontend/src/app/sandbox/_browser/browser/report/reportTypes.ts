@@ -1,3 +1,4 @@
+import type {SandboxNetworkSummary} from '../types/session'
 import type { NetworkRequestRow } from './ReportComponents'
 import type { SiteNetwork } from '../SiteNetworkDetails'
 import type { RunMetrics } from '../BrowserRunMetrics'
@@ -22,7 +23,7 @@ export type BrowserReport = {
         capturedAt?: string
         reason?: string
         image?: string | null
-        networkSummary?: { recentRequests?: NetworkRequestRow[] }
+        networkSummary?: Pick<SandboxNetworkSummary,'documents'|'documentsTruncated'> & { recentRequests?: NetworkRequestRow[] }
         frameQuality?: { looksBlank?: boolean; visibleTextLength?: number; elementCount?: number }
         evidence?: { verdict?: string; sourceUrls?: string[]; textExcerpt?: string; sourceCode?: string }
     }>
@@ -36,7 +37,7 @@ export type BrowserReport = {
         verdict?: string
         evidenceChecklist?: Record<string, number>
         providerReports?: Array<{ tool?: string; status?: string; verdict?: string; url?: string; vendorFlagged?: number; vendorTotal?: number; alertCount?: number; communityCommentCount?: number; communityComments?: string[]; communitySummary?: string; screenshotCaptured?: boolean; deobfuscatedCode?: string; signals?: string[]; threatAssociations?: Array<{ name?: string; confidence?: string; source?: string }>; error?: string }>
-        networkEvidence?: {
+        networkEvidence?: Pick<SandboxNetworkSummary,'documents'|'documentsTruncated'> & {
             requests?: number
             responses?: number
             blockedOrFailed?: number

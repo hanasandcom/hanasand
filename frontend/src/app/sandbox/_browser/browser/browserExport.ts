@@ -137,6 +137,8 @@ export function buildShareableAnalystReport(input: Parameters<typeof buildExport
             blockedOrFailed: latestNetwork.failedCount,
             contactedDomains: latestNetwork.domains,
             finalUrl: input.activeUrl || input.summary.urlTimeline.at(-1)?.url || input.target,
+            documents: latestNetwork.documents,
+            documentsTruncated: latestNetwork.documentsTruncated,
             redirectChain: latestNetwork.redirectChain,
             urlStates,
             peerSummary,

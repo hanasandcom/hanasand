@@ -99,6 +99,8 @@ export type SandboxNetworkSummary = {
     domains?: string[]
     recentRequests?: Array<{ url?: string; method?: string; resourceType?: string; status?: number; host?: string; mimeType?: string; initiator?: string; durationMs?: number; ip?: string; asn?: string; port?: number; protocol?: string; tlsIssuer?: string; tlsSubject?: string; tlsValidFrom?: number; tlsValidTo?: number; failure?: string; at?: string }>
     statusCounts?: Record<string, number>
+    documents?: Array<{ url: string; status: number; at: string; durationMs?: number; redirectedFrom?: string }>
+    documentsTruncated?: boolean
     redirectChain?: string[]
     downloads?: Array<{ id?: string; url?: string; fileName?: string; bytes?: number; sha256?: string; hashStatus?: string; at?: string; virusTotal?: { status: string; flagged?: number; total?: number; reportUrl?: string; detail?: string } }>
     recentFailures?: Array<{ url?: string; failure?: string; at?: string }>

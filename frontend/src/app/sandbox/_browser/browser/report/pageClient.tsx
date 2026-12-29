@@ -6,6 +6,7 @@ import { ReportLoading } from './ReportLoading'
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
 import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
+import {NavigationTimeline} from './NavigationTimeline'
 import {RunComparison} from './RunComparison'
 import { ReportChat, AskReport, SavedFindings } from './ReportChat'
 import { ReportPictures } from './ReportPictures'
@@ -17,7 +18,7 @@ import { hasSuspiciousFindings, reportMarkdown } from './presentation'
 import { useEffect, useMemo, useState } from 'react'
 import { browserApiBase } from '../browserSetup'
 import type { BrowserReport } from './reportTypes'
-import { reportUrlTimeline, reportResourceUrls, reportIndicators, reportThreatAssociations, scriptIndicatorList } from './reportData'
+import { reportResourceUrls, reportIndicators, reportThreatAssociations, scriptIndicatorList } from './reportData'
 import { networkRows, NetworkCards, ReportExport, ReportList, ReportPanel, ReportStatistics } from './ReportComponents'
 
 export default function BrowserReportPageClient({ runId = '', token = '', resultId, clientId, onRerun, initialRun = '' }: { initialRun?: string; runId?: string; token?: string; resultId?: string; clientId?: string; onRerun?: (target: string, quick?: boolean) => void }) {
@@ -65,7 +66,6 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
     const networkRequests = [...(report.captures || []).filter(capture => capture.kind !== 'tool').flatMap(capture => capture.networkSummary?.recentRequests || []), ...(analystReport.networkEvidence?.recentRequests || [])]
     const markdown = reportMarkdown(analystReport.markdown || `# Browser report\n\n${report.target || ''}\n\n${summary.narrative || ''}\n\n## Network\n${networkRequests.map(request => [request.method, request.status, request.url].filter(Boolean).join(' ')).join('\n')}`, suspicious)
 
-    const timeline = reportUrlTimeline(report)
     const providers = (analystReport.providerReports || []).filter(provider => !/webcrack/i.test(provider.tool || '') || provider.deobfuscatedCode || provider.status === 'Provider error')
     const verdict = missingVerdict(report) ? report.assessment : analystReport.verdict?.trim()
     const narrative=extraNarrative(summary.narrative,verdict)
@@ -121,14 +121,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                     <AskReport/>
                     <section className='clear-both grid min-w-0 gap-0'>
                         <div className='grid min-w-0'>
-                            <ReportPanel title='URL timeline' count={timeline.length}>
-                                <ReportList items={timeline.map(item => [
-                                    item.capturedAt || '',
-                                    item.reason || 'capture',
-                                    item.url || '',
-                                    item.title || '',
-                                ].filter(Boolean).join(' · '))} empty='No URL timeline saved.' />
-                            </ReportPanel>
+                            <NavigationTimeline report={report}/>
                             <ReportPanel title='Providers' count={providers.length}>
                                 <div className='grid gap-2'>
                                     {providers.map(provider => provider.deobfuscatedCode ? (
