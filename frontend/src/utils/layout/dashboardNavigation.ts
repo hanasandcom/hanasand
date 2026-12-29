@@ -37,6 +37,12 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
             link('Resource explorer', '/resources'),
             link('AI activity', '/agent-activity'),
             link('Notifications', '/notifications'),
+            link('Timeline', '/timeline'),
+        ]),
+        group('Delivery', [
+            link('Deployments', '/deployments'),
+            link('Infrastructure', '/infrastructure'),
+            link('Set up workspace', '/setup'),
         ]),
         group('Tools', [
             link('Explore all tools', '/tools'),

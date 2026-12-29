@@ -15,6 +15,12 @@ type StripeEvent = { id: string, type?: string, data?: { object?: Record<string,
 
 export async function applyStripeEvent(event: StripeEvent, query: typeof run) {
     const object = event.data!.object!
+    if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.expired') {
+        const meta = object.metadata as Record<string, unknown> | undefined
+        if (typeof meta?.user_id === 'string' && typeof meta.checkout_key === 'string') {
+            await query('DELETE FROM billing_checkout_holds WHERE user_id=$1 AND checkout_key=$2', [meta.user_id,meta.checkout_key])
+        }
+    }
     if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
         const parent = object.parent as { subscription_details?: { subscription?: string, metadata?: Record<string,string> } } | undefined
         const details = parent?.subscription_details || object.subscription_details as { metadata?: Record<string,string>, subscription?: string } | undefined

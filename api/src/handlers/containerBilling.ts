@@ -3,6 +3,7 @@ import { assertFailoverAvailable } from '#utils/vms/failover.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import run from '#db'
+import { reserve } from './billingSpend.ts'
 import { checkoutLimit } from './billingControls.ts'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
@@ -99,6 +100,12 @@ export async function createContainerCheckout(req: FastifyRequest, res: FastifyR
             }
             const site = (process.env.FRONTEND_URL || 'https://hanasand.com').replace(/\/$/, '')
             const params = containerCheckoutBody({ id: purchase.id, userId: auth.id!, vmName: vm.name, feature, site })
+            const key = 'container-' + purchase.id
+            if (!await reserve(auth.id!,key,containerPlans[feature].priceNok,Math.floor(Date.now()/1000)+25*3600)) {
+                return res.status(403).send({error:'Check your monthly limit and pending payments.'})
+            }
+            params.set('metadata[user_id]',auth.id!)
+            params.set('metadata[checkout_key]',key)
             const customer = (await run('SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1', [auth.id!])).rows[0]
             if (customer?.stripe_customer_id) params.set('customer', customer.stripe_customer_id)
             const session = await stripe('checkout/sessions', params, 'container-' + purchase.id)

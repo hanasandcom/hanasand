@@ -1,3 +1,4 @@
+import { reservePayment } from '../reserve'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { commercialAccessPlans } from '@/utils/commercialAccess'
@@ -8,6 +9,7 @@ import serverDeviceProofHeaders from '@/utils/auth/serverDeviceProofHeaders'
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request) {
+    if (request.headers.get('sec-fetch-site') === 'cross-site') return new Response(null, {status:403})
     const params = new URL(request.url).searchParams
     const json = params.get('format') === 'json'
     const selected = params.get('plan')
@@ -59,9 +61,12 @@ export async function GET(request: Request) {
         'subscription_data[metadata][user_id]': id,
         'subscription_data[metadata][plan_id]': plan.id,
     })
+    const unique = await reservePayment(id,token,body,plan.priceNok)
+    if (typeof unique !== 'string') return unique
     const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
         method: 'POST',
-        headers: { Authorization: `Basic ${Buffer.from(`${secret}:`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: { 'Idempotency-Key':unique, Authorization: `Basic ${Buffer.from(`${secret}:`).toString('base64')}`,
+            'Content-Type': 'application/x-www-form-urlencoded' },
         body,
         cache: 'no-store',
     })

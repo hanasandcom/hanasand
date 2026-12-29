@@ -1,5 +1,6 @@
 'use client'
 
+import ContextReview from './assistant/contextReview'
 import LiveActivity from './chat/liveActivity'
 import { BrowserApproval } from './chat/browserControls'
 
@@ -89,6 +90,7 @@ export default function ChatPane({
                 latestArtifacts={latestArtifacts}
                 onToggleArtifacts={() => setShowArtifacts(previous => !previous)}
             />
+            {!readOnly && <ContextReview draft={composer} onEdit={onComposerChange}/>}
             <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
                 <div className='relative grid min-h-0 min-w-0'>
                     <ChatTranscript onRetry={readOnly ? undefined : onRetry} browser={browser} stopAgent={onStop}

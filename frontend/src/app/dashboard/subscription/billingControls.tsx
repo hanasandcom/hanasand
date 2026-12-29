@@ -36,16 +36,25 @@ export function BillingControls({ data, refresh }: { data: UsageData, refresh: (
                 <Link href='/organizations/watchlists'>Shared watchlists ↗</Link></div>
         </details>
         <details>
-            <summary className='flex cursor-pointer items-center gap-2 py-4'><Wallet size={16}/> Checkout limit
+            <summary className='flex cursor-pointer items-center gap-2 py-4'><Wallet size={16}/> Monthly spending limit
                 <span className='ml-auto text-xs text-ui-muted'>
                     {data.checkoutLimit == null?'Off':data.checkoutLimit+' kr'} ＋</span></summary>
-            <p className='text-xs text-ui-muted'>Maximum monthly price per new checkout. Set 0 to block new checkouts.
-                Existing sessions and renewals are unaffected.</p>
+            <p className='text-xs text-ui-muted'>New purchases count toward your total monthly price, including pending checkouts.
+                Lowering the limit won’t cancel renewals or payment links already issued.</p>
+            {data.spend && <div className='mt-3 grid gap-1 text-xs'>
+                <p>Subscriptions · {data.spend.unknown?'Some prices unavailable':data.spend.recurring+' kr/month'}</p>
+                <p>Pending · {data.spend.pending} kr/month</p>
+                {data.checkoutLimit != null && !data.spend.unknown &&
+                    <p>Available · {Math.max(0,data.checkoutLimit-data.spend.recurring-data.spend.pending)} kr/month</p>}
+                {data.spend.unknown && data.checkoutLimit != null && <p>New checkouts are blocked while a price is unavailable.</p>}
+            </div>}
+            <p className='mt-2 text-xs text-ui-muted'>Unused reservations clear automatically. Set 0 to block new purchases.</p>
             <form className='flex flex-wrap items-center gap-3 py-3' onSubmit={event=>{
                 event.preventDefault()
                 void save(Number(new FormData(event.currentTarget).get('amount')))
             }}>
-                <input key={data.checkoutLimit} aria-label='Checkout limit in kroner' name='amount' type='number' min={0} max={999999}
+                <input key={data.checkoutLimit} aria-label='Monthly spending limit in kroner'
+                    name='amount' type='number' min={0} max={999999}
                     defaultValue={data.checkoutLimit ?? ''} required className='w-28 rounded-lg bg-ui-panel p-2'/> kr
                 <button disabled={saving} className='rounded-lg bg-ui-raised px-3 py-2'>Save</button>
                 {data.checkoutLimit != null && <button type='button' disabled={saving} onClick={()=>save(null)}>Remove</button>}

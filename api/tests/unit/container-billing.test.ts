@@ -6,6 +6,7 @@ let purchase: Record<string, unknown>
 let subscription: Record<string, unknown>
 let calls = 0
 let limit: number | null = null
+const holds = new Map<string,number>()
 let premium: unknown
 let policyCalls: boolean[] = []
 const id = '11111111-1111-4111-8111-111111111111'
@@ -14,7 +15,16 @@ mock.module('../../src/utils/vms/failover.ts', () => ({ assertFailoverAvailable:
 mock.module('../../src/utils/vms/ensureAlwaysRunning.ts', () => ({ applyAlwaysRunning: async (_vm: unknown, enabled: boolean) => { policyCalls.push(enabled) } }))
 mock.module('../../src/utils/db.ts', () => ({
     withDatabaseAdvisoryLock: async (_key: string, work: () => Promise<unknown>) => work(),
+    withTransaction: async (work: (query: unknown) => Promise<unknown>) => work((await import('../../src/utils/db.ts')).default),
     default: async (sql: string, values: unknown[] = []) => {
+        if (sql.includes('WITH recurring')) {
+            const pending = [...holds].reduce((sum,[key,value])=>sum+(key===values[1]?0:value),0)
+            return {rows:[{cap:limit,recurring:199,pending,unknown:false}]}
+        }
+        if (sql.startsWith('INSERT INTO billing_checkout_holds')) {
+            holds.set(String(values[1]),Number(values[2]))
+            return {rowCount:1}
+        }
         if (sql.includes('billing_checkout_limits')) {
             if (sql.startsWith('DELETE')) limit = null
             if (sql.startsWith('INSERT')) limit = Number(values[1])
@@ -33,6 +43,7 @@ const realFetch = globalThis.fetch
 beforeEach(() => {
     process.env.CONTAINER_HOST_OPTIONS_ENABLED = 'true'
     limit = null
+    holds.clear()
     user = 'owner'; calls = 0; premium = undefined; policyCalls = []
     vm = { name: 'example-container', owner: 'owner', primary_host: 'inspur', deleted_at: null, always_running_premium: false }
     purchase = { id, vm_name: vm.name, user_id: 'owner', feature: 'failover', status: 'pending', stripe_subscription_id: 'sub_example' }
@@ -124,4 +135,31 @@ test('checkout limit accepts zero, rejects invalid changes and blocks new purcha
     expect(res.statusCode).toBe(403)
     expect(await save(null)).toBe(200)
     expect(limit).toBeNull()
+})
+
+test('monthly guard counts active and pending amounts, admitting an identical retry once', async () => {
+    const {reserve,fitsBudget} = await import('../../src/handlers/billingSpend.ts')
+    limit = 297
+    expect(await reserve('owner','one',49,1234)).toBe(true)
+    expect(await reserve('owner','one',49,1234)).toBe(true)
+    expect(await reserve('owner','two',49,1234)).toBe(true)
+    expect(await reserve('owner','three',1,1234)).toBe(false)
+    expect(fitsBudget({limit:500,recurring:0,pending:0,unknown:true},1)).toBe(false)
+    limit = null
+    expect(await reserve('owner','three',499,1234)).toBe(true)
+})
+
+test('reservation route refuses forged totals and keys outside the web namespace', async () => {
+    const { reserveCheckout } = await import('../../src/handlers/billingSpend.ts')
+    const attempt = async (total:number,key:string) => {
+        const res = reply()
+        await reserveCheckout({headers:{},body:{plan:'monitoring',total,key}} as never,res as never)
+        return res.statusCode
+    }
+    expect(await attempt(1,'a'.repeat(64))).toBe(400)
+    expect(await attempt(499,'container-test')).toBe(400)
+    limit = 697
+    expect(await attempt(499,'a'.repeat(64))).toBe(422)
+    limit = 698
+    expect(await attempt(499,'a'.repeat(64))).toBe(200)
 })

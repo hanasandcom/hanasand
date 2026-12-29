@@ -37,5 +37,11 @@ export default async function Personal() {
             </div>
         </div>
         <UsagePulse/>
+        <nav aria-label='Workspace shortcuts' className='mt-4 flex flex-wrap gap-5 text-sm text-ui-muted'>
+            <Link href='/setup'>Set up workspace ↗</Link>
+            <Link href='/timeline'>Timeline ↗</Link>
+            <Link href='/infrastructure'>Infrastructure ↗</Link>
+            <Link href='/deployments'>Deployments ↗</Link>
+        </nav>
     </section>
 }

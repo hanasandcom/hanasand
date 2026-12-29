@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import run from '#db'
+import run, { withTransaction } from '#db'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 
 export async function checkoutLimit(user: string): Promise<number | null> {
@@ -12,15 +12,19 @@ export async function setCheckoutLimit(req: FastifyRequest, reply: FastifyReply)
     const auth = await tokenWrapper(req, reply)
     if (!auth.valid || !auth.id) return reply.status(401).send()
     const limit = (req.body as { limit?: unknown })?.limit
-    if (limit === null) {
-        await run('DELETE FROM billing_checkout_limits WHERE user_id=$1', [auth.id])
-    } else {
-        if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 0 || limit > 999999) {
-            return reply.status(400).send({ error: 'Enter a whole number from 0 to 999999.' })
-        }
-        await run(`INSERT INTO billing_checkout_limits(user_id,limit_nok) VALUES ($1,$2)
-            ON CONFLICT (user_id) DO UPDATE SET limit_nok=EXCLUDED.limit_nok`, [auth.id, limit])
+    if (limit !== null && (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 0 || limit > 999999)) {
+        return reply.status(400).send({ error: 'Enter a whole number from 0 to 999999.' })
     }
+    const user = auth.id
+    await withTransaction(async query => {
+        await query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['checkout:' + user])
+        if (limit === null) {
+            await query('DELETE FROM billing_checkout_limits WHERE user_id=$1', [user])
+        } else {
+            await query(`INSERT INTO billing_checkout_limits(user_id,limit_nok) VALUES ($1,$2)
+                ON CONFLICT (user_id) DO UPDATE SET limit_nok=EXCLUDED.limit_nok`, [user, limit])
+        }
+    })
     return reply.send({ limit })
 }
 

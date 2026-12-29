@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { reservePayment } from '../reserve'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { authApiUrl } from '@/utils/auth/authApiUrl'
@@ -52,7 +52,8 @@ export async function POST(request: Request) {
         body.set('metadata[' + key + ']', value)
         body.set('subscription_data[metadata][' + key + ']', value)
     }
-    const unique = createHash('sha256').update(body.toString()).update(String(Math.floor(Date.now() / 1800000))).digest('hex')
+    const unique = await reservePayment(id,token,body,quote.total,limits)
+    if (typeof unique !== 'string') return unique
     const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
         method: 'POST', headers: { Authorization: 'Bearer ' + secret, 'Idempotency-Key': unique },
         body, cache: 'no-store', signal: AbortSignal.timeout(15000),

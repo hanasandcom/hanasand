@@ -57,7 +57,7 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
             const result = await response.json()
             if (response.status === 422) {
                 setCheckout(false)
-                setNotice('Above your checkout limit. Change it in Usage & billing.')
+                setNotice('Review your monthly limit and pending payments in Usage & billing.')
                 return
             }
             if (!response.ok || new URL(result.url).origin !== 'https://checkout.stripe.com') throw new Error()

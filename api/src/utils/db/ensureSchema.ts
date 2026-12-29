@@ -129,6 +129,12 @@ async function ensureIdentityDataBoundaryWithRetry() {
 async function applySchema() {
     await ensurePlatformSchema()
     await ensureLoadTestSchema()
+    await queryOnce(`CREATE TABLE IF NOT EXISTS inbox_receipts (
+        user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+        scope TEXT NOT NULL,
+        receipt_ids TEXT[] NOT NULL,
+        PRIMARY KEY(user_id,scope)
+    )`)
     await ensureBillingSchema()
     await ensureSupportSchema()
     await ensureAccountDeletionSchema()

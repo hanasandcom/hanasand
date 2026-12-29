@@ -1,0 +1,12 @@
+.panel {
+    width: min(100vw, 29rem);
+    height: calc(100dvh - 4.5rem);
+}
+@media (min-width: 1280px) {
+    :global(body):has(.panel:not([hidden])) :global([data-route-frame]) {
+        width: calc(100% - 29rem);
+    }
+}
+@media (max-width: 639px) {
+    .panel { width: 100%; height: 100dvh; padding-top: env(safe-area-inset-top); }
+}

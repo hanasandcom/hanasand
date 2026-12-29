@@ -12,6 +12,7 @@ type Point = { day: string, key: string, amount: number }
 type Run = { runs?: number, hour?: string | null, day: string, model: string, platform: string, input: number, output: number, tools: number, title: string, chat: string }
 type Message = {hour?: string | null, day: string, model: string, platform: string, messages: number}
 export type UsageData = {
+    spend?: {recurring: number, pending: number, unknown: boolean}
     checkoutLimit?: number | null
     memberUsage?: {name: string, runs: number, tokens: number}[]
     hourly?: Point[], runs?: Run[], messages?: Message[], quotas: Meter[], history: Point[] }

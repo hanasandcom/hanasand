@@ -12,6 +12,7 @@ import {
     deleteProfileSshKey,
 } from '../handlers/profileSshKeys.ts'
 import getUser from '../handlers/user/get.ts'
+import { personalEvents, readMarkers } from '../handlers/workspaceActivity.ts'
 import getAiContext from '../handlers/aiContext.ts'
 import { getAiCoreMemory, postAiCoreMemory } from '../handlers/aiCoreMemory.ts'
 import { getProfileStats } from '../handlers/profileStats.ts'
@@ -80,6 +81,9 @@ import {
 import type { FastifyInstance } from 'fastify'
 
 export async function registerUserContentRoutes(fastify: FastifyInstance) {
+    fastify.get('/workspace/activity', personalEvents)
+    fastify.get('/workspace/receipts', readMarkers)
+    fastify.post('/workspace/receipts', readMarkers)
     // User handlers
     fastify.get('/users', getUsers)
     fastify.get('/ai/context', getAiContext)

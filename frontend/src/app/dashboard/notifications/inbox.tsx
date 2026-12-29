@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useReceipts } from './useReceipts'
 import Link from 'next/link'
 import { Bell, Activity, Gauge, RefreshCw, Sparkles, CheckCheck } from 'lucide-react'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
@@ -17,23 +18,13 @@ async function load(url: string) {
 }
 export default function Notifications({ account }: {account: string}) {
     const { organizationId } = useWorkspace()
-    return <Inbox key={organizationId} storageKey={JSON.stringify(['alerts', account, organizationId])}/>
+    return <Inbox key={account+organizationId} storageKey={JSON.stringify(['alerts', account, organizationId])}/>
 }
 
 function Inbox({ storageKey }: {storageKey: string}) {
     const [rows,setRows] = useState<Notice[]>([])
-    const [read,setRead] = useState<string[]>([])
-    useEffect(()=>{
-        try {
-            const ids = JSON.parse(localStorage.getItem(storageKey) || '[]')
-            if (Array.isArray(ids)) setRead(ids)
-        } catch { /* Storage can be disabled. */ }
-    },[storageKey])
-    function mark(ids: string[]) {
-        const next = [...new Set([...ids,...read])].slice(0,500)
-        setRead(next)
-        try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* Session only. */ }
-    }
+    const {organizationId} = useWorkspace()
+    const {read,mark,offline} = useReceipts(storageKey,organizationId)
     const [unread,setUnread] = useState(false)
     const [errors,setErrors] = useState<string[]>([])
     const [refresh,reload] = useState(0)
@@ -79,6 +70,7 @@ function Inbox({ storageKey }: {storageKey: string}) {
             <button className={control+' flex items-center gap-2'} onClick={()=>mark(rows.map(r=>r.id))}>
                 <CheckCheck size={16}/>Mark all read</button>
         </div>
+        {offline && <p role='status' className='py-3 text-ui-muted'>Read status hasn’t synced. Retrying when connected.</p>}
         {errors.length>0 && <p role='status' className='py-3 text-ui-muted'>Unavailable · {errors.join(', ')}</p>}
         <div className='divide-y divide-ui-border border-t border-ui-border'>
             {!busy && !visible.length && <p className='py-6 text-ui-muted'>{errors.length?'No additional alerts':'You’re caught up'}</p>}

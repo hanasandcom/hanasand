@@ -1,3 +1,4 @@
+import Builder from './builder'
 import { ArrowUpRight, Radio, Globe, ChartLine, Clock } from 'lucide-react'
 import Link from 'next/link'
 import { workflows } from '../workflows'
@@ -10,6 +11,7 @@ export default function Workflows() {
             <Link href='/automation/cron'>Cron jobs ↗</Link>
             <Link href='/notifications'>Notifications ↗</Link>
         </div>
+        <Builder/>
         <h2 className='border-t border-ui-border pt-5 text-sm text-ui-muted'>Start from a template</h2>
         {[...workflows,{key:'schedule',name:'Schedule a reminder',
             description:'Choose a one-time or recurring notification.'}].map(({key,name,description},i)=>{

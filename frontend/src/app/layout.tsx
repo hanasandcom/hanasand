@@ -1,3 +1,4 @@
+import AssistantSidebar from '@/components/ai/assistant/sidebar'
 import { normalizeTheme, themeSurfaces } from '@/components/theme/palette'
 import WorkspaceProvider from '@/components/organizations/workspaceProvider'
 import { readWorkspace, WORKSPACE_COOKIE } from '@/utils/organizations/workspace'
@@ -124,6 +125,8 @@ export default async function layout({ children }: { children: ReactNode }) {
                             >
                                 {children}
                             </RouteFrame>
+                            {token && !impersonatingId && !Cookies.has('impersonation_token') && !Headers.has('x-impersonation-token')
+                                && <AssistantSidebar key={id}/>}
                         </MobileNavigation>
                     </WorkspaceProvider>
                 )}
