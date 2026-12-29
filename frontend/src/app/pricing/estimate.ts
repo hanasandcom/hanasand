@@ -10,7 +10,7 @@ const blocks = {
 
 export const maximum = { seats: 100, ai: 1000, compute: 50, logs: 5000, browser: 1000, checks: 500, intel: 1000, monitoring: 250, scanner: 100 }
 export const packageId = 'workspace-package'
-export const packages = ['Starter', 'Developers', 'Operations'] as const
+export const packages = ['Starter', 'Developers', 'Team', 'Operations'] as const
 
 export function estimate(limits: Package) {
     const keys = Object.keys(starter) as (keyof Package)[]

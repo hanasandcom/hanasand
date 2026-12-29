@@ -1,6 +1,18 @@
 'use client'
 
 import { useState } from 'react'
+import { CreditCard, LoaderCircle } from 'lucide-react'
+
+type PaymentProps = { id?: string, label: string, busy: boolean, disabled?: boolean, onClick: () => void }
+
+export function PaymentButton({ id, label, busy, disabled, onClick }: PaymentProps) {
+    return (
+        <button id={id} type='button' aria-label={label} title={label} aria-busy={busy} disabled={busy || disabled} onClick={onClick}
+            className='grid size-11 place-items-center rounded-full text-ui-text transition-colors hover:bg-ui-raised hover:text-ui-danger disabled:opacity-50'>
+            {busy ? <LoaderCircle size={18} className='animate-spin' aria-hidden /> : <CreditCard size={20} strokeWidth={1.6} aria-hidden />}
+        </button>
+    )
+}
 
 export default function CheckoutButton({ plan }: { plan: string }) {
     const [busy, setBusy] = useState(false)
@@ -29,10 +41,7 @@ export default function CheckoutButton({ plan }: { plan: string }) {
     }
     return (
         <>
-            <button id={plan} type='button' disabled={busy} onClick={checkout}
-                className='min-h-11 rounded-lg border border-ui-border px-4 text-sm font-medium hover:bg-ui-raised'>
-                {busy ? 'Opening…' : 'Checkout'}
-            </button>
+            <PaymentButton id={plan} label={'Checkout · ' + (plan === 'monitoring' ? 'Dark Web Monitoring' : 'Threat Intelligence')} busy={busy} onClick={checkout} />
             {error && <p className='w-full text-sm text-ui-danger' role='alert'>{error}</p>}
         </>
     )
