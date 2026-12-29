@@ -1,13 +1,16 @@
 import { existsSync } from 'node:fs'
 import { createConnection, type Socket } from 'node:net'
+import { createDesktopBackpressureRelay } from './desktopBackpressure.ts'
 
 // SPICE opens independent display, input and cursor streams. Keep all of them
 // inside the same authorized workspace session, never expose a TCP listener.
-export function desktopConsole(name: string, send: (message: object) => void, binary = false) {
+export function desktopConsole(name: string, send: (message: object) => boolean, binary = false,
+    transport?: { waitForDrain: () => Promise<boolean>, isOpen: () => boolean }) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/.test(name)) throw new Error('Invalid desktop name')
     const venus = '/var/lib/hanasand-pd/logs/' + name + '/qemu.spice'
     const path = existsSync(venus) ? venus : '/var/snap/lxd/common/lxd/logs/' + name + '/qemu.spice'
     const sockets = new Map<number, Socket>()
+    const relays = new Map<number, ReturnType<typeof createDesktopBackpressureRelay<Buffer | { type: 'display', channel: number, data: string | null }>>>()
     let closed = false
     send({ type: 'desktop' })
     return {
@@ -24,20 +27,35 @@ export function desktopConsole(name: string, send: (message: object) => void, bi
                 if (existing) throw new Error('Duplicate desktop channel')
                 const socket = createConnection(path)
                 sockets.set(channel, socket)
+                const frames = createDesktopBackpressureRelay<Buffer | { type: 'display', channel: number, data: string | null }>({
+                    send,
+                    sizeOf: frame => Buffer.isBuffer(frame) ? frame.length : Buffer.byteLength(JSON.stringify(frame)),
+                    waitForDrain: () => transport?.waitForDrain() ?? Promise.resolve(false),
+                    isOpen: () => !closed && (transport?.isOpen() ?? true),
+                    pause: () => socket.pause(),
+                    resume: () => socket.resume(),
+                })
+                relays.set(channel, frames)
                 const relay = (value: string | null) => {
-                    if (!closed) send({ type: 'display', channel, data: value })
+                    if (!closed) void frames.push({ type: 'display', channel, data: value })
                 }
                 socket.on('connect', () => relay('open'))
                 socket.on('data', chunk => {
                     if (closed) return
-                    if (!binary) return relay(chunk.toString('base64'))
-                    const frame = Buffer.allocUnsafe(chunk.length + 1)
-                    frame[0] = channel
-                    chunk.copy(frame, 1)
-                    send(frame)
+                    if (binary) {
+                        const frame = Buffer.allocUnsafe(chunk.length + 1)
+                        frame[0] = channel
+                        chunk.copy(frame, 1)
+                        void frames.push(frame)
+                    } else void frames.push({ type: 'display', channel, data: chunk.toString('base64') })
                 })
                 socket.on('error', () => socket.destroy())
-                socket.on('close', () => { sockets.delete(channel); relay(null) })
+                socket.on('close', () => {
+                    sockets.delete(channel)
+                    relays.delete(channel)
+                    if (closed) frames.close()
+                    else void frames.end({ type: 'display', channel, data: null })
+                })
                 return
             }
             if (!existing || typeof data !== 'string' || existing.writableLength > 262144) throw new Error('Invalid desktop input')
@@ -45,6 +63,8 @@ export function desktopConsole(name: string, send: (message: object) => void, bi
         },
         close() {
             closed = true
+            for (const frames of relays.values()) frames.close()
+            relays.clear()
             for (const socket of sockets.values()) socket.destroy()
             sockets.clear()
         },

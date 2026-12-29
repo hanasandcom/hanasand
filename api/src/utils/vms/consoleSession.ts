@@ -17,7 +17,8 @@ const defaults = {
 
 // Keep the browser session alive across guest shutdown and agent startup. All channels
 // belong to the already-authorized browser session and are closed on revocation.
-export function startConsoleSession(name: string, send: (message: object) => void, dependencies = defaults, retryMs = 2000, terminalKey?: string, binaryDisplay = false) {
+export function startConsoleSession(name: string, send: (message: object) => boolean, dependencies = defaults, retryMs = 2000, terminalKey?: string, binaryDisplay = false,
+    displayTransport?: { waitForDrain: () => Promise<boolean>, isOpen: () => boolean }) {
     let desktop: ReturnType<typeof desktopConsole> | undefined
     let closed = false
     let shell: Awaited<ReturnType<typeof openLxdConsole>> | undefined
@@ -87,7 +88,7 @@ export function startConsoleSession(name: string, send: (message: object) => voi
                 const vm = await getLocalLxdInstance(name)
                 if (closed) return
                 if (vm.config?.['user.hanasand.desktop'] === 'argon') {
-                    desktop = desktopConsole(name, send, binaryDisplay)
+                    desktop = desktopConsole(name, send, binaryDisplay, displayTransport)
                     return
                 }
             }

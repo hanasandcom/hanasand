@@ -17,16 +17,18 @@ let valid = true
 let internalMember = false
 let deleted = false
 let revoked = false
+let primaryHost = 'ovhcloud'
 let remoteSocket: FakeSocket | undefined
 let remotePath = ''
 let remoteTerminal = ''
+let localConsoleSend: ((message: object) => boolean) | undefined
 
 class FakeSocket extends EventEmitter {
     readyState: number
     bufferedAmount = 0
     sent: string[] = []
     constructor(open = false) { super(); this.readyState = open ? WebSocket.OPEN : WebSocket.CONNECTING }
-    send(value: string) { this.sent.push(value) }
+    send(value: string | Buffer) { this.sent.push(Buffer.isBuffer(value) ? value.toString() : value) }
     open() { this.readyState = WebSocket.OPEN; this.emit('open') }
     close() { this.readyState = WebSocket.CLOSED; this.emit('close') }
     ping() {}
@@ -38,10 +40,16 @@ mock.module('../../src/utils/auth/organizationPageAccess.ts', () => ({
     default: async () => ({ valid: false }),
     hasHanasandInternalPageAccess: async (id: string) => internalMember && id === 'org-editor',
 }))
-const query = async (sql: string, params: string[] = []) => ({ rows: /SELECT vm_user_(has_access|can_manage)/.test(sql) ? [{ allowed: !revoked && ['owner', 'creator', 'member'].includes(params[1]) }] : [{ primary_host: 'ovhcloud', deleted_at: deleted ? new Date() : null }] })
+const query = async (sql: string, params: string[] = []) => ({ rows: /SELECT vm_user_(has_access|can_manage)/.test(sql) ? [{ allowed: !revoked && ['owner', 'creator', 'member'].includes(params[1]) }] : [{ primary_host: primaryHost, deleted_at: deleted ? new Date() : null }] })
 mock.module('../../src/utils/db.ts', () => ({ default: query, identityQueryOnce: query, isTransientDatabaseError: () => false, withReadDatabase: async (work: () => Promise<unknown>) => work() }))
 mock.module('../../src/utils/recovery.ts', () => ({ recoveryReadOnly: () => false }))
 mock.module('../../src/utils/vms/lxd.ts', () => ({ lxdRequest: async () => { throw new Error('Unexpected host access') }, updateLocalLxdConfig: async () => {} }))
+mock.module('../../src/utils/vms/consoleSession.ts', () => ({
+    startConsoleSession: (_name: string, send: (message: object) => boolean) => {
+        localConsoleSend = send
+        return { close() {}, write() {}, resize() {} }
+    },
+}))
 mock.module('../../src/utils/vms/consoleWorkspaceTicket.ts', () => ({
     verifyVmConsoleWorkspaceTicket: (ticket: unknown) => ticket === 'test-ticket' ? { organizationId: null, expiresAt: Math.floor(Date.now() / 1000) + 60 } : null,
     consumeVmConsoleWorkspaceTicket: () => true,
@@ -84,9 +92,36 @@ test('routes remote browser input, resize, and output through the VM primary hos
         { type: 'resize', cols: 120, rows: 40 },
     ])
     expect(browser.sent.map(value => JSON.parse(value))).toContainEqual({ type: 'ready', username: 'cashflow' })
+    browser.bufferedAmount = 8 * 1024 * 1024 + 1
+    remoteSocket?.emit('message', Buffer.from(JSON.stringify({ type: 'display', channel: 1, data: 'frame' })))
+    expect(browser.readyState).toBe(WebSocket.OPEN)
+    expect(browser.sent.map(value => JSON.parse(value))).not.toContainEqual({ type: 'display', channel: 1, data: 'frame' })
+    browser.bufferedAmount = 0
+    await Bun.sleep(20)
+    expect(browser.sent.map(value => JSON.parse(value))).toContainEqual({ type: 'display', channel: 1, data: 'frame' })
     browser.close()
     expect(remoteSocket?.readyState).toBe(WebSocket.CLOSED)
     remoteSocket = undefined
+})
+
+test('keeps a desktop console open when display frames hit the WebSocket high-water mark', async () => {
+    primaryHost = 'inspur'
+    localConsoleSend = undefined
+    let route: ((socket: FakeSocket, request: unknown) => void) | undefined
+    registerVmConsole({ get: (_path: string, _options: unknown, handler: typeof route) => { route = handler } } as never)
+    const browser = new FakeSocket(true)
+    route?.(browser, { params: { name: 'cashflow' }, headers: { origin: 'https://hanasand.com' }, log: { info: () => {}, warn: () => {}, error: () => {} } })
+    browser.emit('message', Buffer.from(JSON.stringify({ type: 'auth', id: 'owner', token: 'session', workspaceTicket: 'test-ticket', binaryDisplay: true })))
+    await Bun.sleep(5)
+
+    expect(localConsoleSend).toBeDefined()
+    browser.bufferedAmount = 8 * 1024 * 1024 + 1
+    expect(localConsoleSend?.(Buffer.alloc(64 * 1024))).toBe(false)
+    expect(browser.readyState).toBe(WebSocket.OPEN)
+
+    browser.close()
+    localConsoleSend = undefined
+    primaryHost = 'ovhcloud'
 })
 
 test('does not report a sign-in failure while an authenticated remote host console is connecting', async () => {

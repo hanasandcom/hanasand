@@ -8,6 +8,7 @@ import { validateSession } from '#utils/auth/session.ts'
 import { hasHanasandInternalPageAccess } from '#utils/auth/organizationPageAccess.ts'
 import { recoveryReadOnly } from '#utils/recovery.ts'
 import { startConsoleSession } from '#utils/vms/consoleSession.ts'
+import { createDesktopBackpressureRelay } from '#utils/vms/desktopBackpressure.ts'
 import { startVmConsoleActivity } from '#utils/vms/consoleActivity.ts'
 import { internalHostWebSocket, supportedHost } from '#utils/vms/hostTransport.ts'
 import { deviceProofFromWebSocket } from '#utils/auth/deviceProofRequest.ts'
@@ -38,18 +39,39 @@ export default function registerVmConsole(fastify: FastifyInstance) {
         let connectionDeadline: ReturnType<typeof setTimeout> | undefined
         let credentials: { id: string; token: string } | undefined
         let workspaceTicket: VmConsoleWorkspaceTicket | undefined
+        let remoteDisplayRelay: ReturnType<typeof createDesktopBackpressureRelay<object>> | undefined
         let recheck: ReturnType<typeof setInterval> | undefined
         let heartbeat: ReturnType<typeof setInterval> | undefined
         let stopConsoleActivity: (() => void) | undefined
-        const send = (value: object) => {
-            if (socket.bufferedAmount > (Buffer.isBuffer(value) || 'type' in value && value.type === 'display' ? 8 : 1) * 1024 * 1024) { socket.close(1013); close(); return }
-            if (socket.readyState === WebSocket.OPEN) socket.send(Buffer.isBuffer(value) ? value : JSON.stringify(value), { compress: false })
+        const DISPLAY_BUFFER_HIGH_WATER = 4 * 1024 * 1024
+        const DISPLAY_BUFFER_LOW_WATER = 1024 * 1024
+        const send = (value: object): boolean => {
+            if (socket.readyState !== WebSocket.OPEN) return false
+            const display = Buffer.isBuffer(value) || ('type' in value && value.type === 'display')
+            const bytes = Buffer.isBuffer(value) ? value.byteLength : Buffer.byteLength(JSON.stringify(value))
+            if (display && socket.bufferedAmount > 0 && socket.bufferedAmount + bytes > DISPLAY_BUFFER_HIGH_WATER) return false
+            if (socket.bufferedAmount + bytes > 16 * 1024 * 1024) { socket.close(1013); close(); return false }
+            socket.send(Buffer.isBuffer(value) ? value : JSON.stringify(value), { compress: false })
+            return true
+        }
+        const waitForDisplayDrain = () => new Promise<boolean>(resolve => {
+            const check = () => {
+                if (socket.readyState !== WebSocket.OPEN) { resolve(false); return }
+                if (socket.bufferedAmount <= DISPLAY_BUFFER_LOW_WATER) { resolve(true); return }
+                setTimeout(check, 10)
+            }
+            check()
+        })
+        const displayTransport = {
+            waitForDrain: waitForDisplayDrain,
+            isOpen: () => socket.readyState === WebSocket.OPEN,
         }
         const close = () => {
             stopConsoleActivity?.()
             terminal?.close()
             if (upstream?.readyState === WebSocket.CONNECTING) upstream.terminate()
             else upstream?.close()
+            remoteDisplayRelay?.close()
         }
         const fail = (message: string, retryable = false) => {
             clearTimeout(authenticationDeadline)
@@ -98,8 +120,20 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                     if (host.toLowerCase() !== String(config.vm_host_id).toLowerCase()) {
                         remoteHost = host
                         upstream = internalHostWebSocket(host, `/vms/internal/${encodeURIComponent(request.params.name)}/console`, terminalKey)
+                        remoteDisplayRelay = createDesktopBackpressureRelay<object>({
+                            send,
+                            sizeOf: value => Buffer.isBuffer(value) ? value.length : Buffer.byteLength(JSON.stringify(value)),
+                            waitForDrain: waitForDisplayDrain,
+                            isOpen: () => socket.readyState === WebSocket.OPEN && upstream?.readyState === WebSocket.OPEN,
+                            pause: () => { (upstream as (WebSocket & { _socket?: { pause(): void } }) | undefined)?._socket?.pause() },
+                            resume: () => { (upstream as (WebSocket & { _socket?: { resume(): void } }) | undefined)?._socket?.resume() },
+                        })
                         upstream.on('message', raw => {
-                            try { send(JSON.parse(raw.toString())) } catch { fail('Invalid response from the VM host.') }
+                            try {
+                                const message = JSON.parse(raw.toString()) as object & { type?: unknown }
+                                if (message.type === 'display') void remoteDisplayRelay?.push(message)
+                                else send(message)
+                            } catch { fail('Invalid response from the VM host.') }
                         })
                         upstream.on('error', error => {
                             request.log.warn({ err: error, vmName: request.params.name, host }, 'Remote VM console connection failed')
@@ -114,7 +148,7 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                             upstream?.once('close', () => reject(new Error('VM host closed the console before connecting.')))
                         })
                     } else {
-                        terminal = startConsoleSession(request.params.name, send, undefined, 2000, terminalKey, message.binaryDisplay === true)
+                        terminal = startConsoleSession(request.params.name, send, undefined, 2000, terminalKey, message.binaryDisplay === true, displayTransport)
                         stopConsoleActivity = startVmConsoleActivity(request.params.name)
                     }
                     clearTimeout(connectionDeadline)

@@ -39,9 +39,24 @@ export default function registerInternalVmConsole(fastify: FastifyInstance) {
             if (!allowed || socket.readyState !== WebSocket.OPEN) return close()
             clearTimeout(deadline)
             terminal = startConsoleSession(name, value => {
-                if (socket.bufferedAmount > 1024 * 1024) return close(1013)
-                if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value))
-            }, undefined, 2000, key)
+                if (socket.readyState !== WebSocket.OPEN) return false
+                const bytes = Buffer.byteLength(JSON.stringify(value))
+                const display = 'type' in value && value.type === 'display'
+                if (display && socket.bufferedAmount + bytes > 4 * 1024 * 1024) return false
+                if (socket.bufferedAmount + bytes > 16 * 1024 * 1024) { close(1013); return false }
+                socket.send(JSON.stringify(value), { compress: false })
+                return true
+            }, undefined, 2000, key, false, {
+                waitForDrain: () => new Promise(resolve => {
+                    const check = () => {
+                        if (socket.readyState !== WebSocket.OPEN) { resolve(false); return }
+                        if (socket.bufferedAmount <= 1024 * 1024) { resolve(true); return }
+                        setTimeout(check, 10)
+                    }
+                    check()
+                }),
+                isOpen: () => socket.readyState === WebSocket.OPEN,
+            })
             stopConsoleActivity = startVmConsoleActivity(name)
         }).catch(error => {
             request.log.warn({ err: error, vmName: name }, 'Internal VM console authorization failed')
