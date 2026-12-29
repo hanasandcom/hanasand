@@ -105,7 +105,7 @@ export default function BrowserHistory({ clientId, onShare }: { clientId: string
             request.current = null
             loadingRef.current = false
             setLoading(false)
-        }} className='m-auto max-h-[80dvh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-lg border border-ui-border bg-ui-panel p-4 text-ui-text shadow-xl backdrop:bg-ui-backdrop'>
+        }} className='m-auto max-h-[80dvh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-lg border border-ui-border bg-ui-panel p-4 text-ui-text shadow-xl backdrop:bg-ui-backdrop'>
             <div className='mb-4 flex items-center justify-between gap-4'>
                 <h2 id='browser-history-title' className='text-lg font-semibold'>History</h2>
                 <button type='button' onClick={() => dialog.current?.close()} aria-label='Close history' className='rounded-md p-2 hover:bg-ui-raised'><X className='h-5 w-5' /></button>
@@ -116,7 +116,7 @@ export default function BrowserHistory({ clientId, onShare }: { clientId: string
                 {runs.map(run => <article key={run.id} className='relative flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-ui-border bg-ui-raised p-3 text-sm transition hover:border-ui-primary sm:flex-nowrap'>
                     <Link href={`/sandbox/${run.resultId}?run=${encodeURIComponent(run.id)}`} onClick={() => dialog.current?.close()} className='grid min-w-0 flex-1 gap-2 focus-visible:outline-2 focus-visible:outline-ui-primary sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center'>
                         <HistoryTarget target={run.target}/>
-                        <ProviderBadges results={run.providerResults} />
+                        <ProviderBadges target={run.target} results={run.providerResults} />
                         <span className='whitespace-nowrap text-xs tabular-nums sm:w-40 sm:text-right text-ui-muted'>{new Date(run.startedAt).toLocaleString()}</span>
                     </Link>
                     <RunHistoryActions

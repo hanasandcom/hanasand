@@ -1,7 +1,7 @@
-import { recentTime, recentActivity, type GlobalSite } from '../recentActivity'
-import { browserApiBase } from '../browserSetup'
+import { recentTime, recentActivity } from '../recentActivity'
+import { ChecksContext } from '../PublicChecks'
 import { Globe2 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ListChecks, LoaderCircle, MoreHorizontal, Share2, Square, Trash2 } from 'lucide-react'
 import { HistoryTarget } from '../HistoryTarget'
 import Link from 'next/link'
@@ -23,20 +23,8 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
     const [busyId, setBusyId] = useState('')
     const [busyClear, setBusyClear] = useState(false)
     const [message, setMessage] = useState('')
-    const [sites,setSites] = useState<GlobalSite[] | null>(null)
+    const sites = useContext(ChecksContext)
     const {personal:visibleHistory,global} = recentActivity(history, sites || [])
-    const needsSites = visibleHistory.length < 5
-    useEffect(() => {
-        if (!needsSites || sites) return
-        const controller = new AbortController()
-        fetch(browserApiBase+'/browser/global-activity',{signal:controller.signal,credentials:'omit'})
-            .then(async response => {
-                if (!response.ok) throw Error()
-                const data = await response.json()
-                if (!controller.signal.aborted) setSites(Array.isArray(data.sites) ? data.sites : [])
-            }).catch(()=>{if (!controller.signal.aborted) setSites([])})
-        return () => controller.abort()
-    },[needsSites,sites])
     const toggleSelected = (id: string) => setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
     const runAction = async (action: () => Promise<void>, busy: string, success?: string) => {
         setBusyId(busy)
@@ -78,7 +66,7 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                 </div>
             </div>
             {message ? <p role='status' className='text-xs text-ui-muted'>{message}</p> : null}
-            <div className='grid max-h-60 grid-cols-1 gap-0.5 overflow-y-auto'>
+            <div className='grid max-h-60 grid-cols-1 gap-0.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                 {visibleHistory.map(run => (
                     <article key={run.id} className='relative flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 text-xs transition hover:bg-ui-panel'>
                         {selectionMode ? <button type='button' onClick={() => toggleSelected(run.id)} className='grid h-7 w-7 shrink-0 place-items-center rounded text-ui-muted hover:text-ui-text' aria-label={`${selectedIds.includes(run.id) ? 'Deselect' : 'Select'} ${run.target}`} aria-pressed={selectedIds.includes(run.id)}>
@@ -86,7 +74,7 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                         </button> : null}
                         <Link href={`/sandbox/${run.resultId}`} className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 focus-visible:outline-2 focus-visible:outline-ui-primary md:grid-cols-[minmax(0,1fr)_auto_auto]'>
                             <HistoryTarget target={run.target}/>
-                            <RunDetails startedAt={run.startedAt} results={run.providerResults}/>
+                            <RunDetails target={run.target} startedAt={run.startedAt} results={run.providerResults}/>
                         </Link>
                         <RunHistoryActions
                             density='panel'
@@ -109,15 +97,15 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                         <span className={`flex h-7 shrink-0 items-center pl-1 text-ui-muted ${visibleHistory.length ? 'w-[3.75rem]' : 'w-6'}`} title={'Global · '+site.total+' runs in 30 days'}><Globe2 aria-label='Global' className='size-4'/></span>
                     </Link>
                 ))}
-                {!visibleHistory.length && !global.length ? <div className='rounded-md border border-dashed border-ui-border p-3 text-xs text-ui-muted'>{historyReady && sites ? 'No browser runs recorded yet.' : 'Loading browser runs…'}</div> : null}
+                {!visibleHistory.length && !global.length && historyReady && sites ? <div className='py-3 text-xs text-ui-muted'>No browser runs recorded yet.</div> : null}
             </div>
         </section>
     )
 }
 
-function RunDetails({startedAt,results}: {startedAt: string; results: BrowserRunHistory['providerResults']}) {
+function RunDetails({startedAt,results,target}: {target?: string; startedAt: string; results: BrowserRunHistory['providerResults']}) {
     return <>
-        <span className='row-span-2 inline-flex md:row-span-1'><ProviderBadges results={results}/></span>
+        <span className='row-span-2 inline-flex md:row-span-1'><ProviderBadges target={target} results={results}/></span>
         <time dateTime={startedAt} suppressHydrationWarning title={new Date(startedAt).toLocaleString()} className='whitespace-nowrap text-[11px] tabular-nums text-ui-muted sm:text-xs md:w-11 md:text-center'>{recentTime(startedAt)}</time>
     </>
 }

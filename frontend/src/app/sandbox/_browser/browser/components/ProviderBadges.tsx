@@ -1,25 +1,34 @@
+import {useContext} from 'react'
+import {ChecksContext} from '../PublicChecks'
+import {publicHomepage} from '../recentActivity'
 import Image from 'next/image'
 import type { ProviderRunResult } from '../types/history'
 
-export function ProviderBadges({ results }: { results?: Record<string, ProviderRunResult> }) {
+export function ProviderBadges({ results,target }: { target?: string;results?: Record<string, ProviderRunResult> }) {
+    const sites = useContext(ChecksContext)
+    const site = target && sites ? publicHomepage(target,sites) : undefined
     return (
-        <span className='inline-grid grid-cols-[4rem_2.75rem] items-center gap-1 whitespace-nowrap tabular-nums'>
-            <ProviderBadge provider='virustotal' result={results?.virustotal} />
-            <ProviderBadge provider='urlquery' result={results?.urlquery} />
+        <span className='inline-grid grid-cols-[4rem_3.25rem] items-center gap-1 whitespace-nowrap tabular-nums'>
+            <ProviderBadge site={site} provider='virustotal' result={results?.virustotal} />
+            <ProviderBadge site={site} provider='urlquery' result={results?.urlquery} />
         </span>
     )
 }
 
-export function ProviderBadge({ provider, result }: {
+export function ProviderBadge({ provider, result:personal, site }: {
+    site?: ReturnType<typeof publicHomepage>
     provider: 'virustotal' | 'urlquery'
     result?: ProviderRunResult
 }) {
+    const fallback = !personal || personal.status === 'loading' || personal.label === '—' || (!personal.label && personal.status !== 'clean')
+    const result = fallback ? site?.providerResults?.[provider] : personal
+    const source = fallback && site ? ' · Public homepage check for '+site.host+' · '+(site.startedAt || site.day) : ''
     const name = provider === 'virustotal' ? 'VirusTotal' : 'urlquery'
     const rawText = (result?.label || '').replace(/\b(?:virustotal|VT|urlquery)\b:?/gi, '').replace(/\s*alerts?$/i, '').trim()
     const missing = !result || rawText === '—' || (!rawText && result.status !== 'clean')
-    const text = missing ? '—' : rawText || '0'
+    const text = missing ? 'N/A' : rawText || '0'
     const clean = result?.status === 'clean'
-    const description = missing ? name + ': No result recorded' : `${name}: ${text}${provider === 'urlquery' && /^\d+$/.test(text) ? ' alerts' : ''}`
+    const description = missing ? name + ': No verified result available' : `${name}: ${text}${provider === 'urlquery' && /^\d+$/.test(text) ? ' alerts' : ''}${source}`
 
     return (
         <span role='img' title={description} aria-label={description} className={`inline-flex h-6 min-w-0 items-center gap-1 rounded-md border px-1 text-[11px] font-semibold ${missing ? 'border-ui-border text-ui-muted' : clean ? 'border-ui-success/35 bg-ui-success/10 text-ui-success' : 'border-ui-warning/40 bg-ui-warning/10 text-ui-warning'}`}>

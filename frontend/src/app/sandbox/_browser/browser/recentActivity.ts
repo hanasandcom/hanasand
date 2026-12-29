@@ -20,3 +20,11 @@ export function recentTime(value: string, now = new Date()) {
     }
     return date.toLocaleDateString(undefined, {month:'short',day:'numeric',timeZone:value.includes('T') ? undefined : 'UTC'})
 }
+
+export function publicHomepage(target: string, sites: GlobalSite[]) {
+    try {
+        const url = new URL(target)
+        if (url.port || url.protocol !== 'https:' || url.href !== url.origin+'/') return
+        return sites.find(site => site.host === url.hostname.replace(/^www\./,''))
+    } catch { return }
+}
