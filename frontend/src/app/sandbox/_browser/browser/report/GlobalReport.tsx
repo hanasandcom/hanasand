@@ -40,7 +40,7 @@ function Evidence({data:m,day}: {data: Metrics; day: string}) {
     ]
     return <>
         <p className='mt-3 flex items-center gap-2 text-xs text-ui-muted'><Globe2 className='size-4'/>Global report · {new Date(day).toLocaleDateString(undefined,{dateStyle:'medium',timeZone:'UTC'})}</p>
-        <p className='my-6 text-sm'>{m.navigation ? 'The browser recorded a navigation error.' : !m.frames && m.requests==null ? 'No page frame or network summary was saved.' : 'Recorded during the latest completed run that day.'} Private content is omitted.</p>
+        <p className='my-6 text-sm'>{m.navigation ? 'The browser recorded a navigation error.' : !m.frames && m.requests==null ? 'No page frame or network summary was saved.' : 'Recorded during this run.'} Private content is omitted.</p>
         {sections.map(({label,Icon,rows,unit})=>{
             const recorded=rows.filter(([,value])=>value!=null)
             if(!recorded.length)return null

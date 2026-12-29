@@ -80,11 +80,11 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
             {message ? <p role='status' className='text-xs text-ui-muted'>{message}</p> : null}
             <div className='grid max-h-60 grid-cols-1 gap-0.5 overflow-y-auto'>
                 {visibleHistory.map(run => (
-                    <article key={run.id} className='relative flex min-w-0 items-center gap-2 rounded-lg px-1 py-2 text-xs transition hover:bg-ui-panel'>
+                    <article key={run.id} className='relative flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 text-xs transition hover:bg-ui-panel'>
                         {selectionMode ? <button type='button' onClick={() => toggleSelected(run.id)} className='grid h-7 w-7 shrink-0 place-items-center rounded text-ui-muted hover:text-ui-text' aria-label={`${selectedIds.includes(run.id) ? 'Deselect' : 'Select'} ${run.target}`} aria-pressed={selectedIds.includes(run.id)}>
                             {selectedIds.includes(run.id) ? <Check className='h-4 w-4 text-ui-primary' /> : <Square className='h-4 w-4' />}
                         </button> : null}
-                        <Link href={`/sandbox/${run.resultId}`} className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 focus-visible:outline-2 focus-visible:outline-ui-primary md:grid-cols-[minmax(0,1fr)_auto_auto]'>
+                        <Link href={`/sandbox/${run.resultId}`} className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 focus-visible:outline-2 focus-visible:outline-ui-primary md:grid-cols-[minmax(0,1fr)_auto_auto]'>
                             <HistoryTarget target={run.target}/>
                             <RunDetails startedAt={run.startedAt} results={run.providerResults}/>
                         </Link>
@@ -101,12 +101,12 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                     </article>
                 ))}
                 {global.map(site => (
-                    <Link key={site.host} prefetch={false} href={{pathname:'/sandbox/report',query:{site:site.host,day:site.day}}} title={'View global report for '+site.host} className='flex min-w-0 items-center gap-2 rounded-lg px-1 py-2 text-left text-sm hover:bg-ui-panel'>
-                        <span className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto_auto]'>
+                    <Link key={site.host} prefetch={false} href={{pathname:'/sandbox/report',query:{site:site.host,day:site.day}}} title={'View global report for '+site.host} className='flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 text-left text-sm hover:bg-ui-panel'>
+                        <span className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 md:grid-cols-[minmax(0,1fr)_auto_auto]'>
                             <span className='min-w-0 truncate'>{site.host}</span>
                             <RunDetails startedAt={site.startedAt || site.day} results={site.providerResults}/>
                         </span>
-                        <span className='flex h-7 w-16 shrink-0 items-center justify-end pr-1.5 text-ui-muted' title={'Global · '+site.total+' runs in 30 days'}><Globe2 aria-label='Global' className='size-4'/></span>
+                        <span className={`flex h-7 shrink-0 items-center pl-1 text-ui-muted ${visibleHistory.length ? 'w-[3.75rem]' : 'w-6'}`} title={'Global · '+site.total+' runs in 30 days'}><Globe2 aria-label='Global' className='size-4'/></span>
                     </Link>
                 ))}
                 {!visibleHistory.length && !global.length ? <div className='rounded-md border border-dashed border-ui-border p-3 text-xs text-ui-muted'>{historyReady && sites ? 'No browser runs recorded yet.' : 'Loading browser runs…'}</div> : null}
@@ -118,7 +118,7 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
 function RunDetails({startedAt,results}: {startedAt: string; results: BrowserRunHistory['providerResults']}) {
     return <>
         <span className='row-span-2 inline-flex md:row-span-1'><ProviderBadges results={results}/></span>
-        <time dateTime={startedAt} suppressHydrationWarning title={new Date(startedAt).toLocaleString()} className='whitespace-nowrap text-[11px] tabular-nums text-ui-muted sm:text-xs md:w-16 md:text-right'>{recentTime(startedAt)}</time>
+        <time dateTime={startedAt} suppressHydrationWarning title={new Date(startedAt).toLocaleString()} className='whitespace-nowrap text-[11px] tabular-nums text-ui-muted sm:text-xs md:w-11 md:text-center'>{recentTime(startedAt)}</time>
     </>
 }
 
