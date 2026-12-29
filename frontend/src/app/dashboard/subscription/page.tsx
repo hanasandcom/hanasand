@@ -15,7 +15,7 @@ export default function SubscriptionPage() {
                     <section className='grid gap-3' aria-label='Available plans'>
                         {commercialAccessPlans.map(plan => <CommercialPlanCard key={plan.id} plan={plan} surface='dashboard' />)}
                     </section>
-                    <p className="py-3 text-xs text-ui-muted">Payments and subscription changes are handled securely by Stripe.</p>
+                    <p className='py-3 text-xs text-ui-muted'>Payments and subscription changes are handled securely by Stripe.</p>
                 </details>
                 <details className='border-t border-ui-border'>
                     <summary className='cursor-pointer list-none py-4 text-sm text-ui-muted'>Container failover ＋</summary>

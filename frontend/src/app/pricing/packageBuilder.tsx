@@ -107,10 +107,10 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
     )
     return (
         <form onSubmit={submit} className='grid gap-6'>
-            <fieldset aria-label="Monthly package" disabled={sending || checkout} className='grid min-w-0 gap-4'>
+            <fieldset aria-label='Monthly package' disabled={sending || checkout} className='grid min-w-0 gap-4'>
                 <div className='flex min-h-13 items-center gap-2 rounded-xl border border-ui-border bg-ui-panel p-1.5 pl-4 text-sm'>
                     <span className='min-w-0 grow truncate font-medium'>{name}</span>
-                    <span className="sr-only" id="monthly-total">Monthly total</span><output aria-labelledby="monthly-total" className='tabular-nums'>{quote ? quote.total + ' kr' : 'Check quantities'}</output>
+                    <span className='sr-only' id='monthly-total'>Monthly total</span><output aria-labelledby='monthly-total' className='tabular-nums'>{quote ? quote.total + ' kr' : 'Check quantities'}</output>
                     <span className='text-xs text-ui-muted'>/ mo</span>
                     <button type='button' aria-label='Customize plan' title='Customize plan' className='p-2 text-ui-muted hover:text-ui-text' onClick={()=>{
                         document.getElementById('custom-plan')?.toggleAttribute('open')
