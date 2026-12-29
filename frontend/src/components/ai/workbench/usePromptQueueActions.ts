@@ -59,7 +59,7 @@ export function usePromptQueueActions(state: WorkbenchState, activeConversation:
         const conversation = conversationsRef.current.find((entry) => entry.id === conversationId) ?? activeConversation
         if (!conversation || hasPendingWork(conversation, state.currentUserId)) return
         const next = queuedPromptsByConversation[conversationId]?.[0]
-        if (next && conversation.messages.some(message => message.id === next.id)) {
+        if (next && conversation.messages.some(message => next.answerId ? message.id===next.answerId && !message.pending : message.id === next.id)) {
             claimedPromptIds.current.delete(next.id)
             deleteQueuedPrompt(next.id)
             return
@@ -83,16 +83,17 @@ export function hasPendingWork(conversation: AIConversation, sender?: string | n
         || message.role === 'tool' && message.metadata?.toolState === 'running'))
 }
 
-export function enqueuePrompt(state: WorkbenchState, conversation: AIConversation, prompt: string,
+export async function enqueuePrompt(state: WorkbenchState, conversation: AIConversation, prompt: string,
     files: FileList | File[] | null, onSubmitted?: () => void) {
     const id = crypto.randomUUID()
     const attachments = Array.from(files || [])
-    state.setQueuedPromptsByConversation((previous) => ({
+    const saved=await state.setQueuedPromptsByConversation((previous) => ({
         ...previous,
         [conversation.id]: [...(previous[conversation.id] || []), {
-            id, prompt, files: attachments,
+            id, prompt, files: attachments, ...(state.isAuthenticated ? {answerId:crypto.randomUUID()} : {}),
         }],
     }))
+    if(saved===false || (state.composerRef && state.composerRef.current!==state.composer) || state.activeConversationIdRef?.current && state.activeConversationIdRef.current!==conversation.id)return
     state.setComposer('')
     onSubmitted?.()
 }

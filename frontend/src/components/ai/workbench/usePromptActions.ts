@@ -1,3 +1,4 @@
+import {saveBeforeDispatch} from './durablePrompt'
 import { promptTitle } from '@/utils/ai/conversationTitle'
 import { useCallback, useRef, useState } from 'react'
 import { getCookie } from 'hanasand/cookies'
@@ -38,8 +39,7 @@ export function usePromptActions(
         contextMessages: AIConversationMessage[] = activeConversation?.messages || [],
         files: FileList | File[] | null = null,
         onSubmitted?: () => void,
-        recovery?: RecoverableStaleTurn,
-        queuedSubmission?: QueuedPrompt,
+        recovery?: RecoverableStaleTurn, queuedSubmission?: QueuedPrompt,
     ) => {
         const prompt = (queuedSubmission?.prompt || recovery?.userMessage.content || composer).trim()
         const promptFiles = queuedSubmission?.files || files
@@ -49,9 +49,9 @@ export function usePromptActions(
         const resolvedModel = resolveModelName(activeConversation, clients)
         const offline = !state.isConnected || state.isSessionRecoveryPending || !clients.length ||
             state.modelAvailability?.state === 'starting' || state.modelAvailability?.state === 'unavailable'
-        if (!queuedSubmission && !recovery && (offline || !resolvedModel || socket?.readyState !== WebSocket.OPEN ||
+        if (!queuedSubmission && !recovery && (state.isAuthenticated || offline || !resolvedModel || socket?.readyState !== WebSocket.OPEN ||
             sendingRef.current || hasPendingWork(activeConversation, state.currentUserId) || queuedPromptsByConversation[activeConversation.id]?.length)) {
-            enqueuePrompt(state, activeConversation, prompt, promptFiles, onSubmitted)
+            await enqueuePrompt(state, activeConversation, prompt, promptFiles, onSubmitted)
             return
         }
         if (offline || sendingRef.current || !socket || socket.readyState !== WebSocket.OPEN || !resolvedModel) return
@@ -71,6 +71,8 @@ export function usePromptActions(
             const conversation = activeConversation, isDraft = pendingConversationDraft?.id === conversation.id
             const { userMessage, assistantMessage } = createPromptTurnMessages(conversation.id, prompt, resolvedModel,
                 promptFiles, recovery, uploadedFiles)
+            const durable=!!(state.isAuthenticated && queuedSubmission?.answerId)
+            if(durable)assistantMessage.id=queuedSubmission!.answerId!
             Object.assign(userMessage, { id: messageId, authorId: recovery ? userMessage.authorId : state.currentUserId || undefined })
             if (!recovery && conversation.isGroup) assistantMessage.authorId = state.currentUserId || undefined
             const threadValue = queuedSubmission?.agentThread || recovery?.userMessage.metadata?.agentThread
@@ -86,7 +88,7 @@ export function usePromptActions(
             const optimisticTitle = conversation.isGroup || conversation.messages.length || (conversation.title && conversation.title !== 'New chat') ? conversation.title : promptTitle(prompt, promptFiles?.[0]?.name)
             const optimistic = {
                 ...conversation, activeModel: resolvedModel, title: optimisticTitle, updatedAt: new Date().toISOString(),
-                messages: appendPromptTurn(conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
+                messages: appendPromptTurn(durable?conversation.messages.filter(m=>m.id!==messageId && m.id!==assistantMessage.id):conversation.messages, userMessage, assistantMessage, Boolean(recovery)),
             }
             const publishPrompt = () => {
                 assistantMessage.metadata = { ...assistantMessage.metadata, inferenceTiming: {
@@ -94,11 +96,11 @@ export function usePromptActions(
                     attachmentExtractionMs: prepared.attachmentTimings.extractionMs,
                 } }
                 originatingTurnIdsRef.current.add(assistantMessage.id)
-                socket.send(JSON.stringify(buildPromptSocketRequest({
+                socket.send(JSON.stringify({...(durable || (recovery && state.isAuthenticated)?{durableSend:true}:{}),...buildPromptSocketRequest({
                     conversationId: conversation.id, assistantMessageId: assistantMessage.id,
                     userMessage, requestId: recovery?.requestId, clientName: resolvedModel, messages: prepared.messages,
                     priority: state.isAuthenticated ? 'instant' : 'normal',
-                })))
+                })}))
                 transfer.published()
             }
             const nextConversations = conversationsRef.current.some((item) => item.id === conversation.id)
@@ -109,11 +111,20 @@ export function usePromptActions(
                 updateConversationState(conversationsRef, setConversations, () => nextConversations)
                 if (!recovery && !queuedSubmission) setComposer('')
                 onSubmitted?.()
-                if (queuedSubmission) setQueuedPromptsByConversation((previous) => ({
+                if (queuedSubmission && !durable) setQueuedPromptsByConversation((previous) => ({
                     ...previous,
                     [conversation.id]: (previous[conversation.id] || []).filter((item) => item.id !== queuedSubmission.id),
                 }))
                 if (isDraft) setPendingConversationDraft(optimistic)
+            }
+            if(durable){
+                await saveBeforeDispatch(optimistic,userMessage,isDraft)
+                if(signal.aborted || state.activeConversationIdRef.current!==conversation.id)return
+                publishPrompt()
+                publishOptimisticConversation()
+                if(isDraft)setPendingConversationDraft(null)
+                else void patchConversation(conversation.id,{activeModel:resolvedModel,title:optimisticTitle}).catch(()=>{})
+                return
             }
             let promotion: Promise<void> | null = null
             try {
@@ -126,9 +137,7 @@ export function usePromptActions(
                             const response = await aiClientRequest('/ai/conversations', {
                                 method: 'POST',
                                 body: JSON.stringify(toConversationPayload({
-                                    ...optimistic,
-                                    title: optimisticTitle,
-                                    activeModel: resolvedModel,
+                                    ...optimistic, title: optimisticTitle, activeModel: resolvedModel,
                                 })),
                             })
                             if (!response.ok) throw new Error('Couldn’t save the new chat.')
@@ -138,16 +147,7 @@ export function usePromptActions(
                             for (const message of latestConversation?.messages || optimistic.messages) {
                                 const messageResponse = await aiClientRequest(`/ai/conversations/${conversation.id}/messages`, {
                                     method: 'PUT',
-                                    body: JSON.stringify({
-                                        id: message.id,
-                                        role: message.role,
-                                        content: message.content,
-                                        pending: Boolean(message.pending),
-                                        error: Boolean(message.error),
-                                        modelName: message.modelName || null,
-                                        metadata: message.metadata || {},
-                                        createdAt: message.createdAt,
-                                    }),
+                                    body: JSON.stringify(message),
                                 })
                                 if (!messageResponse.ok) throw new Error('Chat history is still syncing.')
                             }

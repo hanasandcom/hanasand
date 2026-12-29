@@ -136,7 +136,7 @@ export function useWorkbenchState({
         runtimeSnapshot, setRuntimeSnapshot, aiApiAvailable, setAiApiAvailable, conversations,
         setConversations, activeConversationId, setActiveConversationId, composer, setComposer: setComposerText,
         workspaceLoaded, setWorkspaceLoaded,
-        ...queue, activeConversationIdRef,
+        ...queue, activeConversationIdRef, composerRef,
         pendingConversationDraft, pendingConversationDraftRef, setPendingConversationDraft,
         conversationDraftRestored, setConversationDraftRestored,
         search, setSearch, importInput, setImportInput, githubToken, setGitHubToken, importError,

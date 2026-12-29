@@ -1,6 +1,7 @@
 'use client'
 import { useShortcutPrompt, type Shortcut } from './useShortcutPrompt'
 import { useMemo, useState } from 'react'
+import {useWebDraft} from '@/components/ai/workbench/webDraft'
 import { usePathname, useRouter } from 'next/navigation'
 import { withImageSlots } from '@/components/ai/workbench/imageSlots'
 import ChatPane from '@/components/ai/chatPane'
@@ -21,14 +22,12 @@ import { useAIPageQueueActions } from './useAIPageQueueActions'
 import { useAIPageNavigation } from './useAIPageNavigation'
 type AIPageMode = 'landing' | 'workspace' | 'compact'
 export default function AIPageClient({
-    mode = 'landing', canUseChatGPT = false, shortcut,
-    ...initialData
+    mode = 'landing', canUseChatGPT = false, shortcut, ...initialData
 }: AIWorkbenchInitialData & {
     shortcut?: Shortcut, mode?: AIPageMode
     canUseChatGPT?: boolean
 }) {
-    const router = useRouter()
-    const pathname = usePathname()
+    const router = useRouter(), pathname = usePathname()
     const ai = useAiWorkbench(initialData, Boolean(shortcut))
     const { hydrateWorkspace, isAuthenticated, setIsAuthenticated, setStatusNotice } = ai
     const newChat = () => { void ai.createNewConversation(); setMobileChatsOpen(false) }
@@ -39,6 +38,7 @@ export default function AIPageClient({
     const showWorkspaceRail = mode !== 'landing' && (!shortcut || shortcut.fullscreen)
     const activeConversationId = ai.activeConversation?.id || ''
     const { provider, preferences, setPreferences, changeProvider } = useConversationProvider(activeConversationId)
+    const draft=useWebDraft(isAuthenticated && !shortcut ? ai.currentUserId : null, ai.draftReady?'new':activeConversationId,ai.setComposer,portal.setFiles)
     const usingChatGPT = chatGPTEnabled && provider === 'chatgpt'
     const visibleConversation = useMemo(() => {
         if (!ai.activeConversation || !portal.chatGPTConversation) return ai.activeConversation
@@ -61,11 +61,11 @@ export default function AIPageClient({
         ai.executeAssistantToolMessage, ai.setStatusNotice)
     async function sendPrompt() {
         if (usingChatGPT) {
-            if (await portal.submit(ai.composer.trim())) { ai.setComposer(''); shortcut?.onSubmitted() }
+            if (await portal.submit(ai.composer.trim())) { draft.edit('',[]); ai.setComposer(''); shortcut?.onSubmitted() }
             return
         }
         if (adapterState.readOnly) return
-        return ai.sendPrompt(visibleConversation?.messages, portal.files, () => { portal.setFiles(null); shortcut?.onSubmitted() })
+        return ai.sendPrompt(visibleConversation?.messages, portal.files, () => { draft.edit('',[]); portal.setFiles(null); shortcut?.onSubmitted() })
     }
     useShortcutPrompt(shortcut, ai, adapterState.modelAvailable && !adapterState.blockedReason, sendPrompt)
     const queueActions = useAIPageQueueActions(ai, portal, usingChatGPT)
@@ -80,7 +80,7 @@ export default function AIPageClient({
         <div className='h-full enterprise-console relative w-full overflow-hidden bg-ui-canvas text-ui-text'>
             <div className='flex h-full min-h-0 flex-col'>
                 {usingChatGPT ? null : <AIPageNotices
-                    statusNotice={ai.statusNotice}
+                    statusNotice={ai.statusNotice || draft.warning}
                     resumeNotice={ai.resumeNotice}
                     onDismissResumeNotice={() => ai.setResumeNotice(null)}
                 />}
@@ -108,11 +108,11 @@ export default function AIPageClient({
                         showWorkspaceDetails={showWorkspaceRail} workspaceDetailsOpen={detailsOpen} onToggleWorkspaceDetails={() => setDetailsOpen(previous => !previous)}
                         onToggleMobileChats={() => setMobileChatsOpen(previous => !previous)}
                         onProviderChange={changeProvider}
-                        onPromptFilesChange={portal.setFiles}
+                        onPromptFilesChange={files=>{portal.setFiles(files);draft.edit(ai.composer,Array.from(files||[]))}}
                         onEditPrompt={id => { const item = portal.items.find(candidate => candidate.id === id); if (item) portal.edit(item) }}
                         onDeletePrompt={id => queueActions.mutate('delete', id)}
                         onMovePrompt={(id, direction) => queueActions.mutate('reorder', id, { direction })}
-                        onComposerChange={ai.setComposer}
+                        onComposerChange={text=>{ai.setComposer(text);draft.edit(text,Array.from(portal.files||[]))}}
                         onMoveQueuedPrompt={queueActions.move}
                         onEditQueuedPrompt={queueActions.edit}
                         onDeleteQueuedPrompt={queueActions.remove}

@@ -14,7 +14,7 @@ export function storedQueue(key: string, update?: (items: QueuedPrompt[]) => Que
         request.onsuccess = () => resolve(request.result)
     })
     return connection.then(db => new Promise<QueuedPrompt[]>((resolve, reject) => {
-        const transaction = db.transaction('queues', update ? 'readwrite' : 'readonly')
+        const transaction = db.transaction('queues', update ? 'readwrite' : 'readonly',{durability:'strict'})
         const store = transaction.objectStore('queues')
         const read = store.get(key)
         let items: QueuedPrompt[]
@@ -47,17 +47,27 @@ export function useStoredQueue(id: string | null, owner: string | null, notice: 
                 items = await storedQueue(key, update)
                 if (change && activeKey.current === key) channel.current?.postMessage(key)
             } catch {
+                if(change && owner?.startsWith('user:')){
+                    notice('Could not save the queue. Your message is still in the composer.')
+                    return false
+                }
                 items = memory.current.get(key) ?? (snapshot?.key === key ? snapshot.queue[id] : [])
                 memory.current.set(key, items)
                 notice('Browser storage unavailable. Queued messages will only stay in this tab.')
             }
+        }
+        if(memory.current.has(key) && update && owner?.startsWith('user:')){
+            memory.current.delete(key)
+            notice('Storage unavailable. Retry to save the message.')
+            return false
         }
         if (memory.current.has(key) && update) {
             items = update(items)
             memory.current.set(key, items)
         }
         if (key === activeKey.current) setSnapshot({ key, queue: { [id]: items } })
-    }, [id, key, notice, snapshot])
+        return true
+    }, [id, key, notice, snapshot,owner])
     const latest = useRef(sync)
     latest.current = sync
     useEffect(() => {

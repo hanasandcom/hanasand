@@ -59,3 +59,24 @@ test('repeated queue drains claim a queued message only once', async () => {
     claims.delete('same-message')
     expect(claimQueuedPrompt(claims, 'same-message')).toBe(true)
 })
+
+test('a failed durable write leaves the input in place, while a successful write preserves both IDs',async()=>{
+    const {enqueuePrompt}=await import('../src/components/ai/workbench/usePromptQueueActions')
+    let clear=0
+    let stored=false
+    type Queue=Record<string,import('../src/components/ai/workbench/promptQueue').QueuedPrompt[]>
+    let rows: Queue={}
+    const state={isAuthenticated:true,setComposer:()=>clear++,setQueuedPromptsByConversation:async (update: (q: Queue) => Queue)=>{
+        if(stored)rows=update(rows)
+        return stored
+    }} as unknown as Parameters<typeof enqueuePrompt>[0]
+    const chat={id:'chat'} as AIConversation
+    await enqueuePrompt(state,chat,'message',null)
+    expect(clear).toBe(0)
+    stored=true
+    await enqueuePrompt(state,chat,'message',[new File(['data'],'notes.txt')])
+    expect(clear).toBe(1)
+    expect(rows.chat[0].answerId).toBeTruthy()
+    expect(rows.chat[0].answerId).not.toBe(rows.chat[0].id)
+    expect(await rows.chat[0].files[0].text()).toBe('data')
+})

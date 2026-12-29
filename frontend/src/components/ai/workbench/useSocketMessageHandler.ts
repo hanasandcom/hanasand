@@ -1,3 +1,4 @@
+import {acknowledgePrompt} from './durablePrompt'
 import { flushSync } from 'react-dom'
 import { applyConversationUpdate } from './conversationUpdate'
 import { useLiveBrowser } from './liveBrowser'
@@ -8,7 +9,6 @@ import { updateConversationState } from './conversationModel'
 import { markInferenceProgress, markInferenceStarted, type InferenceTiming } from './inferenceTiming'
 import { sanitizeRemoteUserMessage, applyToolProgress, findAssistantMessageIndex } from './toolProgressMessages'
 import type { WorkbenchState } from './useWorkbenchState'
-
 export function useSocketMessageHandler(
     state: WorkbenchState,
     persistAssistantMessageFromEvent: (message: GptSocketMessage) => Promise<void>
@@ -29,6 +29,7 @@ export function useSocketMessageHandler(
         setModelAvailability, setConversations, conversationsRef } = state
     useEffect(() => {
         handleSocketMessageRef.current = (message: GptSocketMessage) => {
+            if(acknowledgePrompt(message,state))return
             if (message.type === 'join') {
                 setParticipants(message.participants || 0); return
             }
@@ -72,7 +73,6 @@ export function useSocketMessageHandler(
                 setBatches(items => applyImageEvent(items, message, now))
                 if (message.type !== 'prompt_started') return
             }
-
             const applyMessage = () => updateConversationState(conversationsRef, setConversations, (prev) => prev.map((conversation) => {
                 if (conversation.id !== message.conversationId) return conversation
                 if (message.type === 'prompt_started') {
