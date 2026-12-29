@@ -1,3 +1,4 @@
+import type { AttachmentReference } from './attachmentCitation'
 import { previousAttachmentRecords } from '../workbench/previousAttachments'
 import { namedSources } from '../workbench/attachmentSelection'
 import { useRef, useState } from 'react'
@@ -28,12 +29,14 @@ export function agentHistory(agent: Agent, parent: string, messages: AIConversat
     return { thread, turns, history: [seed('user', agent.label, parentFiles), seed('assistant', agent.reply || ''), ...turns] }
 }
 
-export function AgentTurns({ turns }: { turns: AIConversationMessage[] }) {
+export function AgentTurns({ turns, reference, onAttachmentReference }: {
+    turns: AIConversationMessage[], reference?: AttachmentReference, onAttachmentReference?: (value: AttachmentReference) => void
+}) {
     return turns.map(turn => <article key={turn.id} className={turn.role === 'user'
         ? 'ml-auto w-fit max-w-[85%] rounded-2xl bg-ui-raised px-4 py-3' : 'text-left'}>
-        <ChatMessageAttachments files={turn.metadata?.files} />
+        <ChatMessageAttachments files={turn.metadata?.files} reference={reference} />
         <MarkdownBlock content={turn.content || (turn.role === 'user' ? '' : turn.pending ? 'Thinking…' : 'No reply received.')}
-            assistant={turn.role === 'assistant'} />
+            assistant={turn.role === 'assistant'} onAttachmentReference={onAttachmentReference} />
     </article>)
 }
 

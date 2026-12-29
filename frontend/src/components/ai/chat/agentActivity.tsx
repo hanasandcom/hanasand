@@ -1,5 +1,7 @@
 'use client'
 
+import type { AttachmentReference } from './attachmentCitation'
+import { ChatMessageAttachments } from './chatMessageAttachments'
 import { closePreview } from './previewMotion'
 import { useEffect, useRef, useState } from 'react'
 import { agentHistory, AgentTurns, Followup, type AgentSend } from './agentFollowup'
@@ -44,10 +46,15 @@ export function AgentActivity({ agents, pending, messages = [], parent = '', sen
     const transcript = useRef<HTMLDivElement>(null)
     const dialog = useRef<HTMLDialogElement>(null)
     const [times, showTimes] = useState(false)
+    const [citation, setCitation] = useState<{ thread: string, reference: AttachmentReference }>()
     const [selected, select] = useState<number>()
     const [now, tick] = useState(Date.now)
     const agent = agents.find(a => a.number === selected)
     const context = agent && agentHistory(agent, parent, messages)
+    const reference = citation && citation.thread === context?.thread ? citation.reference : undefined
+    const cite = (value: AttachmentReference) => {
+        if (context) setCitation({ thread: context.thread, reference: value })
+    }
     const last = context?.turns.at(-1)
     useEffect(() => {
         const box = transcript.current
@@ -91,7 +98,7 @@ export function AgentActivity({ agents, pending, messages = [], parent = '', sen
             <span className='shrink-0 text-ui-muted'>{agents.length} {agents.length === 1 ? 'agent' : 'agents'}</span>
         </div>
         {agent && <dialog ref={dialog} onCancel={event => { event.preventDefault(); closePreview(dialog.current) }} aria-label={`Agent ${agent.number} history`}
-            onClose={() => { showTimes(false); select(undefined) }}
+            onClose={() => { showTimes(false); setCitation(undefined); select(undefined) }}
             onClick={event => { if (event.target === event.currentTarget) closePreview(dialog.current) }}
             className='motion-safe:transition-[opacity,transform,translate,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2 motion-safe:starting:scale-[.97] m-auto max-h-[80dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-3xl border
                 border-ui-border bg-ui-panel text-ui-text shadow-xl backdrop:bg-ui-backdrop'>
@@ -110,6 +117,7 @@ export function AgentActivity({ agents, pending, messages = [], parent = '', sen
                     <div ref={transcript} className='max-h-[42dvh] overflow-y-auto overscroll-contain'>
                         <div className='space-y-6 py-4 pr-2'>
                             <article aria-label='Main agent' className='ml-auto w-fit max-w-[85%] rounded-2xl bg-ui-raised px-4 py-3.5 text-ui-text'>
+                                <ChatMessageAttachments files={context?.history[0].metadata?.files} reference={reference} />
                                 <p className='whitespace-pre-wrap wrap-break-word'>{agent.label}</p>
                             </article>
                             {agent.tools.map((tool,i) => <div key={i} className='flex justify-between gap-3 text-xs text-ui-muted'>
@@ -118,10 +126,10 @@ export function AgentActivity({ agents, pending, messages = [], parent = '', sen
                             <article aria-label={`Agent ${agent.number}`} className='mr-auto text-left text-ui-text'>
                                 {agent.reply && (running
                                     ? <p className='whitespace-pre-wrap wrap-break-word text-[15px] leading-7'>{agent.reply}</p>
-                                    : <MarkdownBlock content={agent.reply} assistant />)}
+                                    : <MarkdownBlock content={agent.reply} assistant onAttachmentReference={cite} />)}
                                 {running && <span role='status' aria-label='Writing' className='inline-flex py-2 text-ui-muted'><TypingDots /></span>}
                             </article>
-                            {context && <AgentTurns turns={context.turns} />}
+                            {context && <AgentTurns turns={context.turns} reference={reference} onAttachmentReference={cite} />}
                         </div>
                     </div>
                     <JumpToLatest container={transcript} showAfterPixels={1} conversationId={String(agent.number)} />

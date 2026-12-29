@@ -169,3 +169,13 @@ test('real PDF labels and long timestamped segments retain rare evidence within 
         expect(selected).toContain('AZ-521')
     }
 })
+
+test('agent follow-up sources open a viewer instead of navigating to a private protocol', async () => {
+    const { AgentTurns } = await import('../src/components/ai/chat/agentFollowup')
+    const html = renderToStaticMarkup(<AgentTurns onAttachmentReference={() => {}} turns={[
+        { id: 'reply', role: 'assistant', createdAt: new Date(0).toISOString(), content: '[Sheet 8](hanasand-attachment:/report?page=8)' },
+    ]} />)
+    expect(html).toContain('<button')
+    expect(html).toContain('Sheet 8')
+    expect(html).not.toContain('href="hanasand-attachment:')
+})
