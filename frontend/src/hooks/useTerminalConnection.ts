@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { appendShareOutput } from './shareOutput'
 import config from '@/config'
 import { getCookie } from 'hanasand/cookies'
 import randomId from '@/utils/random/randomId'
@@ -36,6 +37,7 @@ export default function useTerminalConnection({ sessionKey, shareAlias }: Props)
         }
         const activeSessionKey = sessionKey
 
+        setChunks([])
         queuedMessages.current = []
         setCredentials(null)
         session.current = randomId(6)
@@ -68,7 +70,6 @@ export default function useTerminalConnection({ sessionKey, shareAlias }: Props)
             ws.onopen = () => {
                 clearReconnect()
                 if (activeSessionRef.current !== sessionKey) return
-                setChunks([])
                 setParticipants(1)
                 setIsConnected(true)
                 setStatus('Preparing terminal...')
@@ -146,7 +147,7 @@ function handleMessage(
                 if (nextStatus) setters.setStatus(nextStatus)
                 const nextLifecycle = lifecycleFromTerminalUpdate(message.content)
                 if (nextLifecycle) setters.setLifecycle(current => current === 'ready' && nextLifecycle === 'preparing' ? current : nextLifecycle)
-                setters.setChunks(previous => [...previous, message.content])
+                setters.setChunks(previous => appendShareOutput(previous, message.content))
             }
             if (message.type === 'terminal_credentials' && isTerminalCredentials(message.credentials)) {
                 setters.setCredentials(message.credentials)
