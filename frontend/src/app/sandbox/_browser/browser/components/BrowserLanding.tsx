@@ -120,7 +120,7 @@ export function BrowserLanding(props: BrowserLandingProps) {
                         </details>}
                     </form>
                     {lookup.panel}
-                    <HistoryPanel history={history} quotaStatus={quotaStatus} embedded historyReady={historyReady} onDelete={deleteHistory} onRetry={retryHistory} onShare={shareFinding} />
+                    <HistoryPanel onPick={url=>{setTarget(url);document.getElementById('sandbox-url')?.focus()}} history={history} quotaStatus={quotaStatus} embedded historyReady={historyReady} onDelete={deleteHistory} onRetry={retryHistory} onShare={shareFinding} />
                 </div>
             </section>
         </main>

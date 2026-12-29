@@ -1,11 +1,15 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { recentActivity, type GlobalSite } from '../recentActivity'
+import { browserApiBase } from '../browserSetup'
+import { Globe2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ListChecks, LoaderCircle, MoreHorizontal, Share2, Square, Trash2 } from 'lucide-react'
 import { HistoryTarget } from '../HistoryTarget'
 import Link from 'next/link'
 import type { BrowserRunHistory } from '../types'
 import { ProviderBadges } from './ProviderBadges'
 
-export function HistoryPanel({ history, quotaStatus, embedded = false, historyReady, onDelete, onRetry, onShare }: {
+export function HistoryPanel({ onPick, history, quotaStatus, embedded = false, historyReady, onDelete, onRetry, onShare }: {
+    onPick: (url: string) => void
     history: BrowserRunHistory[]
     quotaStatus: 'loading' | 'ready' | 'unavailable'
     embedded?: boolean
@@ -20,7 +24,20 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
     const [busyId, setBusyId] = useState('')
     const [busyClear, setBusyClear] = useState(false)
     const [message, setMessage] = useState('')
-    const visibleHistory = history.filter(run => run.resultId)
+    const [sites,setSites] = useState<GlobalSite[] | null>(null)
+    const {personal:visibleHistory,global} = recentActivity(history, sites || [])
+    const needsSites = visibleHistory.length < 5
+    useEffect(() => {
+        if (!needsSites || sites) return
+        const controller = new AbortController()
+        fetch(browserApiBase+'/browser/global-activity',{signal:controller.signal,credentials:'omit'})
+            .then(async response => {
+                if (!response.ok) throw Error()
+                const data = await response.json()
+                if (!controller.signal.aborted) setSites(Array.isArray(data.sites) ? data.sites : [])
+            }).catch(()=>{if (!controller.signal.aborted) setSites([])})
+        return () => controller.abort()
+    },[needsSites,sites])
     const toggleSelected = (id: string) => setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
     const runAction = async (action: () => Promise<void>, busy: string, success?: string) => {
         setBusyId(busy)
@@ -48,7 +65,7 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                     <button type='button' disabled={!visibleHistory.length || Boolean(busyId) || busyClear} onClick={() => {
                         setBusyClear(true)
                         setMessage('')
-                        void onDelete().then(() => { setSelectedIds([]); setSelectionMode(false); setMessage('Recent runs cleared.') })
+                        void onDelete(visibleHistory.map(run=>run.id)).then(() => { setSelectedIds([]); setSelectionMode(false); setMessage('Recent runs cleared.') })
                             .catch(error => setMessage(error instanceof Error ? error.message : 'Could not clear browser history.'))
                             .finally(() => setBusyClear(false))
                     }} className='rounded-md px-2 py-1 text-xs text-ui-muted hover:bg-ui-raised hover:text-ui-text disabled:opacity-40'>Clear</button>
@@ -85,7 +102,15 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                         />
                     </article>
                 ))}
-                {!visibleHistory.length ? <div className='rounded-md border border-dashed border-ui-border p-3 text-xs text-ui-muted'>{historyReady ? 'No browser runs recorded yet.' : 'Loading browser runs…'}</div> : null}
+                {global.map(site => (
+                    <button key={site.host} type='button' title={'Use https://'+site.host+'/ in Sandbox'} onClick={()=>onPick('https://'+site.host+'/')} className='flex min-w-0 items-center gap-2 rounded-lg px-1 py-3 text-left text-sm hover:bg-ui-panel'>
+                        <span className='min-w-0 flex-1 truncate'>{site.host}</span>
+                        <span className='inline-flex items-center gap-1 text-xs text-ui-muted'><Globe2 className='size-3'/>Global</span>
+                        <span className='text-xs text-ui-muted'>{site.total} {site.total===1?'run':'runs'}</span>
+                        <time className='text-xs text-ui-muted' dateTime={site.day}>{new Date(site.day).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</time>
+                    </button>
+                ))}
+                {!visibleHistory.length && !global.length ? <div className='rounded-md border border-dashed border-ui-border p-3 text-xs text-ui-muted'>{historyReady && sites ? 'No browser runs recorded yet.' : 'Loading browser runs…'}</div> : null}
             </div>
         </section>
     )
