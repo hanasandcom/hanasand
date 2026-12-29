@@ -1,6 +1,30 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk005 = [
     {
+        id: 'route:/dashboard/traffic/recent',
+        title: 'Dashboard · Traffic · Recent',
+        detail: 'Page · /dashboard/traffic/recent',
+        href: '/dashboard/traffic/recent',
+    },
+    {
+        id: 'route:/dashboard/vm',
+        title: 'Dashboard · Vm',
+        detail: 'Page · /dashboard/vm',
+        href: '/dashboard/vm',
+    },
+    {
+        id: 'route:/dashboard/vms',
+        title: 'Dashboard · Vms',
+        detail: 'Page · /dashboard/vms',
+        href: '/dashboard/vms',
+    },
+    {
+        id: 'route:/dashboard/vulnerabilities',
+        title: 'Dashboard · Vulnerabilities',
+        detail: 'Page · /dashboard/vulnerabilities',
+        href: '/dashboard/vulnerabilities',
+    },
+    {
         id: 'route:/developers',
         title: 'Developers',
         detail: 'Page · /developers',
@@ -49,6 +73,12 @@ export const routeChunk005 = [
         href: '/git-session',
     },
     {
+        id: 'route:/help',
+        title: 'Help',
+        detail: 'Page · /help',
+        href: '/help',
+    },
+    {
         id: 'route:/help/email-encryption',
         title: 'Help · Email Encryption',
         detail: 'Page · /help/email-encryption',
@@ -89,35 +119,5 @@ export const routeChunk005 = [
         title: 'Organizations',
         detail: 'Page · /organizations',
         href: '/organizations',
-    },
-    {
-        id: 'route:/pricing',
-        title: 'Pricing',
-        detail: 'Page · /pricing',
-        href: '/pricing',
-    },
-    {
-        id: 'route:/privacy',
-        title: 'Privacy',
-        detail: 'Page · /privacy',
-        href: '/privacy',
-    },
-    {
-        id: 'route:/profile',
-        title: 'Profile',
-        detail: 'Page · /profile',
-        href: '/profile',
-    },
-    {
-        id: 'route:/pwned',
-        title: 'Pwned',
-        detail: 'Page · /pwned',
-        href: '/pwned',
-    },
-    {
-        id: 'route:/register',
-        title: 'Register',
-        detail: 'Page · /register',
-        href: '/register',
     },
 ] as const

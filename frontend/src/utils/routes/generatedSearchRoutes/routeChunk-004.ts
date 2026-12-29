@@ -1,6 +1,30 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk004 = [
     {
+        id: 'route:/dashboard/system/console',
+        title: 'Dashboard · System · Console',
+        detail: 'Page · /dashboard/system/console',
+        href: '/dashboard/system/console',
+    },
+    {
+        id: 'route:/dashboard/system/hosts',
+        title: 'Dashboard · System · Hosts',
+        detail: 'Page · /dashboard/system/hosts',
+        href: '/dashboard/system/hosts',
+    },
+    {
+        id: 'route:/dashboard/system/rates',
+        title: 'Dashboard · System · Rates',
+        detail: 'Page · /dashboard/system/rates',
+        href: '/dashboard/system/rates',
+    },
+    {
+        id: 'route:/dashboard/system/updates',
+        title: 'Dashboard · System · Updates',
+        detail: 'Page · /dashboard/system/updates',
+        href: '/dashboard/system/updates',
+    },
+    {
         id: 'route:/dashboard/thesis',
         title: 'Dashboard · Thesis',
         detail: 'Page · /dashboard/thesis',
@@ -95,29 +119,5 @@ export const routeChunk004 = [
         title: 'Dashboard · Traffic · Map',
         detail: 'Page · /dashboard/traffic/map',
         href: '/dashboard/traffic/map',
-    },
-    {
-        id: 'route:/dashboard/traffic/recent',
-        title: 'Dashboard · Traffic · Recent',
-        detail: 'Page · /dashboard/traffic/recent',
-        href: '/dashboard/traffic/recent',
-    },
-    {
-        id: 'route:/dashboard/vm',
-        title: 'Dashboard · Vm',
-        detail: 'Page · /dashboard/vm',
-        href: '/dashboard/vm',
-    },
-    {
-        id: 'route:/dashboard/vms',
-        title: 'Dashboard · Vms',
-        detail: 'Page · /dashboard/vms',
-        href: '/dashboard/vms',
-    },
-    {
-        id: 'route:/dashboard/vulnerabilities',
-        title: 'Dashboard · Vulnerabilities',
-        detail: 'Page · /dashboard/vulnerabilities',
-        href: '/dashboard/vulnerabilities',
     },
 ] as const

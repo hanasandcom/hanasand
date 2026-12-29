@@ -1,6 +1,12 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk002 = [
     {
+        id: 'route:/dashboard/automation/cron',
+        title: 'Dashboard · Automation · Cron',
+        detail: 'Page · /dashboard/automation/cron',
+        href: '/dashboard/automation/cron',
+    },
+    {
         id: 'route:/dashboard/automation/health',
         title: 'Dashboard · Automation · Health',
         detail: 'Page · /dashboard/automation/health',
@@ -11,6 +17,12 @@ export const routeChunk002 = [
         title: 'Dashboard · Automation · Monitoring',
         detail: 'Page · /dashboard/automation/monitoring',
         href: '/dashboard/automation/monitoring',
+    },
+    {
+        id: 'route:/dashboard/automation/workflows',
+        title: 'Dashboard · Automation · Workflows',
+        detail: 'Page · /dashboard/automation/workflows',
+        href: '/dashboard/automation/workflows',
     },
     {
         id: 'route:/dashboard/backup',
@@ -107,17 +119,5 @@ export const routeChunk002 = [
         title: 'Dashboard · Logs · Realtime',
         detail: 'Page · /dashboard/logs/realtime',
         href: '/dashboard/logs/realtime',
-    },
-    {
-        id: 'route:/dashboard/logs/search',
-        title: 'Dashboard · Logs · Search',
-        detail: 'Page · /dashboard/logs/search',
-        href: '/dashboard/logs/search',
-    },
-    {
-        id: 'route:/dashboard/mail',
-        title: 'Dashboard · Mail',
-        detail: 'Page · /dashboard/mail',
-        href: '/dashboard/mail',
     },
 ] as const

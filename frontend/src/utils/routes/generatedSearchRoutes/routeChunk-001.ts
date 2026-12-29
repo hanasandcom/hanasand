@@ -85,6 +85,12 @@ export const routeChunk001 = [
         href: '/dashboard',
     },
     {
+        id: 'route:/dashboard/activity',
+        title: 'Dashboard · Activity',
+        detail: 'Page · /dashboard/activity',
+        href: '/dashboard/activity',
+    },
+    {
         id: 'route:/dashboard/api-docs',
         title: 'Dashboard · Api Docs',
         detail: 'Page · /dashboard/api-docs',
@@ -113,11 +119,5 @@ export const routeChunk001 = [
         title: 'Dashboard · Automation',
         detail: 'Page · /dashboard/automation',
         href: '/dashboard/automation',
-    },
-    {
-        id: 'route:/dashboard/automation/cron',
-        title: 'Dashboard · Automation · Cron',
-        detail: 'Page · /dashboard/automation/cron',
-        href: '/dashboard/automation/cron',
     },
 ] as const

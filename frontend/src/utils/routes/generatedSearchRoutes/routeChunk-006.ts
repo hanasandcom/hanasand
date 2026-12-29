@@ -1,6 +1,36 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk006 = [
     {
+        id: 'route:/pricing',
+        title: 'Pricing',
+        detail: 'Page · /pricing',
+        href: '/pricing',
+    },
+    {
+        id: 'route:/privacy',
+        title: 'Privacy',
+        detail: 'Page · /privacy',
+        href: '/privacy',
+    },
+    {
+        id: 'route:/profile',
+        title: 'Profile',
+        detail: 'Page · /profile',
+        href: '/profile',
+    },
+    {
+        id: 'route:/pwned',
+        title: 'Pwned',
+        detail: 'Page · /pwned',
+        href: '/pwned',
+    },
+    {
+        id: 'route:/register',
+        title: 'Register',
+        detail: 'Page · /register',
+        href: '/register',
+    },
+    {
         id: 'route:/repositories',
         title: 'Repositories',
         detail: 'Page · /repositories',
@@ -89,35 +119,5 @@ export const routeChunk006 = [
         title: 'Support',
         detail: 'Page · /support',
         href: '/support',
-    },
-    {
-        id: 'route:/switch-account',
-        title: 'Switch Account',
-        detail: 'Page · /switch-account',
-        href: '/switch-account',
-    },
-    {
-        id: 'route:/terms',
-        title: 'Terms',
-        detail: 'Page · /terms',
-        href: '/terms',
-    },
-    {
-        id: 'route:/test',
-        title: 'Test',
-        detail: 'Page · /test',
-        href: '/test',
-    },
-    {
-        id: 'route:/test/stats',
-        title: 'Test · Stats',
-        detail: 'Page · /test/stats',
-        href: '/test/stats',
-    },
-    {
-        id: 'route:/thesis',
-        title: 'Thesis',
-        detail: 'Page · /thesis',
-        href: '/thesis',
     },
 ] as const

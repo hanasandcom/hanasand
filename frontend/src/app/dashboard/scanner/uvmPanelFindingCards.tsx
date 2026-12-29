@@ -6,6 +6,7 @@ import type { UvmAssetCriticality, UvmDashboard, UvmFinding, UvmFindingGroup, Uv
 import { filterAndSortUvmFindings, type UvmFindingFilters } from './uvmPanelFindingOrdering'
 import { formatDate } from './uvmPanelHelpers'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import { CreateCase } from '../cases/create-case'
 import { UvmHelp } from './uvmPanelHelp'
 
@@ -61,6 +62,8 @@ export function FindingCard({ finding, scoped, criticality, update, showRelatedS
             </div>
             <span className='flex items-center gap-2 text-xs font-semibold'>{finding.status.replaceAll('_', ' ')}<UvmHelp label='Remediation plan' text={`Owner/team is a free-form label. Due dates do not change severity; findings resolve only after eligible scan evidence.${scoped ? ' Edits apply to this organization-wide finding across assessments.' : ''}`} /></span>
         </div>
+        <AskAboutResource question='Prioritize remediation for this finding and suggest validation steps.'
+            facts={{ title: finding.title, severity: finding.severity, engine: finding.engine, cves: finding.cveIds.join(', ') }} />
         {organizationId && <CreateCase key={organizationId} organizationId={organizationId} draft={{
             title: finding.title,
             summary: [`Scanner finding ${finding.id}`, finding.assetId && `Asset ${finding.assetId}`, finding.engine, finding.severity, ...finding.cveIds].filter(Boolean).join(' · '),

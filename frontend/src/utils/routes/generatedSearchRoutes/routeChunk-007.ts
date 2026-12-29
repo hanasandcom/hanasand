@@ -1,6 +1,36 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk007 = [
     {
+        id: 'route:/switch-account',
+        title: 'Switch Account',
+        detail: 'Page · /switch-account',
+        href: '/switch-account',
+    },
+    {
+        id: 'route:/terms',
+        title: 'Terms',
+        detail: 'Page · /terms',
+        href: '/terms',
+    },
+    {
+        id: 'route:/test',
+        title: 'Test',
+        detail: 'Page · /test',
+        href: '/test',
+    },
+    {
+        id: 'route:/test/stats',
+        title: 'Test · Stats',
+        detail: 'Page · /test/stats',
+        href: '/test/stats',
+    },
+    {
+        id: 'route:/thesis',
+        title: 'Thesis',
+        detail: 'Page · /thesis',
+        href: '/thesis',
+    },
+    {
         id: 'route:/ti',
         title: 'Ti',
         detail: 'Page · /ti',
@@ -23,6 +53,12 @@ export const routeChunk007 = [
         title: 'Tools',
         detail: 'Page · /tools',
         href: '/tools',
+    },
+    {
+        id: 'route:/trust',
+        title: 'Trust',
+        detail: 'Page · /trust',
+        href: '/trust',
     },
     {
         id: 'route:/upload',

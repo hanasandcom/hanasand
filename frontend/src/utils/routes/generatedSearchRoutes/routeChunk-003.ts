@@ -1,6 +1,18 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk003 = [
     {
+        id: 'route:/dashboard/logs/search',
+        title: 'Dashboard · Logs · Search',
+        detail: 'Page · /dashboard/logs/search',
+        href: '/dashboard/logs/search',
+    },
+    {
+        id: 'route:/dashboard/mail',
+        title: 'Dashboard · Mail',
+        detail: 'Page · /dashboard/mail',
+        href: '/dashboard/mail',
+    },
+    {
         id: 'route:/dashboard/management',
         title: 'Dashboard · Management',
         detail: 'Page · /dashboard/management',
@@ -31,10 +43,22 @@ export const routeChunk003 = [
         href: '/dashboard/notes',
     },
     {
+        id: 'route:/dashboard/notifications',
+        title: 'Dashboard · Notifications',
+        detail: 'Page · /dashboard/notifications',
+        href: '/dashboard/notifications',
+    },
+    {
         id: 'route:/dashboard/overview',
         title: 'Dashboard · Overview',
         detail: 'Page · /dashboard/overview',
         href: '/dashboard/overview',
+    },
+    {
+        id: 'route:/dashboard/resources',
+        title: 'Dashboard · Resources',
+        detail: 'Page · /dashboard/resources',
+        href: '/dashboard/resources',
     },
     {
         id: 'route:/dashboard/rules',
@@ -95,29 +119,5 @@ export const routeChunk003 = [
         title: 'Dashboard · System · Ai',
         detail: 'Page · /dashboard/system/ai',
         href: '/dashboard/system/ai',
-    },
-    {
-        id: 'route:/dashboard/system/console',
-        title: 'Dashboard · System · Console',
-        detail: 'Page · /dashboard/system/console',
-        href: '/dashboard/system/console',
-    },
-    {
-        id: 'route:/dashboard/system/hosts',
-        title: 'Dashboard · System · Hosts',
-        detail: 'Page · /dashboard/system/hosts',
-        href: '/dashboard/system/hosts',
-    },
-    {
-        id: 'route:/dashboard/system/rates',
-        title: 'Dashboard · System · Rates',
-        detail: 'Page · /dashboard/system/rates',
-        href: '/dashboard/system/rates',
-    },
-    {
-        id: 'route:/dashboard/system/updates',
-        title: 'Dashboard · System · Updates',
-        detail: 'Page · /dashboard/system/updates',
-        href: '/dashboard/system/updates',
     },
 ] as const

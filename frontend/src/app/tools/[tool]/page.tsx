@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import { notFound } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
 import { tools, relatedTools } from '@/utils/routes/toolCatalog'
@@ -32,7 +33,9 @@ export default async function ToolPage(props: Props) {
         <section className='my-7 rounded-xl border border-ui-border bg-ui-panel p-6'>
             <h2 className='font-semibold'>Try this</h2>
             <p className='mt-2 leading-7'>{item.example}</p>
-            <p className='mt-4 text-sm text-ui-muted'>Ask Hanasand AI · {item.prompt}</p>
+            <div className='mt-4 flex flex-wrap items-center gap-2 text-sm text-ui-muted'>
+                <AskAboutResource question={item.prompt} facts={{ tool: item.title }} />{item.prompt}
+            </div>
         </section>
         <div className='flex flex-wrap items-center gap-4'>
             <Link prefetch={false} href={item.href} className='inline-flex items-center gap-2 rounded-lg bg-ui-text px-4 py-3 text-sm font-semibold text-ui-canvas'>
