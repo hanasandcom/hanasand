@@ -12,12 +12,13 @@ type Day = { date: string, attempts: number, successes: number }
 type Source = {
     id: string, name: string, status: string, lastAttemptAt: string | null,
     lastSuccessAt: string | null, nextAttemptAt: string | null,
+    parserAuditAt?: string | null, parserWarningCount?: number | null, parserDiagnostics?: string[],
     failureReason: string | null, paginationAuditAt: string | null, paginationIssueAt: string | null,
     paginationStopReason: string | null, paginationPagesFetched: number | null, history: Day[]
 }
 type Score = {
     metric: string, baseline: number | null, current: number | null,
-    target: number, unit: '%' | 'count', direction: 'min' | 'max', sampleSize: number | null
+    target: number, errors?: string[], unit: '%' | 'count' | 'checks' | 'items' | 'sources' | 'cases', direction: 'min' | 'max', sampleSize: number | null
 }
 type Snapshot = { version: string, generatedAt: string, sources: Source[], scoreboard: Score[],
     releases?: { version: string, rows: Pick<Score, 'metric' | 'current' | 'sampleSize'>[] }[] }
@@ -33,7 +34,7 @@ function date(value: string | null) {
 }
 
 function Scoreboard({ data }: { data: Snapshot }) {
-    const [selected, select] = useState('')
+    const [selected, select] = useState(data.releases?.[0]?.version ?? '')
     const prior = data.releases?.find(r => r.version === selected)
     return <DashboardPanel className={panel}>
         <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -50,10 +51,15 @@ function Scoreboard({ data }: { data: Snapshot }) {
                 <tbody>{data.scoreboard.map(row => {
                     const old = prior?.rows.find(r => r.metric === row.metric)
                     const minimum = row.direction === 'min'
+                    const previous = prior ? old?.current ?? null : row.baseline
+                    const worse = previous !== null && row.current !== null &&
+                        (minimum ? row.current < previous : row.current > previous)
                     const met = row.current !== null && (minimum ? row.current >= row.target : row.current <= row.target)
                     const format = (n: number | null) => n === null ? '—' : String(n) + (row.unit === '%' ? '%' : '')
                     return <tr key={row.metric}>
-                        <td>{row.metric}</td><td>{format(prior ? old?.current ?? null : row.baseline)}
+                        <td>{row.metric}{worse && <small className='ml-2 text-ui-warning'>Worse</small>}
+                            {row.errors?.map((error, i) => <div key={i} className='text-xs text-ui-warning'>{error}</div>)}
+                        </td><td>{format(previous)}
                             {old?.sampleSize != null && <small className='text-ui-muted'> · n={old.sampleSize}</small>}</td>
                         <td className={met ? 'font-semibold' : row.current === null ? 'text-ui-muted' : 'text-ui-warning'}>{format(row.current)}</td>
                         <td>{minimum ? '≥' : '≤'} {format(row.target)}</td><td>{row.sampleSize ?? '—'}</td>
@@ -79,8 +85,8 @@ export function HealthReport({ data }: { data: Snapshot }) {
     const [status, filter] = useState('')
     const [page, jump] = useState(0)
     const needle = query.toLowerCase().trim()
-    const rows = data.sources.filter(s => (!status || s.status === status)
-        && [s.name, s.id, s.failureReason, s.paginationStopReason].some(v => v?.toLowerCase().includes(needle)))
+    const rows = data.sources.filter(s => (!status || (status === 'parser-warning' ? !!s.parserWarningCount : s.status === status))
+        && [s.name, s.id, s.failureReason, s.paginationStopReason, ...s.parserDiagnostics ?? []].some(v => v?.toLowerCase().includes(needle)))
     const first = page * size
     return <>
         {selected && <SourceTrace source={selected} dismiss={() => select(undefined)} />}
@@ -94,12 +100,13 @@ export function HealthReport({ data }: { data: Snapshot }) {
                     onChange={e => { search(e.target.value); jump(0) }} />
                 <select className={input} aria-label='Status' value={status} onChange={e => { filter(e.target.value); jump(0) }}>
                     <option value=''>All statuses</option>
+                    <option value='parser-warning'>Parser warnings</option>
                     {[...new Set(data.sources.map(s => s.status))].sort().map(s => <option key={s}>{s}</option>)}
                 </select>
             </div>
             <div className='mt-3 overflow-x-auto'>
                 <table className={table + ' min-w-[68rem]'}>
-                    <thead><tr>{['Source', 'Status', 'Last attempt', 'Last success', 'Next attempt', 'Last failure', 'Feed history', '7d OK / total'].map(k => <th key={k}>{k}</th>)}</tr></thead>
+                    <thead><tr>{['Source', 'Status', 'Last attempt', 'Last success', 'Next attempt', 'Last failure', 'Parser', 'Feed history', '7d OK / total'].map(k => <th key={k}>{k}</th>)}</tr></thead>
                     <tbody>{rows.slice(first, first + size).map((s, i) => <tr key={s.id + ':' + i}>
                         <td className='max-w-60 [overflow-wrap:anywhere]'>
                             <button className='text-left font-medium underline underline-offset-4' aria-haspopup='dialog'
@@ -109,6 +116,12 @@ export function HealthReport({ data }: { data: Snapshot }) {
                         <td>{s.status}</td>
                         {[s.lastAttemptAt, s.lastSuccessAt, s.nextAttemptAt].map((at, j) => <td key={j} className='whitespace-nowrap'>{date(at)}</td>)}
                         <td className='max-w-48 [overflow-wrap:anywhere]'>{s.failureReason || '—'}</td>
+                        <td title={date(s.parserAuditAt ?? null)}>
+                            {!s.parserAuditAt || s.parserWarningCount == null ? '—' : s.parserWarningCount
+                                ? <span className='text-ui-warning'>{s.parserDiagnostics?.map(code =>
+                                    code.replaceAll('_', ' ').replace(':', ' ×')).join(', ') || s.parserWarningCount + ' warnings'}</span>
+                                : 'OK'}
+                        </td>
                         <td className='max-w-48 [overflow-wrap:anywhere]' title={s.paginationIssueAt ? date(s.paginationIssueAt) : undefined}>
                             {s.paginationStopReason ? ({
                                 response_byte_limit: 'Response too large', cross_origin_next: 'Next page on another host',
