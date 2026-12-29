@@ -17,14 +17,14 @@ export const dynamic = 'force-dynamic'
 
 export default function PricingPage() {
     return (
-        <main className='mx-auto grid min-h-app-viewport max-w-3xl content-start gap-8 px-4 py-10 text-ui-text md:px-10 md:py-16'>
+        <main className='mx-auto grid min-h-app-viewport max-w-[720px] content-start gap-5 px-5 py-12 text-ui-text sm:px-6 md:py-24'>
             <header className='flex flex-wrap items-center justify-between gap-3'>
-                <h1 className='text-4xl font-medium tracking-tight'>Pricing</h1>
-                <Link href='/subscription' className='inline-flex items-center gap-2 text-sm hover:underline'>Usage & billing <ArrowUpRight size={16} /></Link>
+                <h1 className='text-3xl font-bold tracking-tight'>Pricing</h1>
+                <Link href='/subscription' className='inline-flex items-center gap-2 text-sm text-ui-muted hover:text-ui-text'>Usage & billing <ArrowUpRight size={16} /></Link>
             </header>
             <PackageBuilder testMode={!process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_')} />
             <details className='border-t border-ui-border'>
-                <summary className='cursor-pointer py-4 text-sm font-medium'>Individual add-ons</summary>
+                <summary className='cursor-pointer list-none py-4 text-sm text-ui-muted after:float-right after:content-["＋"] [&::-webkit-details-marker]:hidden'>Individual add-ons</summary>
                 {commercialAccessPlans.map(plan => {
                     const Icon = plan.id === 'monitoring' ? ShieldCheck : Radar
                     return (

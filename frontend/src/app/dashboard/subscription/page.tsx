@@ -9,17 +9,18 @@ export const dynamic = 'force-dynamic'
 export default function SubscriptionPage() {
     return (
         <DashboardPage>
-            <SubscriptionStatus />
-
-            <details open={false} id='billing-options'>
-                <summary className='cursor-pointer py-4'>Individual add-ons</summary>
-                <section className='grid gap-3 md:grid-cols-2' aria-label='Available plans'>
-                    {commercialAccessPlans.map(plan => <CommercialPlanCard key={plan.id} plan={plan} surface='dashboard' />)}
-                </section>
-            </details>
-            <ContainerHostPlans />
-
-            <p className='text-center text-xs text-ui-muted'>Payments and subscription changes are handled securely by Stripe.</p>
+            <SubscriptionStatus>
+                <details className='border-t border-ui-border' id='billing-options'>
+                    <summary className='cursor-pointer list-none py-4 text-sm text-ui-muted'>Individual add-ons ＋</summary>
+                    <section className='grid gap-3' aria-label='Available plans'>
+                        {commercialAccessPlans.map(plan => <CommercialPlanCard key={plan.id} plan={plan} surface='dashboard' />)}
+                    </section>
+                </details>
+                <details className='border-t border-ui-border'>
+                    <summary className='cursor-pointer list-none py-4 text-sm text-ui-muted'>Container failover ＋</summary>
+                    <ContainerHostPlans />
+                </details>
+            </SubscriptionStatus>
         </DashboardPage>
     )
 }

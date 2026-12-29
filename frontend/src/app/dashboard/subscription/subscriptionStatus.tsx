@@ -17,7 +17,7 @@ type BillingStatus = UsageData & {
     } | null
 }
 
-export default function SubscriptionStatus() {
+export default function SubscriptionStatus({children}: {children: React.ReactNode}) {
     const [status, setStatus] = useState<BillingStatus | null>(null)
     const [revision, reload] = useState(0)
     const [ready, setReady] = useState(false)
@@ -56,8 +56,8 @@ export default function SubscriptionStatus() {
     }
 
     if (!ready) return <p className='p-4'>Loading usage…</p>
-    const usage = <Usage data={status} refresh={() => reload(n => n+1)} />
-    if (!status?.subscription) return usage
+    const usage = (planRow?: React.ReactNode) => <Usage data={status} refresh={() => reload(n => n+1)} plan={planRow}>{children}</Usage>
+    if (!status?.subscription) return usage()
 
     async function openPortal() {
         setOpening(true)
@@ -74,13 +74,13 @@ export default function SubscriptionStatus() {
     }
 
     const subscription = status.subscription
-    return (
-        <>{usage}<section className='mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-ui-border bg-ui-panel px-4 py-3' aria-label='Current subscription'>
+    return usage(
+        <section className='flex flex-wrap items-center justify-between gap-3 py-5' aria-label='Current subscription'>
             <div>
-                <p className='text-sm font-semibold text-ui-text'>Current plan: {planLabel(subscription.planId)}</p>
-                <p className='text-xs text-ui-muted'>Status: {subscription.status}{subscription.cancelAtPeriodEnd ? ' · Cancels at period end' : ''}</p>
+                <p className='text-sm font-semibold text-ui-text'>{planLabel(subscription.planId)}</p>
+                <p className='text-xs text-ui-muted'>{subscription.status}{subscription.cancelAtPeriodEnd ? ' · Cancels at period end' : ''}</p>
             </div>
-            <button type='button' onClick={openPortal} disabled={opening} className='inline-flex h-9 items-center rounded-md border border-ui-border bg-ui-raised px-3 text-sm font-semibold text-ui-text hover:border-ui-primary disabled:opacity-60'>
+            <button type='button' onClick={openPortal} disabled={opening} className='inline-flex h-9 items-center rounded-md bg-ui-panel px-3 text-sm font-medium text-ui-text hover:border-ui-primary disabled:opacity-60'>
                 {opening ? 'Opening…' : 'Manage billing'}
             </button>
             {plan && <div className='w-full border-t border-ui-border pt-3 text-sm'>
@@ -102,7 +102,7 @@ export default function SubscriptionStatus() {
                 </> : <p>Paid access inactive</p>}
             </div>}
             {notice && <p role='alert'>{notice}</p>}
-        </section></>
+        </section>
     )
 }
 

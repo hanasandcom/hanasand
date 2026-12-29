@@ -1,7 +1,7 @@
 import run from '#db'
 
 export async function accountUsage(user: string) {
-    const [plan, counts, history, remote, watches, compute, activity] = await Promise.all([
+    const [plan, counts, history, remote, watches, compute, activity, runs, messages] = await Promise.all([
         run(`SELECT e.quotas,s.current_period_end FROM billing_entitlements e JOIN billing_subscriptions s
             ON s.user_id=e.user_id AND s.plan_id=e.plan_id AND s.stripe_subscription_id=e.quotas->>'subscriptionId'
             WHERE e.user_id=$1 AND e.active AND e.plan_id='workspace-package' AND s.status='active'
@@ -23,6 +23,20 @@ export async function accountUsage(user: string) {
                 UNION ALL SELECT created_at,'browserRuns' FROM browser_runs WHERE owner_id=$1
                 UNION ALL SELECT created_at,'newTests' FROM load_tests WHERE owner_id=$1
             ) activity WHERE created_at >= now()-interval '30 days' GROUP BY 1,2`, [user]),
+        run(`SELECT (e.created_at AT TIME ZONE 'UTC')::date::text AS day,
+            coalesce(nullif(e.metadata->>'model',''),'Other') AS model,
+            left(coalesce(c.title,'Untitled'),80) AS title,c.id AS chat,
+            sum((e.metadata->>'promptTokens')::numeric)::float8 AS input,
+            sum((e.metadata->>'generatedTokens')::numeric)::float8 AS output,
+            sum((e.metadata->>'toolCalls')::numeric)::float8 AS tools
+            FROM ai_usage_events e LEFT JOIN ai_conversations c ON c.id=e.conversation_id AND c.owner_id=e.owner_id
+            WHERE e.owner_id=$1 AND e.kind='ai_run_completed' AND e.created_at>=now()-interval '30 days'
+            GROUP BY 1,2,3,4`, [user]),
+        run(`SELECT (m.created_at AT TIME ZONE 'UTC')::date::text AS day,
+            coalesce(nullif(m.model_name,''),'Other') AS model,count(*)::int AS messages
+            FROM ai_messages m JOIN ai_conversations c ON c.id=m.conversation_id
+            WHERE c.owner_id=$1 AND m.role='assistant' AND m.created_at>=now()-interval '30 days'
+            AND NOT m.pending GROUP BY 1,2`, [user]),
     ])
     const contract = plan.rows[0]
     const q = contract?.quotas
@@ -50,5 +64,5 @@ export async function accountUsage(user: string) {
         meter('logBytes', q.logs * 1_000_000_000, reading('logs'), true),
         meter('monitoredTargets', q.scanner, reading('monitoredTargets')),
     )
-    return { meters, watches: Number(watches.rows[0].used), history: rows.sort((a,b) => a.day.localeCompare(b.day)) }
+    return { runs: runs.rows, messages: messages.rows, meters, watches: Number(watches.rows[0].used), history: rows.sort((a,b) => a.day.localeCompare(b.day)) }
 }

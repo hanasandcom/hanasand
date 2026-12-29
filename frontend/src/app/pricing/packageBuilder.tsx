@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { Bot, Building2, Boxes, Briefcase, Layers, Rocket, Check, CodeXml, Gauge, Globe, Radar, ScrollText, ShieldCheck, Users, Wrench } from 'lucide-react'
+import { SlidersHorizontal, Bot, Building2, Boxes, Briefcase, Layers, Rocket, Check, CodeXml, Gauge, Globe, Radar, ScrollText, ShieldCheck, Users, Wrench } from 'lucide-react'
 import Quantity from './quantity'
 import { PaymentButton } from './checkoutButton'
 import { submitContactRequest } from '@/utils/contact/submitContactRequest'
@@ -109,37 +109,53 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
         <form onSubmit={submit} className='grid gap-6'>
             <fieldset disabled={sending || checkout} className='grid min-w-0 gap-4'>
                 <legend className='sr-only'>Monthly package</legend>
-                <div className='flex items-center justify-between text-sm'>
-                    <span className='text-ui-muted'>Monthly plan</span>
-                    <button type='button' className='py-2 hover:underline' onClick={() => {
+                <div className='flex min-h-13 items-center gap-2 rounded-xl border border-ui-border bg-ui-panel p-1.5 pl-4 text-sm'>
+                    <span className='min-w-0 grow truncate font-medium'>{name}</span>
+                    <output className='tabular-nums'>{quote ? quote.total + ' kr' : 'Check quantities'}</output>
+                    <span className='text-xs text-ui-muted'>/ mo</span>
+                    <button type='button' aria-label='Customize plan' title='Customize plan' className='p-2 text-ui-muted hover:text-ui-text' onClick={()=>{
+                        const el = document.querySelector<HTMLDetailsElement>('#custom-plan')
+                        if (el) el.open = !el.open
+                    }}><SlidersHorizontal size={16}/></button>
+                    <div className='rounded-lg bg-ui-raised'>
+                        <PaymentButton label={(testMode ? 'Test checkout' : 'Checkout') + ' · ' + name}
+                            busy={checkout} disabled={sending || !quote} onClick={buy} />
+                    </div>
+                </div>
+                {notice && <p role='alert' className='text-sm text-ui-danger'>{notice}</p>}
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                    <div className={'flex flex-wrap rounded-lg bg-ui-panel p-1 ' + (large ? 'w-full' : 'max-w-full')}>
+                        {presets.map(([title, Icon, preset], i) => (i >= 3) === large && (
+                            <button key={title} type='button' aria-pressed={i === index} onClick={() => { setIndex(i); setLimits(preset) }}
+                                className='flex flex-auto items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs text-ui-muted aria-pressed:bg-ui-raised aria-pressed:text-ui-text sm:px-3 sm:text-sm'>
+                                <Icon size={15} aria-hidden className='hidden sm:block' />
+                                <span>{title}</span>
+                                <span className='hidden text-xs tabular-nums text-ui-muted sm:inline'>{estimate(preset)?.total} kr</span>
+                            </button>
+                        ))}
+                    </div>
+                    <button type='button' className='py-2 text-xs text-ui-muted hover:underline' onClick={() => {
                         const next = large ? 0 : 3
                         setLarge(!large)
                         setIndex(next)
                         setLimits(presets[next][2])
                     }}>{large ? 'Smaller plans' : 'Larger teams'} ↗</button>
                 </div>
-                <div className={'grid gap-2 ' + (large ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3')}>
-                    {presets.map(([title, Icon, preset], i) => (i >= 3) === large && (
-                        <button key={title} type='button' aria-pressed={i === index} onClick={() => { setIndex(i); setLimits(preset) }}
-                            className='grid justify-items-start gap-2 rounded-xl border border-ui-border p-2 text-xs text-ui-muted hover:bg-ui-panel aria-pressed:border-ui-danger aria-pressed:bg-ui-panel aria-pressed:text-ui-text sm:p-4 sm:text-sm'>
-                            <Icon size={17} aria-hidden className={i === index ? 'text-ui-danger' : ''} />
-                            <span>{title}</span>
-                            <span className='text-base font-medium tabular-nums sm:text-xl'>{estimate(preset)?.total} kr</span>
-                        </button>
-                    ))}
+                {testMode && <p className='text-xs text-ui-muted'>Stripe test mode · No real payments</p>}
+                <div className='mt-3 grid gap-4 border-t border-ui-border pt-5 text-sm'>
+                    <span className='text-ui-muted'>Included</span>
+                    {products.slice(0,4).map(([key, Icon, title]) => <div key={key} className='flex items-center gap-3'>
+                        <Icon size={16} className='text-ui-muted'/>{title}
+                        <span className='ml-auto tabular-nums'>{limits[key]}{key==='logs'?' GB':key==='ai'?'M tokens':''}</span>
+                    </div>)}
                 </div>
-                <div className='flex flex-wrap gap-x-5 gap-y-2 py-2 text-sm'>
-                    <span>{limits.seats} {limits.seats === 1 ? 'seat' : 'seats'}</span>
-                    <span>{limits.ai}M AI tokens</span>
-                    <span>{limits.logs} GB logs</span>
-                </div>
-                <details className='border-t border-ui-border'>
-                    <summary className='cursor-pointer py-4 text-sm font-medium'>Customize plan</summary>
+                <details id='custom-plan' className='group'>
+                    <summary className='flex cursor-pointer list-none items-center justify-between py-2 text-sm text-ui-muted [&::-webkit-details-marker]:hidden'>Customize plan<SlidersHorizontal size={15}/></summary>
                     <p className='pb-2 text-sm text-ui-muted'>{includedSeat}</p>
                     <div className='grid gap-x-10 md:grid-cols-2'>
                         {products.map(([key, Icon, title, unit]) => (
-                            <div key={key} className='flex min-h-16 items-center gap-3 border-b border-ui-border/60'>
-                                <Icon size={18} aria-hidden className='shrink-0 text-ui-danger' />
+                            <div key={key} className='flex min-h-14 items-center gap-3 border-b border-ui-border/60'>
+                                <Icon size={18} aria-hidden className='shrink-0 text-ui-muted' />
                                 <span className='grow text-sm font-medium'>{title}<span className='block text-xs font-normal text-ui-muted'>{unit}</span></span>
                                 <Quantity key={index} label={title} value={limits[key]} max={maximum[key]}
                                     min={key === 'seats' ? 1 : key === 'ai' ? limits.seats * starter.ai : 0}
@@ -167,16 +183,6 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
                     </details>
                 </details>
             </fieldset>
-            <div className='sticky top-16 bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-y border-ui-border bg-ui-panel py-4 pl-4 pr-20 xl:pr-4'>
-                <div>
-                    <p className='text-xs text-ui-muted'>Monthly total · {name}</p>
-                    <output className='text-2xl font-medium tracking-tight tabular-nums'>{quote ? quote.total + ' kr' : 'Check quantities'}</output>
-                </div>
-                <PaymentButton label={(testMode ? 'Test checkout' : 'Checkout') + ' · ' + name}
-                    busy={checkout} disabled={sending || !quote} onClick={buy} />
-                {testMode && <p className='w-full text-xs text-ui-muted'>Stripe test mode · No real payments</p>}
-                {notice && <p role='alert' className='w-full text-sm text-ui-danger'>{notice}</p>}
-            </div>
             {receipt || (review ? (
                 <div className='grid gap-3 rounded-xl border border-ui-border p-4'>
                     <h2 className='font-semibold'>Request a monthly quote</h2>

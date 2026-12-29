@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, RefreshCw } from 'lucide-react'
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import Link from 'next/link'
 
 type Meter = { key: string, limit: number | null, used: number | null, remaining: number | null, resetsAt?: string }
 type Point = { day: string, key: string, amount: number }
-export type UsageData = { quotas: Meter[], history: Point[] }
+type Run = { day: string, model: string, input: number, output: number, tools: number, title: string, chat: string }
+type Message = {day: string, model: string, messages: number}
+export type UsageData = { runs?: Run[], messages?: Message[], quotas: Meter[], history: Point[] }
 const labels: Record<string,string> = {
     aiRuns: 'Completed AI runs', browserRuns: 'Sandbox activity', newTests: 'New load tests',
     aiTokens: 'AI tokens', logBytes: 'Logs', checks: 'Load tests', browser: 'Sandbox runs', compute: 'VMs & containers',
     searchesPerDay: 'Intelligence searches', watchTerms: 'Watch terms', monitoredTargets: 'Scanner targets', seats: 'Seats',
 }
-const series = ['aiRuns','browserRuns','newTests','aiTokens','searchesPerDay','browser','checks','logBytes']
 const tab = 'rounded-lg px-3 py-2 text-sm text-ui-muted aria-pressed:bg-ui-raised aria-pressed:text-ui-text'
 const date = (day: string) => new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 function format(key: string, value: number) {
@@ -22,74 +24,135 @@ function format(key: string, value: number) {
     return (value / 1000 ** i).toLocaleString('en-US', { maximumFractionDigits: 2 }) + [' B',' KB',' MB',' GB'][i]
 }
 
-function Activity({ history }: { history: Point[] }) {
-    const [days, setDays] = useState(7)
-    const [metric, select] = useState(history.at(-1)?.key || 'aiTokens')
-    const [focus, inspect] = useState('')
-    const points = Array.from({ length: days }, (_, i) => {
-        const day = new Date(Date.now() - (days-1-i)*86400000).toISOString().slice(0,10)
-        return { day, value: history.find(p => p.day === day && p.key === metric)?.amount }
-    })
-    const total = points.reduce((sum, point) => sum + (point.value ?? 0), 0)
-    const peak = Math.max(1,...points.map(p => p.value || 0))
-    const selected = points.find(p => p.day === focus)
-    return <section className='grid gap-5 py-6'>
-        <div className='flex flex-wrap items-center justify-between gap-3'>
-            <select aria-label='Usage metric' className='rounded-lg border border-ui-border bg-ui-panel p-2 text-sm'
-                value={metric} onChange={event => { select(event.target.value); inspect('') }}>
-                {series.map(key => <option key={key} value={key}>{labels[key]}</option>)}
-            </select>
-            <div>{[7,30].map(n => <button key={n} className={tab} aria-pressed={days===n} onClick={() => { setDays(n); inspect('') }}>{n} days</button>)}</div>
-        </div>
-        <div aria-live='polite'>
-            <p className='text-sm text-ui-muted'>{selected ? date(selected.day) : date(points[0].day) + ' – today'} · UTC</p>
-            <p className='mt-1 text-3xl font-medium tabular-nums'>{selected ? selected.value == null ? 'No reading' : format(metric,selected.value) : format(metric,total)}</p>
-        </div>
-        {total > 0 ? <div>
-            <div className='relative flex h-48 border-y border-ui-border'>
-                {[25,50,75].map(top => <span key={top} className='pointer-events-none absolute w-full border-t border-ui-border/50' style={{ top: top + '%' }} />)}
-                {points.map(({day,value}) => <button key={day} onFocus={() => inspect(day)} onClick={() => inspect(day===focus ? '' : day)}
-                    onMouseEnter={() => inspect(day)} onMouseLeave={() => inspect('')}
-                    aria-label={date(day) + ' ' + (value == null ? 'No reading' : format(metric,value))}
-                    className='relative flex flex-1 items-end justify-center hover:bg-ui-raised'>
-                    <span className='w-3/4 max-w-12 rounded-t bg-ui-danger' style={{ height: value ? Math.max(1,100*value/peak)+'%' : 0, opacity: !focus || focus===day ? 1 : 0.5 }} />
-                </button>)}
+const palette = ['#e46c75','#83b5e8','#e2aa64','#a49ae6','#68bcad']
+const sum = (values: number[]) => values.reduce((a,b)=>a+b,0)
+const number = (v: number) => v.toLocaleString('en-US')
+type Series = { label: string, values: number[] }
+function Chart({title,days,series,line=false}: {title: string, days: string[],series: Series[],line?: boolean}) {
+    const rows = days.map((day,i)=>({day,...Object.fromEntries(series.map(({values},j)=>['v'+j,values[i]]))}))
+    const total = sum(series.map(s=>sum(s.values)))
+    return <section className='min-w-0 border-t border-ui-border py-6'>
+        <h2 className='text-sm text-ui-muted'>{title}</h2>
+        <p className='mt-1 text-2xl font-semibold tabular-nums'>{number(total)}</p>
+        {!total ? <p className='py-5 text-sm text-ui-muted'>No activity recorded for this period</p> : <>
+            <div className='mt-5 h-44 text-xs text-ui-muted'>
+                <ResponsiveContainer width='100%' height='100%'>
+                    <ComposedChart data={rows} margin={{top:8,right:12,left:0,bottom:0}}>
+                        <CartesianGrid vertical={false} stroke='currentColor' strokeOpacity={0.14}/>
+                        <XAxis dataKey='day' tickFormatter={date} axisLine={false} tickLine={false} tick={{fill:'currentColor'}} minTickGap={24}/>
+                        <YAxis width={46} axisLine={false} tickLine={false} allowDecimals={false} tick={{fill:'currentColor'}}
+                            tickFormatter={n=>Intl.NumberFormat('en',{notation:'compact'}).format(n)}/>
+                        <Tooltip labelFormatter={v=>date(String(v))} cursor={{fill:'currentColor',opacity:0.08}}
+                            contentStyle={{background:'#191919',color:'#fff',border:'none',borderRadius:10}}/>
+                        {series.map(({label},i)=>line
+                            ? <Line key={i} name={label} dataKey={'v'+i} stroke={palette[i]} strokeWidth={2} dot={{r:2}} isAnimationActive={false}/>
+                            : <Bar key={i} name={label} dataKey={'v'+i} stackId='a' fill={palette[i]} maxBarSize={36} isAnimationActive={false}/>)}
+                    </ComposedChart>
+                </ResponsiveContainer>
             </div>
-            <div className='mt-2 flex justify-between text-xs text-ui-muted'><span>{date(points[0].day)}</span><span>Today</span></div>
-        </div> : <p className='border-y border-ui-border py-10 text-center text-sm text-ui-muted'>No recorded usage for this period.</p>}
-        <details><summary className='cursor-pointer py-2 text-sm'>Daily breakdown</summary>
-            {points.slice().reverse().map(p => <div key={p.day} className='flex justify-between border-t border-ui-border py-3 text-sm'>
-                <span>{date(p.day)}</span><span>{p.value == null ? '—' : format(metric,p.value)}</span>
-            </div>)}
-        </details>
-        <p className='text-xs text-ui-muted'>History starts when metering was enabled. A dash means no reading was recorded.</p>
+            <div className='mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs'>
+                {series.map(({label,values},i)=><span className='flex items-center gap-2' key={i}>
+                    <span className='size-2 rounded-full' style={{background:palette[i]}}/>{label}
+                    <span className='text-ui-muted'>{number(sum(values))} · {Math.round(100*sum(values)/total)}%</span>
+                </span>)}
+            </div>
+        </>}
     </section>
 }
 
-export default function Usage({ data, refresh }: { data: UsageData | null, refresh: () => void }) {
+function Activity({data,compact=false}: {data: UsageData,compact?: boolean}) {
+    const [period,setPeriod] = useState(compact?30:7)
+    const [metric,setMetric] = useState('')
+    const days = Array.from({length:period},(_,i)=>new Date(Date.now()-(period-1-i)*86400000).toISOString().slice(0,10))
+    const runs = (data.runs || []).filter(r=>days.includes(r.day))
+    const messages = (data.messages || []).filter(r=>days.includes(r.day))
+    const tokens = (r: Run)=>Number(r.input)+Number(r.output)
+    const byDay = <T extends {day: string},>(items: T[],get: (r: T) => number)=>days.map(day=>sum(items.filter(r=>r.day===day).map(get)))
+    function byModel<T extends {model: string,day: string}>(items: T[],get: (r: T) => number) {
+        const totals = new Map<string,number>()
+        for (const r of items) totals.set(r.model,(totals.get(r.model)||0)+get(r))
+        const models = [...totals.keys()].sort((a,b)=>totals.get(b)!-totals.get(a)!)
+        const top = models.slice(0,4)
+        return models.slice(0,5).map((model,i)=>({ label:i===4?'Remaining models':model,
+            values:byDay(items.filter(r=>i===4?!top.includes(r.model):r.model===model),get) }))
+    }
+    const chats = new Map<string,{title: string,total: number}>()
+    for (const r of runs) if (r.chat) chats.set(r.chat,{title:r.title,total:(chats.get(r.chat)?.total||0)+tokens(r)})
+    const history = data.history || []
+    const keys = [...new Set(history.map(p=>p.key))]
+    const selected = keys.includes(metric)?metric:keys[0]
+    const chart = <Chart title={compact?'Recent AI tokens':'AI token usage'} days={days} series={[
+        {label:'Input',values:byDay(runs,r=>Number(r.input))},{label:'Output',values:byDay(runs,r=>Number(r.output))}
+    ]}/>
+    if (compact) return chart
+    return <>
+        <div className='flex flex-wrap items-center justify-between gap-2 py-4 text-xs text-ui-muted'>
+            {date(days[0])} – {date(days[period-1])} UTC
+            <div className='rounded-xl bg-ui-panel p-1'>{[7,30].map(n=><button key={n} className={tab} aria-pressed={period===n} onClick={()=>setPeriod(n)}>{n} days</button>)}</div>
+        </div>
+        {chart}
+        {!!chats.size && <section className='border-t border-ui-border py-5 text-sm'>
+            <h2 className='mb-3 font-semibold'>Top conversations</h2>
+            {[...chats].sort((a,b)=>b[1].total-a[1].total).slice(0,5).map(([id,c])=><details key={id}>
+                <summary className='flex cursor-pointer justify-between gap-4 py-2'><span className='truncate'>{c.title}</span><span className='shrink-0 text-ui-muted'>{number(c.total)} tokens</span></summary>
+                <div className='grid gap-2 rounded-lg bg-ui-panel p-3 text-xs'>{byModel(runs.filter(r=>r.chat===id),tokens).map(s=><p key={s.label}>{s.label} · {number(sum(s.values))}</p>)}
+                    <Link href={'/ai/'+encodeURIComponent(id)}>Open conversation ↗</Link></div>
+            </details>)}
+        </section>}
+        {runs.length>0 && <section className='border-t border-ui-border py-5 text-sm'>
+            <h2 className='mb-3 font-semibold'>Usage by week</h2>
+            {Array.from({length:Math.ceil(days.length/7)},(_,i)=>{
+                const end = days.length-i*7
+                const week = days.slice(Math.max(0,end-7),end)
+                const group = runs.filter(r=>week.includes(r.day))
+                if (!group.length) return null
+                return <details key={end}>
+                    <summary className='flex cursor-pointer justify-between py-2'>{date(week[0])} – {date(week[week.length-1])}
+                        <span className='text-ui-muted'>{number(sum(group.map(tokens)))} tokens</span></summary>
+                    <div className='rounded-lg bg-ui-panel p-3 text-xs'>{group.length} runs · {number(sum(group.map(r=>Number(r.tools))))} tool calls</div>
+                </details>
+            })}
+        </section>}
+        <Chart title='Tool calls by model' days={days} line series={byModel(runs,r=>Number(r.tools))}/>
+        <Chart title='Assistant messages by model' days={days} line series={byModel(messages,r=>r.messages)}/>
+        {selected && <><select aria-label='Usage metric' className='mb-3 rounded-lg bg-ui-panel p-2 text-sm' value={selected} onChange={e=>setMetric(e.target.value)}>
+            {keys.map(k=><option key={k} value={k}>{labels[k]||k}</option>)}</select>
+        <Chart title={selected==='logBytes'?'Log bytes':'Product activity'} days={days}
+            series={[{label:labels[selected]||selected,values:byDay(history.filter(p=>p.key===selected),p=>p.amount)}]}/></>}
+    </>
+}
+
+export default function Usage({ data, refresh, children, plan }: { children: React.ReactNode, plan?: React.ReactNode, data: UsageData | null, refresh: () => void }) {
     const [analytics,setAnalytics] = useState(false)
     useEffect(() => {
         const update = () => setAnalytics(new URLSearchParams(location.search).get('view') === 'analytics')
         update()
+        if (location.hash === '#container-host-options') {
+            const el = document.getElementById('container-host-options')
+            const group = el?.closest('details')
+            if (group) { group.open = true; el?.scrollIntoView() }
+        }
         window.addEventListener('popstate',update)
         return () => window.removeEventListener('popstate',update)
     }, [])
-    return <section className='mx-auto w-full max-w-4xl py-6 text-ui-text'>
+    return <section className='mx-auto w-full max-w-2xl py-10 md:py-20 text-ui-text'>
         <div className='flex items-center justify-between gap-2'>
-            <h1 className='text-3xl font-medium tracking-tight'>Usage & billing</h1>
+            <h1 className='text-3xl font-bold tracking-tight'>Usage & billing</h1>
             <button onClick={refresh} aria-label='Refresh usage' className='rounded-full p-3 hover:bg-ui-raised'><RefreshCw size={16} /></button>
         </div>
         <nav className='mt-6 flex items-center gap-1 border-b border-ui-border pb-4'>
-            {['Overview','Analytics'].map((title,i) => <button key={title} className={tab} aria-pressed={analytics===Boolean(i)}
-                onClick={() => {
-                    window.history.pushState(null,'',i ? '?view=analytics' : location.pathname)
-                    setAnalytics(Boolean(i))
-                }}>{title}</button>)}
+            <div className='flex rounded-xl bg-ui-panel p-1'>
+                {['Overview','Analytics'].map((title,i) => <button key={title} className={tab} aria-pressed={analytics===Boolean(i)}
+                    onClick={() => {
+                        window.history.pushState(null,'',i ? '?view=analytics' : location.pathname)
+                        setAnalytics(Boolean(i))
+                    }}>{title}</button>)}
+            </div>
             <Link href='/pricing' className='ml-auto flex items-center gap-1 text-sm'>Plans <ArrowUpRight size={14}/></Link>
         </nav>
         {!data ? <p className='py-6 text-sm text-ui-muted'>Usage unavailable. Sign in or refresh to try again.</p>
-            : analytics ? <Activity history={data.history || []} />
-                : data.quotas.map(m => <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
+            : analytics ? <Activity data={data} />
+                : <>{plan}<div className='mb-6'>{data.quotas.filter(m=>m.limit!=null || m.used).map(m => <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
                     <div className='flex flex-wrap justify-between gap-1'>
                         <span>{labels[m.key] || m.key}</span>
                         <span className='tabular-nums text-ui-muted'>{m.used == null ? 'Reading unavailable' : format(m.key,m.used)}
@@ -104,6 +167,8 @@ export default function Usage({ data, refresh }: { data: UsageData | null, refre
                             <span>{Math.floor(100*(m.remaining || 0)/m.limit)}% left</span>
                         </div>
                     </>}
-                </div>)}
+                </div>)}</div>
+                <Activity data={data} compact/>
+                {children}</>}
     </section>
 }

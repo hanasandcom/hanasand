@@ -95,7 +95,7 @@ export async function getBillingSubscription(req: FastifyRequest, reply: Fastify
             cancelAtPeriodEnd: subscription.cancel_at_period_end,
         } : null,
         entitlements: entitlements.rows.map(row => ({ planId: row.plan_id, quotas: row.quotas, features: row.features })),
-        history: usage.history,
+        history: usage.history, runs: usage.runs, messages: usage.messages,
         quotas: [...usage.meters, ...quotas.filter(q => !usage.meters.some(m => m.key === q.key))],
     })
 }
