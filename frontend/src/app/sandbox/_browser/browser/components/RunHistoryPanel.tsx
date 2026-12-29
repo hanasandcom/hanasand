@@ -8,8 +8,7 @@ import Link from 'next/link'
 import type { BrowserRunHistory } from '../types'
 import { ProviderBadges } from './ProviderBadges'
 
-export function HistoryPanel({ onPick, history, quotaStatus, embedded = false, historyReady, onDelete, onRetry, onShare }: {
-    onPick: (url: string) => void
+export function HistoryPanel({ history, quotaStatus, embedded = false, historyReady, onDelete, onRetry, onShare }: {
     history: BrowserRunHistory[]
     quotaStatus: 'loading' | 'ready' | 'unavailable'
     embedded?: boolean
@@ -88,7 +87,7 @@ export function HistoryPanel({ onPick, history, quotaStatus, embedded = false, h
                         <Link href={`/sandbox/${run.resultId}`} className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 focus-visible:outline-2 focus-visible:outline-ui-primary md:grid-cols-[minmax(0,1fr)_auto_auto]'>
                             <HistoryTarget target={run.target}/>
                             <span className='row-span-2 inline-flex md:row-span-1'><ProviderBadges results={run.providerResults} /></span>
-                            <span className='whitespace-nowrap text-[11px] text-ui-muted sm:text-xs'>{new Date(run.startedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                            <span className='whitespace-nowrap tabular-nums md:w-24 md:text-right text-[11px] text-ui-muted sm:text-xs'>{new Date(run.startedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                         </Link>
                         <RunHistoryActions
                             density='panel'
@@ -103,12 +102,12 @@ export function HistoryPanel({ onPick, history, quotaStatus, embedded = false, h
                     </article>
                 ))}
                 {global.map(site => (
-                    <button key={site.host} type='button' title={'Use https://'+site.host+'/ in Sandbox'} onClick={()=>onPick('https://'+site.host+'/')} className='flex min-w-0 items-center gap-2 rounded-lg px-1 py-3 text-left text-sm hover:bg-ui-panel'>
+                    <Link key={site.host} prefetch={false} href={{pathname:'/sandbox/report',query:{site:site.host,day:site.day}}} title={'View global report for '+site.host} className='flex min-w-0 items-center gap-2 rounded-lg px-1 py-3 text-left text-sm hover:bg-ui-panel'>
                         <span className='min-w-0 flex-1 truncate'>{site.host}</span>
                         <span className='inline-flex items-center gap-1 text-xs text-ui-muted'><Globe2 className='size-3'/>Global</span>
                         <span className='text-xs text-ui-muted'>{site.total} {site.total===1?'run':'runs'}</span>
                         <time className='text-xs text-ui-muted' dateTime={site.day}>{new Date(site.day).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}</time>
-                    </button>
+                    </Link>
                 ))}
                 {!visibleHistory.length && !global.length ? <div className='rounded-md border border-dashed border-ui-border p-3 text-xs text-ui-muted'>{historyReady && sites ? 'No browser runs recorded yet.' : 'Loading browser runs…'}</div> : null}
             </div>

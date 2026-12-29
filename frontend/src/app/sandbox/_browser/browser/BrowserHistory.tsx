@@ -117,7 +117,7 @@ export default function BrowserHistory({ clientId, onShare }: { clientId: string
                     <Link href={`/sandbox/${run.resultId}?run=${encodeURIComponent(run.id)}`} onClick={() => dialog.current?.close()} className='grid min-w-0 flex-1 gap-2 focus-visible:outline-2 focus-visible:outline-ui-primary sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center'>
                         <HistoryTarget target={run.target}/>
                         <ProviderBadges results={run.providerResults} />
-                        <span className='whitespace-nowrap text-xs text-ui-muted'>{new Date(run.startedAt).toLocaleString()}</span>
+                        <span className='whitespace-nowrap text-xs tabular-nums sm:w-40 sm:text-right text-ui-muted'>{new Date(run.startedAt).toLocaleString()}</span>
                     </Link>
                     <RunHistoryActions
                         density='dialog'
