@@ -1,3 +1,4 @@
+import TaskGuides from '@/app/help/taskGuides'
 import { activeOrganizationId } from '@/utils/organizations/serverWorkspace'
 import Personal from './personal'
 import Link from 'next/link'
@@ -68,6 +69,8 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
             <Suspense fallback={<div className='min-h-40 rounded-lg border border-ui-border bg-ui-panel' aria-hidden='true' />}>
                 <OverviewContent cookieHeader={sessionCookies.toString()} organizationId={organizationId} />
             </Suspense>
+
+            {!accessDenied && <TaskGuides dashboard hasOrganization={Boolean(organizationId)} />}
 
             <Suspense fallback={null}>
                 <AuthorizedServiceHealth token={token} id={id || ''} impersonationToken={sessionCookies.get('impersonation_token')?.value} />
