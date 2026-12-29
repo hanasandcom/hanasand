@@ -7,8 +7,8 @@ import Link from 'next/link'
 
 type Meter = { key: string, limit: number | null, used: number | null, remaining: number | null, resetsAt?: string }
 type Point = { day: string, key: string, amount: number }
-type Run = { day: string, model: string, input: number, output: number, tools: number, title: string, chat: string }
-type Message = {day: string, model: string, messages: number}
+type Run = { day: string, model: string, platform: string, input: number, output: number, tools: number, title: string, chat: string }
+type Message = {day: string, model: string, platform: string, messages: number}
 export type UsageData = { runs?: Run[], messages?: Message[], quotas: Meter[], history: Point[] }
 const labels: Record<string,string> = {
     aiRuns: 'Completed AI runs', browserRuns: 'Sandbox activity', newTests: 'New load tests',
@@ -62,40 +62,52 @@ function Chart({title,days,series,line=false}: {title: string, days: string[],se
 
 function Activity({data,compact=false}: {data: UsageData,compact?: boolean}) {
     const [period,setPeriod] = useState(compact?30:7)
+    const [group,setGroup] = useState<'model'|'platform'>('model')
     const [metric,setMetric] = useState('')
     const days = Array.from({length:period},(_,i)=>new Date(Date.now()-(period-1-i)*86400000).toISOString().slice(0,10))
     const runs = (data.runs || []).filter(r=>days.includes(r.day))
     const messages = (data.messages || []).filter(r=>days.includes(r.day))
     const tokens = (r: Run)=>Number(r.input)+Number(r.output)
     const byDay = <T extends {day: string},>(items: T[],get: (r: T) => number)=>days.map(day=>sum(items.filter(r=>r.day===day).map(get)))
-    function byModel<T extends {model: string,day: string}>(items: T[],get: (r: T) => number) {
+    function grouped<T extends {model: string, platform: string,day: string}>(items: T[],get: (r: T) => number) {
+        const platforms = ['Web','Desktop','Mobile','CLI']
+        const label = (r: T) => group==='model' ? r.model : platforms.includes(r.platform) ? r.platform : 'Unknown'
         const totals = new Map<string,number>()
-        for (const r of items) totals.set(r.model,(totals.get(r.model)||0)+get(r))
-        const models = [...totals.keys()].sort((a,b)=>totals.get(b)!-totals.get(a)!)
-        const top = models.slice(0,4)
-        return models.slice(0,5).map((model,i)=>({ label:i===4?'Remaining models':model,
-            values:byDay(items.filter(r=>i===4?!top.includes(r.model):r.model===model),get) }))
+        for (const r of items) totals.set(label(r),(totals.get(label(r))||0)+get(r))
+        const names = [...totals.keys()].sort((a,b)=>totals.get(b)!-totals.get(a)!)
+        const groups = group==='platform' ? [...platforms,...(totals.has('Unknown')?['Unknown']:[])] : names.slice(0,5)
+        return groups.map((name,i)=>{
+            const rest = group==='model' && i===4 && names.length>5
+            return {label:rest?'Remaining models':name,
+                values:byDay(items.filter(r=>rest?!groups.slice(0,4).includes(label(r)):label(r)===name),get)}
+        })
     }
     const chats = new Map<string,{title: string,total: number}>()
     for (const r of runs) if (r.chat) chats.set(r.chat,{title:r.title,total:(chats.get(r.chat)?.total||0)+tokens(r)})
     const history = data.history || []
     const keys = [...new Set(history.map(p=>p.key))]
     const selected = keys.includes(metric)?metric:keys[0]
-    const chart = <Chart title={compact?'Recent AI tokens':'AI token usage'} days={days} series={[
+    const chart = <Chart title={compact?'Recent AI tokens':'AI token usage'} days={days} series={compact?[
         {label:'Input',values:byDay(runs,r=>Number(r.input))},{label:'Output',values:byDay(runs,r=>Number(r.output))}
-    ]}/>
+    ]:grouped(runs,tokens)}/>
     if (compact) return chart
     return <>
         <div className='flex flex-wrap items-center justify-between gap-2 py-4 text-xs text-ui-muted'>
             {date(days[0])} – {date(days[period-1])} UTC
             <div className='rounded-xl bg-ui-panel p-1'>{[7,30].map(n=><button key={n} className={tab} aria-pressed={period===n} onClick={()=>setPeriod(n)}>{n} days</button>)}</div>
         </div>
+        <div className='mb-4 flex w-fit rounded-xl bg-ui-panel p-1' role='group' aria-label='Group AI usage'>
+            {(['model','platform'] as const).map(key=><button key={key} className={tab} aria-pressed={group===key}
+                onClick={()=>setGroup(key)}>{key==='model'?'By model':'By platform'}</button>)}
+        </div>
+        {group==='platform' && [...runs,...messages].some(r=>!r.platform || r.platform==='Unknown') &&
+            <p className='mb-4 text-xs text-ui-muted'>Unknown includes activity recorded before platform tracking began.</p>}
         {chart}
         {!!chats.size && <section className='border-t border-ui-border py-5 text-sm'>
             <h2 className='mb-3 font-semibold'>Top conversations</h2>
             {[...chats].sort((a,b)=>b[1].total-a[1].total).slice(0,5).map(([id,c])=><details key={id}>
                 <summary className='flex cursor-pointer justify-between gap-4 py-2'><span className='truncate'>{c.title}</span><span className='shrink-0 text-ui-muted'>{number(c.total)} tokens</span></summary>
-                <div className='grid gap-2 rounded-lg bg-ui-panel p-3 text-xs'>{byModel(runs.filter(r=>r.chat===id),tokens).map(s=><p key={s.label}>{s.label} · {number(sum(s.values))}</p>)}
+                <div className='grid gap-2 rounded-lg bg-ui-panel p-3 text-xs'>{grouped(runs.filter(r=>r.chat===id),tokens).map(s=><p key={s.label}>{s.label} · {number(sum(s.values))}</p>)}
                     <Link href={'/ai/'+encodeURIComponent(id)}>Open conversation ↗</Link></div>
             </details>)}
         </section>}
@@ -113,8 +125,8 @@ function Activity({data,compact=false}: {data: UsageData,compact?: boolean}) {
                 </details>
             })}
         </section>}
-        <Chart title='Tool calls by model' days={days} line series={byModel(runs,r=>Number(r.tools))}/>
-        <Chart title='Assistant messages by model' days={days} line series={byModel(messages,r=>r.messages)}/>
+        <Chart title={'Tool calls by '+group} days={days} line series={grouped(runs,r=>Number(r.tools))}/>
+        <Chart title={'Assistant messages by '+group} days={days} line series={grouped(messages,r=>r.messages)}/>
         {selected && <><select aria-label='Usage metric' className='mb-3 rounded-lg bg-ui-panel p-2 text-sm' value={selected} onChange={e=>setMetric(e.target.value)}>
             {keys.map(k=><option key={k} value={k}>{labels[k]||k}</option>)}</select>
         <Chart title={selected==='logBytes'?'Log bytes':'Product activity'} days={days}

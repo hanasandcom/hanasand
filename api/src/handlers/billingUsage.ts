@@ -26,17 +26,18 @@ export async function accountUsage(user: string) {
         run(`SELECT (e.created_at AT TIME ZONE 'UTC')::date::text AS day,
             coalesce(nullif(e.metadata->>'model',''),'Other') AS model,
             left(coalesce(c.title,'Untitled'),80) AS title,c.id AS chat,
+            coalesce(e.metadata->>'platform','Unknown') AS platform,
             sum((e.metadata->>'promptTokens')::numeric)::float8 AS input,
             sum((e.metadata->>'generatedTokens')::numeric)::float8 AS output,
             sum((e.metadata->>'toolCalls')::numeric)::float8 AS tools
-            FROM ai_usage_events e LEFT JOIN ai_conversations c ON c.id=e.conversation_id AND c.owner_id=e.owner_id
+            FROM ai_usage_events e LEFT JOIN ai_conversations c ON c.id=coalesce(e.conversation_id,e.metadata->>'chatId') AND c.owner_id=e.owner_id
             WHERE e.owner_id=$1 AND e.kind='ai_run_completed' AND e.created_at>=now()-interval '30 days'
-            GROUP BY 1,2,3,4`, [user]),
+            GROUP BY 1,2,3,4,5`, [user]),
         run(`SELECT (m.created_at AT TIME ZONE 'UTC')::date::text AS day,
-            coalesce(nullif(m.model_name,''),'Other') AS model,count(*)::int AS messages
+            coalesce(nullif(m.model_name,''),'Other') AS model,coalesce(m.metadata->>'usagePlatform','Unknown') AS platform,count(*)::int AS messages
             FROM ai_messages m JOIN ai_conversations c ON c.id=m.conversation_id
             WHERE c.owner_id=$1 AND m.role='assistant' AND m.created_at>=now()-interval '30 days'
-            AND NOT m.pending GROUP BY 1,2`, [user]),
+            AND NOT m.pending GROUP BY 1,2,3`, [user]),
     ])
     const contract = plan.rows[0]
     const q = contract?.quotas
