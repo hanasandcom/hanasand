@@ -25,7 +25,8 @@ if test -n "$key"; then
     case "$key" in *[!a-f0-9]*) exit 1 ;; esac
     test "\${#key}" = 32 || exit 1
     if test -x /usr/bin/tmux; then
-        exec runuser --login "$name" -c "exec /usr/bin/tmux -L hs-$key -f /dev/null new-session -A -s console \\; set-option -wq fill-character ' ' \\; set-option -wq window-size latest"
+        # Keep tmux in the controlling PTY session so resize signals reach it.
+        exec runuser --login "$name" --session-command "exec /usr/bin/tmux -L hs-$key -f /dev/null new-session -A -s console \\; set-option -wq fill-character ' ' \\; set-option -wq window-size latest"
     fi
     echo "tmux is missing. This shell will end on disconnect." >&2
 fi

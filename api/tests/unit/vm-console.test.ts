@@ -238,6 +238,11 @@ test('console uses the existing VM account and rejects unsafe account names', ()
     }
 })
 
+test('tmux retains the controlling terminal for resize notifications', () => {
+    expect(consoleLoginScript).toContain('runuser --login "$name" --session-command')
+    expect(consoleLoginScript).not.toContain('runuser --login "$name" -c')
+})
+
 test('login requires an existing non-system account and never creates a user', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'console-login-'))
     try {
