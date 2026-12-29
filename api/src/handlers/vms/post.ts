@@ -43,8 +43,10 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
         custom_dnf_packages?: unknown
         website?: unknown
         project_files?: unknown
+        automatic_starter_name?: boolean | 'retry'
     } ?? {}
-    const { name, access_users } = body
+    const { access_users } = body
+    let name = body.name
     let owner = body.owner
     let created_by = body.created_by
 
@@ -99,8 +101,14 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
     if (!canAssignOwner && !/^[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(name)) return res.status(400).send({ error: 'Use 2–63 lowercase letters, numbers or hyphens, starting with a letter.' })
 
     try {
+        const automatic = (body.automatic_starter_name === true || body.automatic_starter_name === 'retry') && !internal && body.provision_local !== false
+            && /^sandbox-[a-f0-9]{6}$/.test(name)
+        if (automatic && body.automatic_starter_name === true && process.env.VM_NGINX_POOL_SIZE && !config.lxd_project) {
+            const { preparedStarterName } = await import('#utils/vms/nginxPool.ts')
+            name = await preparedStarterName(provisionOptions).catch(() => undefined) || name
+        }
         return await vmLifecycleLock(name, async () => {
-            if (canAssignOwner) await run(`
+            if (canAssignOwner && !automatic) await run(`
             DELETE FROM vms
             WHERE name = $1
               AND deleted_at IS NULL
@@ -135,6 +143,8 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
                 has_vm_details: boolean
             } | undefined
 
+            // Automatic selections can race. Never reuse, update or transfer an existing VM.
+            if (automatic && existing) return res.status(409).send({ error: 'VM already exists.' })
             if (existing?.deleted_at) return res.status(409).send({ error: 'This VM is scheduled for deletion. Restore it before making changes.' })
             if (existing && (existing.organization_id ?? null) !== organizationId) return res.status(409).send({ error: 'A VM with the name already exists in another workspace.' })
 

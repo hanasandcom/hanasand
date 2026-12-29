@@ -35,7 +35,17 @@ async function poolClaim(name: string) {
 }
 
 export async function poolAssignmentPending(name: string) {
-    return (await poolClaim(name))?.config?.[poolKey] === 'assigning'
+    const cached = lookup
+    const claim = await poolClaim(name)
+    if (claim) return claim.config?.[poolKey] === 'assigning'
+    // Another worker may have assigned this login since our last inventory.
+    // Refresh once, without mapping a spare or hiding a same-named ordinary VM.
+    if (cached && cached === lookup && /^sandbox-[a-f0-9]{6}$/.test(name)
+        && (await cached.entries).some(vm => vm.config?.['user.hanasand.prepared_login'] === name && !vm.config[claimKey])) {
+        if (cached === lookup) clearPoolLookup()
+        return (await poolClaim(name))?.config?.[poolKey] === 'assigning'
+    }
+    return false
 }
 
 export async function physicalName(name: string) {

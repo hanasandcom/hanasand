@@ -1,6 +1,6 @@
 import { sandboxStarter } from './sandboxStarter.ts'
-import { createHash } from 'node:crypto'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
+import { assignProject, configure, health, projectHealth } from './nginxPoolScripts.ts'
 import config from '#constants'
 import { withDatabaseAdvisoryLock } from '#db'
 import { claimKey, clearPoolLookup, poolInventory, poolKey, reserveName } from './nginxInstances.ts'
@@ -11,16 +11,14 @@ import type { VmProvisionOptions } from './provisionOnHost.ts'
 import { ubuntuAptCacheDevice } from './ubuntuAptCache.ts'
 import { vmSetupUserData } from './vmSetupUserData.ts'
 
+const loginKey = 'user.hanasand.prepared_login'
 const starterKey = 'user.hanasand.sandbox_template'
 const revision = createHash('sha256').update(JSON.stringify(sandboxStarter)).digest('hex')
-const projectHealth = `cloud-init status | grep -qx 'status: done'
-systemctl is-active --quiet hanasand-nextjs.service
-curl --max-time 3 -fsS http://127.0.0.1:3000/ >/dev/null`
 
 export function matchesStarter(plan: VmProvisionOptions) {
     return plan.os === 'ubuntu-24.04' && plan.resources?.cpu === '2' && plan.resources.memory === '4GiB'
         && plan.resources.disk === '20GiB' && plan.services?.length === 1 && plan.services[0] === 'nodejs'
-        && !plan.aptPackages?.length && !plan.websiteHtml && !plan.minecraftAddons?.length
+        && !plan.aptPackages?.length && !plan.dnfPackages?.length && !plan.websiteHtml && !plan.minecraftAddons?.length
         && JSON.stringify(plan.nextjsProjectFiles) === JSON.stringify(sandboxStarter)
 }
 
@@ -63,53 +61,31 @@ async function exec(vm: LxdInstance, script: string, ...args: string[]) {
     return metadata?.return === 0
 }
 
-const health = `cloud-init status | grep -qx 'status: done'
-grep -q '^Running' /var/lib/hanasand-vm-setup/status
-systemctl is-active --quiet nginx
-curl --max-time 2 -fsS http://127.0.0.1/ >/dev/null`
-
-// All variable data is passed as arguments. This machine has never belonged to
-// another tenant. Once reserved it is permanently excluded from replenishment.
-const renameGuest = `old=$1
-name=$2
-state=/var/lib/hanasand-vm-setup/status
-printf 'Provisioning\\tPublishing website\\n' > "$state"
-test "$(id -u "$old")" = 1000
-! getent passwd "$name" >/dev/null || exit 1
-usermod -l "$name" -d "/home/$name" -m "$old"
-groupmod -n "$name" "$old"
-hostname "$name"
-printf '%s\\n' "$name" > /etc/hostname
-sed -i "s/^127[.]0[.]1[.]1 .*/127.0.1.1 $name $name/" /etc/hosts
-printf 'preserve_hostname: true\\nmanage_etc_hosts: false\\n' > /etc/cloud/cloud.cfg.d/99-hanasand-hostname.cfg
-sed -i "s/$old/$name/g" /var/lib/cloud/instance/cloud-config.txt
-`
-const assignProject = `systemctl stop hanasand-nextjs.service
-${renameGuest}
-sed -i "s/$old/$name/g" /etc/systemd/system/hanasand-nextjs.service
-systemctl daemon-reload
-systemctl start hanasand-nextjs.service
-curl -fsS --retry 10 --retry-connrefused --retry-delay 1 --max-time 3 http://127.0.0.1:3000/ >/dev/null
-printf 'Running\\tSetup complete\\n' > "$state"`
-const configure = `${renameGuest}
-if [[ -n "$3" ]]; then
-    root=/usr/share/nginx/html
-    file=$(mktemp "$root/.index.XXXXXXXX")
-    printf '%s' "$3" | base64 -d > "$file"
-    chmod 0644 "$file"
-    chown nginx:nginx "$file"
-    mv -fT "$file" "$root/index.html"
-    curl --max-time 2 -fsS http://127.0.0.1/ | cmp - "$root/index.html"
-else
-    curl --max-time 2 -fsS http://127.0.0.1/ >/dev/null
-fi
-printf 'Running\\tSetup complete\\n' > "$state"`
-
 function spare(vm: LxdInstance) {
     return vm.type === 'virtual-machine' && reserveName.test(vm.name) && !vm.config?.[claimKey]
         && !vm.config?.['user.hanasand.delete_after'] && !vm.config?.['user.hanasand.setup_plan']
         && ['building', 'ready'].includes(vm.config?.[poolKey] || '')
 }
+
+function ready(vm: LxdInstance, project: boolean) {
+    const values = vm.config
+    if (!spare(vm) || values?.[poolKey] !== 'ready' || vm.status !== 'Running') return false
+    if (values[loginKey] !== undefined && (!project || !/^warmv-[0-9a-f]{6}$/.test(vm.name)
+        || values[loginKey] !== 'sandbox-' + vm.name.slice(6))) return false
+    return (project ? values[starterKey] === revision : !values[starterKey])
+        && values['limits.cpu'] === (project ? '2' : '1') && values['limits.memory'] === (project ? '4GiB' : '2GiB')
+        && vm.expanded_devices?.root?.size === (project ? '20GiB' : '10GiB') && Date.parse(vm.created_at || '') > Date.now() - lifetime
+}
+
+// This is a suggestion only. The claim must recheck inventory under the lock.
+export async function preparedStarterName(options: VmProvisionOptions): Promise<string | undefined> {
+    if (!target || config.lxd_project || !matchesStarter(options)) return
+    const pool = await poolInventory()
+    const claimed = new Set(pool.map(vm => vm.config?.[claimKey]))
+    return pool.find(vm => ready(vm, true) && vm.config?.[loginKey] && !claimed.has(vm.config[loginKey]))?.config?.[loginKey]
+}
+
+const running = { status: 'Running', message: 'Setup complete' }
 
 export async function claimNginx(name: string, options: VmProvisionOptions, hash: string) {
     const project = matchesStarter(options)
@@ -118,21 +94,25 @@ export async function claimNginx(name: string, options: VmProvisionOptions, hash
     const vm = await withDatabaseAdvisoryLock(poolLock, async () => {
         const pool = await poolInventory()
         if (pool.some(item => item.config?.[claimKey] === name)) throw new Error('VM name is already assigned.')
-        const candidate = pool.find(item => spare(item) && item.config?.[poolKey] === 'ready' && item.status === 'Running'
-            && (project ? item.config[starterKey] === revision : !item.config[starterKey])
-            && item.config['limits.cpu'] === (project ? '2' : '1') && item.config['limits.memory'] === (project ? '4GiB' : '2GiB')
-            && item.expanded_devices?.root?.size === (project ? '20GiB' : '10GiB') && Date.parse(item.created_at || '') > Date.now() - lifetime)
+        const available = pool.filter(item => ready(item, project))
+        const candidate = available.find(item => item.config?.[loginKey] === name) || available[0]
         if (!candidate) return
+        const prepared = project && candidate.config?.[loginKey] === name
         await change(pathFor(candidate), 'PATCH', { config: {
-            [poolKey]: 'assigning', [claimKey]: name, 'user.hanasand.setup_plan': hash,
-            [statusKey]: JSON.stringify({ status: 'Provisioning', message: project ? 'Starting Next.js application' : 'Publishing website' }),
+            [poolKey]: prepared ? 'assigned' : 'assigning', [claimKey]: name, 'user.hanasand.setup_plan': hash,
+            [statusKey]: JSON.stringify(prepared ? running : { status: 'Provisioning', message: project ? 'Starting Next.js application' : 'Publishing website' }),
         } })
+        // Name validation may have cached a miss. Let the console see the
+        // pending claim immediately without exposing the guest before setup.
+        clearPoolLookup()
         return candidate
     })
     if (!vm) return false
-    const ok = await exec(vm, project ? assignProject : configure, vm.name, name, Buffer.from(options.websiteHtml || '').toString('base64')).catch(() => false)
+    const login = vm.config?.[loginKey] || vm.name
+    if (project && login === name) return true
+    const ok = await exec(vm, project ? assignProject : configure, login, name, Buffer.from(options.websiteHtml || '').toString('base64')).catch(() => false)
     await change(pathFor(vm), 'PATCH', { config: {
-        [poolKey]: 'assigned', [statusKey]: JSON.stringify(ok ? { status: 'Running', message: 'Setup complete' }
+        [poolKey]: 'assigned', [statusKey]: JSON.stringify(ok ? running
             : { status: 'Error', message: 'VM assignment failed.' }),
     } })
     clearPoolLookup()
@@ -141,7 +121,9 @@ export async function claimNginx(name: string, options: VmProvisionOptions, hash
 }
 
 async function buildReserve(project: boolean) {
-    const name = 'warmv-' + randomBytes(3).toString('hex')
+    const suffix = randomBytes(3).toString('hex')
+    const name = 'warmv-' + suffix
+    const login = project ? 'sandbox-' + suffix : name
     const profile = (await request<LxdInstance>('/1.0/profiles/default')).metadata
     const pool = profile.devices?.root?.pool
     if (!pool) throw new Error('No default root storage pool.')
@@ -149,8 +131,8 @@ async function buildReserve(project: boolean) {
         name, type: 'virtual-machine', profiles: ['default'],
         devices: { ...ubuntuAptCacheDevice('ubuntu-24.04'), root: { type: 'disk', path: '/', pool, size: project ? '20GiB' : '10GiB' } },
         config: { [poolKey]: 'building', 'limits.cpu': project ? '2' : '1', 'limits.memory': project ? '4GiB' : '2GiB',
-            ...(project ? { [starterKey]: revision } : {}),
-            'cloud-init.user-data': vmSetupUserData(name, project
+            ...(project ? { [starterKey]: revision, [loginKey]: login } : {}),
+            'cloud-init.user-data': vmSetupUserData(login, project
                 ? { services: ['nodejs'], nextjsProjectFiles: sandboxStarter } : { services: ['nginx'] }) },
         source: { type: 'image', alias: 'hanasand-ubuntu-24.04-vm' },
     })
@@ -172,7 +154,7 @@ export async function replenishNginx() {
                     if (current.status === 'Running') await change(pathFor(vm) + '/state', 'PUT', { action: 'stop', force: true })
                     await change(pathFor(vm), 'DELETE')
                 })
-            } else if (vm.status === 'Running' && vm.config?.[poolKey] === 'building' && await exec(vm, vm.config?.[starterKey] ? projectHealth : health).catch(() => false)) {
+            } else if (vm.status === 'Running' && vm.config?.[poolKey] === 'building' && await exec(vm, vm.config[starterKey] ? projectHealth : health, vm.config[loginKey] || '').catch(() => false)) {
                 await change(pathFor(vm), 'PATCH', { config: { [poolKey]: 'ready' } })
             }
         }

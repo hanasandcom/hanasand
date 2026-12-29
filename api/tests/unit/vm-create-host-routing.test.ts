@@ -517,3 +517,16 @@ test('PureDarwin accepts custom desktop resources and rejects Linux setup', asyn
     expect(result.statusCode).toBe(201)
     expect(calls.find(call => call.path.endsWith('/provision'))?.host).toBe('inspur')
 })
+
+test('automatic sandbox collisions never transfer or reprovision an existing VM', async () => {
+    existingVm = { name: 'sandbox-abcdef', owner: 'member', primary_host: 'inspur', has_vm_details: false }
+    for (const id of ['member', 'admin']) {
+        for (const automatic_starter_name of [true, 'retry']) {
+            const result = await app.inject({ method: 'POST', url: '/vm', headers: { id },
+                payload: { name: 'sandbox-abcdef', automatic_starter_name } })
+            expect(result.statusCode).toBe(409)
+        }
+    }
+    expect(calls).toHaveLength(0)
+    expect(databaseCalls.some(call => /UPDATE vms|DELETE FROM vms/.test(call.sql))).toBe(false)
+})
