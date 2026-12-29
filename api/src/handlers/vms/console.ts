@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { consoleSessionKey } from '#utils/vms/consoleSessionKey.ts'
 import { hasVmAccess } from '#utils/vms/access.ts'
 import type { FastifyInstance } from 'fastify'
 import WebSocket from 'ws'
@@ -116,9 +116,7 @@ export default function registerVmConsole(fastify: FastifyInstance) {
                     if (!host) return fail('You do not have access to this VM.')
                     if (socket.readyState !== WebSocket.OPEN) return
                     // Derive the terminal identity only after verifying the session and workspace.
-                    const terminalKey = createHash('sha256').update(JSON.stringify([
-                        credentials.id, workspaceTicket.organizationId, request.params.name,
-                    ])).digest('hex').slice(0, 32)
+                    const terminalKey = consoleSessionKey(credentials.id, workspaceTicket.organizationId, request.params.name, message.shellSlot)
                     if (host.toLowerCase() !== String(config.vm_host_id).toLowerCase()) {
                         remoteHost = host
                         upstream = internalHostWebSocket(host, `/vms/internal/${encodeURIComponent(request.params.name)}/console`, terminalKey)

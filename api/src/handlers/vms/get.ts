@@ -10,6 +10,17 @@ import { contentOrganizationAccess, requestedContentOrganization } from '#utils/
 export default async function getVM(req: FastifyRequest, res: FastifyReply) {
     res.header('Cache-Control', 'private, no-store')
     const { id, user } = req.params as { id?: string; user?: string }
+    if (id && (req.query as { view?: string })?.view === 'console-workspace') {
+        const viewer = await vmViewer(req, res)
+        if (!viewer) return
+        const result = await run(`
+            SELECT organization_id FROM vms
+            WHERE name = $1 AND deleted_at IS NULL AND vm_user_can_manage(name, $2)
+              AND (organization_id IS NULL OR content_organization_access(organization_id, $2, false))
+        `, [id, viewer.id])
+        if (result.rows.length !== 1) return res.status(404).send({ error: 'VM not found.' })
+        return res.send({ organizationId: result.rows[0].organization_id })
+    }
     const viewer = id ? await requireVmAccess(req, res, id, true) : await vmViewer(req, res)
     if (!viewer) return
     if (user && !viewer.admin && user !== viewer.id) return res.status(403).send({ error: 'Forbidden.' })
