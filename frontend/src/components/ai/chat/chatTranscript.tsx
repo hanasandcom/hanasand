@@ -85,9 +85,11 @@ export function ChatTranscript({
                         </> : message.role === 'tool' && message.metadata?.tool === 'create_project'
                             ? <ProjectActivity message={message} onStartupTiming={onProjectStartupTiming} />
                             : message.role === 'tool' ? <ToolMessage message={message} /> : <>
-                                {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
-                                    onAttachmentReference={setAttachmentReference}/> : null}
-                                <InferenceTimingDetails timing={message.metadata?.inferenceTiming as InferenceTiming | undefined}/>
+                                <div className='flex flex-wrap items-end gap-x-2 [&>div]:min-w-[min(10rem,100%)] [&>div]:flex-1'>
+                                    {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
+                                        onAttachmentReference={setAttachmentReference}/> : null}
+                                    <InferenceTimingDetails timing={message.metadata?.inferenceTiming as InferenceTiming | undefined}/>
+                                </div>
                                 {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
                                 <ChatActivityResults activities={message.metadata?.toolActivities} pending={message.pending}
                                     onSelectSuggestion={onSelectSuggestion}>

@@ -18,6 +18,7 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
     const type = attachmentKind(name, mime)
     const plainText = type === 'Text' && (/\.txt$/i.test(name) || mime.split(';')[0] === 'text/plain')
     const Icon = type === 'ZIP' ? FileArchive : type === 'Audio' ? Headphones : type === '3D' ? Box : FileText
+    const extension = /\.[a-z0-9]{1,10}$/i.exec(name)?.[0] || ''
     const iconClass = `mx-auto my-6 ${type === 'ZIP' ? 'text-amber-400' : 'text-teal-400'}`
     const card = useRef<HTMLDivElement>(null)
     const [open, show] = useState(false)
@@ -31,7 +32,7 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
     const [viewerReference, setViewerReference] = useState<AttachmentReference>()
     const closeTimer = useRef<number | undefined>(undefined)
     const cardStyle = [
-        'group relative size-32 shrink-0 overflow-hidden rounded-2xl border border-ui-border',
+        'group relative flex flex-col size-32 shrink-0 overflow-hidden rounded-2xl border border-ui-border',
         'bg-ui-canvas shadow-sm transition hover:border-ui-muted/50',
     ].join(' ')
     const needed = (visible && !plainText) || open || playing
@@ -94,9 +95,8 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
                 setPlaying(false)
                 show(true)
             }}
-            className={'relative block w-full overflow-hidden hover:bg-ui-muted/10 ' + (type === 'Audio'
-                ? 'h-7 bg-violet-400/10' : type === '3D' ? 'h-20 bg-linear-to-br from-sky-400/20 to-indigo-400/5' : 'h-20 bg-ui-panel/60')}>
-                {type === '3D' && <span className='absolute bottom-1 left-1.5 z-10 text-[9px] font-semibold uppercase tracking-wide text-sky-300'>{name.split('.').pop()}</span>}
+            className={'relative block min-h-0 w-full flex-1 overflow-hidden hover:bg-ui-muted/10 ' + (type === 'Audio'
+                ? 'bg-violet-400/10' : type === '3D' ? 'bg-linear-to-br from-sky-400/20 to-indigo-400/5' : 'bg-ui-panel/60')}>
                 {plainText && (draft || visible) ? <TextThumbnail key={id || name} draft={draft} id={id}/> :
                     type === 'PDF' && file ? <PdfPages file={file} small/> :
                         type === 'ZIP' && file ? <ArchivePreview entries={entries} size={file.size}/> :
@@ -105,20 +105,18 @@ export function AttachmentCard({ id, name, mime, reference, draft, siblings, loc
                             </Suspense> :
                                 <Icon className={type === 'Audio' ? 'mx-auto text-violet-400' : iconClass} size={22} strokeWidth={1.7}/>}
             </button>
-            <div className='min-w-0 px-2 pt-1'>
-                <div className='flex min-w-0 items-center gap-1.5'>
-
-                    <span className='min-w-0 flex-1 [overflow-wrap:anywhere] text-[11px] font-medium leading-[13px] line-clamp-3' title={name}>
-                        {failed ? 'File unavailable' : name}
-                    </span>
-                    {!draft && <button type='button' aria-label={'File actions for ' + name} aria-expanded={menu} title='File actions'
-                        onClick={() => setMenu(value => !value)}
-                        className={['absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-ui-canvas/85 text-ui-text',
-                            'opacity-70 hover:bg-ui-muted/15 hover:text-ui-text sm:opacity-0 sm:group-hover:opacity-100'].join(' ')}>
-                        <MoreHorizontal size={15}/>
-                    </button>}
-                </div>
-                {type === 'Audio' && file && <WavePlayer file={file} compact onPlaying={setPlaying}/>}
+            {type === 'Audio' && file && <div className='shrink-0 px-2 pt-1'>
+                <WavePlayer file={file} compact onPlaying={setPlaying}/>
+            </div>}
+            <div className='flex min-w-0 shrink-0 items-center px-2 py-1 text-[11px] font-medium leading-[13px]' title={name}>
+                <span className='truncate'>{failed ? 'File unavailable' : name.slice(0, name.length - extension.length)}</span>
+                {!failed && extension && <span className='shrink-0'>{extension}</span>}
+                {!draft && <button type='button' aria-label={'File actions for ' + name} aria-expanded={menu} title='File actions'
+                    onClick={() => setMenu(value => !value)}
+                    className={['absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-ui-canvas/85 text-ui-text',
+                        'opacity-70 hover:bg-ui-muted/15 hover:text-ui-text sm:opacity-0 sm:group-hover:opacity-100'].join(' ')}>
+                    <MoreHorizontal size={15}/>
+                </button>}
             </div>
             {menu && <FileMenu file={file} name={name} open={() => {
                 window.clearTimeout(closeTimer.current)
