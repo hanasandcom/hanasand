@@ -12,7 +12,7 @@ import { ArtifactList } from './chatArtifacts'
 import { EmptyComposerState, ToolMessage } from './chatMessages'
 import { MarkdownBlock } from './chatMarkdown'
 import { ThinkingIndicator } from './ThinkingIndicator'
-import { ChatActivityResults } from './chatActivityResults'
+import { activityRows, ChatActivityResults } from './chatActivityResults'
 import { ChatMessageAttachments } from './chatMessageAttachments'
 import { MailArtifacts } from './mailArtifacts'
 import { NavigationArtifacts } from './navigationArtifacts'
@@ -60,6 +60,9 @@ export function ChatTranscript({
                         ? streamingTool(original.content) : undefined
                     const { content, agents } = agentTranscript(stream?.text ?? original.content, original.metadata?.toolActivities)
                     const message = content === original.content ? original : { ...original, content }
+                    const rows = activityRows(message.metadata?.toolActivities, message.pending)
+                    const timer = !message.pending && <InferenceTimingDetails project={project}
+                        timing={message.metadata?.inferenceTiming as InferenceTiming | undefined}/>
                     const artifacts = Array.isArray(message.metadata?.artifacts) ? message.metadata.artifacts as AIArtifact[] : []
                     const titleOnly = message.role === 'assistant' && !message.pending && !message.error
                         && repeatsCardTitle(message.content, artifacts)
@@ -92,10 +95,10 @@ export function ChatTranscript({
                                 <div className='flex flex-wrap items-end gap-x-2 [&>div]:min-w-[min(10rem,100%)] [&>div]:flex-1'>
                                     {message.content && !titleOnly ? <MarkdownBlock content={message.content} assistant pages={browser?.pages}
                                         onAttachmentReference={setAttachmentReference}/> : null}
-                                    <InferenceTimingDetails project={project} timing={message.metadata?.inferenceTiming as InferenceTiming | undefined}/>
+                                    {!rows.labels.length && timer}
                                 </div>
                                 {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
-                                <ChatActivityResults activities={message.metadata?.toolActivities} pending={message.pending}
+                                <ChatActivityResults rows={rows} timer={timer} activities={message.metadata?.toolActivities} pending={message.pending}
                                     onSelectSuggestion={onSelectSuggestion}>
                                     {message.pending && !browser?.pages.some(p => p.assistantMessageId === message.id && p.activity) ? <div className={message.content ? 'mt-3' : undefined}>
                                         <ThinkingIndicator

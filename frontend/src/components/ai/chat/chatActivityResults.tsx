@@ -14,13 +14,8 @@ function PowerDot({ state = 'Unknown' }: { state?: string }) {
     return <span role='img' aria-label={state} title={state} className={`inline-block h-2 w-2 shrink-0 rounded-full ${color}`} />
 }
 
-export function ChatActivityResults({ activities, onSelectSuggestion, pending, children }: {
-    pending?: boolean
-    children?: React.ReactNode
-    activities: unknown
-    onSelectSuggestion: (suggestion: string) => void
-}) {
-    if (!Array.isArray(activities)) return children ?? null
+export function activityRows(activities: unknown, pending?: boolean) {
+    if (!Array.isArray(activities)) return { safe: [], labels: [] }
     const safe = activities.filter((activity): activity is SafeToolActivity => {
         if (!activity || typeof activity !== 'object') return false
         const item = activity as Record<string, unknown>
@@ -38,18 +33,30 @@ export function ChatActivityResults({ activities, onSelectSuggestion, pending, c
                     && (row.state === undefined || typeof row.state === 'string')
             })))
     })
-    if (!safe.length) return children ?? null
-    const targets = Array.from(new Map(safe.flatMap((activity) => activity.targets || [])
-        .map((target) => [`${target.type}-${target.id}`, target])).values())
     // Completed transcripts can contain a stale running event from an earlier client.
     // The broker emits a generic start just before the shell issues its receipt.
     const labels = safe.filter((item, index) => !(safe[index + 1]?.execution && !item.execution &&
         (item.state !== 'error' || safe[index + 1].state === 'error') && /^Running (host|VM) command$/i.test(item.label)) && !item.id.startsWith('agent-') && item.id !== 'team-plan'
         && (item.state === 'error' || ((pending || item.state === 'completed')
             && !/^(?:working on (?:your|the) request|using browser)[.…]*$/i.test(item.label.trim()))))
+    return { safe, labels }
+}
+
+export function ChatActivityResults({ activities, onSelectSuggestion, pending, children, rows, timer }: {
+    rows?: ReturnType<typeof activityRows>
+    timer?: React.ReactNode
+    pending?: boolean
+    children?: React.ReactNode
+    activities: unknown
+    onSelectSuggestion: (suggestion: string) => void
+}) {
+    const { safe, labels } = rows ?? activityRows(activities, pending)
+    if (!safe.length) return children ?? null
+    const targets = Array.from(new Map(safe.flatMap((activity) => activity.targets || [])
+        .map((target) => [`${target.type}-${target.id}`, target])).values())
     if (!labels.length && (pending || !targets.length)) return children ?? null
     return <div className='mt-3 space-y-2'>
-        {labels.length ? <ToolHistory labels={labels}>{children}</ToolHistory> : children}
+        {labels.length ? <ToolHistory labels={labels} timer={timer}>{children}</ToolHistory> : children}
         {!pending && targets.length ? <TargetResultList full={safe.some(item => item.id === 'inventory-units')} targets={targets} onSelectSuggestion={onSelectSuggestion} /> : null}
     </div>
 }

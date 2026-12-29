@@ -195,3 +195,16 @@ test('web activity reveals results and failures without a second elapsed timer',
     expect(html).toContain('3.0s')
     expect(html.indexOf('inert=')).toBeLessThan(html.indexOf('Total'))
 })
+
+test('completed request clock shares the tool summary row outside the disclosure button', () => {
+    const noop = () => {}
+    const conversation = { messages: [{ id: 'a', role: 'assistant', content: 'Answer', metadata: {
+        inferenceTiming: { completedMs: 150100 },
+        toolActivities: [{ id: 'search', label: 'Searching the web', state: 'completed', startedAt: 1, endedAt: 1001 }],
+    } }] } as AIConversation
+    const html = renderToStaticMarkup(<ChatTranscript conversation={conversation} isThinking={false}
+        scrollRef={{ current: null }} suggestions={[]} onSelectSuggestion={noop} onEditPrompt={noop}
+        onDeletePrompt={noop} onMovePrompt={noop} onPreview={noop} />)
+    expect(html).toMatch(/1 tool call[\s\S]*?<\/button><section[^>]*><button[^>]*Request timing, 150.1s/)
+    expect(html.match(/Request timing,/g)).toHaveLength(1)
+})

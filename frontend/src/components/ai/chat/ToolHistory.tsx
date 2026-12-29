@@ -3,14 +3,17 @@ import { WebActivity } from './WebActivity'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SafeToolActivity as Call } from './chatActivityResults'
 
-function Disclosure({ title, children }: { title: ReactNode, children: ReactNode }) {
+function Disclosure({ title, children, timer }: { timer?: ReactNode, title: ReactNode, children: ReactNode }) {
     const [open, toggle] = useState(false)
     return <div>
-        <button type='button' aria-expanded={open} onClick={() => toggle(!open)}
-            className='flex w-full items-center gap-2 py-1 text-left hover:text-ui-text'>
-            {title}
-            <ChevronDown size={14} className={'shrink-0 motion-safe:transition-transform ' + (open ? 'rotate-180' : '')} />
-        </button>
+        <div className='flex min-w-0 items-center gap-2'>
+            <button type='button' aria-expanded={open} onClick={() => toggle(!open)}
+                className='flex min-w-0 flex-1 items-center gap-2 py-1 text-left hover:text-ui-text'>
+                {title}
+                <ChevronDown size={14} className={'shrink-0 motion-safe:transition-transform ' + (open ? 'rotate-180' : '')} />
+            </button>
+            {timer}
+        </div>
         <div inert={!open} className={'grid motion-safe:transition-[grid-template-rows,opacity] duration-200 ease-out ' +
             (open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
             <div className='min-h-0 overflow-hidden'>{children}</div>
@@ -81,7 +84,7 @@ function Step({ item }: { item: Call }) {
     </Disclosure>
 }
 
-export function ToolHistory({ labels, children }: { labels: Call[], children?: ReactNode }) {
+export function ToolHistory({ labels, children, timer }: { timer?: ReactNode, labels: Call[], children?: ReactNode }) {
     const shellOnly = labels.every(item => item.execution)
     const failed = labels.filter(item => item.state === 'error').length
     const groups: Call[][] = []
@@ -91,7 +94,7 @@ export function ToolHistory({ labels, children }: { labels: Call[], children?: R
         else groups.push([item])
     }
     return <div className='text-xs text-ui-muted'>
-        <Disclosure title={<>
+        <Disclosure timer={timer} title={<>
             {children ? <span className='min-w-0 flex-1'>{children}</span> : (shellOnly ? <><Terminal size={14} />Ran {labels.length} {labels.length === 1 ? 'command' : 'commands'}</> : <><Wrench size={14} />{labels.length} tool {labels.length === 1 ? 'call' : 'calls'}</>)}
             {failed > 0 && <span className='shrink-0 text-ui-warning'>{failed} failed</span>}
         </>}>
