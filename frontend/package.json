@@ -74,6 +74,7 @@
     "spice-client": "1.2.0",
     "sql-formatter": "^15.8.2",
     "three": "^0.187.0",
+    "tldts": "^7.6.10",
     "yup": "^1.7.1"
   },
   "devDependencies": {

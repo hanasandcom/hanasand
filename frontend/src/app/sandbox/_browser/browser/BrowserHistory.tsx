@@ -1,7 +1,7 @@
 'use client'
 
 import { History, X } from 'lucide-react'
-import { historyLabel } from './historyLabel'
+import { HistoryTarget } from './HistoryTarget'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ProviderBadges } from './components/ProviderBadges'
@@ -115,7 +115,7 @@ export default function BrowserHistory({ clientId, onShare }: { clientId: string
             <div className='grid gap-2'>
                 {runs.map(run => <article key={run.id} className='relative flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-ui-border bg-ui-raised p-3 text-sm transition hover:border-ui-primary sm:flex-nowrap'>
                     <Link href={`/sandbox/${run.resultId}?run=${encodeURIComponent(run.id)}`} onClick={() => dialog.current?.close()} className='grid min-w-0 flex-1 gap-2 focus-visible:outline-2 focus-visible:outline-ui-primary sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center'>
-                        <span className='min-w-0 truncate text-ui-text' title={run.target}>{historyLabel(run.target)}</span>
+                        <HistoryTarget target={run.target}/>
                         <ProviderBadges results={run.providerResults} />
                         <span className='whitespace-nowrap text-xs text-ui-muted'>{new Date(run.startedAt).toLocaleString()}</span>
                     </Link>

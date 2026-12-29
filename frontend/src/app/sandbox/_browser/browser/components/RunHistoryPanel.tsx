@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, ListChecks, LoaderCircle, MoreHorizontal, Share2, Square, Trash2 } from 'lucide-react'
-import { historyLabel } from '../historyLabel'
+import { HistoryTarget } from '../HistoryTarget'
 import Link from 'next/link'
 import type { BrowserRunHistory } from '../types'
 import { ProviderBadges } from './ProviderBadges'
@@ -69,7 +69,7 @@ export function HistoryPanel({ history, quotaStatus, embedded = false, historyRe
                             {selectedIds.includes(run.id) ? <Check className='h-4 w-4 text-ui-primary' /> : <Square className='h-4 w-4' />}
                         </button> : null}
                         <Link href={`/sandbox/${run.resultId}`} className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 focus-visible:outline-2 focus-visible:outline-ui-primary md:grid-cols-[minmax(0,1fr)_auto_auto]'>
-                            <span className='min-w-0 truncate text-left text-sm text-ui-text' title={run.target}>{historyLabel(run.target)}</span>
+                            <HistoryTarget target={run.target}/>
                             <span className='row-span-2 inline-flex md:row-span-1'><ProviderBadges results={run.providerResults} /></span>
                             <span className='whitespace-nowrap text-[11px] text-ui-muted sm:text-xs'>{new Date(run.startedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                         </Link>

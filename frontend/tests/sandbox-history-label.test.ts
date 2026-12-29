@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test'
-import { historyLabel } from '../src/app/sandbox/_browser/browser/historyLabel'
+import { historyParts } from '../src/app/sandbox/_browser/browser/historyLabel'
 
-test('history labels omit URL paths and retain distinct hosts', () => {
-    expect(historyLabel('https://www.vg.no/article?token=abc#text')).toBe('www.vg.no')
-    expect(historyLabel('vg.no/article')).toBe('vg.no')
-    expect(historyLabel('https://'+ 'a'.repeat(56) +'.onion/path')).toBe('aaaaaaaaa…aaaaaaa.onion')
-    expect(historyLabel('https://www.virustotal.com/gui/file/' + 'a'.repeat(64))).toBe('VirusTotal · File report')
-    expect(historyLabel('https://virustotal.com.example.org/gui/file/' + 'a'.repeat(64))).toBe('virustotal.com.example.org')
+test('keeps the registrable domain independent from scrolling text', () => {
+    expect(historyParts('https://shop.example.co.uk/article?token=abc#text')).toEqual({domain:'example.co.uk',prefix:'shop.',path:'/article'})
+    expect(historyParts('https://www.vg.no/').domain).toBe('vg.no')
+    expect(historyParts('a.user.github.io').domain).toBe('user.github.io')
+    expect(historyParts('https://8.8.8.8:8000/test').domain).toBe('8.8.8.8')
+    expect(historyParts('https://'+ 'a'.repeat(56) +'.onion/path').domain).toEndWith('.onion')
+    expect(historyParts('https://www.virustotal.com/gui/file/' + 'a'.repeat(64)).domain).toBe('VirusTotal')
+    expect(historyParts('https://virustotal.com.example.org/gui/file/' + 'a'.repeat(64)).domain).toBe('example.org')
 })
