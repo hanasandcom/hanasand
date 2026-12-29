@@ -19,6 +19,7 @@ export type CreateVmRequest = Pick<VM, 'name'> & {
     minecraft_addons?: string[],
     website?: VmWebsitePlan | null,
     organization_id?: string | null,
+    automatic_starter_name?: boolean | 'retry'
     project_files?: Array<{ path: string, content: string }>
 }
 
@@ -61,7 +62,7 @@ export default async function postVM(vm: CreateVmRequest): Promise<{ status: num
         const createdVm = await response.json().catch(() => undefined) as VM | undefined
         return {
             status: response.status,
-            message: `Created VM ${vm.name}.`,
+            message: `Created VM ${createdVm?.name || vm.name}.`,
             vm: createdVm,
         }
     } catch (error) {

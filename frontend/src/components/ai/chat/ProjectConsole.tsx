@@ -24,7 +24,7 @@ function Session(props: ConsoleProps & { retry: () => void, reconnectAttempt: nu
         verifyPwd, onTiming, reconnectAttempt } = props
     const { organizationId, loading, switching } = useWorkspace()
     const session = useVmConsoleSession(vm, undefined, !loading && !switching, organizationId,
-        { createStartedAt, hasConsoleReady, priorReadyCount, priorReconnectCount, verifyPwd, reconnectAttempt, onTiming })
+        { provisioning: running && reconnectAttempt === 0, createStartedAt, hasConsoleReady, priorReadyCount, priorReconnectCount, verifyPwd, reconnectAttempt, onTiming })
     const log = session.boot.output.replace(/\r/g, '').trimEnd()
     return <section className='grid min-w-0 gap-2 text-xs text-ui-muted'>
         <div className='flex items-center justify-between'>

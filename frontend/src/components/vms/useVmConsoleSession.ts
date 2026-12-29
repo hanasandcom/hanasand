@@ -43,7 +43,8 @@ export function useVmConsoleSession(name?: string, host?: 'inspur' | 'ovh', enab
             return () => { disposed = true; controller.abort() }
         }
         void (async () => {
-            const prepared = await prepareVmConsoleSession(name, host, controller.signal, message => { if (!disposed) setStatus(message) }, error => {
+            // A newly accepted project is already starting. The workspace ticket still checks VM access.
+            const prepared = startupRef.current?.provisioning || await prepareVmConsoleSession(name, host, controller.signal, message => { if (!disposed) setStatus(message) }, error => {
                 if (!disposed) { setOpening(false); setStatus(error instanceof Error ? error.message : 'Unable to open container.'); reconnect.current = () => window.location.reload() }
             })
             if (!prepared || disposed) return

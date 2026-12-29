@@ -126,3 +126,27 @@ test('reports VM failures without claiming the VM is ready', async () => {
     expect(result?.message).toContain('repository')
     expect(result?.message).toContain('VM service unavailable.')
 })
+
+test('the VM, console and editor agree on the automatically assigned starter name', async () => {
+    const names: string[] = []
+    const result = await runWorkspaceTool({ title: 'test', messages: userMessage('Please start a new project and show its shell.') } as AIConversation,
+        { action: 'create_project', projectName: 'sandbox-123abc' }, {
+            hydrateShare: async () => null,
+            setShareContents: () => {},
+            scaffoldStarter: async (_, name, _share, files) => {
+                names.push(String(name))
+                return { files: files || [] }
+            },
+            runTerminalCommand: async () => ({ ok: true, output: '' }),
+            createVm: async request => {
+                expect(request.automatic_starter_name).toBe(true)
+                return { status: 201, message: 'Created', vm: { name: 'sandbox-abc123' } as VM }
+            },
+            progress: (_, vm) => { if (vm) names.push(vm) },
+            getProjectStatus: async name => { names.push(name); return { status: 'running' } },
+            setStatusNotice: () => {},
+        })
+    expect(names).toEqual(Array(3).fill('sandbox-abc123'))
+    expect(result?.projectVm).toBe('sandbox-abc123')
+    expect(result?.ok).toBe(true)
+})

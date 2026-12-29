@@ -1,3 +1,4 @@
+import { starterRequest } from './starterRequest'
 import { buildNextjsDockerTemplate } from '@/utils/ai/nextjsDockerTemplate'
 import { updateShare } from '@/utils/share/put'
 import postVM from '@/utils/vms/fetch/postVM'
@@ -58,10 +59,15 @@ export async function runWorkspaceTool(
             .replace(/-+$/, '') || 'hanasand-project'
         let vmName = safeVmName.length === 1 ? `${safeVmName}-app` : safeVmName
         // The default VM image already contains these exact files. Sync the editor independently.
-        const warm = !toolCall.projectFiles?.length && /^sandbox-[a-f0-9]{6}$/.test(projectName)
-        const workspace = scaffoldStarter('nextjs_docker', projectName, null, toolCall.projectFiles)
-        const synced = workspace.then(value => Boolean(value?.files.length), () => false)
-        const scaffold = warm ? buildNextjsDockerTemplate('sandbox') : await workspace
+        const request = conversation.messages.findLast(item => item.role === 'user')?.content || ''
+        if (/\b(open|show|launch)\b.{0,40}\b(terminal|console|shell)\b/i.test(request)) {
+            // Load terminal code during creation, before requesting the authenticated console.
+            void Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')]).catch(() => {})
+        }
+        const warm = starterRequest(request)
+            && !toolCall.vmName && !toolCall.projectFiles?.length && /^sandbox-[a-f0-9]{6}$/.test(projectName)
+        const scaffold = warm ? buildNextjsDockerTemplate('sandbox')
+            : await scaffoldStarter('nextjs_docker', projectName, null, toolCall.projectFiles)
         if (!scaffold?.files.length) {
             return { ok: false, message: `Could not create ${projectName}: the repository setup did not return project files, so no VM was started.` }
         }
@@ -72,17 +78,20 @@ export async function runWorkspaceTool(
             resources: { cpu: '2', memory: '4GiB', disk: '20GiB' },
             services: ['nodejs'],
             project_files: scaffold.files,
+            ...(warm ? { automatic_starter_name: true } : {}),
         })
         if (result.status === 409 && !toolCall.vmName) {
-            vmName = `${safeVmName.slice(0, 30).replace(/-+$/, '') || 'project'}-${randomId(5).toLowerCase()}`
+            vmName = warm ? 'sandbox-' + crypto.randomUUID().slice(0, 6) : `${safeVmName.slice(0, 30).replace(/-+$/, '') || 'project'}-${randomId(5).toLowerCase()}`
             result = await createVm({
                 name: vmName,
                 os: 'ubuntu-24.04',
                 resources: { cpu: '2', memory: '4GiB', disk: '20GiB' },
                 services: ['nodejs'],
                 project_files: scaffold.files,
+                ...(warm ? { automatic_starter_name: 'retry' as const } : {}),
             })
         }
+        if (warm && result.status >= 400) return { ok: false, message: 'VM provisioning could not start: ' + result.message }
         if (result.status === 409) {
             return {
                 ok: false,
@@ -105,7 +114,10 @@ export async function runWorkspaceTool(
             const vm = Array.isArray(rows) ? rows[0] : rows
             return vm?.status ? { status: String(vm.status).toLowerCase(), reason: vm.status_reason } : null
         })
+        if (warm && result.vm?.name && /^sandbox-[a-f0-9]{6}$/.test(result.vm.name)) vmName = result.vm.name
         progress?.('Starting VM', vmName)
+        const synced = warm && scaffoldStarter('nextjs_docker', vmName, null, scaffold.files)
+            .then(value => Boolean(value?.files.length), () => false)
         const startedAt = Date.now()
         const deadline = startedAt + 15 * 60_000
         let state: { status: string, reason?: string } | null
@@ -124,7 +136,7 @@ export async function runWorkspaceTool(
                 return {
                     projectVm: vmName,
                     ok: saved,
-                    message: saved ? `Created ${projectName} and started the app on port 3000.`
+                    message: saved ? `Created ${vmName} and started the app on port 3000.`
                         : `VM ${vmName} is running, but the editor files could not be saved.`,
                 }
             }

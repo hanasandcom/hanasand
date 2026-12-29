@@ -32,6 +32,7 @@ export function containsStartupPwdMarker(output: string) {
 }
 
 export type StartupMeasurementOptions = {
+    provisioning?: boolean
     createStartedAt?: string
     hasConsoleReady?: boolean
     verifyPwd?: boolean

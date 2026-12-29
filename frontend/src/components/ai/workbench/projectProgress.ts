@@ -7,7 +7,10 @@ export function projectProgress(message: AIConversationMessage, stage: string, v
     const lines = projectStages(message)
     if (lines.at(-1) === stage) return message
     const history = [...lines.slice(-39), stage]
-    return { ...message, metadata: { ...message.metadata, projectStages: history, ...(typeof vm === 'string' ? { projectVm: vm } : {}) } }
+    const automatic = typeof vm === 'string' && /^sandbox-[a-f0-9]{6}$/.test(vm)
+        && /^sandbox-[a-f0-9]{6}$/.test(String(message.metadata?.projectName))
+    return { ...message, metadata: { ...(automatic ? { ...message.metadata, projectName: vm } : message.metadata), projectStages: history,
+        ...(typeof vm === 'string' ? { projectVm: vm } : {}) } }
 }
 
 // Count observed milestones, never simulate progress from elapsed time.

@@ -1,5 +1,4 @@
 'use client'
-
 import { getCookie } from 'hanasand/cookies'
 import { createDeviceProof } from '@/utils/auth/deviceProof'
 import { healthTarget } from '@/utils/tiAdmin/healthTarget'
