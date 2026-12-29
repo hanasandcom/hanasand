@@ -83,3 +83,18 @@ test('a follow-up adds a tab to one chat preview and preserves the original inpu
     expect(html).not.toContain('other.org')
     expect(pages.map(page => page.assistantMessageId)).toEqual(['a', 'b', 'a'])
 })
+
+test('finished restorable tabs retain each site favicon and accessible tab target', () => {
+    let pages = applyBrowserEvent([], event)
+    pages = applyBrowserEvent(pages, { ...event, browser: { ...browser, id: 'two', host: 'second.org' } })
+    for (const page of pages) pages = applyBrowserEvent(pages, { ...event, browser: {
+        id: page.browserId, host: page.host, state: 'closed', restore: 'saved',
+    } })
+    const html = renderToStaticMarkup(<BrowserPages pending={false} browser={{ pages, receive() {}, send: () => true }}
+        conversationId='c' messageId='a' />)
+    expect(html).toContain('Open tab example.com')
+    expect(html).toContain('Open tab second.org')
+    expect(html.match(/src="data:image\/png;base64,AAAA"/g)).toHaveLength(2)
+    expect(html).not.toContain('Reopen ')
+    expect(html).not.toContain('New tab')
+})

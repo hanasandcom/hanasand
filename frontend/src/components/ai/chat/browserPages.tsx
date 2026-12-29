@@ -7,7 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BrowserToolbar } from './browserToolbar'
 import { ResearchProgress, pageScroll, Viewport, useViewport, viewportPoint } from './browserViewport'
 export { viewportPoint }
-import { ExternalLink, Globe2, Maximize, Minimize, RotateCcw, X } from 'lucide-react'
+import { ExternalLink, Globe2, Maximize, Minimize, X } from 'lucide-react'
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 type Props = { focusTab?: string, pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
 export function BrowserPages({ focusTab, pending, browser, conversationId, messageId }: Props) {
@@ -16,12 +16,12 @@ export function BrowserPages({ focusTab, pending, browser, conversationId, messa
     const live = pages.filter(page => page.live)
     const idle = pages.filter(page => !page.dismissed)
     return <>
-        <Page focusTab={focusTab} pending={pending} key={conversationId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
+        <Page idle={idle} focusTab={focusTab} pending={pending} key={conversationId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
         <BrowserDownloads pages={pages} />
     </>
 }
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
-function Page({ focusTab, pages: original, send, pending }: { focusTab?: string, pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
+function Page({ idle, focusTab, pages: original, send, pending }: { idle: BrowserPage[], focusTab?: string, pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
     const storage = 'browser-selection:' + original[0].conversationId
     const [order, setOrder] = useState<string[]>(() => {
         try { return JSON.parse(localStorage.getItem(storage + ':order') || '[]') } catch { return [] }
@@ -129,12 +129,13 @@ function Page({ focusTab, pages: original, send, pending }: { focusTab?: string,
     </div>
     const canHide = live && !pages.some(item => item.approval)
     const compact = canHide && !expanded && (view === 'compact' || (!pending && view === 'auto'))
-    if (!live && page.restore) return <button type='button' onClick={() => send(page, { type: 'restore' })}
-        className='my-2 flex items-center gap-2 rounded-xl bg-ui-text/5 px-3 py-2 text-xs text-ui-muted hover:text-ui-text'>
-        <RotateCcw size={14} />Reopen {label}
-    </button>
-    return <BrowserTransition compact={compact} tabs={<IdleTabs pages={pages} add={() => setView('add')}
-        open={item => { select(tabKey(item)); setView('open') }} />}>
+    const icons = <IdleTabs pages={[...pages, ...idle.filter(item => live && !item.live && item.restore)]}
+        add={live ? () => setView('add') : undefined} open={item => {
+            if (!item.live && item.restore && !send(item, { type: 'restore' })) return
+            select(tabKey(item)); setView('open')
+        }} />
+    if (!live && page.restore) return icons
+    return <BrowserTransition compact={compact} tabs={icons}>
         <div onKeyDown={shortcuts} className='my-3 w-full max-w-lg rounded-2xl border border-ui-border bg-ui-text/5 p-2'>
             <div className='mb-2 flex items-center gap-2'>
                 {pages.length > 1 ? tabs : header}
