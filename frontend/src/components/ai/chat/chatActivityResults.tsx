@@ -14,8 +14,7 @@ function PowerDot({ state = 'Unknown' }: { state?: string }) {
     return <span role='img' aria-label={state} title={state} className={`inline-block h-2 w-2 shrink-0 rounded-full ${color}`} />
 }
 
-export function ChatActivityResults({ activities, onSelectSuggestion, pending, children, hasTotal }: {
-    hasTotal?: boolean
+export function ChatActivityResults({ activities, onSelectSuggestion, pending, children }: {
     pending?: boolean
     children?: React.ReactNode
     activities: unknown
@@ -50,7 +49,7 @@ export function ChatActivityResults({ activities, onSelectSuggestion, pending, c
             && !/^(?:working on (?:your|the) request|using browser)[.…]*$/i.test(item.label.trim()))))
     if (!labels.length && (pending || !targets.length)) return children ?? null
     return <div className='mt-3 space-y-2'>
-        {labels.length ? <ToolHistory labels={labels} hasTotal={hasTotal}>{children}</ToolHistory> : children}
+        {labels.length ? <ToolHistory labels={labels}>{children}</ToolHistory> : children}
         {!pending && targets.length ? <TargetResultList full={safe.some(item => item.id === 'inventory-units')} targets={targets} onSelectSuggestion={onSelectSuggestion} /> : null}
     </div>
 }

@@ -29,7 +29,12 @@ function Duration({ calls }: { calls: Call[] }) {
     const starts = calls.map(call => Number(call.startedAt)).filter(Number.isFinite)
     const ends = calls.map(call => Number(call.endedAt)).filter(Number.isFinite)
     if (!starts.length || (!running && !ends.length)) return null
-    const ms = Math.max(0, (running ? now : Math.max(...ends)) - Math.min(...starts))
+    const ms = calls.reduce((sum, call) => {
+        const end = call.state === 'running' ? now : call.endedAt
+        if (typeof end !== 'number' || typeof call.startedAt !== 'number') return NaN
+        return sum + Math.max(0, end - call.startedAt)
+    }, 0)
+    if (!Number.isFinite(ms)) return null
     return <span className='ml-auto shrink-0 tabular-nums'>{ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + 's'}</span>
 }
 
@@ -76,7 +81,7 @@ function Step({ item }: { item: Call }) {
     </Disclosure>
 }
 
-export function ToolHistory({ labels, children, hasTotal }: { hasTotal?: boolean, labels: Call[], children?: ReactNode }) {
+export function ToolHistory({ labels, children }: { labels: Call[], children?: ReactNode }) {
     const shellOnly = labels.every(item => item.execution)
     const failed = labels.filter(item => item.state === 'error').length
     const groups: Call[][] = []
@@ -89,8 +94,6 @@ export function ToolHistory({ labels, children, hasTotal }: { hasTotal?: boolean
         <Disclosure title={<>
             {children ? <span className='min-w-0 flex-1'>{children}</span> : (shellOnly ? <><Terminal size={14} />Ran {labels.length} {labels.length === 1 ? 'command' : 'commands'}</> : <><Wrench size={14} />{labels.length} tool {labels.length === 1 ? 'call' : 'calls'}</>)}
             {failed > 0 && <span className='shrink-0 text-ui-warning'>{failed} failed</span>}
-            {!children && !hasTotal && <Duration calls={labels} />}
-
         </>}>
             <div className='ml-1.5 mt-2 space-y-1 border-l border-ui-border pl-3'>
                 {shellOnly ? labels.map(item => <Step key={item.id} item={item} />) : groups.map(group => group[0].execution ?
@@ -100,6 +103,13 @@ export function ToolHistory({ labels, children, hasTotal }: { hasTotal?: boolean
                     </>}>
                         <div className='ml-1 border-l border-ui-border pl-3'>{group.map(item => <Step key={item.id} item={item} />)}</div>
                     </Disclosure> : <Step key={group[0].id} item={group[0]} />)}
+                {labels.every(call => Number.isFinite(call.startedAt) && (call.state === 'running' || Number.isFinite(call.endedAt))) &&
+                    <div className='flex justify-end pt-2 pr-[22px]'>
+                        <span className='inline-flex items-center gap-2 border-t border-ui-border pt-1.5 font-medium text-ui-text'
+                            title='Sum of individual tool durations, including parallel calls'>
+                            Total <Duration calls={labels} />
+                        </span>
+                    </div>}
             </div>
         </Disclosure>
     </div>

@@ -119,7 +119,7 @@ test('arbitrary extensions have bounded context without treating binary data as 
     expect(context).not.toContain('%PDF-example')
 })
 
-test('persisted command snapshots group and show exit status and wall time', () => {
+test('persisted command snapshots group and show exit status and cumulative tool time', () => {
     let chat = { messages: [{ id:'a', role:'assistant', content:'', pending:true }] } as AIConversation
     for (const index of [1,2,3]) {
         for (const state of ['running', index === 3 ? 'error' : 'completed']) {
@@ -133,7 +133,7 @@ test('persisted command snapshots group and show exit status and wall time', () 
             ...JSON.parse(JSON.stringify(chat.messages[0].metadata?.toolActivities))], onSelectSuggestion: () => {},
     }))
     expect(html).not.toContain('Running host command')
-    for (const text of ['Ran 3 commands','line-3','Exit 2','Copy command','500 ms','2.5s']) expect(html).toContain(text)
+    for (const text of ['Ran 3 commands','line-3','Exit 2','Copy command','500 ms','1.5s']) expect(html).toContain(text)
 })
 
 test('a failed shell receipt and matching broker status count once', () => {
@@ -187,7 +187,11 @@ test('web activity reveals results and failures without a second elapsed timer',
         { id: 'browser_task_2_2', label: 'Using browser', state: 'error', startedAt: 3000, endedAt: 4001,
             webActivity: { error: 'Browser gateway timed out (HTTP 504).' } },
     ]
-    const html = renderToStaticMarkup(createElement(ChatActivityResults, { activities, hasTotal: true, onSelectSuggestion: () => {} }))
+    const html = renderToStaticMarkup(createElement(ChatActivityResults, { activities, onSelectSuggestion: () => {} }))
     for (const text of ['UK papers', 'Front pages', 'https://example.org/', 'Headlines', 'Page text', 'HTTP 504']) expect(html).toContain(text)
     expect(html).not.toContain('4.0s')
+    expect(html.split('</button>')[0]).not.toContain('3.0s')
+    expect(html.indexOf('Total')).toBeGreaterThan(html.indexOf('HTTP 504'))
+    expect(html).toContain('3.0s')
+    expect(html.indexOf('inert=')).toBeLessThan(html.indexOf('Total'))
 })
