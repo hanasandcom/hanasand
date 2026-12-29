@@ -21,7 +21,7 @@ export default function FileNode(props: FileNodeProps) {
     const [deleteOpen, setDeleteOpen] = useState(false)
     const open = isOpen(file.id)
     const pathname = usePathname()
-    const isActive = pathname.includes(`/s/${file.id}`)
+    const isActive = share?.id === file.id || pathname.includes(`/s/${file.id}`)
     const isFolderActive = selectedFolder === file.id
     const isFirstFileInFolder = tree[0].id === file.id
     const firstFileInSelectedFolder = isFirstFileInFolder && selectedFolder === file.parent

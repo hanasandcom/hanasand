@@ -1,3 +1,4 @@
+import { usePathname } from 'next/navigation'
 import { File } from 'lucide-react'
 import Link from 'next/link'
 import { TreeNewFile } from './newFile'
@@ -12,6 +13,7 @@ export function FileNodeView({ context, state, actions, isFirstFileInFolder, sho
     isFirstFileInFolder: boolean
     shouldDisplay: boolean
 }) {
+    const pathname = usePathname()
     const { file, tree } = context
     const { isRenaming, renameValue, setRenameValue, busy, isActive, deleteOpen, setDeleteOpen } = state
 
@@ -32,7 +34,7 @@ export function FileNodeView({ context, state, actions, isFirstFileInFolder, sho
                         <RenameInput value={renameValue} setValue={setRenameValue} onCancel={actions.onCancelRename} onSave={actions.onSaveRename} />
                     </>
                 ) : (
-                    <Link prefetch={false} href={`/s/${file.id}`} className='flex min-w-0 flex-1 items-center gap-2'>
+                    <Link prefetch={false} href={pathname.startsWith('/p/sandbox-') ? `${pathname}?file=${encodeURIComponent(file.id)}` : `/s/${file.id}`} className='flex min-w-0 flex-1 items-center gap-2'>
                         <File size={14} className={isActive ? 'text-ui-primary' : 'text-ui-muted'} />
                         <span className={`truncate text-sm ${isActive ? 'font-semibold text-ui-text' : 'text-ui-muted'}`}>{file.name}</span>
                     </Link>

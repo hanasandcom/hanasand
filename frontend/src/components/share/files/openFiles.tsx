@@ -1,7 +1,7 @@
 import { setCookie } from 'hanasand/cookies'
 import { X } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { Dispatch, SetStateAction, useEffect } from 'react'
 
 type OpenFilesProps = {
@@ -17,6 +17,8 @@ type FileProps = {
 
 export default function OpenFiles({ openFiles, setOpenFiles }: OpenFilesProps) {
     const pathname = usePathname()
+    const fileId = useSearchParams().get('file')
+    const activePath = pathname.startsWith('/p/sandbox-') && fileId ? '/s/' + fileId : pathname
 
     useEffect(() => {
         setCookie('openFiles', JSON.stringify(openFiles))
@@ -25,13 +27,13 @@ export default function OpenFiles({ openFiles, setOpenFiles }: OpenFilesProps) {
     useEffect(() => {
         function downHandler(e: KeyboardEvent) {
             if (isOpenFilesCloseShortcut(e)) {
-                setOpenFiles(prev => prev.filter(file => !pathname.includes(`/${file.id}`)))
+                setOpenFiles(prev => prev.filter(file => !activePath.includes(`/${file.id}`)))
             }
         }
 
         window.addEventListener('keydown', downHandler)
         return () => window.removeEventListener('keydown', downHandler)
-    }, [pathname, setOpenFiles])
+    }, [activePath, setOpenFiles])
 
     if (!openFiles.length) {
         return
@@ -42,7 +44,7 @@ export default function OpenFiles({ openFiles, setOpenFiles }: OpenFilesProps) {
             {openFiles.map((file) => <File
                 key={file.id}
                 file={file}
-                pathname={pathname}
+                pathname={activePath}
                 setOpenFiles={setOpenFiles}
             />)}
         </div>
@@ -55,6 +57,7 @@ export function isOpenFilesCloseShortcut(event: Pick<KeyboardEvent, 'key' | 'alt
 }
 
 function File({ file, pathname, setOpenFiles }: FileProps) {
+    const route = usePathname()
     const selected = pathname.includes(`/${file.id}`)
     const color = selected ? 'border-ui-primary/35 bg-ui-primary/10 text-ui-primary' : 'border-ui-border bg-ui-raised text-ui-muted hover:border-ui-primary/35 hover:text-ui-text'
 
@@ -65,7 +68,7 @@ function File({ file, pathname, setOpenFiles }: FileProps) {
     }
 
     return (
-        <Link prefetch={false} href={`/s/${file.id}`} className={`group flex items-center justify-between gap-2 rounded-md border px-3 py-0.8 transition hover:pr-0 ${color}`}>
+        <Link prefetch={false} href={route.startsWith('/p/sandbox-') ? `${route}?file=${encodeURIComponent(file.id)}` : `/s/${file.id}`} className={`group flex items-center justify-between gap-2 rounded-md border px-3 py-0.8 transition hover:pr-0 ${color}`}>
             <h1 className='text-sm'>{file.name}</h1>
             <div onClick={handleClose} className='hidden rounded-sm p-0.5 hover:bg-ui-panel group-hover:block'>
                 <X className='h-4 w-4' />

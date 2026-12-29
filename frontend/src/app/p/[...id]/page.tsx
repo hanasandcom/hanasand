@@ -1,3 +1,4 @@
+import { walkWorkspaceTree } from '@/utils/share/walkWorkspaceTree'
 import SharePageClient from '@/app/s/[...id]/clientPage'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -29,14 +30,20 @@ export default async function Page(props: {
         redirect(`/s/${alias}`)
     }
 
-    const activeShare = searchParams.file
-        ? await getShare({ id: searchParams.file, token, userId })
+    const sandboxName = /^sandbox-[a-f0-9]{6}$/.test(alias) && project.share.alias === alias ? alias : undefined
+    const file = searchParams.file
+    if (sandboxName && file && file !== project.share.id && !Array.from(walkWorkspaceTree(project.tree)).some(({ item }) => item.id === file)) {
+        redirect('/s/' + encodeURIComponent(file))
+    }
+    const activeShare = file && file !== project.share.id
+        ? await getShare({ id: file, token, userId })
         : null
 
     return (
         <div className='w-full h-[92.5vh]'>
             <SharePageClient
-                sandboxName={/^sandbox-[a-f0-9]{6}$/.test(alias) && project.share.alias === alias ? alias : undefined}
+                key={file || project.share.id}
+                sandboxName={sandboxName}
                 id={project.share.id}
                 share={typeof activeShare === 'string' || !activeShare ? project.share : activeShare}
                 openFolders={openFolders}

@@ -119,3 +119,14 @@ test('share route keeps fetched and optimistic workspace client contracts', asyn
         tree: [{ id: 'new-workspace', type: 'folder', name: 'new-workspace', alias: 'new-workspace', parent: null, children: [] }],
     })
 })
+
+test('sandbox files retain their project console and unrelated shares leave the project', async () => {
+    resetState()
+    const alias = 'sandbox-123abc'
+    projectResult = { share: { id: 'root', alias }, tree: [{ id: 'inside', name: 'README.md', type: 'file' }] }
+    shareResult = { id: 'inside' }
+    const open = (file: string) => ProjectPage({ params: Promise.resolve({ id: [alias] }), searchParams: Promise.resolve({ file }) })
+    renderToStaticMarkup(await open('inside'))
+    expect(clientProps.at(-1)).toMatchObject({ sandboxName: alias, share: { id: 'inside' } })
+    await expect(open('outside')).rejects.toThrow('redirect:/s/outside')
+})
