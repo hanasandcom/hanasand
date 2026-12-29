@@ -1,3 +1,4 @@
+import { startContractSync } from './handlers/billingRemote.ts'
 import { initializeTrafficSnapshots } from './handlers/traffic/legacyQuery.ts'
 import { processLiveLogs, processStoredLogs } from '#utils/events/processLogs.ts'
 import { processRuleReprocessJob } from '#utils/events/ruleReprocess.ts'
@@ -173,6 +174,11 @@ async function start() {
             fastify.addHook('onClose', async () => { await Promise.all([stopProcessing(), stopLiveProcessing(), stopReprocessing()]) })
         }
         if (!httpWorkerOnly) {
+            let stopSync: (() => void) | undefined
+            const beginSync = () => { stopSync = startContractSync() }
+            if (preparing) process.once('SIGUSR2', beginSync)
+            else beginSync()
+            fastify.addHook('onClose', async () => { stopSync?.() })
             let stopAnalytics: (() => void) | undefined
             const startAnalytics = async () => {
                 stopAnalytics = await startBackgroundAnalytics(fastify.log, { includeLogAnalytics: runLegacyLogProcessing })

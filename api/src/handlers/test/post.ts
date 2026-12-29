@@ -68,7 +68,11 @@ export default async function postTest(req: FastifyRequest, res: FastifyReply) {
         RETURNING *;
     `
 
-    const result = await run(sql, values)
+    const result = await run(sql, values).catch(error => {
+        if (error.code === 'P0429') return null
+        throw error
+    })
+    if (!result) return res.status(429).send({ error: 'Monthly test limit reached.' })
     const test = result.rows[0]
     await enqueueLoadTestRun(test.id)
     const queued = await run('SELECT * FROM load_tests WHERE id = $1', [test.id])
@@ -128,6 +132,16 @@ function stageDurationMs(duration: string) {
 }
 
 async function getLoadTestQuota(req: FastifyRequest, ownerId: string | undefined) {
+    if (ownerId) {
+        const contract = (await run(`SELECT (e.quotas->>'checks')::int AS allowance,coalesce(u.used,0) AS used,s.current_period_end
+            FROM billing_entitlements e JOIN billing_subscriptions s ON s.user_id=e.user_id AND s.plan_id=e.plan_id
+            AND s.stripe_subscription_id=e.quotas->>'subscriptionId'
+            LEFT JOIN billing_usage u ON u.user_id=e.user_id AND u.quota_key='checks' AND u.period_start=s.current_period_start
+            WHERE e.user_id=$1 AND e.active AND e.plan_id='workspace-package' AND s.status='active'
+            AND now()>=s.current_period_start AND now()<s.current_period_end`, [ownerId])).rows[0]
+        if (contract) return { identity: 'user:' + ownerId, plan: 'team', limit: contract.allowance, used: contract.used,
+            remaining: Math.max(0, contract.allowance-contract.used), resetsAt: new Date(contract.current_period_end).toISOString() }
+    }
     const plan = ownerId ? await loadOwnerPlan(ownerId) : 'free'
     const limit = limitForPlan(plan)
     const now = new Date()

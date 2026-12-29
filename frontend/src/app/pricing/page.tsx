@@ -17,14 +17,14 @@ export const dynamic = 'force-dynamic'
 
 export default function PricingPage() {
     return (
-        <main className='mx-auto grid min-h-app-viewport max-w-5xl content-start gap-8 px-4 py-10 text-ui-text md:px-10 md:py-16'>
+        <main className='mx-auto grid min-h-app-viewport max-w-3xl content-start gap-8 px-4 py-10 text-ui-text md:px-10 md:py-16'>
             <header className='flex flex-wrap items-center justify-between gap-3'>
                 <h1 className='text-4xl font-medium tracking-tight'>Pricing</h1>
-                <Link href='/subscription' className='inline-flex items-center gap-2 text-sm hover:underline'>Manage subscriptions <ArrowUpRight size={16} /></Link>
+                <Link href='/subscription' className='inline-flex items-center gap-2 text-sm hover:underline'>Usage & billing <ArrowUpRight size={16} /></Link>
             </header>
             <PackageBuilder testMode={!process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_')} />
-            <section>
-                <h2 className='mb-2 text-xl font-semibold'>Individual add-ons</h2>
+            <details className='border-t border-ui-border'>
+                <summary className='cursor-pointer py-4 text-sm font-medium'>Individual add-ons</summary>
                 {commercialAccessPlans.map(plan => {
                     const Icon = plan.id === 'monitoring' ? ShieldCheck : Radar
                     return (
@@ -43,7 +43,7 @@ export default function PricingPage() {
                 <Link href='/pwned' className='flex items-center gap-3 py-5 text-sm hover:underline'>
                     <KeyRound size={18} className='text-ui-danger' />Password check<span className='ml-auto'>Free</span><ArrowUpRight size={16} />
                 </Link>
-            </section>
+            </details>
         </main>
     )
 }
