@@ -14,6 +14,7 @@ const nextConfig = {
     deploymentId: process.env.NEXT_PUBLIC_HANASAND_RELEASE_COMMIT || process.env.NEXT_DEPLOYMENT_ID,
     allowedDevOrigins: ['127.0.0.1'],
     experimental: {
+        ...(process.env.HANASAND_RUNTIME_DEPLOYMENT === '1' ? { runtimeServerDeploymentId: true } : {}),
         cpus: 4,
         staticGenerationMaxConcurrency: 16,
         turbopackFileSystemCacheForBuild: true,

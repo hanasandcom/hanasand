@@ -49,7 +49,7 @@ export default function Footer() {
     const pathname = usePathname()
     const isShare = isSharePath(pathname)
     const year = new Date().getFullYear()
-    const releaseCommit = process.env.NEXT_PUBLIC_HANASAND_RELEASE_COMMIT || ''
+    const [releaseCommit, setReleaseCommit] = useState(process.env.NEXT_PUBLIC_HANASAND_RELEASE_COMMIT || '')
     const isValidReleaseCommit = /^[0-9a-f]{7,40}$/i.test(releaseCommit)
     const [publicStatus, setPublicStatus] = useState<ServiceStatus['overall'] | 'unknown'>('unknown')
 
@@ -61,6 +61,8 @@ export default function Footer() {
                 if (!response.ok) {
                     return
                 }
+                const revision = response.headers.get('x-frontend-release')
+                if (mounted && revision && /^[0-9a-f]{7,40}$/i.test(revision)) setReleaseCommit(revision)
                 const status = await response.json() as ServiceStatus
                 if (mounted && (status.monitoring === 'live' || status.checks.some(check => check.checked_at && check.status !== 'unknown'))) setPublicStatus(status.overall)
             } catch { /* Keep the last received service status during a refresh failure. */ }

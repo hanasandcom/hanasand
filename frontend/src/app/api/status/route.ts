@@ -10,6 +10,7 @@ export async function GET(request: Request) {
     return NextResponse.json(publicStatus, {
         headers: {
             'cache-control': 'no-store, max-age=0',
+            'x-frontend-release': process.env.HANASAND_RELEASE_COMMIT || '',
         },
     })
 }
