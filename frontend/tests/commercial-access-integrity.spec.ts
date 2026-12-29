@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { estimate, starter } from '../src/app/pricing/estimate'
+import { bundles, estimate, starter } from '../src/app/pricing/estimate'
 
 const root = process.cwd()
 
@@ -117,4 +117,10 @@ test('one fallback seat is included regardless of package size', () => {
         expect(quote?.additionalSeats).toBe(seats - 1)
         expect(quote?.total).toBe(49 + (seats - 1) * 89)
     }
+})
+
+test('all advertised monthly totals use the cheapest matching bundle', () => {
+    expect(bundles.map(([, , limits]) => estimate(limits)?.total)).toEqual([49, 99, 149, 249, 499, 999, 1999, 2499])
+    expect(estimate({ ...starter, ai: 20 }, true)?.total).toBe(106)
+    expect(estimate({ ...starter, ai: 20 })?.total).toBe(99)
 })

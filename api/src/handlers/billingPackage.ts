@@ -9,7 +9,7 @@ type Item = {
 }
 type Subscription = {
     id: string, status: string, customer: string, livemode: boolean, created: number
-    metadata: { user_id: string, plan_id: string, tier: typeof packages[number], package_v1: string }
+    metadata: { user_id: string, plan_id: string, tier: typeof packages[number], package_v1: string, rates?: string }
     current_period_start?: number, current_period_end?: number, cancel_at_period_end: boolean
     items: { data: Item[] }, latest_invoice?: { status: string }
 }
@@ -17,7 +17,7 @@ type Subscription = {
 export function unpackSubscription(sub: Subscription) {
     const metadata = sub.metadata
     const limits = JSON.parse(metadata.package_v1) as Package
-    const quote = estimate(limits)
+    const quote = estimate(limits, metadata.rates !== 'bundles-1')
     const [item] = sub.items.data
     const price = item?.price
     if (!quote || metadata.plan_id !== packageId || !packages.includes(metadata.tier)

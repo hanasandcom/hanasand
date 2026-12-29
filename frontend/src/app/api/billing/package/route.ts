@@ -36,7 +36,7 @@ export async function POST(request: Request) {
         'line_items[0][price_data][currency]': 'nok',
         'line_items[0][price_data][unit_amount]': String(quote.total * 100),
         'line_items[0][price_data][recurring][interval]': 'month',
-        'line_items[0][price_data][product_data][name]': 'Hanasand · ' + input.name,
+        'line_items[0][price_data][product_data][name]': 'Hanasand · ' + quote.name,
         'line_items[0][price_data][product_data][description]': [
             limits.seats + ' seats', limits.ai + 'M tokens', limits.compute + ' instances', limits.logs + ' GB logs',
             limits.browser + ' sandbox runs', limits.checks + ' checks', limits.intel + ' searches/day',
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         success_url: site + '/subscription?checkout=success',
         cancel_url: site + '/pricing?resume=1',
     })
-    for (const [key, value] of Object.entries({ user_id: id, plan_id: packageId, tier: input.name as string, package_v1: selection })) {
+    for (const [key, value] of Object.entries({ user_id: id, plan_id: packageId, tier: quote.name, rates: 'bundles-1', package_v1: selection })) {
         body.set('metadata[' + key + ']', value)
         body.set('subscription_data[metadata][' + key + ']', value)
     }
