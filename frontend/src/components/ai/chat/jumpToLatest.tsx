@@ -13,18 +13,17 @@ export function JumpToLatest({ container, conversationId, showAfterPixels }: {
         if (!node) return
         let following = true
         let previousTop = node.scrollTop
-        let distance = 0
         let threshold = 0
         setVisible(false)
         const measure = () => {
             const top = Math.max(0, node.scrollTop)
-            // A pending scroll event can arrive after another chunk grew the reply.
-            // Only movement away from the bottom should suspend following.
-            if (Math.round(top) >= node.scrollHeight - node.clientHeight) following = true
-            else if (top < previousTop) following = false
-            distance = following ? 0 : Math.max(0, distance + previousTop - top)
+            // Ignore delayed scroll events from our own positioning, even if the
+            // next streamed chunk has already increased the content height.
+            if (top === previousTop) return
             previousTop = top
-            setVisible(distance > 0 && distance >= threshold)
+            const gap = node.scrollHeight - node.clientHeight - Math.round(top)
+            following = gap <= 0 || gap < threshold
+            setVisible(!following)
         }
         const resize = () => {
             if (following && animation.current === null) node.scrollTop = node.scrollHeight
@@ -38,7 +37,6 @@ export function JumpToLatest({ container, conversationId, showAfterPixels }: {
             threshold = showAfterPixels ?? Math.min(node.clientHeight, Math.max(120, height))
             if (Math.round(previousTop) >= node.scrollHeight - node.clientHeight) {
                 following = true
-                distance = 0
                 setVisible(false)
             }
         }
