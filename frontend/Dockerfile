@@ -104,7 +104,9 @@ COPY frontend/entrypoint.sh /app/entrypoint.sh
 RUN --mount=type=bind,from=bundle,source=/dependencies.tar,target=/dependencies.tar \
     tar -xf /dependencies.tar && test -f frontend/node_modules/next/package.json
 COPY --from=assets /workspace/frontend/public /app/frontend/public
-# Serve a single copy of static assets from the standalone application.
+# Keep extraction cacheable when only release metadata or verification inputs change.
+RUN --mount=type=bind,from=bundle,source=/app.tar,target=/app.tar \
+    tar -xf /app.tar && ln -s frontend/public /app/public
 ARG HANASAND_STAGE_BUILD=0
 ARG HANASAND_RELEASE_COMMIT=unknown
 LABEL org.opencontainers.image.revision=$HANASAND_RELEASE_COMMIT
@@ -113,10 +115,8 @@ ENV HANASAND_STAGE_BUILD=$HANASAND_STAGE_BUILD
 # Dynamic pages use Next's runtime ID. Stamp only prerendered documents,
 # leaving content-addressed client chunks unchanged.
 ENV NEXT_DEPLOYMENT_ID=$HANASAND_RELEASE_COMMIT
-RUN --mount=type=bind,from=bundle,source=/app.tar,target=/app.tar \
-    --mount=type=bind,source=frontend/scripts/stamp-release.mjs,target=/stamp-release.mjs \
+RUN --mount=type=bind,source=frontend/scripts/stamp-release.mjs,target=/stamp-release.mjs \
     if test "$NEXT_DEPLOYMENT_ID" = unknown; then export NEXT_DEPLOYMENT_ID=0000000000000000000000000000000000000000; fi && \
-    tar -xf /app.tar && ln -s frontend/public /app/public && \
     find frontend/.next/routes-manifest.json frontend/.next/server -type f \
         \( -name 'routes-manifest.json' -o -name '*.html' -o -name '*.rsc' \) -exec bun /stamp-release.mjs {} +
 
