@@ -2,6 +2,8 @@ export async function prepareVmConsole(name: string, api: string, id: string, to
     const headers = { id, Authorization: `Bearer ${token}` }
     status('Checking container…')
     const details = await request(`${api}/vm/${encodeURIComponent(name)}`, { headers, cache: 'no-store', signal })
+    if (details.status === 404) throw new Error('Container not found in this workspace.')
+    if (details.status === 403) throw new Error('You do not have access to this container.')
     if (!details.ok) throw new Error('Unable to check container status.')
     const response = await details.json()
     const vm = Array.isArray(response) ? response[0] : response

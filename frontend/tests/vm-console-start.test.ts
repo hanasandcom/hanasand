@@ -21,3 +21,9 @@ test('failed status and denied starts stop console preparation', async () => {
         await expect(prepareVmConsole('vm', '/api', 'member', 'session', () => {}, new AbortController().signal, request)).rejects.toThrow()
     }
 })
+
+test('missing containers are identified before opening a console', async () => {
+    const missing = async () => new Response(null, { status: 404 })
+    await expect(prepareVmConsole('vm', '/api', 'member', 'session', () => {}, new AbortController().signal, missing))
+        .rejects.toThrow('Container not found in this workspace.')
+})
