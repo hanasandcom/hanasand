@@ -27,11 +27,11 @@ export function BrowserLanding(props: BrowserLandingProps) {
     const { formReady, target, setTarget, normalizedTarget, startRun, capacity, runStats, customUserAgent, customViewportWidth, customViewportHeight, streamResolution, customLocale, customTimezoneId, customPlatform, activeUserAgentLabel, setCustomUserAgent, setCustomViewportWidth, setCustomViewportHeight, setCustomLocale, setCustomTimezoneId, setCustomPlatform, applyFingerprint, paidBrowserPlan, profiles, selectedProfile, setSelectedProfileId, deleteProfile, profileSyncState, customProfileName, setCustomProfileName, saveProfile, customToolName, customToolUrl, setCustomToolName, setCustomToolUrl, addToolToSelectedProfile, removeToolFromSelectedProfile, history, quotaStatus, historyReady, deleteHistory, retryHistory, shareFinding, resultClientId } = props
     return (
         <main data-browser-landing className='flex h-full min-h-0 flex-col overflow-y-auto bg-ui-canvas px-4 py-3 text-ui-text sm:px-6'>
-            <div className='flex shrink-0 justify-end'><BrowserHistory clientId={resultClientId} onShare={shareFinding} /></div>
             <section className='mx-auto my-auto w-full max-w-2xl py-6 sm:pb-16'>
-                <div className='mb-5 flex flex-wrap items-center justify-between gap-2'>
+                <div className='mb-5 grid grid-cols-[1fr_auto] items-center gap-2'>
                     <h1 className='text-3xl font-semibold tracking-tight'>Sandbox</h1>
-                    <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-ui-muted'>
+                    <BrowserHistory clientId={resultClientId} onShare={shareFinding} />
+                    <div className='col-span-2 flex flex-wrap empty:hidden items-center gap-x-4 gap-y-1 text-xs tabular-nums text-ui-muted'>
                         {capacity && <span className='inline-flex items-center gap-1.5' title={`${capacity.maxSessions} browser slots`}>
                             <span className='size-1.5 rounded-full bg-ui-success' />{capacity.activeSessions} active
                         </span>}
