@@ -68,9 +68,9 @@ function Step({ item }: { item: Call }) {
             {item.webActivity || (item.state === 'error' && item.label === 'Using browser')
                 ? <WebActivity data={item.webActivity} failed={item.state === 'error'} />
                 : item.execution ? <Command item={item} /> : <>
-                {(steps.length ? steps : [item.label]).map((step, index) => <div key={index}>{step}</div>)}
-                {item.targets?.map(target => <div key={target.id} className='font-mono'>{target.name} {target.state}</div>)}
-            </>}
+                    {(steps.length ? steps : [item.label]).map((step, index) => <div key={index}>{step}</div>)}
+                    {item.targets?.map(target => <div key={target.id} className='font-mono'>{target.name} {target.state}</div>)}
+                </>}
             {!item.webActivity && item.state !== 'error' && <div className='text-right capitalize'>{item.state}</div>}
         </div>
     </Disclosure>
