@@ -55,7 +55,7 @@ export function applyBrowserEvent(pages: BrowserPage[], event: GptSocketMessage,
     if (!previous && !page.live) return pages
     if (previous?.dismissed) return pages
     if (previous) return pages.map(item => item === previous ? page : item)
-    return [...pages.slice(-49), page]
+    return [...pages, page]
 }
 
 export function useLiveBrowser(state: WorkbenchState) {
@@ -80,7 +80,7 @@ export function useLiveBrowser(state: WorkbenchState) {
         if (!isConnected || !storageKey || !conversationDraftRestored || !activeConversationId || socket?.readyState !== WebSocket.OPEN) return
         try {
             const entries = JSON.parse(localStorage.getItem(storageKey) || '[]')
-            if (Array.isArray(entries)) for (const entry of entries.filter(row => row.conversationId === activeConversationId).slice(-5)) {
+            if (Array.isArray(entries)) for (const entry of entries.filter(row => row.conversationId === activeConversationId)) {
                 const { conversationId, assistantMessageId, toolId, browserId, restore } = entry
                 socket.send(JSON.stringify({ conversationId, assistantMessageId, toolId, browserId, restore, type: 'browser_resume' }))
             }
@@ -94,7 +94,7 @@ export function useLiveBrowser(state: WorkbenchState) {
             const entries = JSON.parse(localStorage.getItem(storageKey) || '[]')
             const updates: BrowserPage[] = JSON.parse(saved)
             const keep = entries.filter((row: BrowserPage) => !updates.some(item => item.browserId === row.browserId))
-            localStorage.setItem(storageKey, JSON.stringify([...keep, ...updates].slice(-50)))
+            localStorage.setItem(storageKey, JSON.stringify([...keep.slice(-50), ...updates]))
         } catch { /* Private browsing. */ }
     }, [saved, storageKey, isConnected])
     const receive = useCallback((event: GptSocketMessage) => {

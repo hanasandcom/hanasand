@@ -11,18 +11,18 @@ import { ExternalLink, Globe2, Maximize, Minimize, RotateCcw, X } from 'lucide-r
 import type { BrowserInput, BrowserPage, LiveBrowser } from '../workbench/liveBrowser'
 type Props = { pending: boolean, browser: LiveBrowser, conversationId: string, messageId: string }
 export function BrowserPages({ pending, browser, conversationId, messageId }: Props) {
-    const pages = browser.pages.filter(page => page.conversationId === conversationId && page.assistantMessageId === messageId)
-    if (!pages.length) return null
+    const pages = browser.pages.filter(page => page.conversationId === conversationId)
+    if (!pages.length || pages.at(-1)?.assistantMessageId !== messageId) return null
     const live = pages.filter(page => page.live)
     const idle = pages.filter(page => !page.dismissed)
     return <>
-        <Page pending={pending} key={messageId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
+        <Page pending={pending} key={conversationId} pages={live.length ? live : idle.length ? idle : pages.slice(-1)} send={browser.send} />
         <BrowserDownloads pages={pages} />
     </>
 }
 const tabKey = (page: BrowserPage) => JSON.stringify([page.toolId, page.browserId])
 function Page({ pages: original, send, pending }: { pending: boolean, pages: BrowserPage[], send: LiveBrowser['send'] }) {
-    const storage = 'browser-selection:' + original[0].assistantMessageId
+    const storage = 'browser-selection:' + original[0].conversationId
     const [order, setOrder] = useState<string[]>(() => {
         try { return JSON.parse(localStorage.getItem(storage + ':order') || '[]') } catch { return [] }
     })

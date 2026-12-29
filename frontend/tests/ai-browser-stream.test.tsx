@@ -69,3 +69,17 @@ test('research shows activity on background tabs without another preview', () =>
     expect(html).toContain('Reading second story')
     expect(html.match(/Open browser preview/g)).toHaveLength(1)
 })
+
+test('a follow-up adds a tab to one chat preview and preserves the original input routes', () => {
+    let pages = applyBrowserEvent([], event)
+    pages = applyBrowserEvent(pages, { ...event, assistantMessageId: 'b', browser: { ...browser, id: 'two', host: 'second.org' } })
+    pages = applyBrowserEvent(pages, { ...event, conversationId: 'other', browser: { ...browser, id: 'three', host: 'other.org' } })
+    const stream = { pages, receive() {}, send: () => false }
+    const render = (id: string) => renderToStaticMarkup(<BrowserPages pending browser={stream} conversationId='c' messageId={id} />)
+    expect(render('a')).toBe('')
+    const html = render('b')
+    expect(html.match(/Open browser preview/g)).toHaveLength(1)
+    expect(html.match(/aria-pressed=/g)).toHaveLength(2)
+    expect(html).not.toContain('other.org')
+    expect(pages.map(page => page.assistantMessageId)).toEqual(['a', 'b', 'a'])
+})
