@@ -1,6 +1,7 @@
 import { bun, type TestTask } from './testTask'
 
 export const otherUnitTasks: TestTask[] = [
+    { id: 'stamp-release', title: 'Release stamping preserves binary frames', command: [bun, 'test', 'tests/stamp-release.test.ts'] },
     { id: 'ai-command-routes', title: 'Command route access and aliases', command: [bun, 'test', 'tests/ai-command-routes.test.ts'] },
     { id: 'ai-prompt-context', title: 'AI prompt context and image slots', command: [bun, 'test', 'tests/ai-prompt-context.test.ts'] },
     { id: 'ai-provider-parity', title: 'AI provider parity', command: [bun, 'test', 'tests/ai-provider-parity.test.ts'] },
