@@ -1,5 +1,6 @@
 'use client'
 
+import { LiveEvidence } from './LiveEvidence'
 import Link from 'next/link'
 import { ArrowLeft, ArrowUp, ChevronDown, Download, LoaderCircle, PackageCheck, Plus, Play, Share2, ShieldCheck, Square } from 'lucide-react'
 import BrowserRunMetrics from '../BrowserRunMetrics'
@@ -178,6 +179,7 @@ export function BrowserWorkspace(props: BrowserWorkspaceProps) {
                                     {!runIsActive && !streamUrl && activeViewportImage && !activeTool ? <p className='pointer-events-none absolute bottom-2 left-2 rounded-md bg-ui-panel px-2 py-1 text-xs text-ui-muted'>Start a new run to interact</p> : null}
                                 </div>
                             </section>
+                            {runIsActive && <LiveEvidence captures={captures} findings={summary.indicators} logs={consoleEvents}/>}
                             <DownloadsPanel downloads={summary.latestNetwork?.downloads || []} runIsActive={runIsActive} />
 
                         </div>

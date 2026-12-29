@@ -5,6 +5,7 @@ import { ReportLoading } from './ReportLoading'
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
 import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
+import {RunComparison} from './RunComparison'
 import { ReportChat, AskReport, SavedFindings } from './ReportChat'
 import { ReportPictures } from './ReportPictures'
 import { ReportEvidence } from './ReportEvidence'
@@ -113,6 +114,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                             {providers.map((provider,i)=><span key={i}>{provider.tool || 'Provider'} · {provider.error ? 'Check failed' : provider.verdict || provider.status || 'No result'}</span>)}
                         </div>}
                     </section>
+                    {resultId && <RunComparison key={report.runId} report={report} endpoint={endpoint}/>}
                     <SavedFindings/>
                     <AskReport/>
                     <section className='clear-both grid min-w-0 gap-0'>

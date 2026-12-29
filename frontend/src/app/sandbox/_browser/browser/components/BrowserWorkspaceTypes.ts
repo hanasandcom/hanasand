@@ -9,6 +9,7 @@ export type BrowserRunOverride = {
     network?: BrowserNetwork
     recovery?: boolean
     quick?: boolean
+    fullTriage?: boolean
     keepOpen?: boolean
 }
 

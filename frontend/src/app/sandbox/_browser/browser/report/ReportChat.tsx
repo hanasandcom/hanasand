@@ -72,7 +72,7 @@ export function AskReport({section='Report'}: {section?: string}){
     const messages=chat?.turns.filter(t=>!t.auto&&(root||t.section===section))||[]
     const started=useRef(false)
     useEffect(()=>{
-        if(root||!chat||chat.busy||summary||started.current)return
+        if(!['Logs','Network evidence','Source code','Load times'].includes(section)||root||!chat||chat.busy||summary||started.current)return
         started.current=true
         void chat.ask(section)
     },[root,chat,summary,section])

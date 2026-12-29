@@ -75,7 +75,7 @@ export function useBrowserSessionStart(options: BrowserSessionStartOptions) {
         replacementRef.current = null
         if (!override?.recovery) {
             setQuickRun(Boolean(override?.quick))
-            if (override?.quick) setSelectedProfileId('triage-default')
+            if (override?.quick || override?.fullTriage) setSelectedProfileId('triage-default')
             recoveryAttemptsRef.current = 0
             recoveryDeadlineRef.current = Date.now() + sessionDuration * 1000
             scrollRouteFrameToTop('auto')
@@ -135,13 +135,13 @@ export function useBrowserSessionStart(options: BrowserSessionStartOptions) {
                     setRunBlocker('The session ended while reconnecting.')
                     return
                 }
-                startRun({ target: runState.lastPageUrl, recovery: true, quick: override?.quick, keepOpen: override?.keepOpen })
+                startRun({ target: runState.lastPageUrl, recovery: true, quick: override?.quick, fullTriage: override?.fullTriage, keepOpen: override?.keepOpen })
             }, delay)
         }
 
         socket.onopen = () => {
             setSocketState('open')
-            const profileTools = override?.quick ? defaultTools : selectedProfile.tools
+            const profileTools = override?.quick || override?.fullTriage ? defaultTools : selectedProfile.tools
             socket.send(JSON.stringify({
                 type: 'start',
                 resumeToken,

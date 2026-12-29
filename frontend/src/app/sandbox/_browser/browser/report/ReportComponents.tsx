@@ -45,7 +45,7 @@ export function ReportPanel({ title, children, count, warning }: { warning?: str
             </summary>
             <div className='min-w-0 pb-4 [overflow-wrap:anywhere]'>
                 {warning && <p className='mb-2 text-xs text-ui-muted'>{warning}</p>}
-                {opened && ['Logs','Network evidence','Source code','Load times'].includes(title) && <AskReport section={title}/>}
+                {opened && <AskReport section={title}/>}
                 {children}</div>
         </details>
     )

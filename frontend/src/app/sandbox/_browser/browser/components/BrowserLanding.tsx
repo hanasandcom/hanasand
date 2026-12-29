@@ -12,7 +12,7 @@ import { ProfilePicker, ProfileToolEditor } from './ProfileControls'
 import { BrowserMetadataField } from './BrowserMetadataField'
 
 type BrowserLandingProps = {
-    formReady: boolean; target: string; setTarget: Dispatch<SetStateAction<string>>; normalizedTarget: string; startRun: () => void
+    formReady: boolean; target: string; setTarget: Dispatch<SetStateAction<string>>; normalizedTarget: string; startRun: (triage?: boolean) => void
     capacity: SandboxCapacity | null; runStats: BrowserRunStats | null; customUserAgent: string; customViewportWidth: string; customViewportHeight: string; streamResolution: { width: number; height: number }
     customLocale: string; customTimezoneId: string; customPlatform: string; activeUserAgentLabel: string
     setCustomUserAgent: Dispatch<SetStateAction<string>>; setCustomViewportWidth: Dispatch<SetStateAction<string>>; setCustomViewportHeight: Dispatch<SetStateAction<string>>
@@ -26,7 +26,7 @@ type BrowserLandingProps = {
 
 export function BrowserLanding(props: BrowserLandingProps) {
     const { formReady, target, setTarget, normalizedTarget, startRun, capacity, runStats, customUserAgent, customViewportWidth, customViewportHeight, streamResolution, customLocale, customTimezoneId, customPlatform, activeUserAgentLabel, setCustomUserAgent, setCustomViewportWidth, setCustomViewportHeight, setCustomLocale, setCustomTimezoneId, setCustomPlatform, applyFingerprint, paidBrowserPlan, profiles, selectedProfile, setSelectedProfileId, deleteProfile, profileSyncState, customProfileName, setCustomProfileName, saveProfile, customToolName, customToolUrl, setCustomToolName, setCustomToolUrl, addToolToSelectedProfile, removeToolFromSelectedProfile, history, quotaStatus, historyReady, deleteHistory, retryHistory, shareFinding, resultClientId } = props
-    const lookup = useQuickLookup(target)
+    const lookup = useQuickLookup(target, () => startRun(true))
     return (
         <main data-browser-landing className='flex h-full min-h-0 flex-col overflow-y-auto bg-ui-canvas px-4 py-3 text-ui-text sm:px-6'>
             <section className='mx-auto my-auto w-full max-w-2xl py-6 sm:pb-16'>
