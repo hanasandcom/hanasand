@@ -11,6 +11,8 @@ export async function fetchLoadTestQuota(): Promise<LoadTestQuota | null> {
         const id = getCookie('id')
         if (id) {
             headers.set('id', id)
+            const token = getCookie('access_token')
+            if (token) headers.set('authorization', 'Bearer ' + token)
         } else {
             headers.set('x-load-test-client-id', getOrCreateLoadTestClientId())
         }

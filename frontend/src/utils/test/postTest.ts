@@ -22,6 +22,8 @@ export async function postTest({ url, timeout, stages }: PostTestProps): Promise
         const headers = new Headers({ 'Content-Type': 'application/json' })
         if (id) {
             headers.set('id', id)
+            const token = getCookie('access_token')
+            if (token) headers.set('authorization', 'Bearer ' + token)
         } else {
             headers.set('x-load-test-client-id', getOrCreateLoadTestClientId())
         }

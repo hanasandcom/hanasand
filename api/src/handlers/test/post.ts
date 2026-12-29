@@ -1,3 +1,4 @@
+import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import run from '#db'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { createHash } from 'node:crypto'
@@ -21,7 +22,9 @@ type Stage = {
 export default async function postTest(req: FastifyRequest, res: FastifyReply) {
     res.header('Cache-Control', 'no-store')
     const { url, timeout, stages } = (req.body as BodyProps) ?? {}
-    const ownerId = req.headers.id as string | undefined
+    const auth = req.headers.id || req.headers.authorization ? await tokenWrapper(req, res) : null
+    if (auth && (!auth.valid || !auth.id)) return res.status(401).send({ error: 'Sign in again.' })
+    const ownerId = auth?.id
     if (!url) {
         return res.status(400).send({ error: 'No url provided.' })
     }
@@ -88,7 +91,9 @@ export default async function postTest(req: FastifyRequest, res: FastifyReply) {
 
 export async function getTestQuota(req: FastifyRequest, res: FastifyReply) {
     res.header('Cache-Control', 'no-store')
-    const ownerId = req.headers.id as string | undefined
+    const auth = req.headers.id || req.headers.authorization ? await tokenWrapper(req, res) : null
+    if (auth && (!auth.valid || !auth.id)) return res.status(401).send({ error: 'Sign in again.' })
+    const ownerId = auth?.id
     return res.send(await getLoadTestQuota(req, ownerId))
 }
 

@@ -16,9 +16,9 @@ async function exchange(metric: 'logs' | 'monitoredTargets', plans: Contract[]) 
         return { account, orgs: plan.orgs, starts: plan.starts, ends: plan.ends,
             allowance: logs ? plan.quotas.logs * 1_000_000_000 : plan.quotas.scanner }
     })
-    const response = await fetch(url.replace(/\/$/, '') + (logs ? '/api/billing/volume' : '/billing/targets'), {
+    const response = await fetch(url.replace(/\/$/, '') + (logs ? '/api/organizations/sync' : '/billing/targets'), {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
-        headers: { 'content-type': 'application/json', [logs ? 'authorization' : 'x-hanasand-service-token']: logs ? 'Bearer ' + token : token },
+        headers: { ...(logs ? { 'x-hanasand-sync': 'billing-volume' } : {}), 'content-type': 'application/json', [logs ? 'authorization' : 'x-hanasand-service-token']: logs ? 'Bearer ' + token : token },
         body: JSON.stringify({ contracts }),
     })
     if (!response.ok) throw new Error('Billing sync HTTP ' + response.status)
