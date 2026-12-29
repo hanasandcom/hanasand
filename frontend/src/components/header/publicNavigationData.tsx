@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 
 export const productItems = [
+    { title: 'Get started', detail: 'Choose your first task.', href: '/getting-started', icon: BookOpen },
+    { title: 'Interactive demo', detail: 'Investigate a fictional alert.', href: '/demo', icon: Radar },
     { title: 'Explore all tools', detail: 'Search by task and check access.', href: '/tools', icon: Layers },
     { title: 'Build', detail: 'AI, workspaces, repositories and APIs.', href: '/tools?area=Build', icon: Code2 },
     { title: 'Run', detail: 'Machines, containers, checks and logs.', href: '/tools?area=Run', icon: Server },
@@ -74,6 +76,7 @@ export const developerItems = [
 ]
 
 export const resourceItems = [
+    { title: 'Exposure trends', detail: 'Compare recent claims by actor and country.', href: '/intelligence', icon: Radar },
     {
         title: 'Status',
         detail: 'Service health and uptime.',

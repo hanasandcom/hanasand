@@ -16,6 +16,9 @@ export default function isPublicProductPath(path: string | null | undefined) {
         || pathname === '/tools'
         || pathname === '/trust'
         || pathname === '/help'
+        || pathname === '/demo'
+        || pathname === '/getting-started'
+        || pathname === '/intelligence'
         || pathname.startsWith('/tools/')
         || pathname === '/findings'
         || pathname.startsWith('/solutions/')
