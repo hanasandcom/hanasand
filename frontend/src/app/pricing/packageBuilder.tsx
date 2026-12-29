@@ -28,6 +28,7 @@ const primary = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-
 export default function PackageBuilder({ testMode }: { testMode: boolean }) {
     const [checkout, setCheckout] = useState(false)
     const [notice, setNotice] = useState('')
+    const [large, setLarge] = useState(false)
     const [index, setIndex] = useState(0)
     const [limits, setLimits] = useState<Package>(presets[0][2])
     const [review, setReview] = useState(false)
@@ -43,6 +44,7 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
         try {
             const saved = JSON.parse(sessionStorage.getItem('package-v4') || 'null')
             if (saved && Number.isInteger(saved.index) && presets[saved.index] && estimate(saved.limits)) {
+                setLarge(saved.index >= 3)
                 setIndex(saved.index)
                 setLimits(saved.limits)
             }
@@ -106,52 +108,65 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
     return (
         <form onSubmit={submit} className='grid gap-6'>
             <fieldset disabled={sending || checkout} className='grid min-w-0 gap-4'>
-                <legend className='mb-3 text-sm text-ui-muted'>Monthly package</legend>
-                <div className='grid grid-cols-2 min-[480px]:grid-cols-4 lg:grid-cols-8 gap-1 rounded-xl border border-ui-border bg-ui-panel p-1'>
-                    {presets.map(([title, Icon, preset], i) => (
+                <legend className='sr-only'>Monthly package</legend>
+                <div className='flex items-center justify-between text-sm'>
+                    <span className='text-ui-muted'>Monthly plan</span>
+                    <button type='button' className='py-2 hover:underline' onClick={() => {
+                        const next = large ? 0 : 3
+                        setLarge(!large)
+                        setIndex(next)
+                        setLimits(presets[next][2])
+                    }}>{large ? 'Smaller plans' : 'Larger teams'} ↗</button>
+                </div>
+                <div className={'grid gap-2 ' + (large ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3')}>
+                    {presets.map(([title, Icon, preset], i) => (i >= 3) === large && (
                         <button key={title} type='button' aria-pressed={i === index} onClick={() => { setIndex(i); setLimits(preset) }}
-                            className='flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium text-ui-muted hover:text-ui-text aria-pressed:bg-ui-raised aria-pressed:text-ui-text sm:gap-1 sm:text-sm'>
-                            <span className='flex items-center gap-2'><Icon size={17} aria-hidden className={i === index ? 'text-ui-danger' : ''} />{title}</span>
-                            <span className='text-xs font-normal tabular-nums text-ui-muted'>{estimate(preset)?.total} kr</span>
+                            className='grid justify-items-start gap-2 rounded-xl border border-ui-border p-2 text-xs text-ui-muted hover:bg-ui-panel aria-pressed:border-ui-danger aria-pressed:bg-ui-panel aria-pressed:text-ui-text sm:p-4 sm:text-sm'>
+                            <Icon size={17} aria-hidden className={i === index ? 'text-ui-danger' : ''} />
+                            <span>{title}</span>
+                            <span className='text-base font-medium tabular-nums sm:text-xl'>{estimate(preset)?.total} kr</span>
                         </button>
                     ))}
                 </div>
-                <div className='flex items-start gap-3 text-sm'>
-                    <Bot className='shrink-0 text-ui-danger' size={18} aria-hidden />
-                    <div><p>{includedSeat}</p><p className='mt-1 text-ui-muted'>Best price applied automatically · Extra seats include 5M tokens</p></div>
+                <div className='flex flex-wrap gap-x-5 gap-y-2 py-2 text-sm'>
+                    <span>{limits.seats} {limits.seats === 1 ? 'seat' : 'seats'}</span>
+                    <span>{limits.ai}M AI tokens</span>
+                    <span>{limits.logs} GB logs</span>
                 </div>
-                <div className='grid gap-x-10 md:grid-cols-2'>
-                    {products.map(([key, Icon, title, unit]) => (
-                        <div key={key} className='flex min-h-16 items-center gap-3 border-b border-ui-border/60'>
-                            <Icon size={18} aria-hidden className='shrink-0 text-ui-danger' />
-                            <span className='grow text-sm font-medium'>{title}<span className='block text-xs font-normal text-ui-muted'>{unit}</span></span>
-                            <Quantity key={index} label={title} value={limits[key]} max={maximum[key]}
-                                min={key === 'seats' ? 1 : key === 'ai' ? limits.seats * starter.ai : 0}
-                                step={key === 'ai' ? 5 : 1}
-                                change={next => {
-                                    const changed = { ...limits, [key]: next }
-                                    if (key === 'seats') {
-                                        changed.ai = Math.min(maximum.ai, limits.ai + (next - limits.seats) * starter.ai)
-                                    }
-                                    setLimits(changed)
-                                }} />
-                        </div>
-                    ))}
-                </div>
-            </fieldset>
-            <div className='grid gap-2'>
-                <details className='text-sm text-ui-muted'>
-                    <summary className='cursor-pointer py-2'>Rates and included usage</summary>
-                    {quote && <p className='py-2'>AI access after the allowance · {quote.freeAiSeats} seat · 0 kr</p>}
-                    <p className='py-2'>{quote?.name} · {quote?.base} kr/month. Extra usage is priced in whole blocks.</p>
-                    {quote?.items.map(({ key, price, units, rate, included }, i) => (
-                        <div key={key} className='flex justify-between gap-3 border-t border-ui-border/50 py-2'>
-                            <span>{products[i][2]} · {included} included · {rate} kr per {units}{key === 'ai' ? 'M tokens' : ' extra'}</span>
-                            <span className='shrink-0'>{price} kr</span>
-                        </div>
-                    ))}
+                <details className='border-t border-ui-border'>
+                    <summary className='cursor-pointer py-4 text-sm font-medium'>Customize plan</summary>
+                    <p className='pb-2 text-sm text-ui-muted'>{includedSeat}</p>
+                    <div className='grid gap-x-10 md:grid-cols-2'>
+                        {products.map(([key, Icon, title, unit]) => (
+                            <div key={key} className='flex min-h-16 items-center gap-3 border-b border-ui-border/60'>
+                                <Icon size={18} aria-hidden className='shrink-0 text-ui-danger' />
+                                <span className='grow text-sm font-medium'>{title}<span className='block text-xs font-normal text-ui-muted'>{unit}</span></span>
+                                <Quantity key={index} label={title} value={limits[key]} max={maximum[key]}
+                                    min={key === 'seats' ? 1 : key === 'ai' ? limits.seats * starter.ai : 0}
+                                    step={key === 'ai' ? 5 : 1}
+                                    change={next => {
+                                        const changed = { ...limits, [key]: next }
+                                        if (key === 'seats') {
+                                            changed.ai = Math.min(maximum.ai, limits.ai + (next - limits.seats) * starter.ai)
+                                        }
+                                        setLimits(changed)
+                                    }} />
+                            </div>
+                        ))}
+                    </div>
+                    <details className='text-sm text-ui-muted'>
+                        <summary className='cursor-pointer py-2'>Rates and included usage</summary>
+                        {quote && <p className='py-2'>AI access after the allowance · {quote.freeAiSeats} seat · 0 kr</p>}
+                        <p className='py-2'>{quote?.name} · {quote?.base} kr/month. Extra usage is priced in whole blocks.</p>
+                        {quote?.items.map(({ key, price, units, rate, included }, i) => (
+                            <div key={key} className='flex justify-between gap-3 border-t border-ui-border/50 py-2'>
+                                <span>{products[i][2]} · {included} included · {rate} kr per {units}{key === 'ai' ? 'M tokens' : ' extra'}</span>
+                                <span className='shrink-0'>{price} kr</span>
+                            </div>
+                        ))}
+                    </details>
                 </details>
-            </div>
+            </fieldset>
             <div className='sticky top-16 bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-y border-ui-border bg-ui-panel py-4 pl-4 pr-20 xl:pr-4'>
                 <div>
                     <p className='text-xs text-ui-muted'>Monthly total · {name}</p>

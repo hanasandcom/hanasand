@@ -258,6 +258,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
             return res.status(201).send(assignedVm.rows[0])
         })
     } catch (error) {
+        if ((error as { code?: string }).code === 'P0429') return res.status(429).send({ error: 'VM and container limit reached.' })
         req.log.error({ err: error, vmName: name }, 'Unable to create or provision VM.')
         void recordVmProvisioningError(name || 'unknown', error, 'create_or_provision')
         if (error instanceof VmProvisionQueueError) return res.status(503).send({ error: error.message })

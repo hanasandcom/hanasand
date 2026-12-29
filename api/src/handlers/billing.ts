@@ -1,3 +1,4 @@
+import { accountUsage } from './billingUsage.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import run, { withTransaction } from '#db'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
@@ -78,7 +79,12 @@ export async function getBillingSubscription(req: FastifyRequest, reply: Fastify
     `, [auth.id])
     const subscription = result.rows[0]
     const quotaKeys: BillingQuotaKey[] = ['searchesPerDay', 'watchTerms', 'monitoredTargets']
-    const quotas = await Promise.all(quotaKeys.map(key => getBillingQuota(auth.id!, key)))
+    const [usage, quotas] = await Promise.all([accountUsage(auth.id), Promise.all(quotaKeys.map(key => getBillingQuota(auth.id!, key)))])
+    const watch = quotas.find(q => q.key === 'watchTerms')
+    if (watch) {
+        watch.used = usage.watches
+        watch.remaining = watch.limit === null ? null : Math.max(0, watch.limit - watch.used)
+    }
     return reply.send({
         packageSubscription: await packageStatus(auth.id),
         subscription: subscription ? {
@@ -89,7 +95,8 @@ export async function getBillingSubscription(req: FastifyRequest, reply: Fastify
             cancelAtPeriodEnd: subscription.cancel_at_period_end,
         } : null,
         entitlements: entitlements.rows.map(row => ({ planId: row.plan_id, quotas: row.quotas, features: row.features })),
-        quotas: quotas.map(quota => ({ ...quota, periodStart: quota.periodStart?.toISOString() || null, resetsAt: quota.resetsAt?.toISOString() || null })),
+        history: usage.history,
+        quotas: [...usage.meters, ...quotas.filter(q => !usage.meters.some(m => m.key === q.key))],
     })
 }
 

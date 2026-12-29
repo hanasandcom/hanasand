@@ -30,7 +30,7 @@ test('pricing and developer pages render their public buyer copy', async () => {
         const pricing = visibleText(pricingMarkup)
         const developers = visibleText(renderToStaticMarkup(await DevelopersPage()))
 
-        for (const label of ['Starter', 'Developers', 'Operations', 'Hanasand AI', 'Sandbox', 'Load testing',
+        for (const label of ['Starter', 'Developers', 'Larger teams', 'Hanasand AI', 'Sandbox', 'Load testing',
             'One free AI seat stays active', 'Monthly total', '49 kr', 'Request a quote', 'Threat Intelligence', 'Dark Web Monitoring',
             'Security Scanner', 'Automatic failover', 'Team']) expect(pricing).toContain(label)
         expect(pricingMarkup).toContain('aria-label="Checkout · Threat Intelligence"')

@@ -1,3 +1,4 @@
+import ensurePackageUsage from "./packageUsageSchema.ts"
 import { ensureVmCatalog } from '../vms/catalog.ts'
 import ensureRuleHitCountSchema from './ruleHitCountSchema.ts'
 import { queryOnce, withDatabaseAdvisoryLock, withSchemaLockTimeout, withTransaction } from '#db'
@@ -153,4 +154,5 @@ async function applySchema() {
     await ensureLogsOutboxSchema()
     await ensureMailSchema()
     await ensureOrganizationAdaptersSchema()
+    await ensurePackageUsage()
 }

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react'
 
-type BillingStatus = {
+import Usage, { type UsageData } from './usage'
+
+type BillingStatus = UsageData & {
     packageSubscription?: {
         seats: number, members: string[], tier: string, monthlyNok: number, active: boolean,
         aiTokens: number, used: number, eligible: { id: string, username: string }[]
@@ -17,6 +19,8 @@ type BillingStatus = {
 
 export default function SubscriptionStatus() {
     const [status, setStatus] = useState<BillingStatus | null>(null)
+    const [revision, reload] = useState(0)
+    const [ready, setReady] = useState(false)
     const [opening, setOpening] = useState(false)
 
     const [saving, setSaving] = useState(false)
@@ -29,13 +33,14 @@ export default function SubscriptionStatus() {
             const data: BillingStatus | null = response.ok ? await response.json() : null
             if (stopped) return
             setStatus(data)
+            setReady(true)
             if (!data?.packageSubscription && attempt < 8 && location.search.includes('checkout=success')) {
                 timer = setTimeout(() => void refresh(attempt + 1).catch(() => undefined), 2000)
             }
         }
-        void refresh(0).catch(() => undefined)
+        void refresh(0).catch(() => { if (!stopped) { setStatus(null); setReady(true) } })
         return () => { stopped = true; clearTimeout(timer) }
-    }, [])
+    }, [revision])
 
     const plan = status?.packageSubscription
     async function assign(members: string[]) {
@@ -50,7 +55,9 @@ export default function SubscriptionStatus() {
         finally { setSaving(false) }
     }
 
-    if (!status?.subscription) return null
+    if (!ready) return <p className='p-4'>Loading usage…</p>
+    const usage = <Usage data={status} refresh={() => reload(n => n+1)} />
+    if (!status?.subscription) return usage
 
     async function openPortal() {
         setOpening(true)
@@ -68,7 +75,7 @@ export default function SubscriptionStatus() {
 
     const subscription = status.subscription
     return (
-        <section className='mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-ui-border bg-ui-panel px-4 py-3' aria-label='Current subscription'>
+        <>{usage}<section className='mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-ui-border bg-ui-panel px-4 py-3' aria-label='Current subscription'>
             <div>
                 <p className='text-sm font-semibold text-ui-text'>Current plan: {planLabel(subscription.planId)}</p>
                 <p className='text-xs text-ui-muted'>Status: {subscription.status}{subscription.cancelAtPeriodEnd ? ' · Cancels at period end' : ''}</p>
@@ -95,7 +102,7 @@ export default function SubscriptionStatus() {
                 </> : <p>Paid access inactive</p>}
             </div>}
             {notice && <p role='alert'>{notice}</p>}
-        </section>
+        </section></>
     )
 }
 
