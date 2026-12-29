@@ -160,7 +160,7 @@ export function useShareWorkspaceState({
         terminalCredentials, setTerminalCredentials, workspaceTree, setWorkspaceTree, renderSite,
         setRenderSite, triggerSiteChange, setTriggerSiteChange, triggerTerminalChange,
         setTriggerTerminalChange, openFiles, setOpenFiles, workspaceCreated, editorPatch,
-        setEditorPatch, chatOpen, setChatOpen, hydrated, explorerPanelRequest, error, setError,
+        setEditorPatch, chatOpen, setChatOpen, hydrated, explorerPanelRequest, setExplorerPanelRequest, error, setError,
         runtimeCapability, activeLabel, previewEvidenceUrl, otherUsers, remoteEditors, retry,
     }
 }

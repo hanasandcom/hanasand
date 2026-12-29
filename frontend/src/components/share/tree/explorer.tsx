@@ -1,5 +1,4 @@
 import useHideIfLittleSpace from '@/hooks/useHideIfLittleSpace'
-import useMovable from '@/hooks/movable'
 import { getCookie } from 'hanasand/cookies'
 import { getTree } from '@/utils/share/getTree'
 import { Dispatch, SetStateAction, useCallback, useEffect, useState } from 'react'
@@ -34,7 +33,6 @@ export default function Explorer({
     setPageTree,
     panelRequest,
 }: ExplorerProps) {
-    const { position, handleMouseDown, handleOpen } = useMovable({ side: 'left', setHide: setShowExplorer })
     const [activePanel, setActivePanel] = useState<'files' | 'search'>('files')
     const [isCreatingNewFile, setIsCreatingNewFile] = useState<'file' | 'folder' | null>(null)
     const [newFileName, setNewFileName] = useState('')
@@ -117,30 +115,14 @@ export default function Explorer({
         }
     }, [share?.id, setSyncedTree, tree])
 
-    if (!showExplorer) {
-        return (
-            <ExplorerNavigation
-                showExplorer={false}
-                activePanel={activePanel}
-                setActivePanel={setActivePanel}
-                setShowExplorer={setShowExplorer}
-                position={position}
-                onMouseDown={handleMouseDown}
-                onOpen={handleOpen}
-            />
-        )
-    }
+    if (!showExplorer) return null
 
     return (
         <div className='fixed inset-y-2 left-2 z-[120] flex min-w-0 gap-2 md:relative md:inset-auto md:z-auto md:h-full md:min-w-fit'>
             <ExplorerNavigation
-                showExplorer
                 activePanel={activePanel}
                 setActivePanel={setActivePanel}
                 setShowExplorer={setShowExplorer}
-                position={position}
-                onMouseDown={handleMouseDown}
-                onOpen={handleOpen}
             />
             {activePanel === 'search' ? (
                 <WorkspaceSearchPanel

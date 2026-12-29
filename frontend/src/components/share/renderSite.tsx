@@ -1,6 +1,6 @@
 import { removeCookie, setCookie } from 'hanasand/cookies'
 import type { ShareRuntimeCapability } from '@/utils/share/runtimeCapabilities'
-import { Monitor } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Dispatch, SetStateAction, useEffect, useState } from 'react'
 
 type ShowSiteProps = {
@@ -134,15 +134,15 @@ export default function RenderSite({
         }
     }, [capability.hasHttpSurface, renderSite, setRenderSite, triggerChange, setTriggerChange])
 
-    if (!capability.hasHttpSurface) {
+    if (!capability.hasHttpSurface || (!renderSite && width === 0)) {
         return null
     }
 
     return (
-        <div style={{ width }} className={`${renderSite ? 'relative min-w-0 shrink-0' : 'absolute right-0 bottom-0 z-100 w-2 h-full'} pb-25`}>
+        <div style={{ width }} className={`${renderSite ? 'relative min-w-0 shrink-0 max-md:fixed max-md:inset-0 max-md:z-[150] max-md:w-full! max-md:bg-ui-canvas' : 'absolute right-0 bottom-0 z-100 w-2 h-full'} pb-25`}>
             <div
                 onMouseDown={handleMouseDown}
-                className='absolute top-0 right-0 h-full w-2 cursor-col-resize z-20 pl-2 pr-8 group grid place-items-center'
+                className='max-md:hidden absolute top-0 right-0 h-full w-2 cursor-col-resize z-20 pl-2 pr-8 group grid place-items-center'
                 style={{ right: width - (renderSite ? 22 : 18) }}
             >
                 <div style={{ left: renderSite ? 14 : 18 }} className='l-100 absolute right-5 h-full w-2 group-hover:bg-ui-raised' />
@@ -161,21 +161,12 @@ export default function RenderSite({
                 ></iframe>
             )}
 
-            <button
-                type='button'
-                aria-label={renderSite ? 'Hide site' : 'Show site'}
-                onClick={handleChange}
-                className='
-                    group fixed bottom-15 right-3 z-100 inline-flex max-w-[calc(100vw-1.5rem)]
-                    cursor-pointer select-none items-center justify-center gap-2 rounded-full
-                    border border-ui-border bg-ui-panel/90 px-3.5 py-2 text-sm text-ui-text
-                    shadow-[0_10px_30px_var(--ui-shadow)] backdrop-blur-md transition
-                    hover:border-ui-primary/35 hover:bg-ui-raised
-                '
-            >
-                <Monitor className='h-4 w-4 shrink-0' />
-                <span className='truncate'>{renderSite ? 'Hide site' : 'Show site'}</span>
-            </button>
+            {renderSite && (
+                <button type='button' aria-label='Hide site' title='Hide site' onClick={handleChange}
+                    className='absolute top-2 right-2 grid size-8 place-items-center rounded-lg border border-ui-border bg-ui-panel text-ui-text'>
+                    <X className='size-4' />
+                </button>
+            )}
         </div>
     )
 }

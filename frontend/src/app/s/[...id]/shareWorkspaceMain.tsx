@@ -1,4 +1,4 @@
-import type { ComponentProps, Dispatch, SetStateAction } from 'react'
+import type { ReactNode, ComponentProps, Dispatch, SetStateAction } from 'react'
 import { CheckCircle2, CloudOff, Code2, FileCode2, Loader2, MessageSquare, Radio, TerminalSquare } from 'lucide-react'
 import Code from '@/components/share/code'
 import OpenFiles from '@/components/share/files/openFiles'
@@ -12,6 +12,7 @@ type ChatProps = ComponentProps<typeof ShareChat>
 
 type Props = {
     ui: {
+        tools?: ReactNode
         chatOpen: boolean
         setChatOpen: Dispatch<SetStateAction<boolean>>
         hydrated: boolean
@@ -41,7 +42,8 @@ type Props = {
 export default function ShareWorkspaceMain({ ui, presence, code, chat }: Props) {
     return (
         <div className='flex-1 flex flex-col min-h-0 min-w-0 w-full gap-2 overflow-hidden text-ui-text max-w-full'>
-            <div className='flex min-h-10 items-center justify-between gap-2 rounded-xl border border-ui-border bg-ui-panel px-2 py-1.5 shadow-lg backdrop-blur-md'>
+            <div className='flex min-h-10 items-center justify-between gap-1 rounded-lg border border-ui-border bg-ui-panel px-1 py-1'>
+                {!ui.chatOpen && ui.tools}
                 <div className='min-w-0 flex flex-1 items-center gap-2'>
                     {ui.chatOpen ? (
                         <div className='flex min-w-0 items-center gap-2 px-2 text-sm font-semibold text-ui-text'>
@@ -52,7 +54,7 @@ export default function ShareWorkspaceMain({ ui, presence, code, chat }: Props) 
                         <OpenFiles openFiles={ui.openFiles} setOpenFiles={ui.setOpenFiles} />
                     ) : (
                         <div className='flex min-w-0 items-center gap-2 px-2 text-sm text-ui-muted'>
-                            <FileCode2 className='h-4 w-4 shrink-0 text-ui-primary' />
+                            <FileCode2 className='hidden sm:block h-4 w-4 shrink-0 text-ui-primary' />
                             <span className='truncate'>{ui.activeLabel}</span>
                         </div>
                     )}
@@ -81,10 +83,10 @@ export default function ShareWorkspaceMain({ ui, presence, code, chat }: Props) 
                     aria-label={ui.hydrated ? ui.chatOpen ? 'Back to workspace editor' : 'Open workspace assistant' : 'Setting up workspace assistant'}
                     disabled={!ui.hydrated}
                     onClick={() => ui.setChatOpen(prev => !prev)}
-                    className='inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-3 text-xs font-semibold text-ui-muted transition hover:border-ui-primary/35 hover:bg-ui-primary/10 hover:text-ui-on-primary disabled:cursor-not-allowed disabled:opacity-45'
+                    className='inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-2 text-xs font-semibold text-ui-muted transition hover:border-ui-primary/35 hover:bg-ui-primary/10 hover:text-ui-on-primary disabled:cursor-not-allowed disabled:opacity-45'
                 >
                     {ui.chatOpen ? <Code2 className='h-4 w-4' /> : <MessageSquare className='h-4 w-4' />}
-                    {ui.chatOpen ? 'Back to editor' : 'Assistant'}
+                    <span className='hidden sm:inline'>{ui.chatOpen ? 'Back to editor' : 'Assistant'}</span>
                 </button>
             </div>
             {!ui.chatOpen && <CollaborationStatus {...presence} />}

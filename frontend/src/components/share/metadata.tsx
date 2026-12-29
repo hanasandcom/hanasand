@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import GitPlugin from '@/components/share/gitPlugin'
 import Info from '@/components/share/info'
@@ -9,10 +9,8 @@ import WorkspaceStatus from '@/components/share/workspaceStatus'
 import type { TerminalCredentials } from '@/hooks/useTerminal'
 import useClearStateAfter from '@/hooks/useClearStateAfter'
 import HideIfLittleSpace from '@/hooks/useHideIfLittleSpace'
-import useMovable from '@/hooks/movable'
 import Box from '../box/box'
 import PhoneSimulator from './phoneSimulator'
-import MetadataLauncher from './metadata/MetadataLauncher'
 import MetadataPanelShell from './metadata/MetadataPanelShell'
 import MetadataSidebar from './metadata/MetadataSidebar'
 import SymbolPanel from './metadata/SymbolPanel'
@@ -65,12 +63,8 @@ export default function Metadata(props: MetadataProps) {
         setEditorPatch,
         setTriggerTerminalChange,
     } = props
-    const { position, handleMouseDown } = useMovable({ side: 'right', setHide: setShowMetadata })
     const { condition: error, setCondition: setError } = useClearStateAfter()
     const [activePanel, setActivePanel] = useState<MetadataPanel>('workspace')
-    const [isCompactViewport, setIsCompactViewport] = useState(false)
-    const [localOpen, setLocalOpen] = useState(showMetadata)
-    const metadataOpen = showMetadata || localOpen
     HideIfLittleSpace({ set: setShowMetadata, minWidth: 1180 })
     const { condition: didCopy, setCondition: setDidCopy } = useClearStateAfter({
         initialState: false,
@@ -78,17 +72,7 @@ export default function Metadata(props: MetadataProps) {
         onClear: () => setDidCopy(false),
     })
 
-    useEffect(() => {
-        const updateCompactViewport = () => setIsCompactViewport(window.innerWidth < 640)
-        updateCompactViewport()
-        window.addEventListener('resize', updateCompactViewport)
-        return () => window.removeEventListener('resize', updateCompactViewport)
-    }, [])
-
-    useEffect(() => setLocalOpen(showMetadata), [showMetadata])
-
     function closeMetadata() {
-        setLocalOpen(false)
         setShowMetadata(false)
     }
 
@@ -96,21 +80,7 @@ export default function Metadata(props: MetadataProps) {
         setActivePanel(previous => previous === panel ? null : panel)
     }
 
-    if (!metadataOpen) {
-        return (
-            <MetadataLauncher
-                isCompactViewport={isCompactViewport}
-                isConnected={isConnected}
-                participants={participants}
-                position={position}
-                onStartDrag={handleMouseDown}
-                onOpen={() => {
-                    setLocalOpen(true)
-                    setShowMetadata(true)
-                }}
-            />
-        )
-    }
+    if (!showMetadata) return null
 
     return (
         <div className='flex h-full min-w-fit flex-row-reverse gap-2'>

@@ -1,5 +1,7 @@
 'use client'
 
+import { Folder, Monitor, Search as SearchIcon } from 'lucide-react'
+import MetadataLauncher from '@/components/share/metadata/MetadataLauncher'
 import Explorer from '@/components/share/tree/explorer'
 import Deploy from '@/components/share/deploy'
 import DisplayError from '@/components/share/search/displayError'
@@ -12,6 +14,11 @@ import { useShareWorkspaceState, type ClientPageProps } from './useShareWorkspac
 
 export default function ClientPage(props: ClientPageProps) {
     const state = useShareWorkspaceState(props)
+
+    function openPanel(panel: 'files' | 'search') {
+        state.setExplorerPanelRequest({ panel, nonce: Date.now() })
+        state.setShowExplorer(true)
+    }
 
     return (
         <div className='flex w-full h-full max-w-[100vw] min-w-0 overflow-hidden gap-1 p-1 md:gap-2 md:p-2'>
@@ -32,6 +39,23 @@ export default function ClientPage(props: ClientPageProps) {
             </div>
             <ShareWorkspaceMain
                 ui={{
+                    tools: (
+                        <div className='flex shrink-0 items-center text-ui-muted [&_button]:inline-flex [&_button]:h-8 [&_button]:min-w-8 [&_button]:items-center [&_button]:justify-center [&_button]:rounded-md [&_button:hover]:bg-ui-raised [&_button:hover]:text-ui-text [&_svg]:size-4'>
+                            {!state.showExplorer && (
+                                <>
+                                    <button type='button' aria-label='Open file explorer' title='Files' onClick={() => openPanel('files')}>
+                                        <Folder /><span className='ml-1 hidden text-xs min-[420px]:inline'>Files</span>
+                                    </button>
+                                    <button type='button' aria-label='Open workspace search' title='Search' onClick={() => openPanel('search')}><SearchIcon /></button>
+                                </>
+                            )}
+                            {!state.showMetadata && <MetadataLauncher participants={state.isConnected ? state.participants : 0} onOpen={() => state.setShowMetaData(true)} />}
+                            {state.runtimeCapability.hasHttpSurface && !state.renderSite && (
+                                <button type='button' aria-label='Show site' title='Show site' onClick={() => state.setTriggerSiteChange(true)}><Monitor /></button>
+                            )}
+                            <Deploy terminalOpen={state.terminalOpen} setTerminalOpen={state.setTerminalOpen} capability={state.runtimeCapability} />
+                        </div>
+                    ),
                     chatOpen: state.chatOpen,
                     setChatOpen: state.setChatOpen,
                     hydrated: state.hydrated,
@@ -113,7 +137,6 @@ export default function ClientPage(props: ClientPageProps) {
                 setTriggerChange={state.setTriggerTerminalChange} setTerminalStatus={state.setTerminalStatus}
                 setTerminalCredentials={state.setTerminalCredentials}
             />
-            <Deploy terminalOpen={state.terminalOpen} setTerminalOpen={state.setTerminalOpen} capability={state.runtimeCapability} />
             <RenderSite
                 share={state.share} renderSite={state.renderSite} setRenderSite={state.setRenderSite}
                 sharePageWidth={props.sharePageWidth} triggerChange={state.triggerSiteChange}
