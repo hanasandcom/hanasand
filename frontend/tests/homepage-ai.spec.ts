@@ -39,6 +39,10 @@ for (const width of [375, 1440]) {
             await section.getByRole('button', { name, exact: true }).click()
             await expect(section.getByText(result)).toBeVisible()
             if (name === 'Bakery') {
+                const log = await section.getByRole('list', { name: 'Bakery' }).boundingBox()
+                const screen = await section.getByRole('region', { name: 'Bakery website preview' }).boundingBox()
+                expect(screen!.x).toBeGreaterThan(log!.x + log!.width)
+                expect(screen!.y).toBeLessThan(log!.y + log!.height)
                 await section.getByRole('button', { name: 'View menu' }).click()
                 await section.getByRole('button', { name: 'Add Butter croissant' }).click()
                 await expect(section.getByText('Total · 42 kr')).toBeVisible()

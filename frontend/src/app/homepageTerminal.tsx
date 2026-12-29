@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import HomepageAgents from './homepageAgents'
 import { Check, LoaderCircle, Pause, Play, Terminal } from 'lucide-react'
 
-import styles from './bakeryDesktop.module.css'
+import styles from './bakeryLaptop.module.css'
 import HomepageBakery from './homepageBakery'
 import HomepageExamples from './homepageExamples'
 import { durations, scenes, sequences } from './homepageScenes'
@@ -125,14 +125,14 @@ export default function HomepageTerminal() {
                         {agent === null && frame.answer && <p className='mt-4 text-zinc-200'>{frame.answer}{cursor}</p>}
                         {log && frame.preview && <button className='mt-2 text-emerald-300 underline' onClick={() => { setLog(false); hold() }}>Show preview</button>}
                     </div>
-                    {current.label === 'Bakery' && !log && <div className={styles.desktop}>
-                        <div className={styles.monitor}>
+                    {current.label === 'Bakery' && !log && <div className={styles.laptop}>
+                        <div className={styles.lid}>
                             <div className={styles.screen}>
                                 {frame.preview ? <HomepageBakery pause={hold} showLog={() => setLog(true)} /> :
                                     <span className={styles.boot}>web-01<span className='motion-safe:animate-pulse'>_</span></span>}
                             </div>
                         </div>
-                        <div className={styles.stand} />
+                        <div className={styles.base} />
                     </div>}
                 </div>
             </div>

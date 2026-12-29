@@ -1,0 +1,67 @@
+.stage { container-type: inline-size; position: relative; }
+.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(42%, 280px);
+    align-items: center;
+    min-height: 18rem;
+    gap: 2cqi;
+    padding: 16px clamp(10px, 3cqi, 24px);
+}
+.split > :first-child {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+    font-size: clamp(11px, 2.4cqi, 14px);
+    line-height: 1.45;
+}
+.split > :first-child > p { text-wrap: balance; font-size: clamp(11px, 2.15cqi, 13px); }
+.split ol { font-size: clamp(10px, 2.1cqi, 12px); line-height: 1.45; }
+.split li > div:first-child { gap: 4px; }
+.split li svg { width: 12px; margin-top: 1px; }
+.laptop {
+    position: relative;
+    width: 100%;
+    container-type: inline-size;
+    filter: drop-shadow(0 6px 6px #0004);
+}
+.lid {
+    width: 90%;
+    margin: auto;
+    padding: 2.1% 1.65% 2.5%;
+    border-radius: 4cqi 4cqi 1cqi 1cqi;
+    background: #202423;
+    box-shadow: inset 0 0 0 1px #69716e;
+}
+.screen {
+    aspect-ratio: 1.62;
+    overflow: hidden;
+    border-radius: 2cqi;
+    background: #151b19;
+}
+.base {
+    height: 3.1cqi;
+    border-radius: 1px 1px 5cqi 5cqi / 1px 1px 3cqi 3cqi;
+    background: linear-gradient(#b0b7b4, #838b88 35%, #4a514e 80%);
+}
+.base::after {
+    content: '';
+    display: block;
+    width: 15%;
+    height: 42%;
+    margin: auto;
+    border-radius: 0 0 4px 4px;
+    background: #525b58;
+}
+.boot { display: grid; grid-auto-flow: column; place-content: center; height: 100%; color: #83ebc6; }
+.screen section { height: 100%; container-type: inline-size; }
+.screen section > :first-child { background: #19201f; }
+.split:has([data-ordering=true]) > :first-child { display: none; }
+.split:has([data-ordering=true]) .laptop { grid-column: 1 / -1; width: min(100%, 430px); margin: auto; }
+.laptop:has([data-ordering=true]) .screen { aspect-ratio: auto; }
+@container (width < 460px) {
+    .split { grid-template-columns: minmax(0, 1fr) 40%; }
+    .split ol { margin-top: 8px; }
+    .split li > div:first-child { gap: 2px; }
+    .split li svg { width: 10px; }
+}
