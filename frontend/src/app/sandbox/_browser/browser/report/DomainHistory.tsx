@@ -22,7 +22,7 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
                     <div className='text-ui-text'>{['WHOIS','RDAP registrant'].includes(fact.source)&&'Registrant · '}{fact.text}</div>
                     {fact.date && <time dateTime={fact.date}>{fact.date} · </time>}
                     {typeof fact.url==='string'&&/^https:\/\//.test(fact.url)
-                        ?<a className='underline underline-offset-2' href={fact.url} target='_blank' rel='noreferrer'>{fact.source}</a>
+                        ?<a className='underline underline-offset-2' href={fact.url} target='_blank' rel='noopener noreferrer'>{fact.source}</a>
                         :fact.source}
                 </div>
             </div>)}
