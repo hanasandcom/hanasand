@@ -10,6 +10,7 @@ export interface TiActorIdentityCandidate {
     externalId: string
     canonicalName: string
     description?: string
+    catalogEntries?: Array<{ id: string; name: string; start?: string; end?: string }>
     associatedNames: string[]
     matchKinds: Array<'canonical' | 'associated'>
     status: 'current' | 'deprecated' | 'revoked' | 'retired'

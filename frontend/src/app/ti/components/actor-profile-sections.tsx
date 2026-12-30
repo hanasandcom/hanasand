@@ -3,6 +3,7 @@
 import {ProfileLink} from '@/components/ti/ProfileLink'
 import { campaignSignals } from '../campaigns'
 import { unique } from '../pageModel'
+import CatalogFacts from './catalog-facts'
 import { actorBrief } from '@/utils/ti/actorBrief'
 import type { TiSearchResponse } from '@/utils/ti/search'
 import type { TiActorIntelligenceProfile } from '@/utils/ti/actorIntelligence'
@@ -13,14 +14,15 @@ export default function ActorProfileSections({ result, actor, victims }: { resul
     const brief = actorBrief(result)
     const signals = campaignSignals(result)
     const facts = [
-        { title: 'Target sectors', items: [...(brief?.sectors ?? []), ...actor.targetSectors] },
+        { title: 'Target sectors', items: actor.targetSectors },
         { title: 'Reported victims', items: victims.map(item => item.victim) },
-        { title: 'Malware and tools', items: [...(brief?.tools ?? []), ...actor.malwareTools] },
-        { title: 'Techniques', items: [...(brief?.techniques ?? []), ...actor.techniqueCoverage.map(item => item.attackId ? item.attackId + ' · ' + item.name : item.name)] },
+        { title: 'Malware and tools', items: actor.malwareTools },
+        { title: 'Techniques', items: actor.techniqueCoverage.map(item =>
+            item.attackId ? item.attackId + ' · ' + item.name : item.name) },
         { title: 'Relationships', items: (result.actorRelationships ?? []).map(link => [link.from, link.relation, link.to].join(' ')) },
     ].map(row => ({ ...row, items: unique(row.items).filter(value => value && value.length < 100 && !/unknown|not stated|not disclosed|^company #|^no .*found/i.test(value)) }))
         .filter(row => row.items.length)
-    if (!signals.length && !facts.length && !actor.updateTimeline.length) return null
+    if (!brief && !signals.length && !facts.length && !actor.updateTimeline.length) return null
     return <section data-ti-actor-profile='true' className='grid gap-3 border-t border-ui-border pt-4'>
         {signals.length > 0 && <div className='grid gap-2'>
             <h2 className='font-semibold'>Possible campaigns</h2>
@@ -31,6 +33,7 @@ export default function ActorProfileSections({ result, actor, victims }: { resul
                 <p className='mt-1 text-ui-muted'>{signal.victims.join(', ')}</p>
             </details>)}
         </div>}
+        {brief && <CatalogFacts brief={brief} />}
         <dl className='divide-y divide-ui-border'>
             {facts.map(({title,items}) => <div key={title} className='grid items-baseline gap-2 py-3 sm:grid-cols-[10rem_1fr]'>
                 <dt className='text-sm font-medium text-ui-muted'>{title}</dt>

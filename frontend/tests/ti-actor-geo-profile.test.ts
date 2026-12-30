@@ -98,6 +98,5 @@ function assert(condition: unknown, message: string): asserts condition {
     if (!condition) throw new Error(message)
 }
 
-const referenced = actorGeoProfile(result, actorBrief(result))
-assert(referenced.points.filter(point => point.role === 'target').map(point => point.code).sort().join() === 'CA,GB,US', 'Advisory targets must match the published country list.')
+assert(!actorBrief(result), 'A query alone cannot supply catalog facts.')
 assert(!actorBrief({...result, query: 'APT290'}), 'Do not match an actor by prefix.')

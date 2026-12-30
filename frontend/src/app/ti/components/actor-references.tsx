@@ -1,6 +1,6 @@
 'use client'
 
-import { type ActorReference, actorReferenceMetadata } from '../pageClientShared'
+import { type ActorReference } from '../pageClientShared'
 import { useState } from 'react'
 import { copyTextToClipboard } from '@/utils/copyTextToClipboard'
 
@@ -10,9 +10,8 @@ export default function ActorReferences({ citations, references, activeCitation 
     const actorReferences: ActorReference[] = citations.map(name => {
         const key = name.toLocaleLowerCase()
         const source = sourceByName.get(key)
-        const metadata = actorReferenceMetadata[key]
-        const year = metadata?.year ?? name.match(/\b(?:19|20)\d{2}\b/)?.[0] ?? 'n.d.'
-        return { name, author: metadata?.author ?? 'Author unavailable', year, url: source?.url ?? metadata?.url }
+        const year = name.match(/\b(?:19|20)\d{2}\b/)?.[0] ?? 'n.d.'
+        return { name, author: source?.url && URL.canParse(source.url) ? new URL(source.url).hostname : '—', year, url: source?.url }
     })
     const copyCitation = async (reference: ActorReference, format: 'apa' | 'latex', number: number) => {
         const value = format === 'apa'
@@ -33,7 +32,7 @@ export default function ActorReferences({ citations, references, activeCitation 
         <div className='mt-2 overflow-x-auto rounded-md border border-ui-border dark:border-ui-border'>
             <table className='min-w-full text-left text-xs leading-5 text-ui-muted dark:text-ui-muted'>
                 <thead className='border-b border-ui-border bg-ui-panel/60 text-[10px] uppercase tracking-wide text-ui-muted dark:border-ui-border dark:bg-ui-panel/60 dark:text-ui-muted'>
-                    <tr><th className='px-3 py-2 font-semibold'>#</th><th className='px-3 py-2 font-semibold'>Title</th><th className='px-3 py-2 font-semibold'>Author</th><th className='px-3 py-2 font-semibold'>Year</th><th className='px-3 py-2 font-semibold'>Cite</th></tr>
+                    <tr><th className='px-3 py-2 font-semibold'>#</th><th className='px-3 py-2 font-semibold'>Title</th><th className='px-3 py-2 font-semibold'>Source</th><th className='px-3 py-2 font-semibold'>Year</th><th className='px-3 py-2 font-semibold'>Cite</th></tr>
                 </thead>
                 <tbody>
                     {actorReferences.map((reference, index) => {

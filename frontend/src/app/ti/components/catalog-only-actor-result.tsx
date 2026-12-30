@@ -1,6 +1,5 @@
 'use client'
 
-import { actorBrief } from '@/utils/ti/actorBrief'
 
 import { citationNames } from '../pageClientShared'
 import { buildActorIntelligence } from '@/utils/ti/actorIntelligence'
@@ -17,7 +16,7 @@ import ThreatActorMap from './threat-actor-map'
 export default function CatalogOnlyActorResult({ result, identity }: { result: TiSearchResponse; identity: NonNullable<TiSearchResponse['actorIdentity']> }) {
     const candidate = !identity.ambiguous && identity.candidates.length === 1 ? identity.candidates[0] : undefined
     const title = candidate?.canonicalName ?? humanizeSlug(result.query)
-    const mapped = actorGeoProfile(result, actorBrief(result)).points.length > 0
+    const mapped = actorGeoProfile(result).points.length > 0
     const victims = victimObservationsFor(result)
     const actor = buildActorIntelligence(result, victims)
     const [activeCitation, setActiveCitation] = useState<number | null>(null)

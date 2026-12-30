@@ -10,7 +10,6 @@ import { TiSearchResponse } from '@/utils/ti/search'
 import { type TiActorIntelligenceProfile } from '@/utils/ti/actorIntelligence'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MapCoverageFallback from './map-coverage-fallback'
-import { actorBrief } from '@/utils/ti/actorBrief'
 import mapData from '@parent/public/world.json'
 
 import MapZoomButton from './map-zoom-button'
@@ -20,9 +19,8 @@ export default function ThreatActorMap({ actor, result, onSelectCountry, compact
     actor: TiActorIntelligenceProfile
     result: TiSearchResponse
     onSelectCountry?: (country: string) => void; compact?: boolean }) {
-    const geo = actorGeoProfile(result, actorBrief(result))
+    const geo = actorGeoProfile(result)
     const hasPoints = geo.points.length > 0
-    const brief = actorBrief(result)
     const [viewBox, setViewBox] = useState<ViewBox>(INITIAL_VIEWBOX)
     const [selectedCode, setSelectedCode] = useState(geo.points[0]?.code ?? '')
     const dragRef = useRef<{ x: number, y: number, viewBox: ViewBox } | null>(null)
@@ -80,7 +78,6 @@ export default function ThreatActorMap({ actor, result, onSelectCountry, compact
         <div className='overflow-hidden rounded-lg border border-ui-border bg-ui-panel'>
             <div className='flex flex-wrap justify-between gap-2 px-4 py-3'>
                 <h2 className='text-sm font-semibold text-ui-text'>Actor country map</h2>
-                {brief && <a className='text-xs text-ui-primary underline' href={brief.targeting}>Vaccine research · July 2020 ↗</a>}
             </div>
             <div className={`${hasPoints ? compact ? 'min-h-60' : 'min-h-80' : ''} relative overflow-hidden bg-ui-raised dark:bg-ui-canvas`}>
                 {hasPoints ? (

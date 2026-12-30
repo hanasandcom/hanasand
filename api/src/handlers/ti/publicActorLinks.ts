@@ -7,7 +7,7 @@ export function publicActorLinks(result: TiSearchResponse){
     const captures=new Set(sources.flatMap(row=>text(row.captureId)?[row.captureId]:[]))
     const ids=(value: unknown)=>strings(value).filter(id=>sourceIds.has(id))
     const identity=record(result.actorIdentity)
-    const ambiguous=identity.ambiguous===true
+    const ambiguous=identity.ambiguous===true || records(identity.candidates).length > 1
     if(result.queryKind!=='actor'||ambiguous)return {ids,ambiguous}
     const data=record(result.actorIntelligence)
     const evidence=record(data.attributionEvidence)

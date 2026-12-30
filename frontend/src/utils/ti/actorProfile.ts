@@ -1,4 +1,3 @@
-import type { actorBrief } from './actorBrief'
 import type { TiSearchResponse } from './search'
 
 export type MapCountry = {
@@ -59,9 +58,9 @@ export const countries: Record<string, MapCountry> = {
 
 const rejectedLocationPattern = /continent|europe|north america|latin america|asia|middle east|africa|oceania|global|multiple|various|unknown|nato|allied|live source|source context/
 
-export function actorGeoProfile(result: TiSearchResponse, brief?: ReturnType<typeof actorBrief>) {
+export function actorGeoProfile(result: TiSearchResponse) {
     const points = new Map<string, ActorMapPoint>()
-    const origin = brief ? countryFromValue(brief.origin) : operatorOriginFor(result)
+    const origin = operatorOriginFor(result)
     if (origin) points.set(`operator:${origin.code}`, { ...origin, role: 'operator', count: 1, detail: operatorOriginDetail() })
 
     const targetCounts = new Map<string, { country: MapCountry; victims: Set<string>; fallbackCount: number }>()
@@ -75,7 +74,6 @@ export function actorGeoProfile(result: TiSearchResponse, brief?: ReturnType<typ
         targetCounts.set(key, existing)
     }
 
-    for (const country of brief?.targets ?? []) addTarget(country)
     for (const observation of victimObservationsFor(result)) {
         addTarget(observation.country, observation.victim)
     }

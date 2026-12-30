@@ -1,9 +1,13 @@
+import { publicActorIdentity } from './publicActorIdentity.ts'
 import {publicActorLinks} from './publicActorLinks.ts'
 import { searchThreatIntel, type TiSearchResponse } from '#utils/ti/search.ts'
 import { sanitizeCustomerOutboundText } from '../../utils/dwm/customerOutputSafety.ts'
 import { boolean, compact, confidence, finiteNumber, httpUrl, iso, nonNegativeInteger, publicIndicators, records, strings, text } from './publicTiProjections.ts'
 
 function publicSearchResult(result: TiSearchResponse) {
+    const actorIdentity = result.queryKind === 'actor' ? publicActorIdentity(result.actorIdentity) : undefined
+    const match = !actorIdentity?.ambiguous && actorIdentity?.candidates[0]
+    const aliases = match ? [match.canonicalName, ...strings(match.associatedNames)] : []
     const links=publicActorLinks(result)
     const actorIntelligence = links.ambiguous ? undefined : result.actorIntelligence
     const actionability = result.actionability
@@ -20,7 +24,8 @@ function publicSearchResult(result: TiSearchResponse) {
         summary: result.summary,
         confidence: confidence(result.confidence),
         lastSeen: result.lastSeen,
-        aliases: strings(result.aliases),
+        actorIdentity,
+        aliases: actorIdentity?.ambiguous ? [] : [...new Set([...aliases, ...strings(result.aliases)])],
         recentActivity: records(result.recentActivity).map(row => {
             return compact({
                 date: text(row.date), title: text(row.title), detail: text(row.detail), confidence: confidence(row.confidence), sourceIds: strings(row.sourceIds),

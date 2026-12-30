@@ -4,7 +4,6 @@
 import IncidentReports from './incident-reports'
 import { groupCoverage } from '../groupCoverage'
 
-import { actorBrief } from '@/utils/ti/actorBrief'
 
 import { analystWorkItemsFor, citationNames, formatDate } from '../pageClientShared'
 import { alertPacketFor, assertionKindLabel, defaultDecisionReason, displayRequirementText, filteredAnalystWorkItems, formatLabel, kindLabel, linkFromText, selectedAlertActionPlanFor, selectedArtifactPayloadFor, selectedCaseActionTrailFor, selectedCaseCreateRequestFor, selectedCaseDraftFor, selectedCaseOwnershipFor, selectedConsoleLinksFor, selectedDeliveryReadinessPlanFor, selectedEnrichmentTriageFor, selectedReviewHandoffFor, selectedSourceDrilldownFor, selectedWatchlistPlanFor, severityClass, sourceCountsFor, stagedHandoffFor, watchlistRelevanceFor, type AnalystWorkItem, type LocalDecision, type LocalRelevanceMark, type StagedHandoff } from '../pageModel'
@@ -27,7 +26,7 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
     const sourceUrlById = useMemo(() => new Map(result.sources.map(source => [source.id, source.url || linkFromText(source.provenance)])), [result.sources])
     const sources = result.sources
     const actorQuery = result.queryKind === 'actor'
-    const mapped = actorQuery && actorGeoProfile(result, actorBrief(result)).points.length > 0
+    const mapped = actorQuery && actorGeoProfile(result).points.length > 0
     const victimObservations = useMemo(() => victimObservationsFor(result), [result])
     const actorIntel = useMemo(() => buildActorIntelligence(result, victimObservations), [result, victimObservations])
     const actionability = useMemo(() => buildTiActionability(result, actorIntel, victimObservations), [result, actorIntel, victimObservations])
