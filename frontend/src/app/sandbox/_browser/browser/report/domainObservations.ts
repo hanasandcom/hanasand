@@ -19,7 +19,7 @@ export function domainSnapshot(report: BrowserReport,date?: string,href?: string
         }
     }
     const at=Date.parse(date||report.runs?.find(r=>r.id===report.runId)?.startedAt||report.exportedAt||'')
-    return {host,destination,addresses:[...addresses],certificates:[...certificates],at,href}
+    return {registrations:registrationHistory(report,host),host,destination,addresses:[...addresses],certificates:[...certificates],at,href}
 }
 
 // Compare user-supplied RDAP snapshots locally. Retain no contacts, handles or raw records.
@@ -39,4 +39,13 @@ export function registrantSnapshot(text: string,host: string){
             return {domain,organization:value.trim(),at}
     }
     return null
+}
+
+export function registrationHistory(report:BrowserReport,host:string){
+    const domain=getDomain(host,{allowPrivateDomains:true})
+    const rows=Array.isArray(report.registrations)?report.registrations:[]
+    const sorted=rows.filter(r=>r?.domain===domain&&Number.isFinite(Date.parse(r.observedAt))
+        &&(r.organization===null||typeof r.organization==='string'))
+        .sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt))
+    return sorted.filter((r,i)=>!i||r.organization!==sorted[i-1].organization)
 }

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import {useState} from 'react'
-import {Clock3,FilePlus2} from 'lucide-react'
+import {Clock3,FilePlus2,Building2} from 'lucide-react'
 import {domainSnapshot,registrantSnapshot} from './domainObservations'
 
 type Snapshot=ReturnType<typeof domainSnapshot>
@@ -11,6 +11,13 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
     const rows=[current,...history.filter(row=>row.host===current.host)].sort((a,b)=>(b.at||0)-(a.at||0))
     return <details className='my-3 text-xs text-ui-muted'>
         <summary className='flex cursor-pointer list-none items-center gap-2 py-2 text-ui-text'><Clock3 size={14}/>Domain history <span className='ml-auto'>{rows.length}</span></summary>
+        {!!current.registrations.length && <section className='mb-4 grid gap-2'>
+            <h4 className='flex items-center gap-2'><Building2 size={14}/>Registrant · {current.registrations[0].domain}</h4>
+            {current.registrations.map((r,i)=><div key={i} className='flex flex-wrap justify-between gap-1 [overflow-wrap:anywhere]'>
+                <span className={r.organization?'text-ui-text':''}>{r.organization||'Organization not disclosed'}</span>
+                <time dateTime={r.observedAt}>Observed {new Date(r.observedAt).toLocaleString()}</time>
+            </div>)}
+        </section>}
         <ol className='ml-1 grid gap-3 border-l border-ui-border pl-4 [overflow-wrap:anywhere]'>
             {rows.map((row,i)=>{
                 const date=Number.isFinite(row.at)?new Date(row.at).toLocaleString():'Undated run'

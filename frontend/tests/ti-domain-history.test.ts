@@ -35,3 +35,11 @@ test('group claims and keep regional context separate',()=>{
     expect(context.actors[0].first).toBe('2024-01-01')
     expect(companyRows(result)[1].label).toBe('Regional activity · Norway')
 })
+
+test('keeps distinct dated organization observations scoped to the registry domain',()=>{
+    const records=['First','Second','Second',null].map((organization,i)=>({
+        domain:'example.org',organization,observedAt:new Date(2025,0,i+1).toISOString()
+    }))
+    const report={target:'https://www.example.org',registrations:[...records,{...records[0],domain:'other.org'}]}
+    expect(domainSnapshot(report).registrations.map(r=>r.organization)).toEqual([null,'Second','First'])
+})
