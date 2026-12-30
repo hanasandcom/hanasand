@@ -33,6 +33,7 @@ export async function applyStripeEvent(event: StripeEvent, query: typeof run) {
         && (event.type === 'checkout.session.completed' || event.type?.startsWith('customer.subscription.'))) {
         return syncPackage(object, query)
     }
+    if (event.type === 'checkout.session.completed' && object.payment_status !== 'paid') return
     if (await applyContainerStripeEvent(event.type || '', object)) return
     if (event.type === 'checkout.session.completed') {
         const userId = text((object.metadata as Record<string, unknown> | undefined)?.user_id)
@@ -60,7 +61,8 @@ export async function applyStripeEvent(event: StripeEvent, query: typeof run) {
     const planId = text(metadata.plan_id) || text(existing.rows[0]?.plan_id)
     if (!userId || !(planId in plans)) return
     if (!(await query('SELECT id FROM users WHERE id = $1 FOR KEY SHARE', [userId])).rowCount) return false
-    const status = event.type === 'customer.subscription.deleted' ? 'canceled' : text(object.status) || 'active'
+    const status = event.type === 'customer.subscription.deleted' ? 'canceled' : text(object.status) || 'incomplete'
+    const item = (object.items as { data?: Record<string, unknown>[] } | undefined)?.data?.[0]
     await query(`
         INSERT INTO billing_customers (user_id, stripe_customer_id)
         VALUES ($1, $2)
@@ -72,8 +74,8 @@ export async function applyStripeEvent(event: StripeEvent, query: typeof run) {
         subscriptionId,
         planId,
         status,
-        currentPeriodStart: stripeDate(object.current_period_start),
-        currentPeriodEnd: stripeDate(object.current_period_end),
+        currentPeriodStart: stripeDate(item?.current_period_start ?? object.current_period_start),
+        currentPeriodEnd: stripeDate(item?.current_period_end ?? object.current_period_end),
         cancelAtPeriodEnd: object.cancel_at_period_end === true,
     }, query)
 }

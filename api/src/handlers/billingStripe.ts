@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { withTransaction } from '#db'
 
-type StripeEvent = { id: string, type?: string, data?: { object?: Record<string, unknown> } }
+type StripeEvent = { livemode?: boolean, id: string, type?: string, data?: { object?: Record<string, unknown> } }
 
 export async function receiveStripeWebhook(req: FastifyRequest, reply: FastifyReply) {
     const secret = process.env.STRIPE_WEBHOOK_SECRET
@@ -23,6 +23,9 @@ export async function receiveStripeWebhook(req: FastifyRequest, reply: FastifyRe
     }
     const eventType = event.type
     if (!event.id || !eventType || !event.data?.object) return reply.status(400).send({ error: 'Incomplete Stripe event.' })
+    const key = process.env.STRIPE_SECRET_KEY
+    if (!key || !/^sk_(live|test)_/.test(key)) return reply.status(503).send({ error: 'Billing mode unavailable.' })
+    if (event.livemode !== key.startsWith('sk_live_')) return reply.status(400).send({ error: 'Stripe mode mismatch.' })
     const outcome = await withTransaction(async query => {
         // Claim the event before applying it; a failed transaction remains retryable.
         const inserted = await query(`

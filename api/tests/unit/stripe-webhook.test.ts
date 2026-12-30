@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test'
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 
@@ -33,9 +33,14 @@ const { receiveStripeWebhook } = await import('../../src/handlers/billing.ts')
 const secret = 'webhook-unit-test-secret'
 const previousSecret = 'webhook-previous-unit-test-secret'
 
-beforeEach(() => { process.env.STRIPE_WEBHOOK_SECRET = secret; process.env.STRIPE_WEBHOOK_SECRET_PREVIOUS = previousSecret; userExists = true; failWrite = false; events = new Map(); writes = []; entitlementQuotas = [] })
-async function deliver(type = 'customer.subscription.deleted', validSignature = true, signingSecret = secret, planId = 'monitoring') {
-    const body = JSON.stringify({ id: 'evt_test', type, data: { object: { id: 'sub_test', customer: 'cus_test', subscription: 'sub_test', status: 'active', metadata: { user_id: 'member', plan_id: planId } } } })
+const originalKey = process.env.STRIPE_SECRET_KEY
+afterEach(() => {
+    if (originalKey === undefined) delete process.env.STRIPE_SECRET_KEY
+    else process.env.STRIPE_SECRET_KEY = originalKey
+})
+beforeEach(() => { process.env.STRIPE_SECRET_KEY = 'sk_test_fixture'; process.env.STRIPE_WEBHOOK_SECRET = secret; process.env.STRIPE_WEBHOOK_SECRET_PREVIOUS = previousSecret; userExists = true; failWrite = false; events = new Map(); writes = []; entitlementQuotas = [] })
+async function deliver(type = 'customer.subscription.deleted', validSignature = true, signingSecret = secret, planId = 'monitoring', paid = true) {
+    const body = JSON.stringify({ id: 'evt_test', livemode: false, type, data: { object: { payment_status: paid ? 'paid' : 'unpaid', id: 'sub_test', customer: 'cus_test', subscription: 'sub_test', status: 'active', metadata: { user_id: 'member', plan_id: planId } } } })
     const timestamp = Math.floor(Date.now() / 1000)
     const digest = createHmac('sha256', signingSecret).update(`${timestamp}.${body}`).digest('hex')
     const req = { body, headers: { 'stripe-signature': `t=${timestamp},v1=${validSignature ? digest : '00'}` } } as unknown as FastifyRequest
@@ -87,4 +92,15 @@ test('failed processing rolls back its event receipt so a retry can succeed', as
     failWrite = false
     expect((await deliver('checkout.session.completed')).status).toBe(200)
     expect(writes).toEqual(['write', 'write', 'true'])
+})
+
+test('rejects sandbox events in live mode before recording them', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_live_fixture'
+    expect((await deliver()).status).toBe(400)
+    expect(events.size).toBe(0)
+})
+
+test('unpaid checkout cannot grant monitoring', async () => {
+    expect((await deliver('checkout.session.completed', true, secret, 'monitoring', false)).status).toBe(200)
+    expect(writes).toEqual([])
 })
