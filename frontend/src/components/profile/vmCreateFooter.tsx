@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { VmCreateProps } from './vmCreateFields'
 
 type Props = Pick<VmCreateProps, 'canCreate' | 'permissionMessage'> & {
@@ -16,6 +17,14 @@ export default function VmCreateFooter({canCreate, permissionMessage, unresolved
                 + 'disabled:opacity-50 '
                 + (!canCreate ? 'cursor-not-allowed opacity-50' : '')}>
             Create VM</button>
-        {creationError && <p role='alert' className='rounded-lg border border-ui-danger/25 bg-ui-danger/5 px-3 py-2.5 text-sm leading-5 text-ui-danger'>{creationError}</p>}
+        {creationError === 'VM and container limit reached.' ? <div role='alert' className='text-sm'>
+            <p>All instance slots are in use. Stopped instances still count.</p>
+            <div className='mt-2 flex gap-4'>
+                <Link href='/vms' className='underline'>Manage instances</Link>
+                <Link href='/pricing?upgrade=compute' target='_blank' rel='noopener noreferrer' className='underline'>
+                    Review extra capacity ↗</Link>
+            </div>
+        </div> : creationError && <p role='alert' className='rounded-lg bg-ui-danger/5 p-3 text-sm text-ui-danger'>
+            {creationError}</p>}
     </>
 }
