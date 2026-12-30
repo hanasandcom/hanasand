@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { CreditCard, LoaderCircle } from 'lucide-react'
 
@@ -12,6 +13,13 @@ export function PaymentButton({ id, label, busy, disabled, onClick }: PaymentPro
             {busy ? <LoaderCircle size={18} className='animate-spin' aria-hidden /> : <CreditCard size={20} strokeWidth={1.6} aria-hidden />}
         </button>
     )
+}
+
+export function CheckoutNotice({ message }: { message: string }) {
+    if (!message) return null
+    return <p className='w-full text-sm text-ui-danger' role='alert'>
+        {message} <Link className='underline' href='/subscription#spending-limit'>Review spending limit</Link>
+    </p>
 }
 
 export default function CheckoutButton({ plan }: { plan: string }) {
@@ -30,6 +38,11 @@ export default function CheckoutButton({ plan }: { plan: string }) {
                 window.location.assign('/subscription')
                 return
             }
+            if (response.status === 422) {
+                setError('The price may exceed your monthly limit after pending checkouts.')
+                setBusy(false)
+                return
+            }
             if (!response.ok) throw new Error()
             const { url } = await response.json()
             if (new URL(url).origin !== 'https://checkout.stripe.com') throw new Error()
@@ -42,7 +55,7 @@ export default function CheckoutButton({ plan }: { plan: string }) {
     return (
         <>
             <PaymentButton id={plan} label={'Checkout · ' + (plan === 'monitoring' ? 'Dark Web Monitoring' : 'Threat Intelligence')} busy={busy} onClick={checkout} />
-            {error && <p className='w-full text-sm text-ui-danger' role='alert'>{error}</p>}
+            <CheckoutNotice message={error} />
         </>
     )
 }

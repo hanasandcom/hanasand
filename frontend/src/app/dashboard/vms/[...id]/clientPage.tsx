@@ -1,5 +1,7 @@
 'use client'
 
+import VmDiskCopy from '@/components/vms/vmDiskCopy'
+import VmUsageHistory from '@/components/vms/vmUsageHistory'
 import VMRow from '@/components/profile/vm'
 import ErrorNotice from '@/components/error/errorNotice'
 import Link from 'next/link'
@@ -112,10 +114,12 @@ export default function VMClient({ vm: serverVM, details: serverDetails, metrics
                 <div className='grid gap-3'>
                     <VMHostOptions boxStyle={boxStyle} boxTitleStyle={boxTitleStyle} vm={vm} onUpdate={setVM} />
                     <VMAccess vmName={vm.name} connection={connection} error={connectionError} />
+                    <VmDiskCopy vm={vm} />
                     <VmPublicServices vmName={vm.name} organizationId={vm.organization_id || null} />
                 </div>
                 <div className='grid gap-3'>
                     <VMMetrics metrics={metrics} error={metricsError} />
+                    <VmUsageHistory metrics={metrics} name={vm.name} />
                 </div>
             </div>
             <VmActionFeedback items={items} dismiss={dismiss} />

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
+import { billingPeriod } from './spending'
 import Usage, { type UsageData } from './usage'
 
 type BillingStatus = UsageData & {
@@ -64,8 +65,9 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
         try {
             const response = await fetch('/api/billing/portal', { method: 'POST' })
             const payload = await response.json() as { url?: string }
-            if (payload.url) window.location.assign(payload.url)
-            else setNotice('Billing portal unavailable.')
+            if (response.ok && payload.url && new URL(payload.url).origin === 'https://billing.stripe.com') {
+                window.location.assign(payload.url)
+            } else setNotice('Billing portal unavailable.')
         } catch {
             setNotice('Billing portal unavailable.')
         } finally {
@@ -74,15 +76,17 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
     }
 
     const subscription = status.subscription
+    const period = billingPeriod(subscription.currentPeriodEnd, subscription.cancelAtPeriodEnd)
     return usage(
         <section className='flex flex-wrap items-center justify-between gap-3 py-5' aria-label='Current subscription'>
             <div>
                 <p className='text-sm font-semibold text-ui-text'>{planLabel(subscription.planId)}</p>
-                <p className='text-xs text-ui-muted'>{subscription.status}{subscription.cancelAtPeriodEnd ? ' · Cancels at period end' : ''}</p>
+                <p className='text-xs text-ui-muted'>{subscription.status}{period && ' · ' + period}</p>
             </div>
             <button type='button' onClick={openPortal} disabled={opening} className='inline-flex h-9 items-center rounded-md bg-ui-panel px-3 text-sm font-medium text-ui-text hover:border-ui-primary disabled:opacity-60'>
-                {opening ? 'Opening…' : 'Billing & invoices ↗'}
+                {opening ? 'Opening…' : 'Manage plan & invoices ↗'}
             </button>
+            <p className='w-full text-xs text-ui-muted'>Review invoices, plan changes and cancellation options in Stripe.</p>
             {plan && <div className='w-full border-t border-ui-border pt-3 text-sm'>
                 <p>{plan.tier} · {plan.monthlyNok} kr/month · {plan.seats} seats</p>
                 {plan.active ? <>

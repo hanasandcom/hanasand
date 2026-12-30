@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+import { serviceCheck } from './vmHistory'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Copy, LoaderCircle, Plus, Trash2 } from 'lucide-react'
 import { VmPanel } from './vmPanel'
@@ -82,10 +84,43 @@ export default function VmPublicServices({ vmName, organizationId }: { vmName: s
         <p className='mt-2 text-xs leading-5 text-ui-muted'>For SSH, use the connection command above. Players connect to the hostname and assigned public port shown below.</p>
         {error && <p role='alert' className='mt-3 text-sm text-ui-danger'>{error}</p>}{notice && <p role='status' className='mt-3 text-sm text-ui-muted'>{notice}</p>}
         {loading ? <p className='mt-4 text-sm text-ui-muted'>Loading public services…</p> : services.length ? <ul className='mt-4 divide-y divide-ui-border'>
-            {services.map(service => <li key={service.id} className='flex flex-wrap items-center justify-between gap-3 py-3'>
-                <div className='min-w-0'>{service.type === 'http' && service.hostname ? <a href={`https://${service.hostname}`} target='_blank' rel='noopener noreferrer' className='font-medium text-ui-primary underline-offset-4 hover:underline'>{service.hostname}</a> : vmPublicServiceAddress(service, vmHostname) ? <p className='font-medium text-ui-text'>{vmPublicServiceAddress(service, vmHostname)}</p> : <p className='font-medium text-ui-text'>{service.name} <span className='text-ui-muted'>(address unavailable)</span></p>}<p className='mt-1 text-xs text-ui-muted'>{service.type === 'minecraft-java' ? 'Minecraft Java' : service.type === 'http' ? 'Website · HTTPS' : service.type === 'tls' ? 'TLS over TCP' : service.type.toUpperCase()} → guest port {service.port}{service.publicPort ? ` · public port ${service.publicPort}` : ''}</p></div>
-                <div className='flex items-center gap-2'>{vmPublicServiceAddress(service, vmHostname) && <button type='button' aria-label={`Copy ${service.name} address`} onClick={() => void navigator.clipboard.writeText(vmPublicServiceAddress(service, vmHostname) || '')} className='inline-flex h-9 items-center gap-2 rounded-md border border-ui-border bg-ui-panel px-2 text-xs text-ui-text hover:bg-ui-raised'><Copy className='h-3.5 w-3.5' />Copy</button>}{canManage && <button type='button' aria-label={`Remove ${service.name}`} onClick={() => void remove(service)} className='inline-flex h-9 items-center rounded-md border border-ui-border bg-ui-panel px-2 text-ui-muted hover:border-ui-danger/50 hover:text-ui-danger'><Trash2 className='h-4 w-4' /></button>}</div>
-            </li>)}
+            {services.map(service => {
+                const check = serviceCheck(service.type, service.hostname)
+                const published = Date.parse(service.createdAt)
+                const address = vmPublicServiceAddress(service, vmHostname)
+                const kind = service.type === 'minecraft-java' ? 'Minecraft Java'
+                    : service.type === 'http' ? 'Website · HTTPS' : service.type === 'tls' ? 'TLS over TCP' : service.type.toUpperCase()
+                const action = 'inline-flex h-9 items-center gap-2 rounded-md border border-ui-border bg-ui-panel px-2 text-ui-muted'
+                return <li key={service.id} className='flex flex-wrap items-center justify-between gap-3 py-3'>
+                    <div className='min-w-0'>
+                        {service.type === 'http' && service.hostname
+                            ? <a href={`https://${service.hostname}`} target='_blank' rel='noopener noreferrer'
+                                className='font-medium text-ui-primary underline-offset-4 hover:underline'>{service.hostname}</a>
+                            : <p className='font-medium text-ui-text'>{address || service.name + ' (address unavailable)'}</p>}
+                        <p className='mt-1 text-xs text-ui-muted'>
+                            {kind} → guest port {service.port}{service.publicPort ? ` · public port ${service.publicPort}` : ''}
+                        </p>
+                        {Number.isFinite(published) && <p className='mt-1 text-xs text-ui-muted'>
+                            Published {new Date(published).toISOString().slice(0, 16).replace('T', ' ')} UTC
+                        </p>}
+                    </div>
+                    <div className='flex flex-wrap items-center gap-2'>
+                        {check && canManage && <Link href={check} prefetch={false}
+                            className='inline-flex min-h-10 items-center text-sm font-medium text-ui-primary hover:underline'>
+                            Prepare service check
+                        </Link>}
+                        {address && <button type='button' aria-label={`Copy ${service.name} address`}
+                            onClick={() => void navigator.clipboard.writeText(address)}
+                            className={action + ' text-xs font-medium hover:bg-ui-raised'}>
+                            <Copy className='h-3.5 w-3.5' />Copy
+                        </button>}
+                        {canManage && <button type='button' aria-label={`Remove ${service.name}`} onClick={() => void remove(service)}
+                            className={action + ' hover:border-ui-danger/50 hover:text-ui-danger'}>
+                            <Trash2 className='h-4 w-4' />
+                        </button>}
+                    </div>
+                </li>
+            })}
         </ul> : <p className='mt-4 text-sm text-ui-muted'>No public services yet.</p>}
         {!gamePreset && type === 'tls' && <p className='mt-2 text-xs leading-5 text-ui-muted'>The client must start TLS and send this hostname as SNI. Plain SSH and UDP need a different route.</p>}
     </VmPanel>

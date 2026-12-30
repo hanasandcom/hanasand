@@ -1,3 +1,4 @@
+import ChangeReview from './ChangeReview'
 import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import { containerLink } from '@/utils/toolHandoffs'
 import Link from 'next/link'
@@ -56,6 +57,8 @@ export function LogResultsPanel({
                 {view === 'realtime' && <button type='button' onClick={onRefresh} disabled={busy} aria-label='Refresh events' title='Refresh events · automatically every 5 seconds' className='inline-flex items-center gap-1 rounded-md px-1 py-0.5 hover:text-ui-primary disabled:opacity-50'><RefreshCw size={14} aria-hidden /><span>5s</span></button>}
             </div>
         </div>
+        {view === 'search' && data && !data.summarize && !error &&
+            <ChangeReview data={data} refresh={onRefreshResults} busy={busy} />}
         <EventFeed rows={data?.rows || []} fill={view === 'realtime'} onLoadMore={realtimeLoadMore}>
             {data?.summarize ? <SummaryTable data={data} /> : data?.rows.map(event => <LogEventRow
                 key={event.id}

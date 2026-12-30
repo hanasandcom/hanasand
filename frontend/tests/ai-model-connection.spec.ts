@@ -10,6 +10,7 @@ test('initial model snapshot is displayed, failed connections keep retrying, and
     page.on('pageerror', error => { throw error })
     let attempts = 0
     let prompts = 0
+    let complete: () => void
     await page.routeWebSocket('**/client/ws/gpt', socket => {
         attempts++
         if (attempts < 3) { socket.close(); return }
@@ -25,9 +26,9 @@ test('initial model snapshot is displayed, failed connections keep retrying, and
             }
             socket.send(JSON.stringify({ type: 'prompt_started', conversationId: prompt.conversationId }))
             socket.send(JSON.stringify({ type: 'prompt_delta', conversationId: prompt.conversationId, delta: 'Streaming answer' }))
-            setTimeout(() => socket.send(JSON.stringify({
+            complete = () => socket.send(JSON.stringify({
                 type: 'prompt_complete', conversationId: prompt.conversationId, content: 'OK',
-            })), 250)
+            }))
         })
     })
     await page.route('https://ai-model.test/fixture.js', route => route.fulfill({ contentType: 'application/javascript', body: fixture.bundle }))
@@ -38,8 +39,9 @@ test('initial model snapshot is displayed, failed connections keep retrying, and
     await expect(page.getByText('Connected', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Test model' }).click()
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.getByText('Streaming answer', { exact: true })).toBeVisible()
+    await expect(page.getByText('Reply OK Streaming answer', { exact: true })).toBeVisible()
+    complete!()
     await expect(page.getByText('Reply OK OK', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.getByText('Model unavailable', { exact: true })).toBeVisible()
+    await expect(page.getByText('Reply OK OK Reply OK Model unavailable', { exact: true })).toBeVisible()
 })

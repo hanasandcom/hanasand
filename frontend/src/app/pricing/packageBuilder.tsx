@@ -5,13 +5,13 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { SlidersHorizontal, Check } from 'lucide-react'
 import { products, productLinks, presets } from './packageProducts'
 import Quantity from './quantity'
-import { PaymentButton } from './checkoutButton'
+import { PaymentButton, CheckoutNotice } from './checkoutButton'
 import { submitContactRequest } from '@/utils/contact/submitContactRequest'
 import { estimate, includedSeat, maximum, starter, type Package } from './estimate'
 
 const field = 'min-h-11 min-w-0 rounded-lg border border-ui-border bg-ui-panel px-3 text-base text-ui-text focus:border-ui-danger'
 const primary = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-60'
-export default function PackageBuilder({ testMode }: { testMode: boolean }) {
+export default function PackageBuilder({ testMode, unavailable = false }: { testMode: boolean, unavailable?: boolean }) {
     const [checkout, setCheckout] = useState(false)
     const [notice, setNotice] = useState('')
     const [large, setLarge] = useState(false)
@@ -37,7 +37,7 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
     }, [])
 
     async function buy() {
-        if (!quote || checkout) return
+        if (!quote || checkout || unavailable) return
         setCheckout(true)
         setNotice('')
         try {
@@ -106,9 +106,9 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
                         document.getElementById('custom-plan')?.toggleAttribute('open')
                     }}><SlidersHorizontal size={16}/></button>
                     <PaymentButton label={(testMode ? 'Test checkout' : 'Checkout') + ' · ' + name}
-                        busy={checkout} disabled={sending || !quote} onClick={buy} />
+                        busy={checkout} disabled={sending || !quote || unavailable} onClick={buy} />
                 </div>
-                {notice && <p role='alert' className='text-sm text-ui-danger'>{notice}</p>}
+                <CheckoutNotice message={notice} />
                 <div className='flex flex-wrap items-center justify-between gap-2'>
                     <div className={'flex flex-wrap rounded-lg bg-ui-panel p-1 ' + (large ? 'w-full' : 'max-w-full')}>
                         {presets.map(([title, Icon, preset], i) => (i >= 3) === large && (
@@ -127,6 +127,7 @@ export default function PackageBuilder({ testMode }: { testMode: boolean }) {
                         setLimits(presets[next][2])
                     }}>{large ? 'Smaller plans' : 'Larger teams'} ↗</button>
                 </div>
+                {unavailable && <p role='status' className='text-sm text-ui-muted'>Checkout is unavailable. Request a quote.</p>}
                 {testMode && <p className='text-xs text-ui-muted'>Stripe test mode · No real payments</p>}
                 <div className='mt-3 grid gap-4 border-t border-ui-border pt-5 text-sm'>
                     <h2 className='font-semibold'>{name} allowances</h2>
