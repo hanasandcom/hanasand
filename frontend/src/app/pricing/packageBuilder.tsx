@@ -1,5 +1,5 @@
 'use client'
-
+import ChangePlan from './changePlan'
 import Link from 'next/link'
 import { useEffect, useState, type FormEvent } from 'react'
 import { SlidersHorizontal, Check } from 'lucide-react'
@@ -8,11 +8,11 @@ import Quantity from './quantity'
 import { PaymentButton, CheckoutNotice } from './checkoutButton'
 import { submitContactRequest } from '@/utils/contact/submitContactRequest'
 import { estimate, includedSeat, maximum, starter, type Package } from './estimate'
-
 const field = 'min-h-11 min-w-0 rounded-lg border border-ui-border bg-ui-panel px-3 text-base text-ui-text focus:border-ui-danger'
 const primary = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-ui-primary px-4 text-sm font-semibold text-ui-on-primary disabled:opacity-60'
 export default function PackageBuilder({ testMode, unavailable = false }: { testMode: boolean, unavailable?: boolean }) {
     const [checkout, setCheckout] = useState(false)
+    const [changing, change] = useState(false)
     const [notice, setNotice] = useState('')
     const [large, setLarge] = useState(false)
     const [index, setIndex] = useState(0)
@@ -35,7 +35,6 @@ export default function PackageBuilder({ testMode, unavailable = false }: { test
             }
         } catch { /* The default package remains available without storage. */ }
     }, [])
-
     async function buy() {
         if (!quote || checkout || unavailable) return
         setCheckout(true)
@@ -51,7 +50,8 @@ export default function PackageBuilder({ testMode, unavailable = false }: { test
                 return
             }
             if (response.status === 409) {
-                window.location.assign('/subscription')
+                setCheckout(false)
+                change(true)
                 return
             }
             const result = await response.json()
@@ -67,7 +67,6 @@ export default function PackageBuilder({ testMode, unavailable = false }: { test
             setNotice('Checkout could not start. Refresh to check the latest price or request a quote.')
         }
     }
-
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
         if (!quote) return
@@ -88,7 +87,6 @@ export default function PackageBuilder({ testMode, unavailable = false }: { test
             setError('Request failed. Check your details and try again.')
         } finally { setSending(false) }
     }
-
     const receipt = ticket && (
         <div role='status' className='flex items-center gap-3 border-y border-ui-border py-6'>
             <Check size={20} /> Quote requested · {ticket}
@@ -97,6 +95,7 @@ export default function PackageBuilder({ testMode, unavailable = false }: { test
     )
     return (
         <form onSubmit={submit} className='grid gap-6'>
+            {changing && <ChangePlan name={name} limits={limits} close={() => change(false)} />}
             <fieldset aria-label='Monthly package' disabled={sending || checkout} className='grid min-w-0 gap-4'>
                 <div className='flex min-h-13 items-center gap-2 rounded-xl border border-ui-border bg-ui-panel p-1.5 pl-4 text-sm'>
                     <span className='min-w-0 grow truncate font-medium'>{name}</span>

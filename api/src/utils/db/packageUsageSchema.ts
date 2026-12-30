@@ -1,8 +1,10 @@
+import { freeUsageSchema } from './freeUsage.ts'
 import run from '#db'
 
 // Charge accepted work in its own transaction. Conflicting inserts and failed
 // transactions roll back the meter along with the resource.
 export const packageSchema = `
+${freeUsageSchema}
 UPDATE billing_entitlements SET quotas=jsonb_set(quotas,'{compute}','3'::jsonb),updated_at=now()
 WHERE plan_id='workspace-package' AND active AND (quotas->>'compute')::int < 3;
 CREATE TABLE IF NOT EXISTS billing_remote_usage (
@@ -52,7 +54,10 @@ BEGIN
         AND s.plan_id=e.plan_id AND s.stripe_subscription_id=e.quotas->>'subscriptionId'
     WHERE e.user_id=payer AND e.plan_id='workspace-package' AND e.active AND s.status='active'
       AND now()>=s.current_period_start AND now()<s.current_period_end;
-    IF NOT FOUND THEN RETURN NEW; END IF;
+    IF NOT FOUND THEN
+        SELECT (quotas->>metric)::int,starts INTO allowance,cycle FROM billing_free_accounts WHERE user_id=payer;
+        IF NOT FOUND THEN RETURN NEW; END IF;
+    END IF;
     IF metric='compute' THEN
         PERFORM pg_advisory_xact_lock(hashtextextended('compute:'||payer,0));
         SELECT count(*) INTO consumption FROM vms WHERE owner=payer AND deleted_at IS NULL;

@@ -37,6 +37,12 @@ export default function PricingPage() {
                 Packages renew monthly in NOK. Customize a plan or{' '}
                 <Link href='/subscription#spending-limit' className='underline'>set a spending limit</Link> before checkout.
             </p>
+            <details className='text-sm'>
+                <summary className='cursor-pointer'>Free workspace · 0 kr</summary>
+                <p className='mt-2 text-ui-muted'>New accounts get basic AI, 3 Sandbox runs and 1 GB of logs per month.
+                    Create one small instance in your first 7 days. No card required.</p>
+                <Link href='/login?path=%2Fsetup' className='mt-3 inline-block underline'>Start free</Link>
+            </details>
             <PackageBuilder testMode={mode === 'test'} unavailable={mode === 'unavailable'} />
             <ClimateLink />
             <details className='border-t border-ui-border'>

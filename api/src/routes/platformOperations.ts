@@ -1,3 +1,4 @@
+import { changePackage } from '../handlers/changePackage.ts'
 import systemSnapshot from '../handlers/metrics/systemSnapshot.ts'
 import { getDockerStorage, clearDockerStorage } from '../handlers/dockerStorage.ts'
 import { getContainerProducts, createContainerCheckout } from '../handlers/containerBilling.ts'
@@ -69,6 +70,7 @@ export function registerPlatformOperationsRoutes(fastify: FastifyInstance) {
     fastify.get('/billing/container-products', getContainerProducts)
     fastify.post('/billing/container-checkout', createContainerCheckout)
     fastify.get('/billing/subscription', getBillingSubscription)
+    fastify.post('/billing/change', changePackage)
     fastify.post('/billing/reserve', reserveCheckout)
     fastify.post('/billing/checkout-limit', setCheckoutLimit)
     fastify.post('/billing/package-seats', assignPackageSeats)

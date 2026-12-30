@@ -8,15 +8,20 @@ export async function accountUsage(user: string) {
         run(`SELECT e.quotas,s.current_period_start,s.current_period_end FROM billing_entitlements e JOIN billing_subscriptions s
             ON s.user_id=e.user_id AND s.plan_id=e.plan_id AND s.stripe_subscription_id=e.quotas->>'subscriptionId'
             WHERE e.user_id=$1 AND e.active AND e.plan_id='workspace-package' AND s.status='active'
-            AND now()>=s.current_period_start AND now()<s.current_period_end`, [user]),
+            AND now()>=s.current_period_start AND now()<s.current_period_end
+            UNION ALL SELECT quotas,starts,ends FROM billing_free_accounts WHERE user_id=$1`, [user]),
         run(`SELECT u.quota_key,u.used FROM billing_usage u JOIN billing_subscriptions s
             ON s.user_id=u.user_id AND s.current_period_start=u.period_start
-            WHERE u.user_id=$1 AND s.plan_id='workspace-package' AND s.status='active' AND now()<s.current_period_end`, [user]),
+            WHERE u.user_id=$1 AND s.plan_id='workspace-package' AND s.status='active' AND now()<s.current_period_end
+            UNION ALL SELECT u.quota_key,u.used FROM billing_usage u JOIN billing_free_accounts f
+                ON f.user_id=u.user_id AND u.period_start=f.starts WHERE f.user_id=$1`, [user]),
         run(`SELECT day::text,quota_key AS key,amount FROM billing_daily_usage WHERE user_id=$1
             AND day>=(now() AT TIME ZONE 'UTC')::date-29 ORDER BY day`, [user]),
         run(`SELECT r.metric,r.used,r.days,r.updated_at FROM billing_remote_usage r JOIN billing_subscriptions s
             ON s.user_id=r.user_id AND s.current_period_start=r.period_start
-            WHERE r.user_id=$1 AND s.plan_id='workspace-package' AND s.status='active' AND now()<s.current_period_end`, [user]),
+            WHERE r.user_id=$1 AND s.plan_id='workspace-package' AND s.status='active' AND now()<s.current_period_end
+            UNION ALL SELECT r.metric,r.used,r.days,r.updated_at FROM billing_remote_usage r JOIN billing_free_accounts f
+                ON f.user_id=r.user_id AND r.period_start=f.starts WHERE f.user_id=$1`, [user]),
         run(`SELECT count(*)::int AS used FROM organization_watchlist_items WHERE archived_at IS NULL AND status<>'archived'
             AND organization_id IN (SELECT organization_id FROM organization_members WHERE user_id=$1 AND status='active')`, [user]),
         run('SELECT count(*)::int AS used FROM vms WHERE owner=$1 AND deleted_at IS NULL', [user]),
@@ -68,7 +73,9 @@ export async function accountUsage(user: string) {
     }
     const spent = (key: string) => Number(counts.rows.find(row => row.quota_key === key)?.used ?? 0)
     const meters = [meter('compute', q?.compute ?? null, compute.rows[0].used)]
-    if (q) meters.push(
+    if (q?.free) meters.push(meter('browser', q.browser, spent('browser'), true),
+        meter('logBytes', q.logs * 1_000_000_000, reading('logs'), true))
+    else if (q) meters.push(
         meter('seats', q.seats, 1 + (q.members?.length || 0)),
         meter('aiTokens', q.aiTokens, spent('aiTokens'), true),
         meter('browser', q.browser, spent('browser'), true),

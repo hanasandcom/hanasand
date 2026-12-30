@@ -36,7 +36,7 @@ export function WeeklyReport({data}: {data: UsageData}) {
         {completed || browser || tests ? <>
             {milestone && <p className='flex items-center gap-2'><Trophy size={16} className='text-ui-danger'/>
                 {milestone===1?'First AI run this week':number(milestone)+' AI runs reached this week'}</p>}
-            {top && <p className='break-words'>Most active project · {top[0]} ({number(top[1])} AI runs)</p>}
+            {top && <p className='wrap-break-word'>Most active project · {top[0]} ({number(top[1])} AI runs)</p>}
             <dl className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
                 {Object.entries({'AI runs':completed,'Tool calls':tools,'Sandbox runs':browser,'New load tests':tests}).map(([name,value])=>
                     <div key={name}><dt className='text-xs text-ui-muted'>{name}</dt><dd className='text-xl'>{number(value)}</dd></div>)}

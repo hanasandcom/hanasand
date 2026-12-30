@@ -48,13 +48,19 @@ export function startContractSync() {
                     AND s.stripe_subscription_id=e.quotas->>'subscriptionId'
                     WHERE e.active AND e.plan_id='workspace-package' AND s.status='active'
                     AND now()>=s.current_period_start AND now()<s.current_period_end`)
-                if (!plans.rowCount && !(await query('SELECT 1 FROM billing_remote_usage LIMIT 1')).rowCount) return
                 const orgs = plans.rowCount ? (await run(`SELECT created_by,array_agg(id::text) ids FROM organizations
                     WHERE created_by=ANY($1::text[]) AND status='active' GROUP BY created_by`, [plans.rows.map(row => row.user_id)])).rows : []
                 const byOwner = new Map(orgs.map(row => [row.created_by, row.ids]))
                 const contracts = plans.rows.map(plan => ({ ...plan, orgs: byOwner.get(plan.user_id) || [] })) as Contract[]
                 for (const key of ['logs','monitoredTargets'] as const) {
-                    try { await exchange(key, contracts) }
+                    try {
+                        if (key === 'logs') {
+                            const free = await query(`SELECT f.user_id,f.quotas,f.starts,f.ends,array_agg(o.id::text) orgs
+                                FROM billing_free_accounts f JOIN organizations o ON o.created_by=f.user_id AND o.status='active'
+                                GROUP BY f.user_id,f.quotas,f.starts,f.ends`)
+                            await exchange(key, contracts.concat(free.rows as Contract[]))
+                        } else await exchange(key, contracts)
+                    }
                     catch { console.warn('Usage sync unavailable', key) }
                 }
             })

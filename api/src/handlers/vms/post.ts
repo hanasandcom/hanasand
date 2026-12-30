@@ -104,6 +104,11 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
         body.minecraft_eula_accepted, body.minecraft_server_type, body.minecraft_addons, body.custom_apt_packages,
         body.website, body.project_files, body.custom_dnf_packages)
     if (!provisionOptions) return res.status(400).send({ error: 'Choose a supported operating system and services.' })
+    if (!internal && (await run('SELECT 1 FROM billing_free_accounts WHERE user_id=$1', [owner])).rowCount) {
+        const size = provisionOptions.resources
+        if (size && (size.cpu !== '1' || parseInt(size.memory) > 2 || parseInt(size.disk) > 20))
+            return res.status(400).send({ error: 'Choose 1 CPU, up to 2 GiB memory and up to 20 GiB disk for a free instance.' })
+    }
     if (provisionOptions.os === 'puredarwin' && config.vm_host_id !== 'inspur') return res.status(503).send({ error: 'PureDarwin requires Inspur.' })
     if (!canAssignOwner && !/^[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(name)) return res.status(400).send({ error: 'Use 2–63 lowercase letters, numbers or hyphens, starting with a letter.' })
 

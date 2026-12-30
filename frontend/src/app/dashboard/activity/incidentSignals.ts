@@ -21,3 +21,35 @@ export function healthComparison(before: Health | undefined, latest: Health) {
     }
     return 'Container health check passed. This does not verify public availability.'
 }
+
+type Release = { vm_name: string, service_name: string, revision: string, live: boolean, status: string }
+
+export function incidentRevision(releases: Release[], vm: string, service: string) {
+    const current = releases.filter(r => r.live && r.status === 'current' && r.vm_name === vm && r.service_name === service)
+    if (current.length !== 1 || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(current[0].revision)) return null
+    return current[0].revision
+}
+
+type Reading = {
+    capturedAt: string, hours: number, revision: string | null, monitorFailures: number | null,
+    logs: ReturnType<typeof logWindow> | null,
+    signals: { resources: { samples: number, peak_cpu: number | null, peak_ram: number | null } }
+}
+
+export function incidentComparison(first: Reading, next: Reading) {
+    if (first.hours !== next.hours || !(Date.parse(first.capturedAt) < Date.parse(next.capturedAt))) return []
+    function fields(r: Reading) {
+        const vm = r.signals.resources
+        return [
+            r.revision?.slice(0, 10),
+            r.logs?.sampled ? r.logs.severe + ' / ' + r.logs.sampled : null,
+            r.monitorFailures,
+            vm.samples && vm.peak_cpu !== null ? vm.peak_cpu + '%' : null,
+            vm.samples && vm.peak_ram !== null ? vm.peak_ram + '%' : null,
+        ]
+    }
+    const a = fields(first)
+    const b = fields(next)
+    return ['Live revision', 'Severe / sampled logs', 'Monitor failures', 'Peak CPU', 'Peak RAM']
+        .map((label, i) => ({ label, before: a[i] ?? '—', after: b[i] ?? '—' }))
+}
