@@ -46,6 +46,6 @@ export default function Start({ goalId }: { goalId: string }) {
             </div>}
         </>}
         <Link href={goal.href} className='inline-flex min-h-10 w-fit items-center gap-2 text-sm font-medium hover:underline'>
-            {goal.action}<ArrowRight size={15} className="text-ui-muted"/></Link>
+            {goal.action}<ArrowRight size={15} className='text-ui-muted'/></Link>
     </section>
 }

@@ -41,7 +41,7 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
                 <span className='min-w-0 flex-1'>{t.title}</span>
                 <span className='max-w-[38%] text-right text-xs text-ui-muted'>
                     {t===next?'Up next':t.unknown && !t.done?'Status unavailable':''}</span>
-                <ArrowUpRight size={15} className="text-ui-muted"/>
+                <ArrowUpRight size={15} className='text-ui-muted'/>
             </Link>
         })}
         <Link className='mt-7 inline-flex items-center gap-2 text-sm text-ui-muted' href='/getting-started'>
