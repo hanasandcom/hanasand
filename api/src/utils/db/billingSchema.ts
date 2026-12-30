@@ -47,6 +47,7 @@ export default async function ensureBillingSchema() {
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         `)
+    await run('ALTER TABLE billing_subscriptions ADD COLUMN IF NOT EXISTS renewal_grace boolean NOT NULL DEFAULT false')
     await run('CREATE INDEX IF NOT EXISTS idx_billing_subscriptions_user_status ON billing_subscriptions(user_id, status, updated_at DESC)')
     await run('CREATE INDEX IF NOT EXISTS idx_billing_subscriptions_customer ON billing_subscriptions(stripe_customer_id, updated_at DESC)')
     await run(`

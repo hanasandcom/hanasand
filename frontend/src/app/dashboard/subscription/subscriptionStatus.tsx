@@ -16,6 +16,7 @@ type BillingStatus = UsageData & {
     subscription: {
         planId: string
         status: string
+        graceUntil?: string | null
         currentPeriodEnd?: string | null
         cancelAtPeriodEnd?: boolean
     } | null
@@ -99,7 +100,9 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
             <button type='button' onClick={openPortal} disabled={opening} className='inline-flex h-9 items-center rounded-md bg-ui-panel px-3 text-sm font-medium text-ui-text hover:border-ui-primary disabled:opacity-60'>
                 {opening ? 'Opening…' : subscription.status === 'past_due' ? 'Update payment method ↗' : 'Manage or cancel in Stripe ↗'}
             </button>
-            {subscription.status === 'past_due' && <p role='alert'>Payment failed. Open Stripe to pay your outstanding invoice.</p>}
+            {subscription.status === 'past_due' && <p role='alert'>Payment failed. Open Stripe to pay your outstanding invoice.
+                {subscription.graceUntil && <> Access continues until {new Date(subscription.graceUntil).toLocaleString()}.</>}
+            </p>}
             {plan?.active && <Link href='/pricing' className='text-sm hover:underline'>Change plan ↗</Link>}
             {plan?.active && <Link prefetch={false} href='/purchase' className='w-full text-sm hover:underline'>Open products ↗</Link>}
             {subscription.status === 'active' && !subscription.cancelAtPeriodEnd &&

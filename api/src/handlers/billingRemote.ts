@@ -41,6 +41,11 @@ export function startContractSync() {
         busy = true
         try {
             await withDatabaseAdvisoryLock('billing-contract-sync', async query => {
+                await query(`WITH expired AS (
+                    UPDATE billing_subscriptions SET status='past_due',renewal_grace=false,updated_at=now()
+                    WHERE renewal_grace AND current_period_end<=now() RETURNING user_id,stripe_subscription_id
+                ) UPDATE billing_entitlements e SET active=false,updated_at=now()
+                    FROM expired x WHERE e.user_id=x.user_id AND e.quotas->>'subscriptionId'=x.stripe_subscription_id`)
                 try { await deliverBillingAlerts(query) }
                 catch { console.warn('Billing alert delivery unavailable') }
                 const plans = await query(`SELECT e.user_id,e.quotas,s.current_period_start starts,s.current_period_end ends

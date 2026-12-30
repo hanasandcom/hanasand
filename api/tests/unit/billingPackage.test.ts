@@ -30,3 +30,16 @@ test('first three instances included while old invoices keep their original rate
     expect(estimate({ ...starter, compute: 1 }, false, true)?.total).toBe(49)
     expect(estimate({ ...starter, compute: 2 }, false, true)?.total).toBe(78)
 })
+
+test('renewal grace never extends on retries or grants an unpaid first purchase', async () => {
+    const { renewalGrace } = await import('../../src/handlers/billingPackage.ts')
+    const sub = { status: 'past_due', livemode: true, latest_invoice: { status: 'open', billing_reason: 'subscription_cycle' } }
+    const until = 100 + 72 * 3600
+    expect(renewalGrace(sub,100,900000,true,101)).toBe(until)
+    expect(renewalGrace(sub,100,900000,true,until-1)).toBe(until)
+    expect(renewalGrace(sub,100,900000,true,until)).toBeNull()
+    expect(renewalGrace(sub,100,900000,false,101)).toBeNull()
+    expect(renewalGrace({ ...sub, status: 'canceled' },100,900000,true,101)).toBeNull()
+    sub.latest_invoice.billing_reason = 'subscription_create'
+    expect(renewalGrace(sub,100,900000,true,101)).toBeNull()
+})

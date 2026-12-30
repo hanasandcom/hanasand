@@ -68,7 +68,8 @@ export async function getBillingSubscription(req: FastifyRequest, reply: Fastify
     const auth = await tokenWrapper(req, reply)
     if (!auth.valid || !auth.id) return reply.status(401).send({ error: 'Unauthorized.' })
     const result = await run(`
-        SELECT plan_id, status, current_period_start, current_period_end, cancel_at_period_end
+        SELECT plan_id, CASE WHEN renewal_grace THEN 'past_due' ELSE status END AS status,
+            current_period_start, current_period_end, cancel_at_period_end, renewal_grace
         FROM billing_subscriptions
         WHERE user_id = $1
         ORDER BY updated_at DESC, id DESC
@@ -94,6 +95,7 @@ export async function getBillingSubscription(req: FastifyRequest, reply: Fastify
         packageSubscription: await packageStatus(auth.id),
         subscription: subscription ? {
             planId: subscription.plan_id,
+            graceUntil: subscription.renewal_grace ? subscription.current_period_end : null,
             status: subscription.status,
             currentPeriodStart: subscription.current_period_start,
             currentPeriodEnd: subscription.current_period_end,

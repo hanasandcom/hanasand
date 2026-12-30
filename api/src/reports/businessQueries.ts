@@ -1,6 +1,7 @@
 // Package updates overwrite prior entitlements. Never apply today's rate to past months.
 const subscriptions = `
-    SELECT s.user_id, s.created_at, s.updated_at, s.status, s.stripe_subscription_id, s.plan_id,
+    SELECT s.user_id, s.created_at, s.updated_at, CASE WHEN s.renewal_grace THEN 'past_due' ELSE s.status END AS status,
+        s.stripe_subscription_id, s.plan_id,
         CASE WHEN s.plan_id='threat-intelligence' THEN 'Intelligence'
              WHEN s.plan_id='monitoring' THEN 'Monitoring'
              ELSE coalesce(e.quotas->>'tier',s.plan_id) END AS plan,
