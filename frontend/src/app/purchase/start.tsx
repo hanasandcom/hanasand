@@ -6,11 +6,14 @@ import { ArrowRight, Sparkles, ChevronLeft, LayoutDashboard, Store, Activity } f
 import AICommandShortcut from '@/components/header/aiCommandShortcut'
 import { goals, templates } from './goals'
 
-export default function Start({ goalId }: { goalId: string }) {
+export default function Start({ goalId, organization }: { goalId: string, organization: boolean }) {
     const [draft, setDraft] = useState('')
 
     const goal = goals.find(item => item.id === goalId)
     if (!goal) return null
+    const destination = organization && goal.id !== 'monitor'
+        ? { href: '/deployments', action: 'Organization deployments' }
+        : goal
     const icons = [Store, LayoutDashboard, Activity]
     return <section className='mb-7 grid min-w-0 grid-cols-1 gap-4'>
         <h1 className='text-3xl font-semibold tracking-tight'>{goal.title}</h1>
@@ -48,7 +51,8 @@ export default function Start({ goalId }: { goalId: string }) {
                 })}
             </div>}
         </>}
-        <Link href={goal.href} className='inline-flex min-h-10 w-fit items-center gap-2 text-sm font-medium hover:underline'>
-            {goal.action}<ArrowRight size={15} className='text-ui-muted'/></Link>
+        <Link href={destination.href}
+            className='inline-flex min-h-10 w-fit items-center gap-2 text-sm font-medium hover:underline'>
+            {destination.action}<ArrowRight size={15} className='text-ui-muted'/></Link>
     </section>
 }

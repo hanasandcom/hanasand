@@ -6,7 +6,7 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import hljs from 'highlight.js'
 import '@styles/github.css'
-import { Check, Clipboard } from 'lucide-react'
+import { Check, Clipboard, Download } from 'lucide-react'
 import { parseAttachmentReference, type AttachmentReference } from './attachmentCitation'
 
 const markdownClassName = [
@@ -114,6 +114,15 @@ function CodeBlock({ children }: { children: ReactNode }) {
     const language = /language-([\w-]+)/.exec(codeElement.props.className || '')?.[1]
     const highlightedCode = highlightMarkdownCode(code, language)
 
+    function downloadHtml() {
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/html;charset=utf-8' }))
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'index.html'
+        link.click()
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+    }
+
     async function copyCode() {
         try {
             await navigator.clipboard.writeText(code)
@@ -126,7 +135,12 @@ function CodeBlock({ children }: { children: ReactNode }) {
 
     return <div className={codeBlockClassName}>
         <div className='flex h-9 items-center justify-between border-b border-ui-border px-3 text-xs text-ui-muted'>
-            <span>{language || 'Code'}</span>
+            <span className='mr-auto'>{language || 'Code'}</span>
+            {language?.toLowerCase() === 'html' && /<html[\s>]/i.test(code) && /<\/html>\s*$/i.test(code) &&
+                <button type='button' onClick={downloadHtml} aria-label='Download HTML'
+                    className='mr-1 inline-flex items-center gap-1.5 rounded px-2 py-1 hover:bg-ui-raised hover:text-ui-text'>
+                    <Download className='size-3.5'/>Download
+                </button>}
             <button type='button' onClick={() => void copyCode()} aria-label='Copy code' className='inline-flex items-center gap-1.5 rounded px-2 py-1 hover:bg-ui-raised hover:text-ui-text'>
                 {copied ? <Check className='h-3.5 w-3.5' /> : <Clipboard className='h-3.5 w-3.5' />}
                 {copied ? 'Copied' : 'Copy'}

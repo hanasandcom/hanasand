@@ -20,7 +20,8 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
     const tasks = [
         {title:'Connect a repository',href:'/repositories',done:ai.repositories.length>0 || data.items.some(r=>r.kind==='Repository')},
         {title:'Open a coding workspace',href:'/s',done:data.items.some(r=>r.kind==='Workspace'),unknown:!data.sharesAvailable},
-        {title:'Deploy app',href:'/applications?new=1',done:ai.deployments.some(d=>d.status==='running'), unknown:ai.authStatus!=='ready'},
+        {title:'Deploy app',href:data.organization ? '/deployments' : '/applications?new=1',
+            done:ai.deployments.some(d=>d.status==='running'), unknown:ai.authStatus!=='ready'},
         {title:'Monitor your site',href:'/automation/health?setup=web',done:checks.automations.some(j=>
             j.status==='active' && j.actionType==='agent_prompt' && j.monitoringType==='fetch'),unknown:Boolean(checks.error)},
         {title:'Start an AI conversation',href:'/ai',done:ai.conversations.some(c=>!c.archivedAt),unknown:ai.authStatus!=='ready'},
@@ -29,7 +30,8 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
     const completed = steps.filter(t=>t.done).length
     const next = steps.find(t=>!t.done && !t.unknown)
     return <DashboardPage><section className='mx-auto w-full min-w-0 max-w-2xl px-1 py-6 wrap-anywhere sm:px-4'>
-        {goal ? <Start key={goal.id} goalId={goal.id}/> : <h1 className='text-3xl font-bold tracking-tight'>Set up workspace</h1>}
+        {goal ? <Start key={goal.id} goalId={goal.id} organization={data.organization}/>
+            : <h1 className='text-3xl font-bold tracking-tight'>Set up workspace</h1>}
         <p className='mt-5 text-xs text-ui-muted'>{completed} of {steps.length} complete</p>
         <progress aria-label='Setup progress' value={completed} max={steps.length}
             className='my-3 h-1 w-full appearance-none overflow-hidden rounded-full border-0 bg-ui-raised

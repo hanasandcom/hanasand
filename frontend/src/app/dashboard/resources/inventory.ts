@@ -53,5 +53,6 @@ export async function inventory() {
         name: share.alias || share.path || share.id, href: '/s/' + encodeURIComponent(share.id), kind: 'Workspace',
         detail: share.alias ? share.path || '' : '', status: share.locked ? 'Locked' : '', updated: dateSortValue(share.timestamp),
     })
-    return { items: items.sort((a,b)=>b.updated-a.updated), machinesAvailable: machines !== null, sharesAvailable: Array.isArray(shares) }
+    return { organization: Boolean(organizationId), items: items.sort((a,b)=>b.updated-a.updated), machinesAvailable: machines !== null,
+        sharesAvailable: Array.isArray(shares) }
 }
