@@ -1,3 +1,4 @@
+import {ProfileLink} from '@/components/ti/ProfileLink'
 import type { IncidentFeedItem } from '../incidentFeed'
 import { formatClaimTime } from '../incidentFeed'
 import Marquee from '@/components/shared/marquee'
@@ -50,8 +51,8 @@ function ActivityCard({ item }: { item: IncidentFeedItem }) {
     return <article className='grid min-w-0 gap-3 px-4 py-4 sm:px-6'>
         <div className='flex min-w-0 items-start justify-between gap-3'>
             <div className='min-w-0'>
-                <p className='wrap-break-word font-semibold text-ui-text'>{item.company}</p>
-                <p className='mt-0.5 wrap-break-word text-sm text-ui-muted'>{item.actor}</p>
+                <p className='wrap-break-word font-semibold text-ui-text'><ProfileLink value={item.company} /></p>
+                <p className='mt-0.5 wrap-break-word text-sm text-ui-muted'><ProfileLink value={item.actor} /></p>
             </div>
             <time dateTime={timestamp} className='shrink-0 text-right text-xs font-semibold text-ui-muted'>{formatClaimTime(timestamp)}</time>
         </div>
@@ -75,8 +76,8 @@ function ActivityRow({ item }: { item: IncidentFeedItem }) {
     const timestamp = item.claimTime || item.collectedAt
     return <div className='grid grid-cols-[8rem_minmax(14rem,1fr)_minmax(14rem,1fr)_12rem_10rem_9rem_12rem] items-center gap-3 px-4 py-3 text-sm transition hover:bg-ui-raised md:px-6'>
         <time dateTime={timestamp} className='text-xs font-semibold text-ui-muted'>{formatClaimTime(timestamp)}</time>
-        <Marquee text={item.actor} innerClassName='font-semibold text-ui-text' />
-        <Marquee text={item.company} innerClassName='font-semibold text-ui-text' />
+        <ProfileLink value={item.actor}><Marquee text={item.actor} innerClassName='font-semibold text-ui-text' /></ProfileLink>
+        <ProfileLink value={item.company}><Marquee text={item.company} innerClassName='font-semibold text-ui-text' /></ProfileLink>
         <Marquee text={item.claimedData} innerClassName='text-ui-muted' />
         <Marquee text={item.claimedDataSize} innerClassName='text-ui-muted' />
         <Marquee text={item.country || 'Not disclosed by TA'} innerClassName='text-ui-muted' />

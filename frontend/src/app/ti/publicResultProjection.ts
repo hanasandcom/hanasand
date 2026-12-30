@@ -7,6 +7,7 @@ export function projectPublicResult(result: TiSearchResponse): TiSearchResponse 
 
     const publicResult: TiSearchResponse = {
         query: result.query,
+        actorRelationships: result.actorRelationships?.map(({from,to,relation,captureIds})=>({from:publicTiText(from),to:publicTiText(to),relation:publicTiText(relation),captureIds})),
         queryKind: result.queryKind,
         generatedAt: result.generatedAt,
         mode: result.mode,

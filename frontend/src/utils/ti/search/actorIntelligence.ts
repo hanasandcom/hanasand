@@ -1,6 +1,7 @@
 import type { TiBusinessModelAssessment } from './businessModel'
 
 export interface TiActorIntelligenceContract {
+    cooperation?: Array<{kind: string;sourceIds: string[]}>
     actorClass?: string
     attribution?: string
     firstSeen?: string

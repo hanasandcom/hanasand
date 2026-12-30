@@ -1,3 +1,4 @@
+import {DomainMatches} from '@/components/ti/DomainMatches'
 import {InvestigationLinks} from '@/components/ti/InvestigationLinks'
 import {useState} from 'react'
 import {Network,List,Globe2,House,ChartNoAxesCombined,Megaphone,ChevronDown,TriangleAlert} from 'lucide-react'
@@ -45,6 +46,7 @@ function Connections({report,requests,resources}: Props){
             <button type='button' className={toggle} title='Host map' aria-label='Host map' aria-pressed={!list} onClick={()=>setList(false)}><Network size={15}/></button>
             <button type='button' className={toggle} title='Request list' aria-label='Request list' aria-pressed={list} onClick={()=>setList(true)}><List size={15}/></button>
         </div>}
+        <DomainMatches hosts={[webHost(target),...groups.map(g=>g.host)]}/>
         {list||!groups.length?<NetworkCards requests={requests} urls={resources} complete={complete}/>:
             <ul className='ml-2 max-h-[26rem] overflow-y-auto overscroll-contain [scrollbar-width:none]'>
                 {groups.filter(g=>!external||g.external).map(g=><Branch key={g.host} group={g}/>)}

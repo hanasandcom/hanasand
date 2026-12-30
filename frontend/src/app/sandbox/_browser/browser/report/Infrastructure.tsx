@@ -1,3 +1,5 @@
+import {ProfileLink} from '@/components/ti/ProfileLink'
+import {investigationDomain} from '@/components/ti/investigation'
 import {useEffect,useState} from 'react'
 import {Network,ChevronDown,ShieldAlert} from 'lucide-react'
 import {fetchPagedBrowserHistory} from '../historyApi'
@@ -47,7 +49,7 @@ export function Infrastructure({report,clientId}: {report: BrowserReport;clientI
             {links.map(g=><div key={g.kind+g.value} className='my-2 rounded-lg border border-ui-border p-3 [overflow-wrap:anywhere]'>
                 <div className='flex items-center gap-2'>{g.flagged && <ShieldAlert size={15}/>}
                     {g.flagged?'Flagged download · SHA-256':g.kind} · {[g.value,...g.networks].join(' · ')}</div>
-                <div className='mt-2 border-l border-ui-border pl-3 text-sm text-ui-text'>{[...g.hosts].map(h=><div key={h}>{h}</div>)}</div>
+                <div className='mt-2 border-l border-ui-border pl-3 text-sm text-ui-text'>{[...g.hosts].map(h=><div key={h}>{investigationDomain(h)?<ProfileLink value={h}/>:h}</div>)}</div>
             </div>)}
             {!!links.length && <p>Shared infrastructure alone does not establish common control.</p>}
         </div>}

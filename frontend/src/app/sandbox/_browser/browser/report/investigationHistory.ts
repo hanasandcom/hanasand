@@ -1,3 +1,4 @@
+import {reportDomain} from '../../../../../components/ti/investigation'
 import { hasSuspiciousFindings } from './presentation'
 import { screenshot } from './reportAssessment'
 import type { BrowserReport } from './reportTypes'
@@ -30,7 +31,7 @@ export function historyEntry(report: BrowserReport, turns: Turn[] = []) {
     const preview = captures.filter(c => c.kind !== 'tool' && !c.frameQuality?.looksBlank && c.image).at(-1)
     const findings = turns.flatMap(turn => typeof turn?.finding === 'string' && turn.finding.trim() ? [turn.finding.trim()] : [])
     return {
-        flagged, total, alerts, warning, preview: screenshot(preview?.image),
+        destination:reportDomain(report.finalUrl||report.target||''), flagged, total, alerts, warning, preview: screenshot(preview?.image),
         assessment: (report.assessment || report.analystReport?.verdict || report.analystSummary?.narrative || '').replace(/in this capture/gi,'during this run').slice(0, 320),
         finding: findings.at(-1)?.slice(0, 240), notes: findings.length,
     }

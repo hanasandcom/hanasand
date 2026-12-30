@@ -59,6 +59,7 @@ export function InvestigationTimeline({report, endpoint, onSelect}: Props) {
                                 {item?.warning && <AlertTriangle aria-label='Flagged evidence' size={14} className='text-ui-warning'/>}
                                 {run.status !== 'ended' && run.status}
                             </span>
+                            {item?.destination && <span className='break-all'>{previous && entries[previous.id]?.destination && entries[previous.id]?.destination!==item.destination ? entries[previous.id]?.destination+' → ' : ''}{item.destination}</span>}
                             {scores && <span className='tabular-nums'>{scores}</span>}
                             {item?.assessment && <span className='line-clamp-2 [overflow-wrap:anywhere]'>{item.assessment}</span>}
                             {item?.finding && <span className='flex items-center gap-1'><Sparkles size={13} aria-label='AI evidence' className='shrink-0'/>{item.notes}<span className='truncate'>{item.finding}</span></span>}

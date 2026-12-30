@@ -1,3 +1,4 @@
+import {ProfileLink} from '@/components/ti/ProfileLink'
 import { disclosed } from './reportMetadata'
 import { openHomeChat } from '@/components/header/homeChat'
 import Link from 'next/link'
@@ -129,7 +130,7 @@ function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
                     </span>
                 </summary>
                 <div className='grid gap-1 pb-2 text-xs wrap-anywhere text-ui-muted'>
-                    <p className='text-ui-text'>{item.company} · Claim by {item.actor}</p>
+                    <p className='text-ui-text'><ProfileLink value={item.company}/> · Claim by <ProfileLink value={item.actor}/></p>
                     {item.sourceName && <p>Source · {item.sourceName}</p>}
                     {disclosed(item.claimedData) && <p>Reported data · {item.claimedData}</p>}
                     {Number.isFinite(claimed) && <p>Claim date · {new Date(claimed).toISOString().slice(0, 10)}</p>}

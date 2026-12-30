@@ -1,12 +1,15 @@
+import {publicActorLinks} from './publicActorLinks.ts'
 import { searchThreatIntel, type TiSearchResponse } from '#utils/ti/search.ts'
 import { sanitizeCustomerOutboundText } from '../../utils/dwm/customerOutputSafety.ts'
 import { boolean, compact, confidence, finiteNumber, httpUrl, iso, nonNegativeInteger, publicIndicators, records, strings, text } from './publicTiProjections.ts'
 
 function publicSearchResult(result: TiSearchResponse) {
-    const actorIntelligence = result.actorIntelligence
+    const links=publicActorLinks(result)
+    const actorIntelligence = links.ambiguous ? undefined : result.actorIntelligence
     const actionability = result.actionability
     return sanitizePublicSearchValue(compact({
         query: result.query,
+        actorRelationships:links.actorRelationships?.length?links.actorRelationships:undefined,
         queryKind: result.queryKind,
         generatedAt: result.generatedAt,
         mode: result.mode,
@@ -27,11 +30,13 @@ function publicSearchResult(result: TiSearchResponse) {
             })
         }),
         targets: records(result.targets).map(row => compact({ sector: text(row.sector), regions: strings(row.regions), rationale: text(row.rationale), confidence: confidence(row.confidence) })),
-        ttps: records(result.ttps).map(row => compact({ name: text(row.name), attackId: text(row.attackId), tactic: text(row.tactic), detail: text(row.detail), confidence: confidence(row.confidence), extractionMethod: text(row.extractionMethod)?.slice(0, 120), extractorVersion: text(row.extractorVersion)?.slice(0, 120) })),
+        ttps: records(result.ttps).map(row => compact({ name: text(row.name), attackId: text(row.attackId), sourceIds:links.ids(row.sourceIds), reviewState:text(row.reviewState), tactic: text(row.tactic), detail: text(row.detail), confidence: confidence(row.confidence), extractionMethod: text(row.extractionMethod)?.slice(0, 120), extractorVersion: text(row.extractorVersion)?.slice(0, 120) })),
         datasets: records(result.datasets).map(row => compact({ name: text(row.name), type: text(row.type), coverage: text(row.coverage), status: text(row.status), url: httpUrl(row.url) })),
         sources: records(result.sources).map(row => compact({ id: text(row.id), name: text(row.name), type: text(row.type), provenance: text(row.provenance), url: httpUrl(row.url), captureId: text(row.captureId), sourceRequestId: text(row.sourceRequestId), sourceFamily: text(row.sourceFamily), parserStatus: text(row.parserStatus), reportDate: iso(row.reportDate), lastCollectedAt: iso(row.lastCollectedAt) })),
         notes: strings(result.notes),
         actorIntelligence: actorIntelligence ? compact({
+            attributionEvidence:links.attributionEvidence,
+            cooperation:links.cooperation?.length?links.cooperation:undefined,
             actorClass: text(actorIntelligence.actorClass), attribution: text(actorIntelligence.attribution), firstSeen: iso(actorIntelligence.firstSeen), lastSeen: iso(actorIntelligence.lastSeen),
             motivation: strings(actorIntelligence.motivation), malwareTools: strings(actorIntelligence.malwareTools), campaigns: strings(actorIntelligence.campaigns), infrastructure: publicIndicators(actorIntelligence.infrastructure),
             targetSectors: strings(actorIntelligence.targetSectors), geographies: strings(actorIntelligence.geographies), confidence: confidence(actorIntelligence.confidence), confidenceReasoning: strings(actorIntelligence.confidenceReasoning), sourceProvenance: strings(actorIntelligence.sourceProvenance),
