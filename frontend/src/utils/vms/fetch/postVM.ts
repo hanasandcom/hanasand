@@ -40,6 +40,7 @@ export default async function postVM(vm: CreateVmRequest): Promise<{ status: num
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                ...(browserProxy && vm.deployment_preview ? { 'x-personal-preview': '1' } : {}),
                 ...(browserProxy ? {} : { 'Authorization': `Bearer ${token}`, id: id! }),
             },
             ...(browserProxy ? { credentials: 'same-origin' as const } : {}),

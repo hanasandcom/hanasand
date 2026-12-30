@@ -1,3 +1,4 @@
+import NextPreview from './NextPreview'
 import { SandboxActions } from './SandboxActions'
 import { ReplyActions } from './ReplyActions'
 import { ProjectActivity } from './ProjectActivity'
@@ -101,6 +102,8 @@ export function ChatTranscript({
                                         onAttachmentReference={setAttachmentReference}/> : null}
                                     {!rows.labels.length && timer}
                                 </div>
+                                {message.role === 'assistant' && !message.pending && !message.error &&
+                                    <NextPreview source={message.content} id={message.id} />}
                                 {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
                                 <ChatActivityResults rows={rows} timer={timer} activities={message.metadata?.toolActivities} pending={message.pending}
                                     onSelectSuggestion={onSelectSuggestion}>

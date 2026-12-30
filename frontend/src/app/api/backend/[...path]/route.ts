@@ -101,7 +101,7 @@ async function handler(req: NextRequest, context: Context) {
     }
     if (pathSegments[0] === 'vm' || pathSegments[0] === 'vms') {
         headers.delete('x-organization-id')
-        const organizationId = await activeOrganizationId()
+        const organizationId = req.headers.get('x-personal-preview') === '1' ? null : await activeOrganizationId()
         if (organizationId) headers.set('x-organization-id', organizationId)
     }
 

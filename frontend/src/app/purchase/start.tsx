@@ -37,6 +37,16 @@ export default function Start({ goalId, organization }: { goalId: string, organi
             </button>
             {goal.id === 'build' && <div>
                 <h2 className='mb-1 text-xs font-medium text-ui-muted'>Start from an example</h2>
+                <button type='button' className='flex min-h-11 w-full items-center gap-3 border-b border-ui-border text-sm'
+                    onClick={() => setDraft([
+                        'Build a Next.js server clock. Return only two short fenced blocks with these first-line comments.',
+                        '// app/page.jsx then "use client" and a button fetching /api/time to display time. Inline styles.',
+                        '// app/api/time/route.js exports GET returning Response.json({time:new Date().toISOString()}).',
+                        'No tools, other packages or scaffolding.',
+                    ].join(' '))}>
+                    <Activity className='size-4 text-ui-muted'/>Full-stack server clock
+                    <ArrowRight className='ml-auto size-4 text-ui-muted'/>
+                </button>
                 {templates.map(([name, prompt], index) => {
                     const Icon = icons[index]
                     return <button type='button' key={name} className='flex min-h-11 w-full items-center

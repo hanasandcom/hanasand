@@ -98,7 +98,7 @@ export function MarkdownBlock({ content, assistant, pages, sources, onAttachment
                         ? <code className={`font-mono ${className || ''}`} {...props}>{String(children).replace(/\n$/, '')}</code>
                         : <code className='rounded bg-ui-raised px-1.5 py-0.5 font-mono text-[0.9em] text-ui-text' {...props}>{children}</code>
                 },
-                pre: CodeBlock,
+                pre: /app\/api\/|fetch\(['"` ]*\/api\//.test(content) ? ServerCode : CodeBlock,
             }}
         >
             {content}
@@ -106,13 +106,17 @@ export function MarkdownBlock({ content, assistant, pages, sources, onAttachment
     </div>
 }
 
-function CodeBlock({ children }: { children?: ReactNode }) {
+function ServerCode({ children }: { children?: ReactNode }) {
+    return <CodeBlock server>{children}</CodeBlock>
+}
+
+function CodeBlock({ children, server }: { children?: ReactNode, server?: boolean }) {
     const [preview, setPreview] = useState('')
     const [copied, setCopied] = useState(false)
     const codeElement = children as ReactElement<{ children?: ReactNode, className?: string }>
     const code = String(codeElement.props.children ?? '')
     const language = /language-([\w-]+)/.exec(codeElement.props.className || '')?.[1]
-    const file = pageFile(code, language)
+    const file = server ? null : pageFile(code, language)
     const viewing = Boolean(file && preview && preview === code)
     const highlightedCode = viewing ? '' : highlightMarkdownCode(code, language)
 
