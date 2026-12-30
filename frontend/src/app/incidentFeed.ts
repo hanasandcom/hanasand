@@ -1,3 +1,4 @@
+import { reportMetadata } from './reportMetadata'
 import { isRecord } from '@/utils/isRecord'
 
 export type IncidentFeedItem = {
@@ -103,8 +104,7 @@ function normalizeIncidentFeedItem(rawItem: unknown): IncidentFeedItem | null {
         actor,
         company: decodeCompanyName(company),
         claimedData: String(item.claimedData || 'Not disclosed by TA'),
-        claimedDataSize: String(item.claimedDataSize || 'Not disclosed by TA'),
-        country: String(item.country || 'Not disclosed by TA'),
+        ...reportMetadata(item),
         claimTime: typeof item.claimTime === 'string' ? item.claimTime : undefined,
         collectedAt: typeof item.collectedAt === 'string' ? item.collectedAt : undefined,
         status: String(item.status || 'unverified'),

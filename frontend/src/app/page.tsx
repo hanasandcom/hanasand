@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import './homepage.css'
 import Link from 'next/link'
-import { ArrowRight, Search } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import LogoutClient from '@/components/logout/logoutClient'
 import { incidentFeedFallback } from './incidentFeed'
 import { buildRouteMetadata } from './seo'
@@ -19,15 +19,6 @@ export const metadata: Metadata = buildRouteMetadata({
     keywords: ['hanasand', 'threat intelligence', 'ransomware monitoring', 'dark web monitoring', 'company exposure alerts'],
 })
 
-const consoleActions = [
-    { label: 'Monitor companies', href: '/organizations' },
-    { label: 'Review alerts', href: '/findings' },
-    { label: 'Search intelligence', href: '/ti' },
-    { label: 'API docs', href: '/developers' },
-    { label: 'Dashboard', href: '/dashboard' },
-    { label: 'Route notifications', href: '/findings/actions' },
-]
-
 export default function Page() {
     const incidentFeed = incidentFeedFallback('checking', 10)
 
@@ -35,25 +26,10 @@ export default function Page() {
         <main className='home-page min-h-full text-ui-text'>
             <LogoutClient logoutServer={false} />
             <HomepageAI />
-            <section id='threat-actors' aria-labelledby='actors-title' className='mx-auto grid max-w-[784px] items-center gap-8 border-t border-ui-border px-4 py-8 md:px-10 xl:max-w-[1440px] xl:grid-cols-2 xl:gap-14 xl:px-16 xl:py-16'>
-                <div className='grid min-w-0 grid-cols-1 gap-5'>
-                    <h2 id='actors-title' className='text-3xl font-medium tracking-[-0.04em] md:text-4xl'>Threat actors</h2>
-                    <form action='/ti' className='home-search flex w-full max-w-xl items-center gap-3 rounded-full border px-4 py-1.5'>
-                        <Search className='h-4 w-4 shrink-0 text-ui-muted' />
-                        <input name='q' aria-label='Search threat intelligence' placeholder='Company or domain' className='h-11 min-w-0 flex-1 bg-transparent text-sm text-ui-text outline-none placeholder:text-ui-muted/70' />
-                        <button type='submit' className='home-search-button rounded-full px-4 py-2 text-sm font-semibold transition'>Search</button>
-                    </form>
-                    <nav aria-label='Monitoring' className='grid sm:grid-cols-2'>
-                        {consoleActions.map(item => (
-                            <Link key={item.href} href={item.href} className='inline-flex min-h-11 items-center gap-2 text-sm font-semibold hover:underline'>
-                                {item.label} <ArrowRight aria-hidden className='size-4 text-ui-danger' />
-                            </Link>
-                        ))}
-                    </nav>
-                </div>
-                <section className='min-w-0' aria-labelledby='latest-activity-title'>
-                    <HomepageActivityFeed initialFeed={incidentFeed} />
-                </section>
+            <section id='threat-actors' aria-labelledby='actors-title'
+                className='mx-auto grid max-w-[784px] items-center gap-8 border-t border-ui-border px-4 py-10 md:px-10
+                    xl:max-w-[1440px] xl:grid-cols-[4fr_6fr] xl:gap-16 xl:px-16 xl:py-16'>
+                <HomepageActivityFeed initialFeed={incidentFeed} />
             </section>
 
             <HomepageTools pair={['workspaces', 'compute']} />

@@ -1,3 +1,4 @@
+import { disclosed } from './reportMetadata'
 import { openHomeChat } from '@/components/header/homeChat'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -16,6 +17,7 @@ type FeedViewProps = {
     sentinelRef: React.RefObject<HTMLDivElement | null>
     viewportRef: React.RefObject<HTMLDivElement | null>
     onRefresh: () => void
+    filtered?: boolean
 }
 
 export function HomepageActivityFeedView(props: FeedViewProps) {
@@ -33,12 +35,17 @@ export function HomepageActivityFeedView(props: FeedViewProps) {
     }, [])
 
     return (
-        <div className='landing-surface-border overflow-hidden rounded-lg border border-ui-border bg-ui-panel px-3 sm:px-5'
+        <div className='min-w-0 overflow-hidden'
             data-incident-feed-source='live-api' data-home-incident-panel='true'>
-            <div className='flex items-center gap-2 py-2 sm:gap-3' data-home-incident-panel-header='true'>
+            <div className='flex flex-wrap items-center gap-2 py-2 sm:gap-3' data-home-incident-panel-header='true'>
                 <h2 id='latest-activity-title' className='mr-auto text-sm font-semibold tracking-tight text-ui-text sm:text-base'>
                     Latest victims
                 </h2>
+                {feed.status === 'live' && Number.isFinite(Date.parse(feed.generatedAt)) && <span
+                    className='order-last flex w-full items-center gap-1.5 text-xs text-ui-muted sm:order-none sm:w-auto'>
+                    <span className='size-1.5 rounded-full bg-ui-success' />
+                    Feed checked {new Date(feed.generatedAt).toLocaleTimeString('en-GB')}
+                </span>}
                 <button type='button' onClick={onRefresh} disabled={refreshing} aria-label='Refresh victims' title='Refresh victims'
                     className='grid size-8 place-items-center rounded-full text-ui-muted hover:bg-ui-raised
                         hover:text-ui-text disabled:cursor-wait'>
@@ -51,24 +58,20 @@ export function HomepageActivityFeedView(props: FeedViewProps) {
             {items.length > 0 && feed.status !== 'live' && (
                 <p role='status' className='text-xs text-ui-muted'>Feed is stale. Showing saved reports while reconnecting.</p>
             )}
-            <div ref={viewportRef} className='h-[clamp(17rem,42svh,22rem)] min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto
+            <div ref={viewportRef} className='h-[32rem] xl:h-[35rem] min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto
                 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                 {items.length ? (
                     <ul aria-labelledby='latest-activity-title' aria-busy={refreshing || loadingMore} className='divide-y divide-ui-border/50 border-t border-ui-border/50'>
                         {visibleItems.map(item => <VictimRow key={item.id} item={item} now={now} />)}
                     </ul>
                 ) : <EmptyActivityState status={feed.status} refreshing={refreshing} />}
-                <div ref={sentinelRef} className='px-4 py-4 text-center text-xs text-ui-muted'>
+                <div ref={sentinelRef} hidden={props.filtered} className='px-4 py-4 text-center text-xs text-ui-muted'>
                     {loadingMore ? 'Loading...' : visibleCount < items.length || nextOffset !== null ? 'Scroll for more' : items.length ? 'End of list' : ''}
                 </div>
             </div>
             {error ? <p className='border-t border-ui-danger/35 px-4 py-2 text-xs font-semibold text-ui-text'>{error}</p> : null}
         </div>
     )
-}
-
-function disclosed(value?: string) {
-    return value && !/^(not disclosed.*|unknown|n\/a|—)$/i.test(value.trim()) ? value.trim() : ''
 }
 
 function relativeAge(elapsed: number) {
@@ -84,20 +87,20 @@ function ReportPill({ icon: Icon, label, value, accent = false }: {
     icon: LucideIcon, label: string, value?: string, accent?: boolean
 }) {
     const text = disclosed(value)
-    const fallback = label === 'Reported size' ? 'Size —' : label + ' —'
-    const tone = accent ? 'border-ui-danger/25 bg-ui-danger/10 text-ui-text' : 'border-ui-border/60 bg-ui-raised text-ui-muted'
+    if (!text) return null
+    const tone = accent ? 'border-ui-danger/25 bg-ui-danger/10 text-ui-text' : 'border-ui-border/60 text-ui-muted'
     return (
-        <span title={label + ' · ' + (text || 'Not disclosed')}
-            className={`inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs ${tone}`}>
+        <span title={label + ' · ' + text}
+            className={`inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-px text-xs ${tone}`}>
             <Icon size={13} className={accent ? 'shrink-0 text-ui-danger' : 'shrink-0'} aria-hidden />
             <span className='sr-only'>{label} </span>
-            <span className='truncate'>{text || fallback}</span>
+            <span className='truncate'>{text}</span>
         </span>
     )
 }
 
 function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
-    const country = /^(of operation$|would risk inaccuracy\b)/i.test(item.country?.trim() || '') ? '' : item.country
+    const country = item.country
     const details = [country, item.claimedData, item.claimedDataSize].map(disclosed).filter(Boolean)
     const claimed = Date.parse(item.claimTime || '')
     const seen = incidentTime(item)
@@ -105,13 +108,15 @@ function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
     return (
         <li>
             <details className='group'>
-                <summary className='grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2
-                    rounded-lg py-3 text-sm hover:bg-ui-raised/50 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden'>
-                    <span className='line-clamp-2 font-semibold wrap-anywhere text-ui-text' title={item.company}>{item.company}</span>
+                <summary className='grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1
+                    py-1.5 text-sm hover:text-ui-primary focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden'>
+                    <span className='truncate font-medium' title={item.company}>{item.company}</span>
                     <span className='inline-flex items-center gap-1 text-xs tabular-nums text-ui-muted'>
                         {Number.isFinite(seen) && Number.isFinite(now) && <>
                             <Clock3 size={12} aria-hidden />
-                            <time dateTime={new Date(seen).toISOString()} title={formatClaimTime(new Date(seen).toISOString())}>
+                            <time dateTime={new Date(seen).toISOString()} title={
+                                (Number.isFinite(claimed) ? 'Reported ' : 'Collected ') + formatClaimTime(new Date(seen).toISOString())
+                            }>
                                 {relativeAge(now - seen)}
                             </time>
                         </>}
@@ -125,6 +130,7 @@ function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
                 </summary>
                 <div className='grid gap-1 pb-2 text-xs wrap-anywhere text-ui-muted'>
                     <p className='text-ui-text'>{item.company} · Claim by {item.actor}</p>
+                    {item.sourceName && <p>Source · {item.sourceName}</p>}
                     {disclosed(item.claimedData) && <p>Reported data · {item.claimedData}</p>}
                     {Number.isFinite(claimed) && <p>Claim date · {new Date(claimed).toISOString().slice(0, 10)}</p>}
                     <button type='button' className='min-h-10 justify-self-start font-medium text-ui-text hover:underline'
