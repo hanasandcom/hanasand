@@ -3,11 +3,11 @@ import type { QueuedPrompt } from './promptQueue'
 
 type Queue = Record<string, QueuedPrompt[]>
 type Update = (previous: Queue) => Queue
-let connection: Promise<IDBDatabase> | undefined
+
 
 // IndexedDB structured cloning keeps the File payloads intact across reloads.
 export function storedQueue(key: string, update?: (items: QueuedPrompt[]) => QueuedPrompt[]) {
-    connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const connection = new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('hanasand.ai.prompts', 1)
         request.onupgradeneeded = () => request.result.createObjectStore('queues')
         request.onerror = () => reject(request.error)
@@ -15,6 +15,7 @@ export function storedQueue(key: string, update?: (items: QueuedPrompt[]) => Que
     })
     return connection.then(db => new Promise<QueuedPrompt[]>((resolve, reject) => {
         const transaction = db.transaction('queues', update ? 'readwrite' : 'readonly',{durability:'strict'})
+        db.close() // Existing transactions finish. Reopen on the next operation.
         const store = transaction.objectStore('queues')
         const read = store.get(key)
         let items: QueuedPrompt[]
@@ -47,6 +48,7 @@ export function useStoredQueue(id: string | null, owner: string | null, notice: 
                 items = await storedQueue(key, update)
                 if (change && activeKey.current === key) channel.current?.postMessage(key)
             } catch {
+                if(!change && owner?.startsWith('user:'))return false
                 if(change && owner?.startsWith('user:')){
                     notice('Could not save the queue. Your message is still in the composer.')
                     return false
@@ -73,7 +75,13 @@ export function useStoredQueue(id: string | null, owner: string | null, notice: 
     useEffect(() => {
         if (!key) return
         let closed = false
-        const refresh = () => { if (!closed) void latest.current() }
+        let retry: ReturnType<typeof setTimeout>
+        const refresh = async () => {
+            if (closed) return
+            const ok = await latest.current()
+            clearTimeout(retry)
+            if (!closed && !ok) retry = setTimeout(refresh, 1500)
+        }
         const bus = typeof BroadcastChannel === 'function' ? new BroadcastChannel('hanasand.ai.queue') : null
         channel.current = bus
         if (bus) bus.onmessage = event => { if (event.data === key) refresh() }
@@ -82,7 +90,7 @@ export function useStoredQueue(id: string | null, owner: string | null, notice: 
         const lifetime = new Promise<void>(resolve => { release = resolve })
         const takeOver = async () => {
             if (closed) return
-            await latest.current()
+            await refresh()
             if (!closed) setLeader(key)
             await lifetime
         }
@@ -90,6 +98,7 @@ export function useStoredQueue(id: string | null, owner: string | null, notice: 
         else void takeOver()
         return () => {
             closed = true
+            clearTimeout(retry)
             channel.current = null
             bus?.close()
             release()

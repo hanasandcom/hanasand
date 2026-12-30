@@ -23,21 +23,37 @@ export function draftSession<F>(port: Port<F>) {
     const store=(value: Saved<F>)=>{
         current=value
         writes=writes.catch(()=>{}).then(()=>port.write(value))
-        void writes.catch(()=>port.warn?.('Draft storage failed. Keep this window open.'))
+        void writes.catch(()=>!stopped&&port.warn?.('Draft storage failed. Keep this window open.'))
     }
-    const ready=port.read().then(saved=>{
-        if(!changed && !stopped && saved){
-            current=saved
-            port.apply(saved)
+    let loaded=false, failures=0
+    async function restore(){
+        if(loaded||changed||stopped)return true
+        try{
+            const saved=await port.read()
+            if(changed||stopped)return true
+            if(saved){
+                port.apply(saved)
+                current=saved
+            }
+            loaded=true
+            if(failures>=3)port.warn?.('')
+            return true
+        }catch{
+            if(changed||stopped)return true
+            if(++failures>=3)port.warn?.('Waiting for browser storage to restore your draft. Retrying…')
+            return false
         }
-    }).catch(()=>port.warn?.('Could not restore the local draft.'))
+    }
     async function sync(){
         if(running){rerun=true;return}
         running=true
         try{
             clearTimeout(timer)
-            await ready
-            await writes
+            if(!await restore())return
+            try{await writes}catch{
+                if(current)store(current)
+                try{await writes}catch{return}
+            }
             if(stopped && !current?.dirty)return
             const start=current
             const remote=await port.request(start?'?since='+encodeURIComponent(start.base):'')
@@ -92,7 +108,7 @@ export function draftSession<F>(port: Port<F>) {
         }finally{
             running=false
             if(rerun){rerun=false;void sync()}
-            else if(!stopped)timer=setTimeout(sync,current?.dirty?1500:3500)
+            else if(!stopped)timer=setTimeout(sync,!loaded&&!changed?Math.min(250*2**failures,5000):current?.dirty?1500:3500)
         }
     }
     let conflict: string|undefined

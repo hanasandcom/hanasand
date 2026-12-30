@@ -24,10 +24,11 @@
     }
 
     function messageWorker(type, fields = {}) {
-        if (!worker) return Promise.reject(new Error('Device proof worker is not ready.'))
+        if (worker?.state === 'redundant') worker = navigator.serviceWorker.controller
+        if (!worker || worker.state === 'redundant') return Promise.reject(new Error('Device proof worker is not ready.'))
         return new Promise((resolve, reject) => {
             const channelPort = new MessageChannel()
-            const timeout = setTimeout(() => reject(new Error('Device proof worker timed out.')), 5000)
+            const timeout = setTimeout(() => { channelPort.port1.close(); reject(new Error('Device proof worker timed out.')) }, 5000)
             channelPort.port1.onmessage = event => {
                 clearTimeout(timeout)
                 channelPort.port1.close()
@@ -56,7 +57,7 @@
         await messageWorker('update-token-hash', { tokenHash: value })
     }
 
-    window.hanasandDeviceProofReady = (async () => {
+    async function initialize() {
         const registration = await navigator.serviceWorker.register('/device-proof-sw.js', { scope: '/' })
         await navigator.serviceWorker.ready
         worker = registration.active || navigator.serviceWorker.controller
@@ -104,8 +105,17 @@
         window.addEventListener('pageshow', () => { void syncTokenHash() })
         window.addEventListener('focus', () => { void syncTokenHash() })
         return window.hanasandDeviceProof
-    })().catch(error => {
-        window.dispatchEvent(new CustomEvent('hanasand-device-proof-error', { detail: error instanceof Error ? error.message : 'Device proof setup failed.' }))
-        throw error
-    })
+    }
+
+    let delay = 250
+    function start() {
+        const pending = initialize()
+        window.hanasandDeviceProofReady = pending
+        pending.catch(error => {
+            setTimeout(start, delay)
+            delay = Math.min(delay * 2, 15000)
+            window.dispatchEvent(new CustomEvent('hanasand-device-proof-error', { detail: error instanceof Error ? error.message : 'Device proof setup failed.' }))
+        })
+    }
+    start()
 })()

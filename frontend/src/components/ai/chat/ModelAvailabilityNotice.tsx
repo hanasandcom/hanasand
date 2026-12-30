@@ -4,13 +4,13 @@ import { LoaderCircle } from 'lucide-react'
 export function ModelAvailabilityNotice({ reconnecting = false }: { reconnecting?: boolean }) {
     const [slow, setSlow] = useState(false)
     useEffect(() => {
-        if (!reconnecting) return
+        if (!reconnecting) { setSlow(false); return }
         const timer = window.setTimeout(() => setSlow(true), 12000)
         return () => window.clearTimeout(timer)
     }, [reconnecting])
     if (slow && reconnecting) return (
         <p id='ai-composer-blocked-reason' role='status' className='mb-2 px-3 text-xs text-ui-muted'>
-            Chat is unavailable. Messages will stay queued until the connection returns.
+            {navigator.onLine ? 'Connecting to chat… Retrying automatically.' : 'Offline. Chat will reconnect when you’re back online.'}
         </p>
     )
     return (
