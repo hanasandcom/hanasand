@@ -19,7 +19,9 @@ export function domainSnapshot(report: BrowserReport,date?: string,href?: string
         }
     }
     const at=Date.parse(date||report.runs?.find(r=>r.id===report.runId)?.startedAt||report.exportedAt||'')
-    return {registrations:registrationHistory(report,host),host,destination,addresses:[...addresses],certificates:[...certificates],at,href}
+    const context=report.domainContext
+    const intelligence=context?.domain===getDomain(host,{allowPrivateDomains:true})&&Array.isArray(context?.facts)?context:undefined
+    return {intelligence,registrations:registrationHistory(report,host),host,destination,addresses:[...addresses],certificates:[...certificates],at,href}
 }
 
 // Compare user-supplied RDAP snapshots locally. Retain no contacts, handles or raw records.

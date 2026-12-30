@@ -43,3 +43,9 @@ test('keeps distinct dated organization observations scoped to the registry doma
     const report={target:'https://www.example.org',registrations:[...records,{...records[0],domain:'other.org'}]}
     expect(domainSnapshot(report).registrations.map(r=>r.organization)).toEqual([null,'Second','First'])
 })
+
+test('matches intelligence to the registered domain only',()=>{
+    const domainContext={domain:'example.org',checkedAt:'2026-01-01',chosen:0,facts:[{source:'Wikidata',text:'Publisher',url:'https://www.wikidata.org/wiki/Q123'}]}
+    expect(domainSnapshot({target:'https://www.example.org',domainContext}).intelligence).toEqual(domainContext)
+    expect(domainSnapshot({target:'https://example.org.invalid',domainContext}).intelligence).toBeUndefined()
+})

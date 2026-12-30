@@ -4,6 +4,12 @@ import type { SiteNetwork } from '../SiteNetworkDetails'
 import type { RunMetrics } from '../BrowserRunMetrics'
 
 export type BrowserReport = {
+    domainContext?: {
+        domain: string
+        checkedAt: string
+        chosen: number | null
+        facts: Array<{source: string; text: string; date?: string; url: string}>
+    }
     registrations?: Array<{domain: string;organization: string|null;observedAt: string}>
     assessment?: string
     siteNetwork?: SiteNetwork

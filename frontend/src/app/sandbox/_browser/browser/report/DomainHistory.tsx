@@ -1,16 +1,32 @@
 import Link from 'next/link'
 import {useState} from 'react'
-import {Clock3,FilePlus2,Building2} from 'lucide-react'
+import {Clock3,FilePlus2,Building2,Sparkles} from 'lucide-react'
 import {domainSnapshot,registrantSnapshot} from './domainObservations'
 
 type Snapshot=ReturnType<typeof domainSnapshot>
 export function DomainHistory({current,history}: {current: Snapshot;history: Snapshot[]}){
     const [records,setRecords]=useState<NonNullable<ReturnType<typeof registrantSnapshot>>[]>([])
     const [error,setError]=useState('')
+    const intel=current.intelligence
+    const facts=intel?.facts.map((fact,i)=>({...fact,chosen:i===intel.chosen}))
+        .filter(f=>typeof f.text==='string'&&typeof f.source==='string')
+        .sort((a,b)=>Number(b.chosen)-Number(a.chosen))
     if(!current.host)return null
     const rows=[current,...history.filter(row=>row.host===current.host)].sort((a,b)=>(b.at||0)-(a.at||0))
     return <details className='my-3 text-xs text-ui-muted'>
         <summary className='flex cursor-pointer list-none items-center gap-2 py-2 text-ui-text'><Clock3 size={14}/>Domain history <span className='ml-auto'>{rows.length}</span></summary>
+        {!!facts?.length && <section className='mb-4 grid gap-2 [overflow-wrap:anywhere]'>
+            {facts.map((fact,i)=><div key={i} className='flex items-start gap-2'>
+                {fact.chosen && <Sparkles size={14} className='mt-0.5 shrink-0' aria-label='Highlighted by Hanasand AI'/>}
+                <div className='min-w-0 flex-1'>
+                    <div className='text-ui-text'>{['WHOIS','RDAP registrant'].includes(fact.source)&&'Registrant · '}{fact.text}</div>
+                    {fact.date && <time dateTime={fact.date}>{fact.date} · </time>}
+                    {typeof fact.url==='string'&&/^https:\/\//.test(fact.url)
+                        ?<a className='underline underline-offset-2' href={fact.url} target='_blank' rel='noreferrer'>{fact.source}</a>
+                        :fact.source}
+                </div>
+            </div>)}
+        </section>}
         {!!current.registrations.length && <section className='mb-4 grid gap-2'>
             <h4 className='flex items-center gap-2'><Building2 size={14}/>Registrant · {current.registrations[0].domain}</h4>
             {current.registrations.map((r,i)=><div key={i} className='flex flex-wrap justify-between gap-1 [overflow-wrap:anywhere]'>
