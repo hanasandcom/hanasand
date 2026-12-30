@@ -35,11 +35,12 @@ export default function OperationClaims({ history }: { history: OperationHistory
         {period && <div className='border-y border-ui-border py-3' data-ti-comparison>
             <div className='flex flex-wrap items-baseline gap-x-2'>
                 <strong className='text-2xl tabular-nums'>{period.recent.toLocaleString('en')}</strong>
-                <span className='text-sm'>claims in 30 days through {period.through}</span>
+                <span className='text-sm'>{period.basis === 'rss' ? 'claims observed via RSS' : 'claims'} in 30 days through {period.through}</span>
             </div>
             <p className='text-sm text-ui-muted'>
                 {period.previous.toLocaleString('en')} in the previous 30 days · {changeLabel(period.recent, period.previous)}
             </p>
+            {period.basis === 'rss' && <p className='mt-1 text-xs text-ui-muted'>Ransomware.live feed observations may differ from the catalog totals.</p>}
         </div>}
         {history.months.length > 1 && <details>
             <summary className='cursor-pointer text-sm'>Claims by month · Latest {history.months.length} active months</summary>

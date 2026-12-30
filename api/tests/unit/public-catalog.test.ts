@@ -42,3 +42,14 @@ test('only publish complete UTC periods with consistent counts', () => {
     expect(project(4, '2026-02-28')).toBeUndefined()
     expect(project(3, '2026-03-01')).toBeUndefined()
 })
+
+import { publicOperationHistory } from '../../src/handlers/ti/publicOperationHistory.ts'
+test('observations remain distinct from historical claims and expire at UTC midnight', () => {
+    const through = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    const observedComparison = { basis: 'rss', recent: 4, previous: 5, through, privateNotes: 'private' }
+    const history = { first: '2024-01-01', last: '2024-01-02', count: 2, observedComparison }
+    const project = () => publicOperationHistory({ history, checkedAt: '2024-01-03T00:00:00Z' })?.comparison
+    expect(project()).toEqual({ basis: 'rss', recent: 4, previous: 5, through })
+    observedComparison.through = '2024-01-02'
+    expect(project()).toBeUndefined()
+})

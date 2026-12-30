@@ -10,7 +10,14 @@ export function publicOperationHistory(candidate: Record<string, unknown>) {
     const { recent, previous, through } = record(history.comparison)
     const validCounts = [recent, previous].every(n => Number.isSafeInteger(n) && n >= 0) && recent + previous <= count
     const lastCompleteDay = new Date(Date.parse(checkedAt) - 86400000).toISOString().slice(0, 10)
-    const comparison = validCounts && through === lastCompleteDay ? { recent, previous, through } : undefined
+    const observed = record(history.observedComparison)
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    const validObserved = observed.basis === 'rss' && observed.through === yesterday
+        && [observed.recent, observed.previous].every(n => Number.isSafeInteger(n) && n >= 0)
+        && Number.isSafeInteger(observed.recent + observed.previous) && observed.recent + observed.previous > 0
+    const comparison = validObserved && through !== yesterday
+        ? { recent: observed.recent, previous: observed.previous, through: yesterday, basis: 'rss' }
+        : validCounts && through === lastCompleteDay ? { recent, previous, through } : undefined
     const ranked = (values: unknown, allowed: RegExp, total: number) => {
         let remaining = total
         return records(values).slice(0, 12).flatMap(item => {

@@ -31,7 +31,7 @@ export interface OperationHistory {
     first: string
     last: string
     checkedAt: string
-    comparison?: { through: string; recent: number; previous: number }
+    comparison?: { basis?: 'rss'; through: string; recent: number; previous: number }
     located: number
     classified: number
     countries: Ranking

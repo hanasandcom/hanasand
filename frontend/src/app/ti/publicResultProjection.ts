@@ -186,7 +186,7 @@ function projectHistory(history: import('@/utils/ti/search/actorIdentity').Opera
     const { count, first, last, checkedAt, located, classified, countries, sectors, months, lineage } = history
     const rank = (rows: typeof countries) => rows.map(({ name, count }) => ({ name: publicTiText(name), count }))
     const period = history.comparison
-    const comparison = period && { through: period.through, recent: period.recent, previous: period.previous }
+    const comparison = period && { ...(period.basis === 'rss' ? { basis: period.basis } : {}), through: period.through, recent: period.recent, previous: period.previous }
     return { count, first, last, checkedAt, located, classified, comparison, countries: rank(countries), sectors: rank(sectors),
         months: rank(months), lineage: lineage.map(value => publicTiText(value)) }
 }
