@@ -11,18 +11,19 @@ const firstPublicPort = 32000
 const lastPublicPort = 45000
 export const reservedServiceHostnames = ['api', 'api-browsers', 'browsers', 'cashflow', 'cdn', 'cobbleverse', 'git', 'hanasand', 'idk', 'idk-api', 'identity', 'internal', 'logs', 'mail', 'name-pending', 'np', 'status', 'support', 'turn', 'www', '67']
 
-type RouteBody = { name?: unknown, type?: unknown, port?: unknown, game?: unknown }
+type RouteBody = { wake?: boolean, route?: string, name?: unknown, type?: unknown, port?: unknown, game?: unknown }
 
 export async function getVmPublicPorts(req: FastifyRequest, res: FastifyReply) {
     const { id } = req.params as { id: string }
     const viewer = await requireVmAccess(req, res, id)
     if (!viewer) return
     const result = await run(`SELECT id, name, route_type, guest_port, public_port, created_at,
+            wake_on_visit AND wake_owner=(SELECT owner FROM vms WHERE name=$1) AS wake,
             (LOWER(name) = ANY($2::text[]) OR name ~ '^[0-9]+-[a-z0-9-]+$'
              OR EXISTS (SELECT 1 FROM vms WHERE LOWER(vms.name) = LOWER(vm_public_ports.name))) AS hostname_unavailable
         FROM vm_public_ports WHERE vm_name = $1 ORDER BY created_at`, [viewer.name, reservedServiceHostnames])
     const services = result.rows.map(row => ({
-        id: String(row.id), name: row.name, type: row.route_type, port: Number(row.guest_port),
+        wake: !!row.wake, id: String(row.id), name: row.name, type: row.route_type, port: Number(row.guest_port),
         ...(row.public_port == null ? {} : { publicPort: Number(row.public_port) }),
         hostname: row.hostname_unavailable ? null : `${row.name}.hanasand.com`, hostnameUnavailable: Boolean(row.hostname_unavailable), createdAt: row.created_at,
     }))
@@ -35,6 +36,13 @@ export async function postVmPublicPort(req: FastifyRequest<{ Body: RouteBody }>,
     const { id } = req.params as { id: string }
     const viewer = await requireVmAccess(req, res, id, false, true)
     if (!viewer) return
+    if (typeof req.body?.wake === 'boolean') {
+        if (!/^\d{1,18}$/.test(req.body.route || '')) return res.code(400).send()
+        const changed = await run(`UPDATE vm_public_ports p SET wake_on_visit=$1,wake_owner=v.owner
+            FROM vms v WHERE v.name=p.vm_name AND v.deleted_at IS NULL AND p.vm_name=$2 AND p.id=$3 AND p.route_type='http'`,
+        [req.body.wake, viewer.name, String(req.body.route)])
+        return changed.rowCount ? res.send({ ok: true }) : res.code(404).send()
+    }
     const name = typeof req.body?.name === 'string' ? req.body.name.trim().toLowerCase() : ''
     const type = req.body?.type
     const port = req.body?.port
@@ -114,7 +122,8 @@ export async function getInternalVmPublicPorts(req: FastifyRequest, res: Fastify
           AND LOWER(v.name) <> ALL($2::text[])
           AND NULLIF(BTRIM(d.device_eth0_ipv4_address), '') IS NOT NULL
         ORDER BY v.name`, [config.vm_host_id, reservedServiceHostnames])
-    const servicesResult = await run(`SELECT p.name, p.route_type, p.guest_port, p.public_port, v.name AS vm_name, d.device_eth0_ipv4_address AS vm_ip,
+    const servicesResult = await run(`SELECT CASE WHEN p.wake_on_visit AND v.owner=p.wake_owner THEN p.id::text END AS wake_id,
+        p.name, p.route_type, p.guest_port, p.public_port, v.name AS vm_name, d.device_eth0_ipv4_address AS vm_ip,
         ARRAY(SELECT a.hostname FROM application_domains a WHERE a.route_id=p.id AND a.valid_until>now()) AS domains
         FROM vm_public_ports p JOIN vms v ON v.name = p.vm_name
         JOIN vm_details d ON d.name = v.name
@@ -129,6 +138,7 @@ export async function getInternalVmPublicPorts(req: FastifyRequest, res: Fastify
         return { hostname: `${vmName}.hanasand.com`, vmName, vmIp: row.vm_ip }
     })
     const serviceRoutes = servicesResult.rows.map(row => ({
+        ...(row.wake_id ? { wakeId: row.wake_id } : {}),
         name: row.name, hostname: `${row.name}.hanasand.com`, type: row.route_type,
         vmName: row.vm_name, vmIp: row.vm_ip, port: Number(row.guest_port),
         ...(row.public_port == null ? {} : { publicPort: Number(row.public_port) }),

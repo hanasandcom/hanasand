@@ -1,3 +1,4 @@
+import { wakeWebsite } from '../handlers/vms/wakeWebsite.ts'
 import assignVmOrganization from '../handlers/vms/organization.ts'
 import getHostOverview from '../handlers/hostOverview.ts'
 import { getHostDetails, postHostPowerAction } from '../handlers/hostDetails.ts'
@@ -152,6 +153,7 @@ export function registerOrganizationsAndComputeRoutes(fastify: FastifyInstance) 
     fastify.post('/vm/:id/public-services', postVmPublicPort)
     fastify.post('/vm/:id/public-services/:routeId/verify', verifyPublicService)
     fastify.delete('/vm/:id/public-services/:routeId', deleteVmPublicPort)
+    fastify.post('/vms/internal/public-ports/wake', wakeWebsite)
     fastify.get('/vms/internal/public-ports', getInternalVmPublicPorts)
     fastify.post('/vm/:id/sudo-password', postVmSudoPassword)
     fastify.put('/vm/:id/host-features', putVmHostFeatures)

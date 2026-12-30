@@ -100,6 +100,19 @@ export default function VmPublicServices({ vmName, organizationId }: { vmName: s
                         <p className='mt-1 text-xs text-ui-muted'>
                             {kind} → guest port {service.port}{service.publicPort ? ` · public port ${service.publicPort}` : ''}
                         </p>
+                        {canManage && service.type === 'http' && service.hostname &&
+                            <label className='mt-2 flex items-center gap-2 text-xs text-ui-muted'>
+                                <input type='checkbox' disabled={saving} checked={!!service.wake} onChange={async event => {
+                                    setSaving(true)
+                                    try {
+                                        const data = { wake: event.target.checked, route: service.id }
+                                        await requestVmPublicServices(vmName, 'POST', data, organizationId)
+                                        await load()
+                                    } catch { setError('Could not update automatic wake.') }
+                                    finally { setSaving(false) }
+                                }}/>
+                                Wake on visit, even after a manual stop
+                            </label>}
                         {Number.isFinite(published) && <p className='mt-1 text-xs text-ui-muted'>
                             Published {new Date(published).toISOString().slice(0, 16).replace('T', ' ')} UTC
                         </p>}

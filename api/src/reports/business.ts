@@ -1,4 +1,5 @@
 type Account = {
+    products?: { product: string, amount: number | null }[]
     name: string
     plan: string
     revenue: number
@@ -20,7 +21,7 @@ export function calculate(account: Account) {
 }
 
 function combined(name: string, accounts: Account[]) {
-    const sum = (key: Exclude<keyof Account, 'name' | 'plan'>) => accounts.reduce((total, row) => total + row[key], 0)
+    const sum = (key: Exclude<keyof Account, 'name' | 'plan' | 'products'>) => accounts.reduce((total, row) => total + row[key], 0)
     const summary = calculate({
         name, plan: name, revenue: sum('revenue'), instances: sum('instances'), tokens: sum('tokens'),
         subscriptions: sum('subscriptions'), missing: sum('missing'),
@@ -40,7 +41,37 @@ export function portfolio(rows: Account[]) {
     }
     const accounts = rows.map(calculate).sort((a, b) => b.revenue - a.revenue || b.cost - a.cost)
     return {
-        rates, accounts, total: combined('Total', rows),
+        rates, accounts, products: productMargins(rows), total: combined('Total', rows),
         plans: Array.from(plans, ([name, members]) => combined(name, members)).sort((a, b) => b.revenue - a.revenue),
     }
+}
+
+// Allocate shared account costs once, in proportion to each active product's price.
+function productMargins(rows: Account[]) {
+    const groups = new Map<string, ReturnType<typeof calculate>>()
+    for (const account of rows) {
+        const items = account.products
+        const parts = items?.length && account.revenue && !account.missing
+            ? items : [{ product: account.subscriptions ? 'Unallocated' : 'No subscription', amount: account.revenue }]
+        for (const part of parts) {
+            const name = part.product.replace(/^workspace-package(-test)?$/, 'Workspace package')
+            const revenue = part.amount ?? 0
+            const share = account.revenue ? revenue / account.revenue : 1
+            const base = calculate(account)
+            const group = groups.get(name) ?? calculate({
+                name, plan: name, subscriptions: 0, instances: 0, tokens: 0, missing: 0, revenue: 0,
+            })
+            group.revenue += revenue
+            group.infrastructure += base.infrastructure * share
+            group.ai += base.ai * share
+            group.overhead += base.overhead * share
+            group.fees += items?.length && !account.missing && account.revenue
+                ? revenue * rates.payment + rates.fixed : base.fees
+            group.cost = group.infrastructure + group.ai + group.overhead + group.fees
+            group.missing += account.missing
+            group.profit = group.missing ? null : group.revenue - group.cost
+            groups.set(name, group)
+        }
+    }
+    return Array.from(groups.values()).sort((a, b) => b.revenue - a.revenue)
 }

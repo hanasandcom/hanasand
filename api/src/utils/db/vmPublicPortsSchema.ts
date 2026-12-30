@@ -13,6 +13,9 @@ export default async function ensureVmPublicPortsSchema() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`)
     await run('ALTER TABLE vm_public_ports ADD COLUMN IF NOT EXISTS short_hostname BOOLEAN NOT NULL DEFAULT FALSE')
+    await run('ALTER TABLE vms ADD COLUMN IF NOT EXISTS last_web_wake timestamptz')
+    await run('ALTER TABLE vm_public_ports ADD COLUMN IF NOT EXISTS wake_owner text')
+    await run('ALTER TABLE vm_public_ports ADD COLUMN IF NOT EXISTS wake_on_visit boolean NOT NULL DEFAULT false')
     await run('ALTER TABLE vm_public_ports ADD COLUMN IF NOT EXISTS public_port INTEGER')
     await run(`DO $$
     BEGIN

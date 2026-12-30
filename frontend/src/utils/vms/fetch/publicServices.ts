@@ -2,7 +2,10 @@ import config from '@/config'
 import { getCookie } from '@/utils/cookies/cookies'
 import { readWorkspace, WORKSPACE_COOKIE } from '@/utils/organizations/workspace'
 
-export type VmPublicService = { id: string, name: string, type: 'minecraft-java' | 'tls' | 'http' | 'tcp' | 'udp', port: number, publicPort?: number | null, hostname: string | null, hostnameUnavailable?: boolean, createdAt: string }
+export type VmPublicService = {
+    wake?: boolean, id: string, name: string, type: 'minecraft-java' | 'tls' | 'http' | 'tcp' | 'udp', port: number,
+    publicPort?: number | null,
+    hostname: string | null, hostnameUnavailable?: boolean, createdAt: string }
 export type VmPublicServicesResponse = { services: VmPublicService[], canManage: boolean, hostname: string, portAlias: string }
 
 export function vmPublicServiceAddress(service: VmPublicService, vmHostname: string) {

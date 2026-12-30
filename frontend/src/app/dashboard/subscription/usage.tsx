@@ -5,6 +5,7 @@ import { ArrowUpRight, RefreshCw } from 'lucide-react'
 import { Insights } from './insights'
 import type { Package } from '../../pricing/estimate'
 import { BillingControls } from './billingControls'
+import { deltaLabel, upgradeFor } from '../../pricing/upgrade'
 import { forecast } from './forecast'
 import { Activity, labels, tab } from './activity'
 import { WeeklyReport } from './weeklyReport'
@@ -65,6 +66,7 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
                     : <>{plan}<Insights data={data} labels={labels} refresh={refresh}/>
                         <div className='mb-6'>{meters.length ? meters.map(m => {
                             const expected = forecast(m)
+                            const upgrade = upgradeFor(data, m)
                             return <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
                                 <div className='flex flex-wrap justify-between gap-1'>
                                     <span>{labels[m.key] || m.key}</span>
@@ -82,7 +84,10 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
                                         <span>{Math.floor(100*(m.remaining || 0)/m.limit)}% left</span>
                                     </div>
                                 </>}
-                                {m.limit != null && m.limit>0 && m.used != null && m.used>=m.limit*0.8 &&
+                                {upgrade && <Link className='w-fit text-xs hover:underline' href={upgrade.href}>
+                                    Review {upgrade.next} {upgrade.unit} · {deltaLabel(upgrade.delta)} ↗
+                                </Link>}
+                                {!upgrade && m.limit != null && m.limit>0 && m.used != null && m.used>=m.limit*0.8 &&
                             (expected==null || expected<=m.limit) && m.key!=='monthlyNok' &&
                             <Link className='w-fit text-xs' href='/pricing'>Compare plans for more {labels[m.key] || m.key} ↗</Link>}
                                 {m.key === 'compute' && m.limit != null && m.used != null && m.used > m.limit &&
@@ -91,7 +96,7 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
                                 {expected != null && m.limit != null &&
                                 <div className='flex flex-wrap justify-between gap-2 text-xs text-ui-muted'>
                                     <span>Projected at reset · {format(m.key,expected)}</span>
-                                    {expected > m.limit && <Link className='text-ui-text'
+                                    {!upgrade && expected > m.limit && <Link className='text-ui-text'
                                         href='/pricing'>Compare plans for {format(m.key,expected)} {labels[m.key]} ↗</Link>}
                                 </div>}
                             </div>}) : <p role='status' className='py-4 text-sm text-ui-muted'>No metered usage to report yet.</p>}</div>

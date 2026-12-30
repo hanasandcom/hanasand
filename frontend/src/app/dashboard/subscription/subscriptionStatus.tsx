@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
+import Receipts from './receipts'
 import Refund from './refund'
 import { billingPeriod } from './spending'
 import Usage, { type UsageData } from './usage'
@@ -104,6 +105,8 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
             {subscription.status === 'active' && !subscription.cancelAtPeriodEnd &&
                 <p className='w-full text-xs text-ui-muted'>
                     Select Cancel subscription in Stripe to stop renewal. Access continues through the paid period.</p>}
+            <Receipts renewal={subscription.status === 'active' && !subscription.cancelAtPeriodEnd
+                ? subscription.currentPeriodEnd : null}/>
             <Refund plan={plan?.tier || planLabel(subscription.planId)}/>
             {plan && <div className='w-full border-t border-ui-border pt-3 text-sm'>
                 <p>{plan.tier} · {plan.monthlyNok} kr/month · {plan.seats} {plan.seats === 1 ? 'seat' : 'seats'}</p>

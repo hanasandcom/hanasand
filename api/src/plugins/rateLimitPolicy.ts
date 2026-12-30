@@ -12,6 +12,7 @@ export const internalTokenRoutes = new Map<string, string>([
     ['POST /api/vms/internal/:name/provision', 'service:vm-provision'],
     ['GET /api/vms/internal/:name/status', 'service:vm-status'],
     ['POST /api/vms/internal/:name/:action', 'service:vm-action'],
+    ['POST /api/vms/internal/public-ports/wake', 'service:vm-port-routes'],
     ['GET /api/vms/internal/public-ports', 'service:vm-port-routes'],
     ['POST /api/status/ingest', 'service:status-ingest'],
 ])

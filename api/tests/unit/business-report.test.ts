@@ -18,3 +18,12 @@ test('captures unbilled cost and never reports a profit with missing rates', () 
     expect(portfolio([{ ...account, missing: 1 }]).total.profit).toBeNull()
     expect(portfolio([]).total.profit).toBe(0)
 })
+
+test('shared costs reconcile across active products and unbilled resources', () => {
+    const items = [{ product: 'workspace-package', amount: 99 }, { product: 'failover', amount: 49 }]
+    const report = portfolio([{ ...account, products: items, subscriptions: 2, revenue: 148 },
+        { ...account, name: 'free', products: [], subscriptions: 0, revenue: 0 }])
+    expect(report.products.map(row => row.revenue)).toEqual([99, 49, 0])
+    expect(report.products.reduce((sum, row) => sum + row.cost, 0)).toBeCloseTo(report.total.cost)
+    expect(report.products.reduce((sum, row) => sum + (row.profit ?? 0), 0)).toBeCloseTo(report.total.profit ?? 0)
+})

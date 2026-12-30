@@ -4,7 +4,7 @@ import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import { HANASAND_ORGANIZATION_ID } from '#utils/auth/organizationPagePolicy.ts'
 import { excludedPackage } from '../handlers/billingSpend.ts'
 import { portfolio } from '../reports/business.ts'
-import { accountsSql, growthSql } from '../reports/businessQueries.ts'
+import { accountsSql, growthSql, lifecycleSql } from '../reports/businessQueries.ts'
 
 export function registerBusinessReport(app: FastifyInstance) {
     app.get('/commercial/business-report', async (req, reply) => {
@@ -21,7 +21,10 @@ export function registerBusinessReport(app: FastifyInstance) {
         `, [session.id, HANASAND_ORGANIZATION_ID])
         if (!access.rows.length) return reply.code(403).send({ error: 'Forbidden' })
         const excluded = excludedPackage()
-        const [accounts, growth] = await Promise.all([run(accountsSql, [excluded]), run(growthSql, [excluded])])
-        return { ...portfolio(accounts.rows), growth: growth.rows, test: excluded === 'workspace-package' }
+        const test = excluded === 'workspace-package'
+        const [accounts, growth, lifecycle] = await Promise.all([
+            run(accountsSql, [excluded]), run(growthSql, [excluded]), run(lifecycleSql, [excluded, String(!test)]),
+        ])
+        return { ...portfolio(accounts.rows), growth: growth.rows, test, lifecycle: lifecycle.rows[0] }
     })
 }

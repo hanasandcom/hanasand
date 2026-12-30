@@ -1,5 +1,6 @@
 'use client'
 
+import { Receipts, Retention, type Lifecycle } from './lifecycle'
 import { useState } from 'react'
 import { CartesianGrid, ComposedChart, Line, Bar, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
@@ -17,6 +18,8 @@ type Row = {
 }
 type Month = { month: string, signups: number, converted: number, starts: number, churn: number }
 type Report = {
+    lifecycle: Lifecycle
+    products: Row[]
     accounts: Row[]
     plans: Row[]
     growth: Month[]
@@ -34,7 +37,7 @@ function Trend({ growth, signup }: { growth: Month[], signup?: boolean }) {
         <h2 className='font-semibold'>{signup ? 'Signup conversion' : 'Subscription growth'}</h2>
         <div className='my-3 flex gap-4 text-xs'>
             <span style={{ color: blue }}>{signup ? 'Signups' : 'Starts'}</span>
-            <span style={{ color: red }}>{signup ? 'Subscribed today' : 'Cancellations'}</span>
+            <span style={{ color: red }}>{signup ? 'Currently subscribed' : 'Cancellations'}</span>
         </div>
         <div className='h-48 text-xs text-ui-muted'>
             <ResponsiveContainer>
@@ -54,17 +57,19 @@ function Trend({ growth, signup }: { growth: Month[], signup?: boolean }) {
 }
 
 function Breakdown({ report }: { report: Report }) {
-    const [customers, setCustomers] = useState(false)
+    const [mode, setMode] = useState('Product')
+    const customers = mode === 'Customer'
     const [query, setQuery] = useState('')
     const [limit, setLimit] = useState(20)
-    const rows = customers ? report.accounts.filter(row => row.name.toLowerCase().includes(query.trim().toLowerCase())) : report.plans
-    const peak = Math.max(1, ...report.plans.map(row => row.revenue))
+    const rows = customers ? report.accounts.filter(row => row.name.toLowerCase().includes(query.trim().toLowerCase()))
+        : mode === 'Product' ? report.products : report.plans
+    const peak = Math.max(1, ...rows.map(row => row.revenue))
     return <section>
         <div className='flex flex-wrap items-center justify-between gap-3'>
             <h2 className='font-semibold'>Estimated monthly profit · NOK</h2>
             <div className='rounded-xl bg-ui-panel p-1'>
-                {['Plan mix', 'Customer'].map((name, i) => <button key={name} aria-pressed={customers === Boolean(i)}
-                    className='rounded-lg px-3 py-2 text-sm aria-pressed:bg-white/10' onClick={() => setCustomers(Boolean(i))}>
+                {['Product', 'Plan mix', 'Customer'].map(name => <button key={name} aria-pressed={mode === name}
+                    className='rounded-lg px-3 py-2 text-sm aria-pressed:bg-white/10' onClick={() => setMode(name)}>
                     {name}
                 </button>)}
             </div>
@@ -74,7 +79,7 @@ function Breakdown({ report }: { report: Report }) {
         <div className='overflow-x-auto'>
             <table className='mt-4 w-full whitespace-nowrap text-right text-sm tabular-nums'>
                 <thead className='text-ui-muted'><tr>
-                    <th className='py-3 text-left'>{customers ? 'Customer' : 'Plan mix'}</th>
+                    <th className='py-3 text-left'>{mode}</th>
                     {['Revenue', 'Compute', 'AI', 'Fees', 'Overhead', 'Profit'].map(key => <th key={key} className='pl-5'>{key}</th>)}
                 </tr></thead>
                 <tbody>{rows.slice(0, limit).map(row => <tr key={row.name} className='border-t border-ui-border'>
@@ -104,7 +109,7 @@ export default function BusinessView({ report }: { report: Report }) {
         ['Monthly revenue', total.missing ? '—' : nok(total.revenue)],
         ['Estimated cost', total.missing ? '—' : nok(total.cost)],
         ['Estimated profit', nok(total.profit)],
-        ['Signup conversion', signups ? (100 * converted / signups).toFixed(1) + '%' : '—'],
+        ['Subscribed now', signups ? (100 * converted / signups).toFixed(1) + '%' : '—'],
     ]
     return <main className='mx-auto w-full max-w-5xl space-y-8 py-8'>
         <header>
@@ -121,6 +126,7 @@ export default function BusinessView({ report }: { report: Report }) {
                 <dd className='mt-2 text-2xl font-semibold tabular-nums'>{value}</dd>
             </div>)}
         </dl>
+        <Receipts daily={report.lifecycle.daily} />
         <div className='grid gap-8 lg:grid-cols-2'>
             <Trend growth={growth} />
             <Trend growth={growth} signup />
@@ -129,11 +135,13 @@ export default function BusinessView({ report }: { report: Report }) {
             {converted} of {signups} active accounts created in the last 12 calendar months subscribe now.
             Cancellation dates use the last subscription update. Current month is partial.
         </p>
+        <Retention {...report.lifecycle} />
         <Breakdown report={report} />
         <details className='border-t border-ui-border pt-4 text-sm text-ui-muted'>
             <summary className='cursor-pointer'>How estimates work</summary>
             <p className='mt-3 leading-6'>
                 Active subscriptions at current rates, including failover. Each account appears once under its combination of plans.
+                Shared costs are allocated by product share of revenue. No infrastructure invoices are linked.
                 Costs assume {rates.instance} kr per current instance, {rates.millionTokens} kr per million recorded AI tokens
                 over the past 30 days, {(100 * rates.payment).toFixed(1)}% plus {rates.fixed} kr per subscription for payments and Climate,
                 and {rates.overhead} kr per subscriber. Unsubscribed accounts include compute and AI costs only.
