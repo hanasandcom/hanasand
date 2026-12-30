@@ -17,3 +17,10 @@ test('separates distant dates and drops unsafe links', () => {
     const recentActivity = [row,{...row,...response,date:'2025-01-01'},{...row,url:'javascript:void(0)'}]
     expect(incidentTimelines({...feed,recentActivity}).map(report => report.entries.length)).toEqual([1,1])
 })
+
+import { activityDate } from '../src/app/ti/publicResultProjection'
+
+test('old filtered timestamps retain the calendar day and valid timestamps retain seconds', () => {
+    expect(activityDate('2026-02-06T09:45:[phone redacted]+00:00')).toBe('2026-02-06')
+    expect(activityDate('2026-02-06T09:45:00Z')).toBe('2026-02-06T09:45:00Z')
+})

@@ -3,6 +3,11 @@ import { sanitizeActorIntelligence, sanitizeActorBusinessFinding } from './publi
 import { sanitizeActionability } from './publicResultActionability'
 import { publicTiText, sanitizeBackendShapedPublicText } from './publicResultText'
 
+// Older cached records lost the seconds field to phone redaction. Keep only the known date.
+export function activityDate(value: string) {
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\[phone redacted\](Z|[+-]\d{2}:\d{2})$/.test(value) ? value.slice(0,10) : value
+}
+
 export function projectPublicResult(result: TiSearchResponse): TiSearchResponse {
 
     const publicResult: TiSearchResponse = {
@@ -19,7 +24,7 @@ export function projectPublicResult(result: TiSearchResponse): TiSearchResponse 
         lastSeen: result.lastSeen,
         aliases: result.aliases,
         recentActivity: result.recentActivity.map(item => ({
-            date: item.date,
+            date: activityDate(item.date),
             title: item.title,
             detail: item.detail,
             confidence: item.confidence,
@@ -30,8 +35,8 @@ export function projectPublicResult(result: TiSearchResponse): TiSearchResponse 
             affectedSectors: item.affectedSectors,
             countries: item.countries,
             impact: item.impact,
-            firstReportedAt: item.firstReportedAt,
-            lastReportedAt: item.lastReportedAt,
+            firstReportedAt: item.firstReportedAt && activityDate(item.firstReportedAt),
+            lastReportedAt: item.lastReportedAt && activityDate(item.lastReportedAt),
             publisherCount: item.publisherCount,
             corroboratingSourceIds: item.corroboratingSourceIds,
             contradictingSourceIds: item.contradictingSourceIds,

@@ -1,4 +1,5 @@
 import type { TiSearchResponse } from '@/utils/ti/search'
+import { safePublicTiUrl } from '../publicResultUrls'
 import { headlineParts } from '../campaigns'
 
 export function incidentTimelines(result: TiSearchResponse) {
@@ -6,10 +7,13 @@ export function incidentTimelines(result: TiSearchResponse) {
     const groups = new Map<string, typeof result.recentActivity>()
     const rows = [...result.recentActivity].sort((a,b) => Date.parse(b.date) - Date.parse(a.date))
     const latest = new Map<string, string>()
-    for (const row of rows) {
+    for (const item of rows) {
+        const source = result.sources?.find(source => item.sourceIds?.includes(source.id) && source.url)
+        const url = safePublicTiUrl(item.url || source?.url)
+        if (!url) continue
+        const row = { ...item, url }
         const name = row.victimName?.trim().toLowerCase()
         if (!name || /^(company #|unknown|redacted)|\*/.test(name) || !Number.isFinite(Date.parse(row.date))) continue
-        if (!row.url || !/^https?:\/\//i.test(row.url) || !URL.canParse(row.url)) continue
         let key = latest.get(name) ?? ''
         const first = groups.get(key)?.[0]
         if (!first || Date.parse(first.date) - Date.parse(row.date) > 30 * 86400000) {
@@ -24,7 +28,8 @@ export function incidentTimelines(result: TiSearchResponse) {
         const entries = group.map(row => {
             const text = [row.title, row.detail].join(' ')
             const denial = /\bno (?:data|files|records) (?:was|were|had been) (?:stolen|exfiltrated|taken)\b/i.test(text)
-            const facts = row.impact ?? ''
+            const facts = [row.impact, ...row.affectedSectors ?? [], ...row.countries ?? []]
+                .filter(value => value && !/^(unknown|undisclosed|not stated)$/i.test(value)).join(' · ')
             const theft = !denial && (/\b(?:Volume|Data): /.test(facts)
                 || /\b(?:data|files) (?:was|were) stolen\b/i.test(text))
             const { headline } = headlineParts(row.title, result.query)
