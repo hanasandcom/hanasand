@@ -70,7 +70,7 @@ export function RelatedEvidence({result}: {result: TiSearchResponse}){
                 </div>:<span className='text-xs text-ui-muted'>No exact matches in the returned claims.</span>}
             <Link className='flex items-center gap-2 text-xs text-ui-muted hover:text-ui-text' prefetch={false} href={activity}><History size={14}/>View activity</Link>
             {domain && <DomainMatches hosts={[domain]}/>}
-            {domain && <SavedReports domain={domain}/>}
+            {open && domain && <SavedReports key={domain} domain={domain}/>}
         </div>}
     </details>
 }
@@ -78,43 +78,33 @@ export function RelatedEvidence({result}: {result: TiSearchResponse}){
 function SavedReports({domain}: {domain: string}){
     const [links,setLinks]=useState<Array<{href: string;date: string;labels: string}>>([])
     const [message,setMessage]=useState('My Sandbox runs')
-    const [active,setActive]=useState(false)
+
     useEffect(()=>{
-        if(!active){setLinks([]);setMessage('My Sandbox runs');return}
+
         const controller=new AbortController()
         async function load(){
             const {ensureBrowserIdentitySession}=await import('@/app/sandbox/_browser/browser/browserSession')
             const session=await ensureBrowserIdentitySession()
             if(controller.signal.aborted)return
             if(!session.user?.id){setMessage('Sign in to view saved runs');return}
-            const {fetchPagedBrowserHistory}=await import('@/app/sandbox/_browser/browser/historyApi')
-            const {getOrCreateBrowserClientId}=await import('@/app/sandbox/_browser/browser/browserClientId')
-            const id=getOrCreateBrowserClientId()
-            if(id==='browser-storage-unavailable')throw Error()
-            const runs=[]
-            let offset: number|null=0
-            for(let page=0;page<5 && offset!==null;page++){
-                const history=await fetchPagedBrowserHistory(id,offset,controller.signal)
-                runs.push(...history.runs)
-                if(history.nextOffset===null || history.nextOffset<=offset)break
-                offset=history.nextOffset
-                if(controller.signal.aborted)return
-            }
-            const matches=runs.filter(r=>reportDomain(r.target)===domain).map(r=>({
-                href:'/sandbox/'+encodeURIComponent(r.resultId)+'?run='+encodeURIComponent(r.id),
+            const {findReports,hrefFor}=await import('@/app/sandbox/_browser/browser/reportSearch')
+            const {runs}=await findReports({site:domain},controller.signal)
+            const matches=runs.slice(0,5).map(r=>({
+                href:hrefFor(r),
                 date:new Date(r.startedAt).toLocaleString(),
-                labels:Object.values(r.providerResults||{}).map(p=>p.label).join(' · ')
+                labels:[r.vt&&'VT '+r.vt,r.uq&&'urlquery '+r.uq].filter(Boolean).join(' · ')
             }))
             if(!controller.signal.aborted){
                 setLinks(matches)
-                setMessage(matches.length?'My Sandbox runs':'No recent runs for this host')
+                setMessage(matches.length?['Sandbox',matches[0].date,matches[0].labels].filter(Boolean).join(' · '):'No saved runs')
             }
         }
         void load().catch(()=>{if(!controller.signal.aborted)setMessage('History unavailable')})
         return ()=>controller.abort()
-    },[active,domain])
-    return <details onToggle={event=>setActive(event.currentTarget.open)}>
+    },[domain])
+    return <details>
         <summary className='cursor-pointer py-2 text-xs'>{message}</summary>
-        {active && links.map(link=><Link className='block py-1 hover:underline' prefetch={false} key={link.href} href={link.href}>{link.date} {link.labels}</Link>)}
+        {links.map(link=><Link className='block py-1 hover:underline' prefetch={false} key={link.href} href={link.href}>{link.date} {link.labels}</Link>)}
+        <Link prefetch={false} href={'/sandbox/site/'+encodeURIComponent(domain)}>Domain profile</Link>
     </details>
 }
