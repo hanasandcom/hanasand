@@ -76,7 +76,7 @@ export default function Center({targets,sources,deployments,releases,quota,ready
                     <button className='rounded-lg bg-ui-panel p-2' disabled={pending}
                         onClick={()=>void mark(r)}>Mark rollback target</button>}
             </div>) : runs.map(d=><details key={d.id} id={'run-'+d.id} className='border-t border-ui-border pt-4'>
-                <summary className='cursor-pointer break-words'>
+                <summary className='cursor-pointer wrap-break-word'>
                     <span className='float-right ml-2 text-ui-muted'>{d.status}</span>
                     {d.serviceName} · {d.vmName}
                     <span className='mt-1 block text-xs text-ui-muted'>{stamp(d.updatedAt)}</span>
@@ -85,9 +85,9 @@ export default function Center({targets,sources,deployments,releases,quota,ready
                     <Link href={'/ai/'+encodeURIComponent(d.conversationId)}>Workspace ↗</Link>
                     <Link href={'/vms/'+encodeURIComponent(d.vmName)}>Machine ↗</Link>
                     {d.previewUrl && /^https?:\/\//i.test(d.previewUrl) && <a href={d.previewUrl}
-                        target='_blank' rel='noreferrer'>Preview ↗</a>}
+                        target='_blank' rel='noopener noreferrer'>Preview ↗</a>}
                 </div>
-                {d.failureReason && <p className='mt-3 break-words text-ui-danger'>{d.failureReason}</p>}
+                {d.failureReason && <p className='mt-3 wrap-break-word text-ui-danger'>{d.failureReason}</p>}
                 <ol className='mt-3 max-h-80 space-y-2 overflow-auto rounded-xl bg-ui-panel p-4 font-mono text-xs'>
                     {d.events?.length?d.events.map((e,i)=><li key={i} className='whitespace-pre-wrap break-all'>
                         <span className='text-ui-muted'>{stamp(e.timestamp)} · {e.stage} </span>{e.message}
