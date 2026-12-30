@@ -8,6 +8,8 @@
 .handle {display:none}
 @media(min-width:1024px) {
     .grid[data-rail=true] {--rail:14rem;grid-template-columns:var(--rail) minmax(0,1fr)}
+    .grid[data-rail=true]:has(> [data-collapsed=true]) {--rail:0px}
+    .grid[data-rail=true]:has(> [data-collapsed=true]) [data-open-chats] {display:grid}
     .grid[data-rail=true][data-open=true] {grid-template-columns:var(--rail) minmax(0,1fr) var(--right)}
     .grid[data-full=true][data-open=true] {--right:calc(100% - var(--rail));grid-template-columns:var(--rail) minmax(0,1fr)}
     .handle {display:block;position:absolute;top:0;bottom:0;right:calc(var(--right) - 5px);width:10px;

@@ -34,6 +34,7 @@ export default function AIPageClient({
     const newChat = () => { void ai.createNewConversation(); setMobileChatsOpen(false) }
     const [detailsOpen, setDetailsOpen] = useState(false), [mobileChatsOpen, setMobileChatsOpen] = useState(false), [chatGPTEnabled, setChatGPTEnabled] = useState(canUseChatGPT)
     const sharedPortal = usePromptPortal(chatGPTEnabled, ai.activeConversation)
+    const [collapsed, collapse] = useState(false)
     const showWorkspaceRail = mode !== 'landing' && (!shortcut || shortcut.fullscreen)
     const activeConversationId = ai.activeConversation?.id || ''
     const { provider, preferences, setPreferences, changeProvider } = useConversationProvider(activeConversationId)
@@ -85,12 +86,11 @@ export default function AIPageClient({
                     onDismissResumeNotice={() => ai.setResumeNotice(null)}
                 />}
                 <BrowserDock enabled={showWorkspaceRail} open={detailsOpen} setOpen={setDetailsOpen} tab={ai.browser?.pages.filter(p=>p.live && p.conversationId===activeConversationId).at(-1)?.browserId}>
-                    <div className={showWorkspaceRail ? 'hidden min-h-0 lg:block' : 'hidden'}>
+                    <div data-collapsed={collapsed} className={showWorkspaceRail ? 'hidden min-h-0 overflow-hidden lg:block' : 'hidden'}
+                        inert={collapsed}>
                         <PageChatSidebar
-                            ai={ai}
-                            onNewConversation={newChat}
-                            onSelectConversation={selectFromSidebar}
-                            onBranchConversation={branchChat}
+                            ai={ai} onClose={() => collapse(true)}
+                            onNewConversation={newChat} onSelectConversation={selectFromSidebar} onBranchConversation={branchChat}
                         />
                     </div>
                     <FloatingChat title={visibleConversation?.title}><ChatPane onNewConversation={newChat} browser={usingChatGPT ? undefined : ai.browser}
@@ -106,7 +106,8 @@ export default function AIPageClient({
                         attachmentProgress={usingChatGPT ? null : ai.attachmentProgress} promptError={portal.error}
                         onCancelUpload={usingChatGPT ? undefined : ai.cancelUpload} requestControls={requestControls}
                         showWorkspaceDetails={showWorkspaceRail} workspaceDetailsOpen={detailsOpen} onToggleWorkspaceDetails={() => setDetailsOpen(previous => !previous)}
-                        onToggleMobileChats={() => setMobileChatsOpen(previous => !previous)}
+                        onToggleMobileChats={() => matchMedia('(min-width:1024px)').matches
+                            ? collapse(false) : setMobileChatsOpen(previous => !previous)}
                         onProviderChange={changeProvider}
                         onPromptFilesChange={portal.setFiles}
                         onEditPrompt={id => { const item = portal.items.find(candidate => candidate.id === id); if (item) portal.edit(item) }}
@@ -187,9 +188,7 @@ export default function AIPageClient({
                     <div className='absolute inset-y-0 left-0 w-[min(19rem,85vw)] shadow-2xl'>
                         <PageChatSidebar
                             ai={ai}
-                            onNewConversation={newChat}
-                            onSelectConversation={selectFromSidebar}
-                            onBranchConversation={branchChat}
+                            onNewConversation={newChat} onSelectConversation={selectFromSidebar} onBranchConversation={branchChat}
                             onClose={() => setMobileChatsOpen(false)}
                         />
                     </div>

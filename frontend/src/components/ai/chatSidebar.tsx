@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { GroupChatControls } from './chat/GroupChatControls'
 import Link from 'next/link'
-import { MessageSquarePlus, PanelLeftClose, Search, SquareArrowOutUpRight } from 'lucide-react'
+import { SquarePen, Archive, PanelLeftClose, Search, SquareArrowOutUpRight } from 'lucide-react'
 import { ConversationList } from './chat/chatConversationList'
 
 type ChatSidebarProps = {
@@ -48,31 +48,26 @@ export default function ChatSidebar(props: ChatSidebarProps) {
     const [showArchived, setShowArchived] = useState(false)
     const [searchOpen, setSearchOpen] = useState(false)
     return (
-        <aside className='flex h-full min-h-0 flex-col border-r border-ui-border bg-ui-panel p-4 text-ui-text'>
-            <div className='@container flex items-center justify-between gap-0.5 pb-3'>
-                <button type='button' onClick={onNewConversation} aria-label='New chat' title='New chat' className='inline-flex h-8 min-w-7 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-transparent px-1 text-sm font-semibold text-ui-text transition-colors hover:bg-ui-raised'>
-                    <MessageSquarePlus className='h-4 w-4' />
-                    <span className='hidden @[272px]:inline'>New chat</span>
+        <aside aria-label='Chat history' className='flex h-full min-h-0 flex-col bg-ui-panel px-2 py-2 text-ui-text'>
+            <div className='mb-2 flex items-center gap-1 text-ui-muted [&_button]:rounded-lg [&_button:hover]:bg-ui-raised'>
+                {onClose && <button type='button' aria-label='Close chats sidebar' title='Close sidebar' onClick={onClose}
+                    className='grid size-8 place-items-center hover:text-ui-text'><PanelLeftClose size={16} /></button>}
+                <button type='button' aria-label='Search sessions' title='Search chats' aria-pressed={searchOpen}
+                    onClick={() => setSearchOpen(prev => !prev)}
+                    className='ml-auto grid size-8 place-items-center hover:text-ui-text aria-pressed:bg-ui-raised'>
+                    <Search size={15} />
+                </button>
+                <Link href='/s' aria-label='Open context' title='Open context'
+                    className='grid size-8 place-items-center rounded-lg hover:bg-ui-raised hover:text-ui-text'>
+                    <SquareArrowOutUpRight size={15} />
+                </Link>
+            </div>
+            <div className='mb-4 flex items-center'>
+                <button type='button' onClick={onNewConversation} aria-label='New chat'
+                    className='flex h-9 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-ui-raised'>
+                    <SquarePen size={15} /> New chat
                 </button>
                 {props.authenticated && <GroupChatControls active={allConversations.find(chat => chat.id === activeConversationId)} />}
-                <div className='flex items-center'>
-                    <button type='button' aria-label='Search sessions' aria-pressed={searchOpen} onClick={() => setSearchOpen((prev) => !prev)} className={`grid size-7 place-items-center @[238px]:size-8 rounded-lg transition-colors hover:bg-ui-raised hover:text-ui-text ${searchOpen ? 'bg-ui-primary/10 text-ui-primary' : 'text-ui-muted'}`}>
-                        <Search className='h-4 w-4' />
-                    </button>
-                    <Link href='/s' aria-label='Open context' className='grid size-7 place-items-center @[238px]:size-8 rounded-lg text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text'>
-                        <SquareArrowOutUpRight className='h-4 w-4' />
-                    </Link>
-                    {onClose ? <button
-                        type='button'
-                        aria-label='Close chats sidebar'
-                        title='Close sidebar'
-                        onClick={onClose}
-                        className={[
-                            'grid size-7 place-items-center @[238px]:size-8 rounded-lg',
-                            'text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text',
-                        ].join(' ')}
-                    ><PanelLeftClose className='h-4 w-4' /></button> : null}
-                </div>
             </div>
 
             {searchOpen ? (
@@ -101,9 +96,10 @@ export default function ChatSidebar(props: ChatSidebarProps) {
                 setStatusNotice={setStatusNotice}
             />
 
-            <div className='mt-5 border-t border-ui-border pt-4'>
-                <button type='button' onClick={() => setShowArchived((prev) => !prev)} className='flex min-h-8 w-full items-center justify-between rounded-lg px-1 text-[11px] font-semibold uppercase text-ui-muted transition-colors hover:bg-ui-raised hover:text-ui-text'>
-                    <span>Archived</span>
+            <div className='mt-auto max-h-[45%] overflow-y-auto pt-2'>
+                <button type='button' aria-expanded={showArchived} onClick={() => setShowArchived(prev => !prev)}
+                    className='flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-[13px] text-ui-muted hover:bg-ui-raised'>
+                    <Archive size={15} /> Archived
                 </button>
                 {showArchived ? (
                     <div className='mt-3'>

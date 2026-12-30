@@ -12,7 +12,9 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         setStatusNotice, setIsSessionRecoveryPending, handleSocketMessageRef,
     } = state
     useEffect(() => {
+        if (!state.workspaceLoaded) return
         shouldReconnectRef.current = true
+        let disposed = false
         const endpoints = [...new Set([
             `${config.url.api_client_wss}/client/ws/gpt${state.isAuthenticated ? '' : '?guest=1'}`,
             `${config.url.api_client_wss_fallback}/client/ws/gpt${state.isAuthenticated ? '' : '?guest=1'}`,
@@ -39,7 +41,12 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             let authTimeout: ReturnType<typeof setTimeout> | undefined
             const clearAuthTimeout = () => { if (authTimeout) clearTimeout(authTimeout); authTimeout = undefined }
             const recoverSession = () => {
-                if (authRecoveryStarted || !shouldReconnectRef.current) return
+                if (authRecoveryStarted || disposed) return
+                if (!state.isAuthenticated) {
+                    ws.close()
+                    scheduleReconnect()
+                    return
+                }
                 if (refreshedSessionRetryPending || sessionRecoveryAttempts >= 2) {
                     redirectToSignIn()
                     return
@@ -53,11 +60,8 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                 setIsSessionRecoveryPending(true)
                 setStatusNotice(null)
                 void refreshClientSession().then(result => {
-                    if (!shouldReconnectRef.current) return
-                    if (result === 'expired') {
-                        redirectToSignIn()
-                        return
-                    }
+                    if (disposed) return
+                    if (result === 'expired') return redirectToSignIn()
                     authenticationBlocked = false
                     if (result === 'unavailable') {
                         if (sessionRecoveryAttempts >= 2) {
@@ -73,7 +77,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                 })
             }
             const scheduleReconnect = () => {
-                if (reconnectScheduled || authenticationBlocked || !shouldReconnectRef.current) return
+                if (disposed || reconnectScheduled || authenticationBlocked || !shouldReconnectRef.current) return
                 reconnectScheduled = true
                 setIsConnected(false)
                 if (!sessionRecoveryInProgress && !noticeTimer) {
@@ -96,15 +100,15 @@ export function useWorkbenchConnection(state: WorkbenchState) {
             ws.onopen = () => {
                 clearTimeout(openTimeout)
                 if (ws !== socketRef.current || !shouldReconnectRef.current) { ws.close(); return }
-                const token = getCookie('access_token') || ''
-                const id = getCookie('id') || ''
                 if (!state.isAuthenticated) {
-                    failureCount = 0
+                    setIsSessionRecoveryPending(false)
                     setIsConnected(true)
                     setStatusNotice(null)
                     clearNoticeTimer()
                     return
                 }
+                const token = getCookie('access_token') || ''
+                const id = getCookie('id') || ''
                 if (!token || !id) {
                     redirectToSignIn()
                     return
@@ -120,14 +124,12 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                 }, 7000)
                 const proofUrl = ws.url.replace(/^ws/, 'http').replace(/^http:/, 'https:')
                 void createDeviceProof(token, 'GET', proofUrl).then(proof => {
-                    if (ws.readyState !== WebSocket.OPEN) return
+                    if (disposed || ws !== socketRef.current || authRecoveryStarted || ws.readyState !== WebSocket.OPEN) return
                     ws.send(JSON.stringify({ type: 'auth', id, token, dpop: proof.proof }))
                 }).catch(() => {
                     clearAuthTimeout()
                     if (ws !== socketRef.current) return
-                    authenticationBlocked = true
-                    setStatusNotice('Secure AI authentication could not be established.')
-                    ws.close()
+                    recoverSession()
                 })
             }
             ws.onclose = () => {
@@ -159,13 +161,8 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                         clearNoticeTimer()
                         return
                     }
-                    if (message.type === 'auth_error') {
-                        clearAuthTimeout()
-                        clearNoticeTimer()
-                        recoverSession()
-                        return
-                    }
-                    if (isAuthenticationFailure(message)) {
+                    if (!state.isAuthenticated && String(message.type) === 'guest_ready') failureCount = 0
+                    if (message.type === 'auth_error' || isAuthenticationFailure(message)) {
                         clearAuthTimeout()
                         clearNoticeTimer()
                         recoverSession()
@@ -179,16 +176,18 @@ export function useWorkbenchConnection(state: WorkbenchState) {
         }
         connect()
         return () => {
+            disposed = true
             shouldReconnectRef.current = false
             clearNoticeTimer()
             if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
             reconnectTimerRef.current = null
             socketRef.current?.close()
+            socketRef.current = null
         }
     }, [
         handleSocketMessageRef, reconnectTimerRef, setIsConnected,
         setIsSessionRecoveryPending, setStatusNotice, shouldReconnectRef,
-        socketRef, state.isAuthenticated,
+        socketRef, state.isAuthenticated, state.workspaceLoaded,
     ])
 }
 

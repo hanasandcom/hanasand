@@ -144,7 +144,9 @@ export function ChatConversationRow({
     return (
         <div
             ref={rowRef}
-            className={`group relative flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${active ? 'bg-ui-primary/10 text-ui-primary' : 'text-ui-muted hover:bg-ui-raised hover:text-ui-text'} ${isUnread ? 'font-semibold text-ui-text' : ''}`}
+            className={`group relative flex min-w-0 items-center gap-1 rounded-lg px-2 py-0.5 transition-colors
+                ${active ? 'bg-ui-text/10 text-ui-text' : 'text-ui-text/80 hover:bg-ui-raised hover:text-ui-text'}
+                ${isUnread ? 'font-semibold text-ui-text' : ''}`}
             onMouseEnter={(event) => { if (!renaming) showTooltip(event.currentTarget) }}
             onMouseLeave={() => setTooltip(null)}
             onContextMenu={(event) => { event.preventDefault(); openMenu(event.clientX, event.clientY) }}
@@ -167,7 +169,8 @@ export function ChatConversationRow({
                     onKeyDown={(event) => {
                         if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); openMenu(rect.left, rect.bottom) }
                     }}
-                    className='flex min-w-0 flex-1 items-center rounded-md py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ui-primary'
+                    className='flex min-w-0 flex-1 items-center rounded-md py-1 text-left text-[13px] outline-none
+                        focus-visible:ring-2 focus-visible:ring-ui-primary'
                 >
                     {conversation.isGroup || conversation.collaboration?.seatCount ? <UsersRound aria-label='Group chat' className='mr-2 inline size-4' /> : null}
                     <ScrollingChatTitle title={title} />
