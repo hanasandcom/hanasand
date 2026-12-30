@@ -1,3 +1,4 @@
+import {siteNotices} from './siteNotices'
 import type { AgentAutomation } from '@/utils/automations/client'
 import type { CaseRow } from '../cases/caseTypes'
 import { caseDetailHref } from '../cases/caseRoutes'
@@ -23,7 +24,10 @@ export function notices(cases: CaseRow[], jobs: AgentAutomation[], meters: Meter
             detail:[row.severity,row.status,row.actor].filter(Boolean).join(' · '),
             href:caseDetailHref(row.id,undefined,row.organizationId)})
     }
+    const watches=siteNotices(jobs)
+    items.push(...watches.notices)
     for (const job of jobs) {
+        if(watches.grouped.has(job))continue
         if (job.status==='archived') continue
         const problem = job.consecutiveFailures>0 || job.lastStatus==='failed' ? 'Check failed'
             : job.certificateStatus==='expiring' ? 'Certificate expiring' : job.history?.[0]?.warning ? 'Check warning' : ''

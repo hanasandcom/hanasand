@@ -1,17 +1,25 @@
+import Link from 'next/link'
+import {investigationDomain} from '@/components/ti/investigation'
+import {findReports,sitePath,type Hit} from '../reportSearch'
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles, X, Zap } from 'lucide-react'
 import { browserApiBase } from '../browserSetup'
 
-type Result = {country?: string; host?: string; summary: string; ai?: boolean; ip?: string; network?: string; prefix?: string; reverseName?: string; owner?: string}
+type Result = {refreshing?: boolean;
+    country?: string; host?: string; summary: string; ai?: boolean;
+    ip?: string; network?: string; prefix?: string; reverseName?: string; owner?: string}
 
 export function useQuickLookup(target: string, analyze: () => void) {
+    const [saved,setSaved]=useState<Hit>()
     const [result, setResult] = useState<Result>()
     const request = useRef<AbortController | null>(null)
     function close() {
         request.current?.abort()
+        setSaved(undefined)
         setResult(undefined)
     }
     useEffect(() => {
+        setSaved(undefined)
         setResult(undefined)
         return () => request.current?.abort()
     }, [target])
@@ -24,6 +32,10 @@ export function useQuickLookup(target: string, analyze: () => void) {
             const input = target.trim()
             const host = /^[a-f\d:]+$/i.test(input) && input.includes(':') ? input :
                 new URL(input.includes('://') ? input : 'https://' + input).hostname
+            if(investigationDomain(host))void findReports({site:host},controller.signal).then(page=>{
+                if(!controller.signal.aborted)setSaved(page.runs.find(r=>
+                    r.verdict&&!/^(unknown|unavailable|verdict unavailable)$/i.test(r.verdict)))
+            }).catch(()=>{})
             const response = await fetch(browserApiBase + '/browser/lookup', {
                 method: 'POST', headers: {Accept:'application/x-ndjson','Content-Type':'application/json'},
                 body: JSON.stringify({target: host}), signal: controller.signal,
@@ -57,6 +69,11 @@ export function useQuickLookup(target: string, analyze: () => void) {
             {result.ai ? <Sparkles className='mt-0.5 size-4 shrink-0' /> : <Zap className='mt-0.5 size-4 shrink-0 text-ui-muted' />}
             <div className='min-w-0 flex-1 [overflow-wrap:anywhere]'>
                 <h2 className='mb-1 font-semibold'>{result.host || 'Quick lookup'}</h2>
+                {saved&&<Link href={sitePath(saved.host)} className='mb-3 block hover:underline'>
+                    <span className='block text-xs text-ui-muted'>Last verdict · {new Date(saved.startedAt).toLocaleString()} ↗</span>
+                    {saved.verdict}
+                </Link>}
+                {result.refreshing&&<span className='text-xs text-ui-muted'>Updating…</span>}
                 <p>{result.summary}</p>
                 <div className='mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ui-muted empty:hidden'>
                     {[result.ip !== result.host && result.ip,result.network,result.prefix,result.reverseName,result.owner,result.country && 'Registered in ' + result.country].map((v,i)=>v && <span key={i}>{v}</span>)}

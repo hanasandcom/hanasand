@@ -1,9 +1,13 @@
+import {InvestigationMap} from './InvestigationMap'
+import type {relationships,signals} from './infrastructureSignals'
 import {useEffect,useState} from 'react'
 import {ArrowUpRight,Newspaper} from 'lucide-react'
 import {ProfileLink} from '@/components/ti/ProfileLink'
 import {mentions} from './reportLinks'
 
-export function ReportMentions({domain}: {domain: string}){
+export function ReportMentions({domain,edges,observations}: {
+    domain: string;edges: ReturnType<typeof relationships>;observations: ReturnType<typeof signals>
+}){
     const [rows,setRows]=useState<ReturnType<typeof mentions>>([])
     const [failed,setFailed]=useState(false)
     useEffect(()=>{
@@ -18,6 +22,7 @@ export function ReportMentions({domain}: {domain: string}){
         return ()=>controller.abort()
     },[domain])
     return <section className='grid gap-2 py-2'>
+        <InvestigationMap domain={domain} edges={edges} observations={observations} reports={rows}/>
         <div className='flex items-center gap-1.5'>
             <Newspaper size={14}/><ProfileLink value={domain}>Intel · {domain}</ProfileLink><ArrowUpRight size={12}/>
             {failed&&<span>Reports unavailable</span>}

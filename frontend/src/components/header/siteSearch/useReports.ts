@@ -1,38 +1,23 @@
-import {getOrCreateBrowserClientId} from '@/app/sandbox/_browser/browser/browserClientId'
 import {useEffect,useState} from 'react'
-import {clientIdStorageKey} from '@/app/sandbox/_browser/browser/browserSetup'
-import {fetchPagedBrowserHistory} from '@/app/sandbox/_browser/browser/historyApi'
-import {indicator} from '@/components/ti/investigation'
+import {findReports,hrefFor,sitePath} from '@/app/sandbox/_browser/browser/reportSearch'
+import {investigationDomain} from '@/components/ti/investigation'
 import type {SearchItem} from './types'
 
 export function useReports(term: string,token: boolean){
-    const [reports,setReports]=useState<SearchItem[]>([])
-    const enabled=term.length>=2
+    const [data,setData]=useState<{term: string;token: boolean;items: SearchItem[]}>()
     useEffect(()=>{
-        setReports([])
-        if(!enabled)return
-        const id=token?getOrCreateBrowserClientId():document.cookie.split('; ')
-            .find(c=>c.startsWith(clientIdStorageKey+'='))?.slice(clientIdStorageKey.length+1)
-        if(!id||id==='browser-storage-unavailable'||!/^[-\w]+$/.test(id))return
+        if(term.length<2||term.length>160)return
         const controller=new AbortController()
-        const {signal}=controller
-        async function load(client: string){
-            const items: SearchItem[]=[]
-            let offset: number|null=0
-            for(let page=0;page<5&&offset!==null&&!signal.aborted;page++){
-                const data=await fetchPagedBrowserHistory(client,offset,signal)
-                for(const run of data.runs){
-                    const host=indicator(run.target)
-                    if(!host||run.status==='running')continue
-                    items.push({id:'report:'+run.id,title:host,detail:new Date(run.startedAt).toLocaleString(),
-                        href:'/sandbox/'+encodeURIComponent(run.resultId)+'?run='+encodeURIComponent(run.id)})
-                }
-                if(!signal.aborted)setReports([...items])
-                offset=data.nextOffset
-            }
-        }
-        const timer=setTimeout(()=>void load(id).catch(()=>{}),180)
+        const timer=setTimeout(()=>{
+            void findReports({term},controller.signal).then(({runs})=>{
+                if(!controller.signal.aborted)setData({term,token,items:runs.slice(0,4).map(r=>({
+                    id:'report:'+r.id,title:r.host,detail:new Date(r.startedAt).toLocaleString(),href:hrefFor(r),
+                }))})
+            }).catch(()=>{})
+        },250)
         return ()=>{clearTimeout(timer);controller.abort()}
-    },[enabled,token])
-    return enabled?reports.filter(r=>r.title.includes(term)).slice(0,4):[]
+    },[term,token])
+    const items=data?.term===term&&data.token===token?data.items:[]
+    const domain=investigationDomain(term)
+    return domain?[{id:'site:'+domain,title:domain,detail:'Domain profile',href:sitePath(domain)},...items]:items
 }

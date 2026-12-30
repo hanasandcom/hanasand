@@ -4,8 +4,8 @@ import type {BrowserReport} from './reportTypes'
 import {groupedDelta} from './runDelta'
 import {ScreenshotComparison} from './ScreenshotComparison'
 
-export function RunComparison({report,endpoint}: {report: BrowserReport;endpoint: string}){
-    const [open,setOpen]=useState(false)
+export function RunComparison({report,endpoint,expanded=false}: {expanded?: boolean;report: BrowserReport;endpoint: string}){
+    const [open,setOpen]=useState(expanded)
     const [selected,setSelected]=useState('')
     const [older,setOlder]=useState<BrowserReport>()
     const [failed,setFailed]=useState(false)
@@ -30,7 +30,7 @@ export function RunComparison({report,endpoint}: {report: BrowserReport;endpoint
     if(!id)return null
     const previous=older?.runId===id?older:undefined
     const {main:lines,routine}=previous?groupedDelta(previous,report):{main:[],routine:[]}
-    return <details className='group/compare mb-4 clear-both min-w-0 text-sm' onToggle={e=>{
+    return <details open={open} className='group/compare mb-4 clear-both min-w-0 text-sm' onToggle={e=>{
         setOpen(e.currentTarget.open)
         if(!e.currentTarget.open){setOlder(undefined);setFailed(false)}
     }}>

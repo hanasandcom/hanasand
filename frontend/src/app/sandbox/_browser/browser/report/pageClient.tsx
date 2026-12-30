@@ -1,4 +1,6 @@
 'use client'
+import {reportDomain} from '@/components/ti/investigation'
+import {sitePath} from '../reportSearch'
 import {WatchDomain} from '@/components/ti/WatchDomain'
 
 import {ProfileLink} from '@/components/ti/ProfileLink'
@@ -79,6 +81,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
     const VerdictIcon = suspicious ? ShieldAlert : !verdict || /unavailable|unknown/i.test(verdict) ? ShieldQuestion : Shield
     const target = report.target || report.finalUrl || 'Saved run'
     const logs = consoleLines(report)
+    const host=reportDomain(report.target||'')
     const heading = target.replace(/^https?:\/\//i,'').replace(/\/$/,'')
     const exported = report.exportedAt && new Date(report.exportedAt)
     const action = 'grid size-9 place-items-center rounded-full text-ui-muted transition hover:bg-ui-raised hover:text-ui-text'
@@ -104,7 +107,10 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         {report.runs && report.runs.length > 1 ? <label className='mt-3 flex flex-wrap items-center gap-2 text-sm'>Run<select aria-label='Saved run' className='rounded-md border border-ui-border bg-ui-canvas p-2' value={report.runId} onChange={event => setSelectedRun(event.target.value)}>{report.runs.map(run => <option key={run.id} value={run.id}>{new Date(run.startedAt).toLocaleString()} · {run.status}</option>)}</select></label> : null}
                         <SitePreview report={report}/>
                         <div className='mt-7 flex flex-wrap items-center gap-2'>
-                            <h1 title={target} className='min-w-0 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]'>{heading}</h1>
+                            <h1 title={target} className='min-w-0 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]'>
+                                {host?<Link className='hover:underline' title='Domain profile'
+                                    href={sitePath(host)}>{heading}</Link>:heading}
+                            </h1>
                             <RunStatus run={report.status?.run} />
                             <SiteNetworkDetails site={report.siteNetwork} />
                         </div>

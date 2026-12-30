@@ -12,7 +12,7 @@ import {browserApiBase} from '../browserSetup'
 import {signals,relationships} from './infrastructureSignals'
 import type {BrowserReport} from './reportTypes'
 
-export function Infrastructure({report,clientId}: {report: BrowserReport;clientId?: string}){
+export function Infrastructure({report,clientId,profile}: {profile?: boolean;report: BrowserReport;clientId?: string}){
     const [open,setOpen]=useState(false)
     const [history,setHistory]=useState<ReturnType<typeof signals>[]>([])
     const [snapshots,setSnapshots]=useState<ReturnType<typeof domainSnapshot>[]>([])
@@ -61,9 +61,9 @@ export function Infrastructure({report,clientId}: {report: BrowserReport;clientI
         {open && <div className='pb-3 text-xs text-ui-muted'>
             {status}
             {!links.length && !status.includes('…') && <p className='py-2'>No matches.</p>}
-            <DomainHistory current={domainSnapshot(report)} history={snapshots}/>
+            {!profile&&<DomainHistory current={domainSnapshot(report)} history={snapshots}/>}
             <EvidenceGraph links={links} history={history} snapshots={snapshots}/>
-            {domain && <ReportMentions key={domain} domain={domain}/> }
+            {domain && <ReportMentions key={domain} domain={domain} edges={links} observations={signals(report)}/> }
         </div>}
     </details>
 }

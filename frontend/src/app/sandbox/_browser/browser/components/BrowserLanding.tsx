@@ -6,6 +6,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { BrowserRunHistory, BrowserRunStats, SandboxCapacity, SandboxProfile } from '../types'
 import { browserFingerprints } from '../browserSetup'
 import { isDefaultProfile, profileSyncLabel } from '../browserProfiles'
+import {EvidenceSearch} from './EvidenceSearch'
 import BrowserHistory from '../BrowserHistory'
 import { HistoryPanel } from './RunHistoryPanel'
 import { ProfilePicker, ProfileToolEditor } from './ProfileControls'
@@ -32,7 +33,9 @@ export function BrowserLanding(props: BrowserLandingProps) {
             <section className='mx-auto my-auto w-full max-w-2xl py-6 sm:pb-16'>
                 <div className='mb-5 grid grid-cols-[1fr_auto] items-center gap-2'>
                     <h1 className='text-3xl font-semibold tracking-tight'>Sandbox</h1>
-                    <BrowserHistory clientId={resultClientId} onShare={shareFinding} />
+                    <div className='flex items-center gap-1'>
+                        <EvidenceSearch/><BrowserHistory clientId={resultClientId} onShare={shareFinding}/>
+                    </div>
                     <div className='col-span-2 flex flex-wrap empty:hidden items-center gap-x-4 gap-y-1 text-xs tabular-nums text-ui-muted'>
                         {capacity && <span className='inline-flex items-center gap-1.5' title={`${capacity.maxSessions} browser slots`}>
                             <span className='size-1.5 rounded-full bg-ui-success' />{capacity.activeSessions} active
