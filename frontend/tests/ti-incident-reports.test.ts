@@ -1,0 +1,19 @@
+import { expect, test } from 'bun:test'
+import { incidentTimelines } from '../src/app/ti/components/incident-reports'
+import type { TiSearchResponse } from '../src/utils/ti/search'
+
+const claim = { date:'2026-05-10', victimName:'Acme', url:'https://news.example/a', title:'Files were stolen', impact:'Volume: 7 GB' }
+const response = { ...claim, date:'2026-05-12', url:'https://acme.example/b', impact:'', title:'Acme stated that no files were stolen' }
+const feed = { queryKind:'actor', query:'example', recentActivity:[claim,claim] } as unknown as TiSearchResponse
+
+test('a later statement adds a dated disagreement without dropping the first account', () => {
+    expect(incidentTimelines(feed)[0].question).toBe('Which files were taken?')
+    const [report] = incidentTimelines({...feed,recentActivity:[...feed.recentActivity,{...feed.recentActivity[0],...response}]})
+    expect(report.conflict).toBe(true)
+    expect(report.entries.map(item => item.host)).toEqual(['acme.example','news.example'])
+})
+test('separates distant dates and drops unsafe links', () => {
+    const row = feed.recentActivity[0]
+    const recentActivity = [row,{...row,...response,date:'2025-01-01'},{...row,url:'javascript:void(0)'}]
+    expect(incidentTimelines({...feed,recentActivity}).map(report => report.entries.length)).toEqual([1,1])
+})

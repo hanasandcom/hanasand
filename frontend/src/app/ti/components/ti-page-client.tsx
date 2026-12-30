@@ -29,6 +29,30 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
     usePublicTiPageEffects({ initialQuery, initialResult, query, result, setBusy, setError, setQuery, setResult, activeQueryRef, requestSeqRef })
 
     useEffect(() => {
+        if (busy || result?.queryKind !== 'actor') return
+        let stopped = false
+        let pending = false
+        const timer = window.setInterval(async () => {
+            if (pending || document.hidden) return
+            pending = true
+            const seq = requestSeqRef.current
+            try {
+                const next = await searchPublicTiResult(result.query, { bypassCache: true })
+                if (next && !stopped && seq === requestSeqRef.current && next.query === result.query && next.queryKind === 'actor'
+                    && next.recentActivity.length) setResult(next)
+            } catch {
+                // Keep the last report until the next refresh.
+            } finally {
+                pending = false
+            }
+        }, 300000)
+        return () => {
+            stopped = true
+            window.clearInterval(timer)
+        }
+    }, [busy, result])
+
+    useEffect(() => {
         const token = getCookie('access_token')
         const id = getCookie('id')
         if (token && id) {

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- Dormant TI workbench controls remain while the simplified public result view ships. */
 'use client'
 
+import IncidentReports from './incident-reports'
 import { groupCoverage } from '../groupCoverage'
 
 import { actorBrief } from '@/utils/ti/actorBrief'
@@ -144,6 +145,7 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
 
                 {actorQuery ? <ActorProfileSections result={result} actor={actorIntel} victims={victimObservations} /> : <EvidenceBoundaryStrip result={result} />}
 
+                <IncidentReports result={result} />
                 {showActorActivity && recentItems.length > 0 ? <section id='ti-activity' data-ti-activity='true' className='grid gap-3 border-t border-ui-border pt-4 dark:border-ui-border'>
                     <div className='flex flex-wrap items-end justify-between gap-3'>
                         <div>
