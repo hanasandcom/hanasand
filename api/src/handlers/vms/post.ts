@@ -102,7 +102,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
 
     const provisionOptions = normalizeProvisionOptions(body.os, body.resources, body.services,
         body.minecraft_eula_accepted, body.minecraft_server_type, body.minecraft_addons, body.custom_apt_packages,
-        body.website, body.project_files, body.custom_dnf_packages)
+        body.website, body.project_files, body.custom_dnf_packages, preview)
     if (!provisionOptions) return res.status(400).send({ error: 'Choose a supported operating system and services.' })
     if (!internal && (await run('SELECT 1 FROM billing_free_accounts WHERE user_id=$1', [owner])).rowCount) {
         const size = provisionOptions.resources
@@ -317,7 +317,7 @@ class VmProvisionQueueError extends Error {}
 
 export function normalizeProvisionOptions(
     os: unknown, resources: unknown, services: unknown, minecraftEulaAccepted: unknown, minecraftServerType: unknown,
-    minecraftAddonsInput: unknown, customAptPackages: unknown, website: unknown, projectFilesInput?: unknown, customDnfPackages?: unknown,
+    minecraftAddonsInput: unknown, customAptPackages: unknown, website: unknown, projectFilesInput?: unknown, customDnfPackages?: unknown, preview = false,
 ): VmProvisionOptions | null {
     if (os !== undefined && (typeof os !== 'string' || !supportedVmOperatingSystems.some(supported => supported === os))) return null
     if (resources !== undefined && !isSupportedResourceAllocation(resources)) return null
@@ -360,7 +360,7 @@ export function normalizeProvisionOptions(
     if (website && !selectedServices.includes('website')) return null
     const nextjsProjectFiles = projectFilesInput === undefined ? undefined : normalizeNextjsProjectFiles(projectFilesInput)
     if (projectFilesInput !== undefined && (!nextjsProjectFiles || !selectedServices.includes('nodejs'))) return null
-    if (nextjsProjectFiles?.length && (memoryGiB < 4 || diskGiB < 20)) return null
+    if (nextjsProjectFiles?.length && (memoryGiB < (preview ? 2 : 4) || diskGiB < 20)) return null
     const selectedOs = (os || 'ubuntu-24.04') as VmProvisionOptions['os']
     return {
         os: selectedOs,
