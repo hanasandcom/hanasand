@@ -3,6 +3,7 @@
 import {ProfileLink} from '@/components/ti/ProfileLink'
 import { campaignSignals } from '../campaigns'
 import { unique } from '../pageModel'
+import OperationClaims from './operation-claims'
 import CatalogFacts from './catalog-facts'
 import { actorBrief } from '@/utils/ti/actorBrief'
 import type { TiSearchResponse } from '@/utils/ti/search'
@@ -33,6 +34,7 @@ export default function ActorProfileSections({ result, actor, victims }: { resul
                 <p className='mt-1 text-ui-muted'>{signal.victims.join(', ')}</p>
             </details>)}
         </div>}
+        {brief?.history && <OperationClaims history={brief.history} />}
         {brief && <CatalogFacts brief={brief} />}
         <dl className='divide-y divide-ui-border'>
             {facts.map(({title,items}) => <div key={title} className='grid items-baseline gap-2 py-3 sm:grid-cols-[10rem_1fr]'>

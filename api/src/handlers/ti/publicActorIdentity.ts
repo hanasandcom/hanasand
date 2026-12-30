@@ -1,3 +1,4 @@
+import { publicOperationHistory } from './publicOperationHistory.ts'
 import { compact, httpUrl, iso, record, records, strings, text } from './publicTiProjections.ts'
 
 function referenceUrl(value: unknown) {
@@ -34,6 +35,7 @@ export function publicActorIdentity(value: unknown) {
         if (!mitre && catalogId !== 'ransomware-live-current-operations') return []
         const associatedNames = strings(row.associatedNames).filter(name => name.length <= 100).slice(0, 100)
         return [compact({
+            history: ambiguous ? undefined : publicOperationHistory(row),
             catalogId, externalId, canonicalName, status: 'current', associatedNames,
             matchKinds: strings(row.matchKinds).filter(kind => kind === 'canonical' || kind === 'associated'),
             aptNumberDesignationPresent: row.aptNumberDesignationPresent === true,

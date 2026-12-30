@@ -93,6 +93,7 @@ export function projectPublicResult(result: TiSearchResponse): TiSearchResponse 
                 catalogId: candidate.catalogId,
                 externalId: candidate.externalId,
                 canonicalName: publicTiText(candidate.canonicalName),
+                ...(candidate.history && !result.actorIdentity?.ambiguous ? { history: projectHistory(candidate.history) } : {}),
                 ...(candidate.catalogEntries?.length && !result.actorIdentity?.ambiguous ? {
                     catalogEntries: candidate.catalogEntries.map(({ id, name, start, end }) => (
                         { id, name: publicTiText(name), start, end }
@@ -179,4 +180,11 @@ export function projectPublicResult(result: TiSearchResponse): TiSearchResponse 
     }
 
     return sanitizeBackendShapedPublicText(publicResult)
+}
+
+function projectHistory(history: import('@/utils/ti/search/actorIdentity').OperationHistory) {
+    const { count, first, last, checkedAt, located, classified, countries, sectors, months, lineage } = history
+    const rank = (rows: typeof countries) => rows.map(({ name, count }) => ({ name: publicTiText(name), count }))
+    return { count, first, last, checkedAt, located, classified, countries: rank(countries), sectors: rank(sectors),
+        months: rank(months), lineage: lineage.map(value => publicTiText(value)) }
 }

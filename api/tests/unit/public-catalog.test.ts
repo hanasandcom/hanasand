@@ -16,3 +16,17 @@ test('only a unique current group can publish catalog evidence', () => {
     expect(project(row, row)?.candidates[0]).not.toHaveProperty('description')
     expect(project({ ...row, status: 'retired' })).toBeUndefined()
 })
+
+test('public claim aggregates exclude raw fields, contradictory rankings and ambiguous identities', () => {
+    const row = {
+        canonicalName: 'Example', catalogId: 'ransomware-live-current-operations', externalId: 'ransomwarelive:example',
+        status: 'current', checkedAt: '2025-03-03', history: {
+            count: 3, first: '2024-02-01', last: '2025-02-01', located: 2, classified: 1, raw: 'private',
+            countries: [{ name: 'NO', count: 2 }, { name: 'GB', count: 3 }],
+        },
+    }
+    const publicRow = publicActorIdentity({ candidates: [row] })?.candidates[0]
+    expect(publicRow?.history.countries).toEqual([{ name: 'NO', count: 2 }])
+    expect(publicRow?.history).not.toHaveProperty('raw')
+    expect(publicActorIdentity({ candidates: [row, row] })?.candidates[0]).not.toHaveProperty('history')
+})

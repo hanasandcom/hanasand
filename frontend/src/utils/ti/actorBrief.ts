@@ -8,6 +8,7 @@ export function actorBrief(result: TiSearchResponse) {
     const entries = actor.catalogEntries ?? []
     return {
         title: actor.canonicalName,
+        history: actor.history,
         aliases: actor.associatedNames,
         referenceId: actor.catalogId === 'mitre-attack-enterprise' && /^G\d{4}$/.test(actor.externalId) ? actor.externalId : undefined,
         techniques: entries.filter(entry => entry.id.startsWith('T')),

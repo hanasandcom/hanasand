@@ -9,6 +9,7 @@ export interface TiActorIdentityCandidate {
     catalogId: string
     externalId: string
     canonicalName: string
+    history?: OperationHistory
     description?: string
     catalogEntries?: Array<{ id: string; name: string; start?: string; end?: string }>
     associatedNames: string[]
@@ -22,4 +23,18 @@ export interface TiActorIdentityCandidate {
     catalogVersion: string
     catalogModifiedAt: string
     captureId?: string
+}
+
+type Ranking = Array<{ name: string; count: number }>
+export interface OperationHistory {
+    count: number
+    first: string
+    last: string
+    checkedAt: string
+    located: number
+    classified: number
+    countries: Ranking
+    sectors: Ranking
+    months: Ranking
+    lineage: string[]
 }
