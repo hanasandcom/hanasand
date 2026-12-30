@@ -29,7 +29,7 @@ export const e2eTasks: TestTask[] = [
     {
         id: 'e2e-ai',
         title: 'Playwright AI smoke',
-        command: [bun, 'scripts/run-playwright-status.mjs', 'tests/ai-workspace.spec.ts'],
+        command: [bun, 'scripts/run-playwright-status.mjs', 'tests/ai-workspace.spec.ts', 'tests/ai-chat-session.spec.ts'],
         env: { PLAYWRIGHT_STATUS_CHECK_NAME: 'Playwright AI workspace' },
         requires: 'playwright',
     },

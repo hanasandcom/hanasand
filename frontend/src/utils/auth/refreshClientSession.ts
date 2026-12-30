@@ -1,6 +1,7 @@
 'use client'
 
-import { getCookie, setCookieWithExpiresAt } from 'hanasand/cookies'
+import { getCookie, setSharedCookieWithExpiresAt } from '@/utils/cookies/cookies'
+import { createDeviceProof } from '@/utils/auth/deviceProof'
 import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
 
 export type ClientSessionRefresh = 'refreshed' | 'expired' | 'unavailable'
@@ -22,10 +23,17 @@ export async function refreshClientSession(): Promise<ClientSessionRefresh> {
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 8000)
     try {
+        const url = `${identityApiBase}/auth/token/${encodeURIComponent(id)}`
+        const proof = await createDeviceProof(token, 'GET', url)
         const response = await fetch(
-            `${identityApiBase}/auth/token/${encodeURIComponent(id)}`,
+            url,
             {
-                headers: { Authorization: `Bearer ${token}` },
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    DPoP: proof.proof,
+                    'x-device-proof-method': 'GET',
+                    'x-device-proof-url': url,
+                },
                 cache: 'no-store',
                 credentials: 'include',
                 signal: controller.signal,
@@ -42,11 +50,13 @@ export async function refreshClientSession(): Promise<ClientSessionRefresh> {
         const expiresAt = typeof session.expires_at === 'string'
             ? session.expires_at
             : null
-        setCookieWithExpiresAt('access_token', session.token, expiresAt)
+        if (getCookie('access_token') !== token || getCookie('id') !== id) return 'unavailable'
+        if (expiresAt) setSharedCookieWithExpiresAt('id', id, expiresAt)
+        setSharedCookieWithExpiresAt('access_token', session.token, expiresAt)
         if (expiresAt) {
-            setCookieWithExpiresAt('session_expires_at', expiresAt, expiresAt)
+            setSharedCookieWithExpiresAt('session_expires_at', expiresAt, expiresAt)
         }
-        setCookieWithExpiresAt('auth_checked_at', new Date().toISOString(), expiresAt)
+        setSharedCookieWithExpiresAt('auth_checked_at', new Date().toISOString(), expiresAt)
         return 'refreshed'
     } catch {
         return 'unavailable'

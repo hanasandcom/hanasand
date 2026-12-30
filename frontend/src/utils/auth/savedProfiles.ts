@@ -1,4 +1,4 @@
-import { getCookie, removeCookies, setCookieWithExpiresAt } from 'hanasand/cookies'
+import { getCookie, removeCookies, setSharedCookieWithExpiresAt } from '@/utils/cookies/cookies'
 
 const STORAGE_KEY = 'hanasand:saved-profiles:v1'
 const RECENT_USERS_KEY = 'hanasand:recent-users:v1'
@@ -148,12 +148,12 @@ export function clearSavedProfileSession(id: string) {
 }
 
 export function restoreSavedProfile(profile: SavedProfile) {
-    setCookieWithExpiresAt('id', profile.id, profile.expiresAt)
-    setCookieWithExpiresAt('name', profile.name, profile.expiresAt)
-    setCookieWithExpiresAt('avatar', profile.avatar || '', profile.expiresAt)
-    setCookieWithExpiresAt('access_token', profile.token, profile.expiresAt)
-    setCookieWithExpiresAt('session_expires_at', profile.expiresAt || '', profile.expiresAt)
-    setCookieWithExpiresAt('auth_checked_at', new Date().toISOString(), profile.expiresAt)
+    setSharedCookieWithExpiresAt('id', profile.id, profile.expiresAt)
+    setSharedCookieWithExpiresAt('name', profile.name, profile.expiresAt)
+    setSharedCookieWithExpiresAt('avatar', profile.avatar || '', profile.expiresAt)
+    setSharedCookieWithExpiresAt('access_token', profile.token, profile.expiresAt)
+    setSharedCookieWithExpiresAt('session_expires_at', profile.expiresAt || '', profile.expiresAt)
+    setSharedCookieWithExpiresAt('auth_checked_at', new Date().toISOString(), profile.expiresAt)
     removeCookies('roles', 'impersonation_token', 'impersonating_id', 'impersonating_name')
 }
 

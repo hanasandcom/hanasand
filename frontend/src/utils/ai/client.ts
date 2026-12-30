@@ -1,7 +1,7 @@
 'use client'
 
 import config from '@/config'
-import { getCookie, setCookie, setCookieWithExpiresAt } from 'hanasand/cookies'
+import { getCookie, setSharedCookieWithExpiresAt } from '@/utils/cookies/cookies'
 
 type RequestInitWithBody = RequestInit & {
     body?: BodyInit | null
@@ -24,10 +24,7 @@ export async function aiClientRequest(path: string, init: RequestInitWithBody = 
     const refreshedToken = response.headers.get('x-access-token')
     const refreshedExpiresAt = response.headers.get('x-access-token-expires-at')
     if (refreshedToken) {
-        setCookieWithExpiresAt('access_token', refreshedToken, refreshedExpiresAt)
-    }
-    if (id) {
-        setCookie('id', id, 365)
+        setSharedCookieWithExpiresAt('access_token', refreshedToken, refreshedExpiresAt)
     }
 
     return response

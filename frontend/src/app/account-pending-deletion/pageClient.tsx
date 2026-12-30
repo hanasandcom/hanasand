@@ -4,7 +4,7 @@ import ErrorNotice from '@/components/error/errorNotice'
 import AuthActionLayout from '@/components/login/authActionLayout'
 import config from '@/config'
 import useClearStateAfter from '@/hooks/useClearStateAfter'
-import { setCookieWithExpiresAt } from 'hanasand/cookies'
+import { setSharedCookieWithExpiresAt } from '@/utils/cookies/cookies'
 import { ArrowLeft, RotateCcw } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import ResetPasswordPage from '../reset-password/pageClient'
@@ -59,10 +59,10 @@ export default function PendingDeletionPage({
                 return setError(data?.error || 'Unable to restore account.')
             }
             if (data?.token) {
-                setCookieWithExpiresAt('name', data.name, data.expires_at)
-                setCookieWithExpiresAt('id', data.id, data.expires_at)
-                setCookieWithExpiresAt('avatar', data.avatar ?? '', data.expires_at)
-                setCookieWithExpiresAt('access_token', data.token, data.expires_at)
+                setSharedCookieWithExpiresAt('name', data.name, data.expires_at)
+                setSharedCookieWithExpiresAt('id', data.id, data.expires_at)
+                setSharedCookieWithExpiresAt('avatar', data.avatar ?? '', data.expires_at)
+                setSharedCookieWithExpiresAt('access_token', data.token, data.expires_at)
                 if (data.resetToken) setResetToken(data.resetToken)
                 else router.push('/dashboard')
                 return

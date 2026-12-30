@@ -1,6 +1,6 @@
 'use client'
 
-import { getCookie, setCookieWithExpiresAt } from '../cookies/cookies'
+import { getCookie, setSharedCookieWithExpiresAt } from '../cookies/cookies'
 import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
 
 const MAIL_API_BASE = (publicRuntimeValue('NEXT_PUBLIC_MAIL_API_BASE') || 'https://mail.hanasand.com/api').replace(/\/+$/, '')
@@ -58,7 +58,7 @@ export async function fetchWithTimeout(input: RequestInfo | URL, init: RequestIn
 
 function refreshAccessToken(response: Response) {
     const token = response.headers.get('x-access-token')
-    if (token) setCookieWithExpiresAt('access_token', token, response.headers.get('x-access-token-expires-at'))
+    if (token) setSharedCookieWithExpiresAt('access_token', token, response.headers.get('x-access-token-expires-at'))
 }
 
 export function redirectForReauthentication(response: Response) {

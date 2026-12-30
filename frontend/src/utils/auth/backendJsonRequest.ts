@@ -1,4 +1,4 @@
-import { setCookieWithExpiresAt } from 'hanasand/cookies'
+import { setSharedCookieWithExpiresAt } from '@/utils/cookies/cookies'
 import { backendRequestHeaders } from './backendRequestHeaders'
 
 type Options = RequestInit & {
@@ -25,5 +25,5 @@ export async function backendJsonRequest<T>(path: string, options: Options): Pro
 function refreshToken(response: Response) {
     const token = response.headers.get('x-access-token')
     if (!token) return
-    setCookieWithExpiresAt('access_token', token, response.headers.get('x-access-token-expires-at'))
+    setSharedCookieWithExpiresAt('access_token', token, response.headers.get('x-access-token-expires-at'))
 }

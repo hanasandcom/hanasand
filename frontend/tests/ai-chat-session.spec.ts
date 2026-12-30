@@ -27,6 +27,7 @@ test('waits for workspace resolution and connects guests without account verific
 test('failed proof refreshes the session and retries verification before becoming connected', async ({ page }) => {
     await page.context().addCookies(['id', 'access_token'].map(name => ({ name, value: 'fixture', url: 'https://chat.test/' })))
     let attempts = 0
+    let refreshProof = ''
     await page.routeWebSocket('**/client/ws/gpt**', socket => {
         attempts++
         socket.onMessage(raw => {
@@ -34,7 +35,10 @@ test('failed proof refreshes the session and retries verification before becomin
             socket.send(JSON.stringify({ type: 'auth_ok' }))
         })
     })
-    await page.route('**/auth/token/fixture', route => route.fulfill({ json: { id: 'fixture', token: 'renewed' } }))
+    await page.route('**/auth/token/fixture', route => {
+        refreshProof = route.request().headers().dpop || ''
+        return route.fulfill({ json: { id: 'fixture', token: 'renewed' } })
+    })
     await page.goto('https://chat.test/')
     await page.evaluate(() => {
         let calls = 0
@@ -46,4 +50,57 @@ test('failed proof refreshes the session and retries verification before becomin
     await page.getByText('Account').click()
     await expect(page.getByText('Connected')).toBeVisible({ timeout: 12000 })
     expect(attempts).toBe(2)
+    expect(refreshProof).toBe('fixture')
+})
+
+test('checks an expired session after repeated unauthenticated socket closes', async ({ page }) => {
+    await page.context().addCookies(['id', 'access_token'].map(name => ({ name, value: 'fixture', url: 'https://chat.test/' })))
+    let attempts = 0
+    let proofHeader = ''
+    await page.routeWebSocket('**/client/ws/gpt**', socket => { attempts++; socket.close() })
+    await page.route('https://identity.hanasand.com/api/auth/token/fixture', route => {
+        proofHeader = route.request().headers().dpop || ''
+        return route.fulfill({ status: 401, body: '' })
+    })
+    await page.route('https://chat.test/login**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Sign in</h1>' }))
+    await page.goto('https://chat.test/')
+    await page.evaluate(() => Object.assign(window, {
+        hanasandDeviceProofReady: Promise.resolve({
+            create: async (_token: string, _method: string, url: string) => ({
+                proof: 'device-bound-proof',
+                publicJwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' },
+                url,
+            }),
+        }),
+    }))
+    await page.getByText('Account').click()
+    await expect(page).toHaveURL(/\/login\?path=%2F&expired=true/, { timeout: 15_000 })
+    expect(attempts).toBeGreaterThanOrEqual(3)
+    expect(proofHeader).toBe('device-bound-proof')
+})
+
+test('keeps retrying when Identity cannot validate the session', async ({ page }) => {
+    await page.context().addCookies(['id', 'access_token'].map(name => ({ name, value: 'fixture', url: 'https://chat.test/' })))
+    let attempts = 0
+    let sessionChecks = 0
+    await page.routeWebSocket('**/client/ws/gpt**', socket => { attempts++; socket.close() })
+    await page.route('https://identity.hanasand.com/api/auth/token/fixture', route => {
+        sessionChecks++
+        return route.fulfill({ status: 503, body: '' })
+    })
+    await page.route('https://chat.test/login**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Sign in</h1>' }))
+    await page.goto('https://chat.test/')
+    await page.evaluate(() => Object.assign(window, {
+        hanasandDeviceProofReady: Promise.resolve({
+            create: async (_token: string, _method: string, url: string) => ({
+                proof: 'device-bound-proof',
+                publicJwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' },
+                url,
+            }),
+        }),
+    }))
+    await page.getByText('Account').click()
+    await expect.poll(() => sessionChecks).toBeGreaterThan(0)
+    expect(page.url()).toBe('https://chat.test/')
+    expect(attempts).toBeGreaterThanOrEqual(3)
 })

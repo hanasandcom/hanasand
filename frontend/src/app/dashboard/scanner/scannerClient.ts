@@ -1,6 +1,6 @@
 'use client'
 
-import { getCookie, setCookieWithExpiresAt } from 'hanasand/cookies'
+import { getCookie, setSharedCookieWithExpiresAt } from '@/utils/cookies/cookies'
 import type { NmapScanProfile, UvmAssetCriticality, UvmAssessmentHistoryPage, UvmAssessmentMode, UvmAssessmentReport, UvmDashboard, UvmEngineId, UvmEngineProfile, UvmFindingGroupHistoryPage, UvmFindingHistoryPage, UvmFindingHistoryScope, UvmFindingTriageHistoryPage, UvmFindingUpdate, UvmImageReport, UvmImageScanHistoryPage, UvmImageScanRun, UvmRunHistoryPage, UvmZapAuthenticationInput, UvmZapAuthenticationStatus } from '@/utils/monitoring/types'
 import { publicRuntimeValue } from '@/utils/publicRuntimeConfig'
 
@@ -87,7 +87,7 @@ async function scannerRequest<T>(organizationId: string, path: string, init: { m
     })
     const result = await response.json().catch(() => ({})) as T & { error?: string, message?: string }
     const refreshedToken = response.headers.get('x-access-token')
-    if (refreshedToken) setCookieWithExpiresAt('access_token', refreshedToken, response.headers.get('x-access-token-expires-at'))
+    if (refreshedToken) setSharedCookieWithExpiresAt('access_token', refreshedToken, response.headers.get('x-access-token-expires-at'))
     if (!response.ok) throw new Error(result.message || result.error || `Scanner request failed (${response.status}).`)
     return result
 }
