@@ -14,6 +14,8 @@ services:
   frontend:
     container_name: hanasand_app_staging_frontend
     volumes:
+      - type: tmpfs
+        target: /run/ti-research
       - type: bind
         source: ${HANASAND_STAGING_REVIEW_DIR:-../ops/code-review/staging}
         target: /app/code-review

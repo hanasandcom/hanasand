@@ -64,6 +64,12 @@ services:
     volumes:
       - cli_releases:/var/lib/hanasand-cli
       - type: bind
+        source: ${HANASAND_TI_RESEARCH_DIR:-../ti/ops/runtime/research/aggregate}
+        target: /run/ti-research
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ${HANASAND_REVIEW_DIR:-../ops/code-review/published}
         target: /app/code-review
         read_only: true

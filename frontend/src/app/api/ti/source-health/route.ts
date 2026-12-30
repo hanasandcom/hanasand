@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { NextRequest, NextResponse } from 'next/server'
 import requireApiSession from '@/utils/proxy/requireApiSession'
 import { healthTarget } from '@/utils/tiAdmin/healthTarget'
@@ -31,6 +32,11 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'forbidden' }, { status: response.status, headers })
         }
         if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+            if (request.nextUrl.searchParams.get('view') === 'research') {
+                await response.body?.cancel()
+                const content = await readFile(/* turbopackIgnore: true */ '/run/ti-research/research.json', 'utf8')
+                return new NextResponse(content, { headers: { ...headers, 'content-type': 'application/json' } })
+            }
             return new NextResponse(response.body, { headers: { ...headers, 'content-type': 'application/json' } })
         }
     } catch {

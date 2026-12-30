@@ -1,3 +1,4 @@
+import Research from './research'
 import { pageNumber } from '@/utils/pagination'
 import PageNavigation from '@/components/dashboard/page-navigation'
 import Link from 'next/link'
@@ -16,6 +17,7 @@ export const dynamic = 'force-dynamic'
 export default async function TiSourcesPage(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
     const params = await props.searchParams
     if (value(params?.view) === 'health') return <DashboardPage><SourceHealth /></DashboardPage>
+    if (value(params?.view) === 'research') return <DashboardPage><Research /></DashboardPage>
     const page = pageNumber(params?.page)
     const scope = 'global'
     const sort = value(params?.sort) || 'source'
@@ -34,6 +36,7 @@ export default async function TiSourcesPage(props: { searchParams?: Promise<Reco
     return <DashboardPage>
         <DashboardPanel className='flex flex-wrap items-center justify-between gap-3 border-ui-border bg-ui-panel p-4'>
             <div className='text-sm text-ui-muted'>{overview.sourcePage.total} sources · {overview.sourceTotals.executable} executable</div>
+            <Link href='/ti/sources?view=research' className='text-sm font-semibold text-ui-primary hover:underline'>Research →</Link>
             <Link href='/ti/sources?view=health' className='text-sm font-semibold text-ui-text hover:underline'>Source health &amp; scores →</Link>
         </DashboardPanel>
 
