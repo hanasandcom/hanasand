@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import {ChevronDown,GitCompare} from 'lucide-react'
 import type {BrowserReport} from './reportTypes'
-import {runDelta} from './runDelta'
+import {groupedDelta} from './runDelta'
 import {ScreenshotComparison} from './ScreenshotComparison'
 
 export function RunComparison({report,endpoint}: {report: BrowserReport;endpoint: string}){
@@ -29,7 +29,7 @@ export function RunComparison({report,endpoint}: {report: BrowserReport;endpoint
     },[open,endpoint,id,attempt])
     if(!id)return null
     const previous=older?.runId===id?older:undefined
-    const lines=previous?runDelta(previous,report):[]
+    const {main:lines,routine}=previous?groupedDelta(previous,report):{main:[],routine:[]}
     return <details className='group/compare mb-4 clear-both min-w-0 text-sm' onToggle={e=>{
         setOpen(e.currentTarget.open)
         if(!e.currentTarget.open){setOlder(undefined);setFailed(false)}
@@ -41,11 +41,20 @@ export function RunComparison({report,endpoint}: {report: BrowserReport;endpoint
                     {choices.map(r=><option key={r.id} value={r.id}>{new Date(r.startedAt).toLocaleString()} · {r.status}</option>)}
                 </select>
             </label>
+            {choices.length>1&&<input type='range' min={0} max={choices.length-1}
+                className='my-3 w-full accent-current' aria-label='Compare date'
+                aria-valuetext={new Date(choices.find(r=>r.id===id)!.startedAt).toLocaleString()}
+                value={choices.length-1-choices.findIndex(r=>r.id===id)}
+                onChange={e=>{setSelected(choices[choices.length-1-Number(e.target.value)].id);setFailed(false)}}/>}
             {failed ? <button type='button' className='mt-3 text-xs underline' onClick={()=>{setFailed(false);setAttempt(n=>n+1)}}>Could not load the earlier run. Retry</button> : !previous ? <p role='status' className='mt-3 text-xs text-ui-muted'>Loading earlier run…</p> : <>
                 <ScreenshotComparison key={id} older={previous} current={report}/>
                 <ul className='mt-2 max-h-60 space-y-2 overflow-auto text-xs text-ui-muted [overflow-wrap:anywhere]'>
-                    {lines.length?lines.map(line=><li key={line}>{line}</li>):<li>No changes detected in the recorded routes, domains or certificates.</li>}
+                    {lines.length?lines.map(line=><li key={line}>{line}</li>):<li>No other changes.</li>}
                 </ul>
+                {!!routine.length&&<details className='my-2 text-xs text-ui-muted'>
+                    <summary className='cursor-pointer'>Routine changes · {routine.length}</summary>
+                    {routine.map(line=><p className='mt-2 [overflow-wrap:anywhere]' key={line}>{line}</p>)}
+                </details>}
             </>}
         </>}
     </details>

@@ -1,3 +1,5 @@
+import {useReports} from './useReports'
+import {investigationTerm} from '@/components/ti/investigation'
 import {indicator} from '@/components/ti/investigation'
 import {IndicatorPreview} from '@/components/ti/IndicatorPreview'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -31,6 +33,8 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
     useEffect(() => () => lookup.current?.abort(), [])
     const term = indicator(query) || query.trim().toLowerCase()
     const direct = directIntelligence(term)
+    const reports=useReports(term,token)
+    const company=!direct&&term.length>=2&&investigationTerm(query)
     const routes = useCommandRoutes()
     const tool = currentTool(usePathname())
     const related = tool && !term ? relatedTools(tool).filter(item => routes.some(route => route.href === item.href)) : []
@@ -52,13 +56,17 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
         })) },
         { title: 'ROUTES', icon: 'route', items: pages.filter(page => ![...shortcuts,...related].some(item => item.href === page.href)) },
         { title: 'THREAT INTELLIGENCE', icon: 'actor', items: profiles },
+        { title:'SANDBOX',icon:'case',items:reports },
         { title: 'CASES', icon: 'case', items: tickets },
         { title: 'SAVED SEARCHES', icon: 'route', items: filterItems(savedSearches, term).slice(0, 4) },
+        { title:'COMPANIES',icon:'actor',items:company&&!actors.length?[{
+            title:company,detail:'Company lookup',href:'/ti/'+encodeURIComponent(company),id:'company:'+company,
+        }]:[] },
         { title: 'WATCHLISTS', icon: 'actor', items: filterItems(watchTerms, term).slice(0, 4) },
     ]
     const results = groups.flatMap(group => group.items)
     const pending = !direct && (loading || casesLoading)
-    const unmatched = Boolean(term && !pages.length && !profiles.length && !tickets.length)
+    const unmatched = Boolean(term && !pages.length && !profiles.length && !tickets.length && !reports.length)
     const manual = index !== null && Boolean(results[index])
     const preferred = partial && profiles.length ? pages.length : 0
     const selected = manual ? index : unmatched ? -1 : preferred

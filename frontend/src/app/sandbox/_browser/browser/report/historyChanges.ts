@@ -56,3 +56,14 @@ export function changes(rows: Observation[]){
     }
     return updates.reverse()
 }
+
+export function snapshotsByDay(events: Observation[]){
+    const days=new Map<string,Map<string,Observation>>()
+    const current=new Map<string,Observation>()
+    for(const item of events.filter(e=>e&&Number.isFinite(Date.parse(e.date))).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))){
+        const day=new Date(item.date).toISOString().slice(0,10)
+        current.set(item.kind,item)
+        days.set(day,new Map(current))
+    }
+    return [...days].map(([day,values])=>({day,items:[...values.values()]}))
+}

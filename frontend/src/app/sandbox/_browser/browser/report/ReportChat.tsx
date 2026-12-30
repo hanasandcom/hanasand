@@ -93,7 +93,10 @@ export function AskReport({section='Report'}: {section?: string}){
             if(q.trim() && await chat.ask(section,q.trim(),web)){setQ('');setWeb(false)}
         }}>
             {chat.busy===section?<LoaderCircle aria-label='Checking' className='size-4 animate-spin'/>:<Sparkles className='size-4 text-ui-muted'/>}
-            <input aria-label={'Ask AI about '+section} maxLength={800} className='min-w-0 flex-1 bg-transparent py-1 outline-none' readOnly={!!chat.busy} placeholder={root?'Ask about this run…':'Ask about '+section.toLowerCase()+'…'} value={q} onChange={e=>setQ(e.target.value)}/>
+            <input aria-label={'Ask AI about '+section} maxLength={800}
+                className='min-w-0 flex-1 bg-transparent py-1 outline-none' readOnly={!!chat.busy}
+                placeholder={root?'Ask about this or earlier runs…':'Ask about '+section.toLowerCase()+'…'}
+                value={q} onChange={e=>setQ(e.target.value)}/>
             <button type='button' title='Search public pages' aria-label='Search public pages' aria-pressed={web} onClick={()=>setWeb(!web)} className='rounded-full p-2 text-ui-muted aria-pressed:bg-ui-raised aria-pressed:text-ui-text'><Globe className='size-4'/></button>
             <button disabled={!q.trim()||!!chat.busy} aria-label='Ask AI' className='rounded-full bg-ui-text p-2 text-ui-canvas disabled:opacity-40'><ArrowUp className='size-4'/></button>
         </form>

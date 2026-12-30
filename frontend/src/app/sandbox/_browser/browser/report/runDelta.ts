@@ -1,3 +1,4 @@
+import {serviceForHost,webHost} from './connectionData'
 import type { BrowserReport } from './reportTypes'
 
 function records(report: BrowserReport) {
@@ -33,4 +34,28 @@ export function runDelta(previous: BrowserReport,current: BrowserReport){
         for(const host of a.hosts)if(!b.hosts.has(host))changes.push('No longer observed · '+host)
     }
     return changes
+}
+
+export function groupedDelta(previous: BrowserReport,current: BrowserReport){
+    const old=records(previous),now=records(current)
+    const routine: string[]=[],main: string[]=[]
+    for(const line of runDelta(previous,current)){
+        const host=line.split(' · ')[1]
+        const service=host&&serviceForHost(host)
+        const keys=(values?: Set<string>)=>new Set([...values||[]].map(s=>s.split('|').slice(0,2).join('|')))
+        const a=keys(old.certs.get(host)),b=keys(now.certs.get(host))
+        const renewed=[...now.certs.get(host)||[]].every(cert=>{
+            const [issuer,subject,,end]=cert.split('|')
+            return !!subject&&[...old.certs.get(host)||[]].some(last=>{
+                const [oldIssuer,oldSubject,,oldEnd]=last.split('|')
+                return issuer===oldIssuer&&subject===oldSubject&&Number(oldEnd)>0&&Number(end)>=Number(oldEnd)
+            })
+        })
+        const renewal=renewed&&line.startsWith('Certificate details changed')&&a.size>0&&a.size===b.size&&[...a].every(v=>b.has(v))
+        const rotation=['CDN','Advertising','Analytics','Tag manager'].includes(service||'')&&
+            /^(New domain|No longer observed)/.test(line)&&![previous.target,current.target].some(url=>url&&webHost(url)===host)
+        if(rotation||renewal)routine.push(line)
+        else main.push(line)
+    }
+    return {main,routine}
 }

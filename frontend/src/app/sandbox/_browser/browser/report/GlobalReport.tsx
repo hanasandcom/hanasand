@@ -1,4 +1,5 @@
 'use client'
+import {WatchDomain} from '@/components/ti/WatchDomain'
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -24,7 +25,10 @@ export default function GlobalReport({host,day}: {host: string; day: string}) {
     return <main className='min-h-full bg-ui-canvas px-4 py-6 text-ui-text sm:px-6 sm:py-10'>
         <section className='mx-auto max-w-2xl'>
             <Link href='/sandbox' className='inline-flex items-center gap-2 text-sm text-ui-muted hover:text-ui-text'><ArrowLeft className='size-4'/>Sandbox</Link>
-            <h1 className='mt-7 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]'>{host}</h1>
+            <div className='mt-7 flex items-center justify-between'>
+                <h1 className='min-w-0 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]'>{host}</h1>
+                <WatchDomain target={host}/>
+            </div>
             {!metrics ? <p className='mt-5'>This global report is unavailable.</p> : <Evidence data={metrics} day={day}/>}
         </section>
     </main>

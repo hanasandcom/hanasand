@@ -34,3 +34,24 @@ test('restricts mentions to sourced activity and actors in the same report',()=>
     }
     expect(mentions({...result,mode:'seeded'},'example.org')).toEqual([])
 })
+
+import {snapshotsByDay} from '../src/app/sandbox/_browser/browser/report/historyChanges'
+import {groupedDelta} from '../src/app/sandbox/_browser/browser/report/runDelta'
+
+test('scrubbing never shows future records and preserves last known address',()=>{
+    const frames=snapshotsByDay([
+        {kind:'Registrant',date:'2024-03-03',value:'New'},
+        {kind:'A',date:'2024-03-02',value:'192.0.2.1'},
+        {kind:'Registrant',date:'2024-03-01',value:'Old'},
+    ])
+    expect(frames.map(f=>f.items.map(i=>i.value))).toEqual([['Old'],['Old','192.0.2.1'],['New','192.0.2.1']])
+})
+test('keeps new issuers visible and groups routine renewals and ad rotations',()=>{
+    const url='https://example.org'
+    const run=(tlsIssuer: string,tlsValidTo: number)=>({target:url,analystReport:{networkEvidence:{recentRequests:[
+        {url,tlsIssuer,tlsValidTo,tlsSubject:'example.org'},
+        {url:'https://'+tlsValidTo+'.doubleclick.net'},
+    ]}}})
+    expect(groupedDelta(run('A',1),run('A',2)).routine).toHaveLength(3)
+    expect(groupedDelta(run('A',1),run('B',2)).main).toEqual(['Certificate details changed · example.org'])
+})

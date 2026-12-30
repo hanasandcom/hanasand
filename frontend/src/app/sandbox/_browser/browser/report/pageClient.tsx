@@ -1,4 +1,5 @@
 'use client'
+import {WatchDomain} from '@/components/ti/WatchDomain'
 
 import {ProfileLink} from '@/components/ti/ProfileLink'
 import { InvestigationLinks } from '@/components/ti/InvestigationLinks'
@@ -90,6 +91,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         <div className='-mx-2 flex flex-wrap items-center justify-between gap-1'>
                             <Link href='/sandbox' aria-label='Back to sandbox' className='flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-ui-muted hover:bg-ui-raised hover:text-ui-text'><ArrowLeft className='size-4'/>Sandbox</Link>
                             <div className='flex items-center'>
+                                {report.target && <WatchDomain target={report.target}/>}
                                 <ReportStatistics metrics={{ ...report.status?.metrics, event: report.status?.metrics?.event || report.status?.run, capacity: report.status?.capacity }} />
                                 {clientId && <BrowserHistory clientId={clientId} />}
                                 {onRerun && report.target && <>

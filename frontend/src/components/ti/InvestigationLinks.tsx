@@ -1,5 +1,5 @@
 'use client'
-import {Activity, Bell, Check, Copy, FolderPlus, Globe2, Radar, Search, Sparkles, Workflow} from 'lucide-react'
+import {Activity, Bookmark, Check, Copy, FolderPlus, Globe2, Radar, Search, Sparkles, Workflow} from 'lucide-react'
 import {useState} from 'react'
 import Link from 'next/link'
 import {openHomeChat} from '@/components/header/homeChat'
@@ -23,7 +23,7 @@ export function InvestigationLinks({source,value,close,counts}: Props){
         ...(source!=='ti'?[{href:'/ti/'+encoded,label:'Threat search',Icon:Radar}]:[]),
         ...(domain && source!=='sandbox'?[{href:'/sandbox?domain='+encoded,label:'Open in sandbox',Icon:Globe2}]:[]),
         {href:'/findings?q='+encoded,label:'Related findings',Icon:Search},
-        {href:'/watchlists?term='+encoded+'#watchlist-editor',label:'Review watchlist',Icon:Bell},
+        {href:'/watchlists?term='+encoded+'#watchlist-editor',label:'Review watchlist',Icon:Bookmark},
         {href:'/cases?investigate='+encoded+evidence,label:'Draft case',Icon:FolderPlus},
         ...(domain?[
             {href:'/automation?setup=health&domain='+domain,label:'Health check',Icon:Activity},
