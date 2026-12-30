@@ -44,3 +44,27 @@ class TestDigest(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 digest.send("counts", env, end, 7)
             smtp.return_value.__enter__.return_value.send_message.assert_called_once()
+
+
+class TestBriefing(unittest.TestCase):
+    @patch("digest.http.client.HTTPSConnection")
+    def test_public_feed_uses_no_key_or_names(self, connection):
+        response = connection.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = (
+            b'{"data":[{"firstSeenAt":"2026-08-12T00:00:00Z","actorAttribution":{"canonicalName":"private"}},'
+            b'{"firstSeenAt":"2025-08-12T00:00:00Z"}]}'
+        )
+        result = digest.public_brief(datetime(2026, 8, 15, tzinfo=timezone.utc), 7)
+        connection.return_value.request.assert_called_once_with("GET", "/api/v1/feed?page=1")
+        self.assertIn("1 first observed", result)
+        self.assertIn("1 with actor attribution", result)
+        self.assertNotIn("private", result)
+
+    @patch("digest.collect", return_value=[])
+    @patch("digest.public_brief", side_effect=OSError())
+    @patch("builtins.print")
+    def test_public_outage_preserves_digest(self, output, brief, collect):
+        digest.run(7, False, {"DIGEST_ORG": "org", "DIGEST_API_KEY": "mock"}, True)
+        self.assertIn("Public feed unavailable", output.call_args.args[0])
+        self.assertIn("New matches", output.call_args.args[0])

@@ -12,7 +12,7 @@ mock.module('@/components/organizations/workspaceProvider', () => ({ useWorkspac
 }) }))
 
 test('organization table retains creation dates and shows recorded activity with an explicit UTC time', () => {
-    const html = renderToStaticMarkup(<OrganizationList organizations={[
+    const html = renderToStaticMarkup(<OrganizationList asOf={Date.parse('2026-09-29T00:00:00Z')} organizations={[
         { id: 'one', name: 'Hanasand', slug: 'hanasand', status: 'active', member_count: 2, created_at: '2026-09-14T14:42:50Z', last_active_at: '2026-09-19T10:30:00Z' },
         { id: 'two', name: 'Cashflow', slug: 'cashflow', status: 'active', member_count: 1, created_at: '2026-09-14T14:42:50Z', last_active_at: null },
     ]} />)

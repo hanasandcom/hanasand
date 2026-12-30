@@ -12,6 +12,7 @@ async function read(url) {
     // Never follow an unexpected redirect or forward a session to another service.
     const response = await fetch(url, { headers: { Connection: 'close' }, redirect: 'manual', signal: AbortSignal.timeout(10000) })
     if (response.status !== 200) await response.body?.cancel()
+    if (response.status >= 400) throw new Error(`HTTP ${response.status} at ${url}`)
     return response
 }
 
@@ -64,7 +65,7 @@ test('an unexpected external redirect is rejected without visiting it', async ()
     assert.equal(calls, 1)
 })
 
-for (const path of ['/organizations', '/automation?setup=dwm', '/findings', '/vms', '/logs/realtime']) {
+for (const path of ['/organizations', '/automation?setup=dwm', '/findings', '/vms', '/logs/realtime', '/activation', '/integrations', '/notifications', '/executive-reports?days=30']) {
     test(`signed-out ${path} preserves its destination through Identity`, live, () => checkLogin(path, read))
 }
 
@@ -110,4 +111,13 @@ test('onboarding offers public investigation and a sign-in boundary for workspac
     assert.match(claims, /href="\/demo"/)
     assert.match(claims, /href="\/executive-reports"/)
     await checkLogin('/executive-reports', read)
+})
+
+test('frontend and upstream API are healthy', live, async () => {
+    const response = await read(site + '/api/health')
+    assert.equal(response.status, 200)
+    const health = await response.json()
+    assert.equal(health.service, 'frontend')
+    assert.equal(health.ok, true)
+    assert.equal(health.api?.ok, true)
 })

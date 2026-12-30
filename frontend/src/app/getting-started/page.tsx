@@ -20,8 +20,11 @@ export default function GettingStarted() {
     return <main className={styles.report}>
         <Link href='/'>Hanasand</Link> / Get started
         <h1>What would you like to do?</h1>
+        <p>Already signed in? <Link href='/setup'>Check your workspace</Link> or{' '}
+            <Link href='/activation'>verify organization monitoring</Link>.</p>
         <div className={styles.grid}>{tasks.map(([title, detail, path, action]) =>
             <section key={path}><h2>{title}</h2><p>{detail}</p><Link href={path}>{action} →</Link></section>)}</div>
-        <nav><Link href='/organizations'>Manage organizations</Link><Link href='/support'>Get help</Link></nav>
+        <nav><Link href='/notifications'>Notifications</Link><Link href='/integrations'>Integrations</Link>
+            <Link href='/organizations'>Manage organizations</Link><Link href='/support'>Get help</Link></nav>
     </main>
 }

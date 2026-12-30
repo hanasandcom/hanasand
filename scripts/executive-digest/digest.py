@@ -96,9 +96,40 @@ def send(body, env, end, days):
         smtp.send_message(msg)
 
 
-def run(days, deliver, env):
+def public_brief(end, days):
+    conn = http.client.HTTPSConnection("api.hanasand.com", timeout=25)
+    try:
+        conn.request("GET", "/api/v1/feed?page=1")
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError("Feed unavailable")
+        rows = json.loads(response.read(8000000))["data"]
+    finally:
+        conn.close()
+    if not isinstance(rows, list) or not rows:
+        return "Public feed sample unavailable."
+    dated = attributed = 0
+    for row in rows:
+        if row.get("firstSeenAt"):
+            first = datetime.fromisoformat(row["firstSeenAt"].replace("Z", "+00:00"))
+            if end - timedelta(days=days) <= first < end:
+                dated += 1
+                if row.get("actorAttribution"):
+                    attributed += 1
+    return (f"Public intelligence · latest {len(rows)} records sampled\n"
+            f"{dated} first observed during the report window, {attributed} with actor attribution.\n"
+            "This sample does not measure global activity. https://hanasand.com/intelligence")
+
+
+def run(days, deliver, env, briefing=False):
     end = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     text = digest(collect(env["DIGEST_ORG"], env["DIGEST_API_KEY"]), end, days)
+    if briefing:
+        try:
+            context = public_brief(end, days)
+        except (ValueError, TypeError, AttributeError, KeyError, OSError, http.client.HTTPException):
+            context = "Public feed unavailable. Review https://hanasand.com/intelligence"
+        text += "\n\n" + context
     if deliver:
         send(text, env, end, days)
     else:
@@ -109,8 +140,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--days", type=int, choices=(7, 30), required=True)
     parser.add_argument("--send", action="store_true")
+    parser.add_argument("--briefing", action="store_true", help="Append an anonymous public feed summary")
     args = parser.parse_args()
     try:
-        run(args.days, args.send, os.environ)
+        run(args.days, args.send, os.environ, args.briefing)
     except Exception:
         sys.exit("Digest stopped. Check scope, API availability, configuration and delivery reservations.")

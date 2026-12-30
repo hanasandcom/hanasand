@@ -10,6 +10,6 @@ export default async function Page() {
     if (!response.ok) throw new Error('Unable to load organizations. Please try again.')
     const { organizations } = await response.json()
     return <DashboardPage className='min-w-0'>
-        <DashboardPanel className='min-w-0'><OrganizationList organizations={organizations} /></DashboardPanel>
+        <DashboardPanel className='min-w-0'><OrganizationList asOf={Date.now()} organizations={organizations} /></DashboardPanel>
     </DashboardPage>
 }

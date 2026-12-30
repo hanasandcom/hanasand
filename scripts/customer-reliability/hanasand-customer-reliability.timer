@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Hanasand public customer journeys every ten minutes
+
+[Timer]
+OnActiveSec=1min
+OnUnitInactiveSec=10min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

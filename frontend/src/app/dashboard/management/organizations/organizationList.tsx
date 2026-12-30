@@ -1,5 +1,7 @@
 'use client'
 
+import AdoptionPanel from './adoptionPanel'
+import { cohort, type Segment } from './adoption'
 import Link from 'next/link'
 import { ArrowLeftRight, Search, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -15,8 +17,11 @@ type SortKey = 'created' | 'lastActive' | 'members' | 'name' | 'slug' | 'status'
 const createdDateFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC' })
 const lastActiveDateFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })
 
-export default function OrganizationList({ organizations }: { organizations: Organization[] }) {
+export default function OrganizationList({ organizations, asOf }: { organizations: Organization[], asOf: number }) {
     const { organizationId, organizations: accessibleOrganizations, canSwitchOrganization } = useWorkspace()
+    const [selection, setSelection] = useState<{ days: number, segment?: Segment, now: number }>({ days: 30, now: asOf })
+    const current = cohort(organizations, selection.now, selection.days)
+    const previous = cohort(organizations, selection.now, selection.days, 1)
     const [search, setSearch] = useState('')
     const [searchOpen, setSearchOpen] = useState(false)
     const [sort, setSort] = useState<{ key: SortKey, direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' })
@@ -44,7 +49,7 @@ export default function OrganizationList({ organizations }: { organizations: Org
     const query = search.trim().toLowerCase()
     const accessibleOrganizationIds = new Set(accessibleOrganizations.filter(org => org.lifecycleStatus === 'active').map(org => org.id))
     const rows = filterRowsByQueryAndStatus(
-        organizations,
+        selection.segment ? current[selection.segment] : organizations,
         'all',
         query,
         org => org.status,
@@ -76,6 +81,7 @@ export default function OrganizationList({ organizations }: { organizations: Org
     }
 
     return <div className='p-4'>
+        <AdoptionPanel current={current} previous={previous} selection={selection} onChange={setSelection} />
         <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
             <p role='status' className='text-sm text-ui-muted'>{rows.length} of {organizations.length} organizations</p>
             {searchOpen ? <div className='flex items-center gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 focus-within:ring-2 focus-within:ring-ui-primary'>
