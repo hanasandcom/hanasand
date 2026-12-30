@@ -49,3 +49,16 @@ test('matches intelligence to the registered domain only',()=>{
     expect(domainSnapshot({target:'https://www.example.org',domainContext}).intelligence).toEqual(domainContext)
     expect(domainSnapshot({target:'https://example.org.invalid',domainContext}).intelligence).toBeUndefined()
 })
+
+test('distinguishes a registrant name change from registrar or privacy changes',()=>{
+    const target='https://example.org'
+    const domain='example.org'
+    const registrations=[{domain,observedAt:'2024-01-01',organization:'New'}]
+    const facts=[{text:'Other',date:'2020-01-01',source:'RDAP',url:''}]
+    const domainContext={domain,checkedAt:'2024-01-01',chosen:null,facts}
+    expect(domainSnapshot({target,registrations,domainContext}).change).toBe('')
+    facts[0].source='WHOIS'
+    expect(domainSnapshot({target,registrations,domainContext}).change).toContain('Other → New')
+    facts[0].date='2024-01-01'
+    expect(domainSnapshot({target,registrations,domainContext}).change).toContain('Conflicting')
+})

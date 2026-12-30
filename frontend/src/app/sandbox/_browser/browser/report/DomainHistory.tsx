@@ -16,6 +16,7 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
     const rows=[current,...history.filter(row=>row.host===current.host)].sort((a,b)=>(b.at||0)-(a.at||0))
     return <details className='my-3 text-xs text-ui-muted'>
         <summary className='flex cursor-pointer list-none items-center gap-2 py-2 text-ui-text'><Clock3 size={14}/>Domain history <span className='ml-auto'>{rows.length}</span></summary>
+        {current.change && <p className='mb-3 text-ui-text [overflow-wrap:anywhere]'>{current.change}</p>}
         {!!facts?.length && <section className='mb-4 grid gap-2 [overflow-wrap:anywhere]'>
             {facts.slice(0,expanded?facts.length:3).map((fact,i)=><div key={i} className='flex items-start gap-2'>
                 {fact.chosen && <Sparkles size={14} className='mt-0.5 shrink-0' aria-label='Highlighted by Hanasand AI'/>}

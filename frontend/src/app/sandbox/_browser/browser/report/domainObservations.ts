@@ -21,7 +21,7 @@ export function domainSnapshot(report: BrowserReport,date?: string,href?: string
     const at=Date.parse(date||report.runs?.find(r=>r.id===report.runId)?.startedAt||report.exportedAt||'')
     const context=report.domainContext
     const intelligence=context?.domain===getDomain(host,{allowPrivateDomains:true})&&Array.isArray(context?.facts)?context:undefined
-    return {intelligence,registrations:registrationHistory(report,host),host,destination,addresses:[...addresses],certificates:[...certificates],at,href}
+    return {change:registrantChange(report,host),intelligence,registrations:registrationHistory(report,host),host,destination,addresses:[...addresses],certificates:[...certificates],at,href}
 }
 
 // Compare user-supplied RDAP snapshots locally. Retain no contacts, handles or raw records.
@@ -50,4 +50,31 @@ export function registrationHistory(report: BrowserReport,host: string){
         &&(r.organization===null||typeof r.organization==='string'))
         .sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt))
     return sorted.filter((r,i)=>!i||r.organization!==sorted[i-1].organization)
+}
+
+// Compare public observations only. A change in the recorded name does not prove a sale.
+export function registrantChange(report: BrowserReport,host: string){
+    const domain=getDomain(host,{allowPrivateDomains:true})
+    const facts=report.domainContext?.domain===domain?report.domainContext?.facts:undefined
+    const observations=registrationHistory(report,host)
+        .map(r=>({name:r.organization,day:r.observedAt.slice(0,10)}))
+    for(const f of Array.isArray(facts)?facts:[]){
+        if(['WHOIS','RDAP registrant'].includes(f.source)&&typeof f.text==='string'&&f.date)
+            observations.push({name:f.text,day:f.date})
+    }
+    const names=new Map<string,string>()
+    for(const {name,day} of observations){
+        if(!name||!/^\d{4}-\d\d-\d\d$/.test(day)||!(Date.parse(day)<=Date.now()))continue
+        const clean=name.trim().replace(/\s+/g,' ')
+        if(!clean)continue
+        if(names.has(day)&&names.get(day)?.toLowerCase()!==clean.toLowerCase())return 'Conflicting registrant records on '+day
+        names.set(day,clean)
+    }
+    const dates=[...names.keys()].sort().reverse()
+    for(let i=1;i<dates.length;i++){
+        const before=names.get(dates[i])!,after=names.get(dates[i-1])!
+        if(before.toLowerCase()!==after.toLowerCase())
+            return 'Registrant name changed between '+dates[i]+' and '+dates[i-1]+' · '+before+' → '+after
+    }
+    return ''
 }
