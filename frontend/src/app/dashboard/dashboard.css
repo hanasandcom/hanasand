@@ -18,7 +18,6 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-}
 
 .dashboard-surface > .grid.content-start.min-h-full > *,
 .dashboard-surface :where(form, fieldset, legend, label, select, textarea, input:not([type=checkbox], [type=radio], [type=range])) {
