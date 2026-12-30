@@ -1,16 +1,12 @@
+import { CartEdit } from './cartEdit'
 import { useState } from 'react'
 import { Check, Croissant, Minus, Plus, Server, Wheat } from 'lucide-react'
 
 type Props = { view: number }
 
-export function Workspace({ view }: Props) {
+export function Workspace({ view, progress }: Props & { progress: number }) {
     const [quantity, setQuantity] = useState(2)
-    if (view === 0) return (
-        <div className='grid gap-4'>
-            <p><strong className='text-ui-danger'>Hanasand AI</strong> · Add quantity controls and update the total.</p>
-            <pre data-type className='whitespace-pre-wrap rounded-lg bg-ui-canvas p-3 font-mono text-[0.92em] leading-6'><span className='text-ui-muted line-through'>− const total = price</span>{'\n'}{'+ const [qty, setQty] = useState(2)\n+ const total = price * qty\n+ const add = () => setQty(qty + 1)\n+ const remove = () =>\n+   setQty(Math.max(0, qty - 1))'}</pre>
-        </div>
-    )
+    if (view === 0) return <CartEdit progress={progress} />
     if (view === 1) return (
         <div>
             <p className='mb-3 font-mono text-ui-muted'>$ bun test cart.test.tsx</p>
