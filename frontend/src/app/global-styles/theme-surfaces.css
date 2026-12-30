@@ -147,3 +147,8 @@ html.light :is(input, textarea, select):autofill {
     border-radius: 1rem;
   }
 }
+
+/* Dock help beside the profile actions so it cannot cover report controls. */
+.ti-support-trigger { display: none; }
+body:has(.support-assistant-dialog) .ti-support-trigger { display: grid; }
+body:has(.ti-support-trigger) .support-assistant-dialog + button { display: none; }

@@ -50,18 +50,20 @@ export default function ImportRepository({known}: {known: string[]}) {
             report('Import unavailable. Check your workspace in Hanasand AI before retrying. Private repositories require sign-in there.')
         } finally { setPending(false) }
     }
-    return <form className='grid gap-2 rounded-xl border border-ui-border p-4' onSubmit={event=>{
+    return <form className='mt-4 grid min-w-0 grid-cols-1 gap-2' onSubmit={event=>{
         event.preventDefault()
         if (!pending) void connect(String(new FormData(event.currentTarget).get('repository')))
     }}>
         <label htmlFor='repository' className='font-semibold'>Public GitHub repository</label>
         <div className='flex flex-wrap gap-2'>
-            <input className='min-w-0 grow rounded-lg bg-ui-panel p-3' id='repository' name='repository'
+            <input className='min-w-0 flex-1 basis-52 rounded-lg border border-ui-border bg-ui-panel px-3 py-2'
+                id='repository' name='repository'
                 required disabled={pending} placeholder='https://github.com/owner/project'/>
-            <button className='flex items-center gap-2 rounded-lg bg-ui-text px-4 py-3 text-ui-canvas' disabled={pending}>
+            <button className='flex items-center gap-2 rounded-lg bg-ui-text px-4 py-2 text-ui-canvas' disabled={pending}>
                 <GitBranch size={16}/> Connect repository</button>
         </div>
-        <p className='text-ui-muted'>Copies the default branch into a new personal workspace. Review the source before deploying.</p>
+        <p className='text-xs leading-5 text-ui-muted'>
+            Copies the default branch into a new personal workspace. Review the source before deploying.</p>
         {message && <p role='status'>{message}</p>}
     </form>
 }

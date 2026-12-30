@@ -34,7 +34,7 @@ export default function CheckSource({source}: {source: Source}) {
         } catch { setError('Git status unavailable. Check the branch in the editor.') }
         finally { setChecking(false) }
     }
-    return <div className='grid min-w-0 gap-3 text-xs sm:col-span-2'>
+    return <div className='grid min-w-0 gap-3 text-xs col-span-full min-w-0'>
         <div className='flex flex-wrap items-center gap-3'>
             <span className='wrap-anywhere font-mono'>{source.branch}</span>
             <button type='button' className='inline-flex items-center gap-1 text-ui-text' onClick={check} disabled={checking}>
@@ -55,7 +55,7 @@ export default function CheckSource({source}: {source: Source}) {
             </ul>
             {!!status.files.length && <p>Commit and push changes in the editor to include them in the launch.</p>}
         </div>}
-        {alias && <div className='flex gap-4'>
+        {alias && <div className='flex flex-wrap gap-3'>
             <a href={previewEndpoint(alias)} target='_blank' rel='noopener noreferrer'>Workspace preview ↗</a>
             <Link href={'/test?preview='+encodeURIComponent(alias)}>Check endpoint ↗</Link>
         </div>}

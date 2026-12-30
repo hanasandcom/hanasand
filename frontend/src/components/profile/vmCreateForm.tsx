@@ -110,8 +110,8 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     }
     if (flow.panel) return flow.panel
     if (creating) return <VmProgress text={`Requesting resources for ${name}…`} />
-    return <form id={id} onSubmit={create} className={visible ? 'grid min-w-0 gap-4' : 'hidden'}>
-        <div className='grid min-w-0 gap-3 md:grid-cols-[1fr_1fr_1.35fr]'>
+    return <form id={id} onSubmit={create} className={visible ? '@container/vm grid min-w-0 grid-cols-1 gap-4 wrap-anywhere' : 'hidden'}>
+        <div className='grid min-w-0 gap-3 grid-cols-1 @min-[44rem]/vm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.35fr)]'>
             <VmNameField {...{ nameInput, name, setName, creating }} />
             <VmOperatingSystemPicker creatingVm value={operatingSystem} onChange={value => {
                 flow.clear(); setOperatingSystem(value)
@@ -154,20 +154,32 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                 <fieldset disabled={creating} className='min-w-0'>
                     <legend className='sr-only'>Install services</legend>
                     <VmServiceTabs selected={selectedServices} os={operatingSystem} key={String(visible)}>{group =>
-                        <div className='grid gap-2 sm:grid-cols-2 xl:grid-cols-4'>
-                            {vmServices.filter(service => service.group === group && isVmServiceAvailableOnOs(service.id, operatingSystem)).map(service => <label key={service.id} className='flex cursor-pointer items-start gap-2 rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5'>
-                                <input type='checkbox' checked={selectedServices.includes(service.id)} disabled={(projectFiles.length > 0 && ['nodejs', 'website', 'minecraft-java'].includes(service.id)) || (projectFiles.length > 0 && isVmGameServer(service.id))} onChange={event => {
-                                    setSelectedServices(current => event.target.checked
-                                        ? [...current.filter(id => !isVmGameServer(service.id) || !isVmGameServer(id)), service.id]
-                                        : current.filter(id => id !== service.id))
-                                    if (service.id === 'minecraft-java' && event.target.checked && resourcePlan === 'small') setResourcePlan('standard')
-                                    if (service.id.startsWith('game-') && event.target.checked) {
-                                        setOperatingSystem('ubuntu-24.04')
-                                        fitGameResources(service.id)
-                                    }
-                                }} className='mt-1 accent-ui-primary' />
-                                <span className='grid'><span className='text-sm font-medium text-ui-text'>{service.label}</span><span className='text-xs text-ui-muted'>{service.description}</span></span>
-                            </label>)}
+                        <div className='grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-1'>
+                            {vmServices.filter(service => service.group === group && isVmServiceAvailableOnOs(service.id, operatingSystem))
+                                .map(service => <label key={service.id}
+                                    className='flex min-w-0 cursor-pointer items-start gap-2 rounded-lg p-2
+                                        hover:bg-ui-raised has-checked:bg-ui-primary/10'>
+                                    <input type='checkbox' checked={selectedServices.includes(service.id)}
+                                        disabled={(projectFiles.length > 0 &&
+                                            ['nodejs', 'website', 'minecraft-java'].includes(service.id)) ||
+                                            (projectFiles.length > 0 && isVmGameServer(service.id))}
+                                        onChange={event => {
+                                            setSelectedServices(current => event.target.checked
+                                                ? [...current.filter(id => !isVmGameServer(service.id) || !isVmGameServer(id)), service.id]
+                                                : current.filter(id => id !== service.id))
+                                            if (service.id === 'minecraft-java' && event.target.checked && resourcePlan === 'small') {
+                                                setResourcePlan('standard')
+                                            }
+                                            if (service.id.startsWith('game-') && event.target.checked) {
+                                                setOperatingSystem('ubuntu-24.04')
+                                                fitGameResources(service.id)
+                                            }
+                                        }} className='mt-1 accent-ui-primary' />
+                                    <span className='grid min-w-0 gap-0.5'>
+                                        <span className='text-sm font-medium text-ui-text'>{service.label}</span>
+                                        <span className='text-xs text-ui-muted'>{service.description}</span>
+                                    </span>
+                                </label>)}
                         </div>
                     }</VmServiceTabs>
                 </fieldset>

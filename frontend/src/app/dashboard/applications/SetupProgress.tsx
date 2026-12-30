@@ -14,14 +14,16 @@ export default function SetupProgress({apps, connected}: {apps: Operation[], con
         ['Publish a website',!!published,running ? appLink(running)+'#domains' : '/applications?new=1'],
     ] as const
     const count = steps.filter(([,done])=>done).length
-    return <details className='rounded-xl border border-ui-border p-4' open={count<steps.length}>
-        <summary className='cursor-pointer font-semibold'>First application · {count} of {steps.length} steps complete</summary>
-        <ol className='mt-3 grid gap-2 sm:grid-cols-2'>{steps.map(([label,done,href])=>{
+    return <details className='border-y border-ui-border py-3' open={count<steps.length}>
+        <summary className='cursor-pointer font-medium'>First application
+            <span className='ml-2 text-xs font-normal text-ui-muted'>{count} of {steps.length} complete</span></summary>
+        <ol className='mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-x-3'>{steps.map(([label,done,href])=>{
             const Icon = done ? CheckCircle2 : Circle
-            return <li key={label}><Link className='flex items-center gap-2 py-2 hover:underline' href={href}>
-                <Icon size={16} aria-label={done?'Complete':'Pending'}/>{label}</Link></li>
+            return <li key={label}><Link className='flex min-w-0 items-center gap-2 py-2 text-sm hover:underline' href={href}>
+                <Icon className={done?'shrink-0 text-emerald-500':'shrink-0 text-ui-muted'}
+                    size={15} aria-label={done?'Complete':'Pending'}/>{label}</Link></li>
         })}</ol>
-        <p className='mt-2 text-xs text-ui-muted'>Based on connected repositories, current launches and matching public ports.
+        <p className='mt-2 text-xs text-ui-muted'>
             {' '}<Link href='/automation' className='underline'>Set up monitoring</Link> · <Link href='/download' className='underline'>Get the app</Link></p>
     </details>
 }

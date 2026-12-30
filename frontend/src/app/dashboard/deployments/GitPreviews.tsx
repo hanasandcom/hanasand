@@ -65,10 +65,10 @@ export default function GitPreviews({targets,sources,deployments,scope}: Pick<Se
     }
 
     return <details onToggle={e=>{if (e.currentTarget.open && !watches) void refresh()}}>
-        <summary className='flex cursor-pointer items-center gap-2 rounded-xl bg-ui-panel p-3'>
+        <summary className='flex cursor-pointer items-center gap-2 border-b border-ui-border py-3'>
             <GitBranch size={16}/> Automatic GitHub previews
         </summary>
-        <div className='space-y-3 rounded-xl bg-ui-panel p-4'>
+        <div className='min-w-0 space-y-3 py-3 wrap-anywhere'>
             <p className='text-ui-muted'>Start with a private GitHub preview. We check for changes about every five minutes
                 and deploy the latest branch to staging. Enabling skips the current revision.
                 Add an open pull request number for a guarded single-service preview on the same repository.

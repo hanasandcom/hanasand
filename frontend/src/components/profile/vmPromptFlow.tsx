@@ -37,14 +37,14 @@ export function usePromptFlow(visible: boolean, id: string, name: string, setNam
         }
     }
     const panel = step === 'plan' ? <VmProgress text='Choosing an image, resources and software…' />
-        : step === 'name' ? <form key='suggested-name' className='mx-auto grid max-w-sm gap-4' onSubmit={event => {
+        : step === 'name' ? <form key='suggested-name' className='mx-auto grid w-full min-w-0 max-w-sm gap-4' onSubmit={event => {
             event.preventDefault()
             setStep('submit')
         }}>
             <label className='grid gap-2 font-semibold'>What should we call this VM?
                 <input autoFocus required pattern='[a-z][a-z0-9-]{0,61}[a-z0-9]' maxLength={63}
                     title='Use lowercase letters, numbers and hyphens. Start with a letter and end with a letter or number.'
-                    className='rounded-lg border border-ui-border bg-ui-raised p-3 font-normal'
+                    className='w-full min-w-0 rounded-lg border border-ui-border bg-ui-raised p-3 font-normal'
                     value={name} onFocus={event => event.target.select()} onChange={event => setName(event.target.value)} />
             </label>
             <button className='justify-self-end rounded-lg bg-ui-primary px-4 py-2 text-sm font-semibold text-ui-on-primary'>

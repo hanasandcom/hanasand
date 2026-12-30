@@ -13,7 +13,7 @@ import { launchBlock, reusableProbe } from './launchPlan'
 import CheckSource from './checkSource'
 import type { Services } from './data'
 
-const field = 'block w-full min-w-0 rounded-lg border border-ui-border bg-ui-panel p-2 text-ui-text mt-1'
+const field = 'mt-1.5 block h-10 w-full min-w-0 max-w-full truncate rounded-lg border border-ui-border bg-ui-panel px-3 text-ui-text'
 
 type Inputs = Pick<Services, 'targets' | 'sources' | 'allowPreview' | 'deployments' | 'quota'>
 
@@ -47,59 +47,60 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
     const replacing = preview && target!=='@preview' && deployments.some(d=>d.vmName===target && d.status==='running')
     const blocked = launchBlock(replacing && quota ? {...quota, runningRemaining:1} : quota, target === '@preview')
     const formKey = JSON.stringify([selected.id, selected.repositoryId, selected.branch, prior?.run.id])
-    return <form className='grid gap-4 rounded-xl border border-ui-border p-4 text-sm text-ui-muted' onSubmit={async event=>{
-        event.preventDefault()
-        showApplication('')
-        const form = new FormData(event.currentTarget)
-        let vmName = String(form.get('vmName'))
-        const environment = preview ? 'staging' : String(form.get('environment'))
-        const fresh = vmName==='@preview'
-        if (!selected.deployable || target!==vmName || (fresh ? !allowPreview : !available.some(t=>t.name===vmName))) return
-        const destination = fresh ? 'a new personal VM using your compute quota' : vmName
-        const confirm = 'Deploy '+selected.name+' from remote branch '+selected.branch+' to '+destination+' ('+environment+')?'
-        if (pending || blocked || !window.confirm(confirm)) return
-        const controller = new AbortController()
-        request.current = controller
-        const input = {
-            conversationId:selected.id,expectedRepositoryId:selected.repositoryId,environment,port:form.get('port'),
-            healthPath:form.get('healthPath'),accessPolicy:'owner_only',
-            gitlabToken:selected.gitlab ? String(form.get('gitlabToken') || '').trim() || undefined : undefined,
-            runtimeSecrets:preview ? undefined : runtimeValues(form),
-        }
-        event.currentTarget.querySelectorAll<HTMLInputElement>('input[data-runtime-secret]').forEach(element=>{element.value=''})
-        setPending(true)
-        if (fresh) {
-            try { vmName = await provisionPreview(set, controller.signal) }
-            catch (error) {
-                set(error instanceof Error ? error.message : 'Check the preview machine before retrying.')
-                setPending(false)
-                router.refresh()
-                return
+    return <form className='@container/launch grid min-w-0 grid-cols-1 gap-4 py-1 text-sm text-ui-muted wrap-anywhere'
+        onSubmit={async event=>{
+            event.preventDefault()
+            showApplication('')
+            const form = new FormData(event.currentTarget)
+            let vmName = String(form.get('vmName'))
+            const environment = preview ? 'staging' : String(form.get('environment'))
+            const fresh = vmName==='@preview'
+            if (!selected.deployable || target!==vmName || (fresh ? !allowPreview : !available.some(t=>t.name===vmName))) return
+            const destination = fresh ? 'a new personal VM using your compute quota' : vmName
+            const confirm = 'Deploy '+selected.name+' from remote branch '+selected.branch+' to '+destination+' ('+environment+')?'
+            if (pending || blocked || !window.confirm(confirm)) return
+            const controller = new AbortController()
+            request.current = controller
+            const input = {
+                conversationId:selected.id,expectedRepositoryId:selected.repositoryId,environment,port:form.get('port'),
+                healthPath:form.get('healthPath'),accessPolicy:'owner_only',
+                gitlabToken:selected.gitlab ? String(form.get('gitlabToken') || '').trim() || undefined : undefined,
+                runtimeSecrets:preview ? undefined : runtimeValues(form),
             }
-            if (controller.signal.aborted) return
-            chooseTarget(vmName)
-        }
-        set('Starting deployment…')
-        try {
-            const response = await aiClientRequest('/ai/deployments',{method:'POST',body:JSON.stringify({...input,vmName})})
-            const result = await response.json()
-            if (allowPreview && result.deployment?.serviceName && result.deployment.vmName) showApplication(appLink(result.deployment))
-            if (result.deployment?.status==='running') set(preview
-                ? 'Preview passed its health check. Deploy to a regular VM to publish.'
-                : 'Private health check passed. Review deployment history for details.')
-            else set(result.deployment ? 'Deployment status · '+result.deployment.status+' · Check deployment history.'
-                : 'Could not start deployment. Check the target and quota.')
-        } catch { set('Result unknown. Check the history before retrying.') }
-        finally {setPending(false);router.refresh()}
-    }}>
-        <fieldset disabled={pending} className='grid min-w-0 gap-3 sm:grid-cols-2'>
-            <label className='min-w-0 sm:col-span-2'>Repository and conversation
+            event.currentTarget.querySelectorAll<HTMLInputElement>('input[data-runtime-secret]').forEach(element=>{element.value=''})
+            setPending(true)
+            if (fresh) {
+                try { vmName = await provisionPreview(set, controller.signal) }
+                catch (error) {
+                    set(error instanceof Error ? error.message : 'Check the preview machine before retrying.')
+                    setPending(false)
+                    router.refresh()
+                    return
+                }
+                if (controller.signal.aborted) return
+                chooseTarget(vmName)
+            }
+            set('Starting deployment…')
+            try {
+                const response = await aiClientRequest('/ai/deployments',{method:'POST',body:JSON.stringify({...input,vmName})})
+                const result = await response.json()
+                if (allowPreview && result.deployment?.serviceName && result.deployment.vmName) showApplication(appLink(result.deployment))
+                if (result.deployment?.status==='running') set(preview
+                    ? 'Preview passed its health check. Deploy to a regular VM to publish.'
+                    : 'Private health check passed. Review deployment history for details.')
+                else set(result.deployment ? 'Deployment status · '+result.deployment.status+' · Check deployment history.'
+                    : 'Could not start deployment. Check the target and quota.')
+            } catch { set('Result unknown. Check the history before retrying.') }
+            finally {setPending(false);router.refresh()}
+        }}>
+        <fieldset disabled={pending} className='grid min-w-0 grid-cols-1 gap-3 [&>label]:min-w-0 @min-[30rem]/launch:grid-cols-2'>
+            <label className='min-w-0 col-span-full'>Repository and conversation
                 <select className={field} value={selected.id} onChange={e=>{choose(e.target.value);pickPrior('');resetTarget('')}}>
                     {sources.map(s=><option key={s.id} value={s.id}>{s.name} · {s.title}</option>)}
                 </select>
             </label>
             <CheckSource key={formKey} source={selected}/>
-            {profiles.length > 0 && <label className='min-w-0 sm:col-span-2'>
+            {profiles.length > 0 && <label className='min-w-0 col-span-full'>
                 Reuse a launch configuration
                 <select value={prior?.run.id ?? ''} className={field} onChange={event => {
                     pickPrior(event.target.value)
@@ -112,16 +113,19 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                     </option>)}
                 </select>
             </label>}
-            {prior && <div className='grid gap-2 text-xs sm:col-span-2'>
+            {prior && <div className='grid gap-2 text-xs col-span-full'>
                 <p>Copied the port and health path. Choose a target and review its saved variables.
                     Launches use the latest remote branch, which may have changed since this run.</p>
                 {allowPreview && <button type='button' className='justify-self-start rounded-lg bg-ui-raised px-3 py-2 text-ui-text'
                     onClick={() => resetTarget('@preview')}>Use a new isolated preview</button>}
             </div>}
-            <p className='text-xs sm:col-span-2'>{!selected.deployable ? bridgeRestriction : preview
-                ? 'Dedicated staging VM · counts toward your quota until you end the preview.' : stagingNotice}</p>
+            <p className='text-xs col-span-full'>{!selected.deployable ? bridgeRestriction : preview
+                ? 'Dedicated staging VM · counts toward your quota until you end the preview.' : environmentName === 'production'
+                    ? 'Production deployment can replace the running service on ' + (target || 'the selected VM') + '.'
+                    : stagingNotice}</p>
             <fieldset key={formKey} disabled={!selected.deployable}
-                className='grid min-w-0 gap-3 disabled:opacity-50 sm:col-span-2 sm:grid-cols-2'>
+                className='grid min-w-0 grid-cols-1 gap-3 [&>label]:min-w-0
+                    disabled:opacity-50 col-span-full @min-[30rem]/launch:grid-cols-2'>
                 <label>Target<select required className={field} name='vmName' value={target}
                     onChange={e=>{changeEnv('staging'); resetTarget(e.target.value)}}>
                     <option disabled value=''>Choose a VM</option>
@@ -135,22 +139,28 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                     <ServiceSettings key={JSON.stringify([target,environmentName,selected.id,selected.branch])}
                         conversationId={selected.id} vmName={target} environment={environmentName} repositoryId={selected.repositoryId}
                         name={selected.name} github={!selected.gitlab} branch={selected.branch}/>}
-                {selected.gitlab && selected.owned && <label className='sm:col-span-2' data-private>
+                {selected.gitlab && selected.owned && <label className='col-span-full' data-private>
                     One-time GitLab token · private repositories only
                     <input key={target} type='password' autoComplete='off' className={field} name='gitlabToken'
                         data-runtime-secret placeholder='read_repository'/>
                 </label>}
-                {!prior && selected.profile?.framework && <p className='sm:col-span-2'>Detected {selected.profile.framework}. Check the suggested port and health path against your container.</p>}
+                {!prior && selected.profile?.framework && <p className='col-span-full'>Detected {selected.profile.framework}.
+                    Check the suggested port and health path against your container.</p>}
                 <label>Port<input className={field} key={selected.id} required name='port' type='number'
                     min={1} max={65535} defaultValue={prior?.probe.port ?? selected.profile?.port ?? (selected.api ? 3001 : 3000)}/></label>
                 <label>Health path<input className={field} key={selected.id} required name='healthPath'
                     pattern='/.*' defaultValue={prior?.probe.path ?? selected.profile?.health ?? (selected.api ? '/ready' : '/')}/></label>
-                {!!selected.variables.length && <p className='break-all sm:col-span-2'>
+                {!!selected.variables.length && <p className='break-all col-span-full'>
                     Environment keys · {selected.variables.join(', ')}</p>}
-                <Link className='self-center' href={'/ai/'+encodeURIComponent(selected.id)}>Open workspace ↗</Link>
-                {blocked && <p role='status' className='sm:col-span-2'>{blocked}</p>}
-                <button disabled={!selected.deployable || !!blocked}
-                    className='rounded-lg bg-ui-raised p-2 text-ui-text'>Deploy · Owner only</button>
+                {blocked && <p role='status' className='col-span-full'>{blocked}</p>}
+                <div className='col-span-full flex flex-wrap items-center justify-between gap-3 border-t border-ui-border pt-3'>
+                    <Link className='self-center hover:text-ui-text' href={'/ai/'+encodeURIComponent(selected.id)}>Open workspace ↗</Link>
+                    <button aria-label={'Deploy · Owner only · ' + (preview ? 'Preview' : environmentName)}
+                        disabled={!selected.deployable || !!blocked}
+                        className='min-h-10 rounded-lg bg-ui-text px-4 font-medium text-ui-canvas disabled:opacity-50'>
+                        {pending ? 'Deploying…' : preview ? 'Deploy preview' : 'Deploy to ' + environmentName}
+                    </button>
+                </div>
             </fieldset>
         </fieldset>
         {published && <Link className='underline' href={published}>Open application ↗</Link>}

@@ -41,7 +41,7 @@ async function receipt(session?: string) {
 
 export default async function Purchase({ searchParams }: { searchParams: Promise<{session_id?: string}> }) {
     const order = await receipt((await searchParams).session_id).catch(() => undefined)
-    return <main className='mx-auto w-full max-w-xl px-5 py-16 text-ui-text md:py-24'>
+    return <main className='mx-auto w-full max-w-xl px-5 py-8 text-ui-text sm:py-14'>
         {order ? <Welcome key={order.subscription} {...order}/> : <section className='space-y-4'>
             <h1 className='text-2xl font-semibold'>We couldn’t verify this purchase</h1>
             <p className='text-sm text-ui-muted'>Check billing with the account you used at checkout before paying again.</p>

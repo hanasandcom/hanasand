@@ -28,16 +28,17 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
     const steps = goal ? (goal.id === 'monitor' ? [tasks[3]] : [tasks[0], tasks[2], tasks[3]]) : tasks
     const completed = steps.filter(t=>t.done).length
     const next = steps.find(t=>!t.done && !t.unknown)
-    return <DashboardPage><section className='mx-auto max-w-3xl px-4 py-10'>
+    return <DashboardPage><section className='mx-auto w-full min-w-0 max-w-2xl px-1 py-6 wrap-anywhere sm:px-4'>
         {goal ? <Start key={goal.id} goalId={goal.id}/> : <h1 className='text-3xl font-bold tracking-tight'>Set up workspace</h1>}
-        <p className='mt-5 text-sm text-ui-muted'>{completed} of {steps.length} complete</p>
-        <progress aria-label='Setup progress' value={completed} max={steps.length} className='mt-2 mb-6 h-1 w-full accent-ui-danger'/>
+        <p className='mt-5 text-xs text-ui-muted'>{completed} of {steps.length} complete</p>
+        <progress aria-label='Setup progress' value={completed} max={steps.length} className='mt-2 mb-2 h-1 w-full accent-ui-primary'/>
         {steps.map(t=>{
             const Icon = t.done ? Check : Circle
-            return <Link key={t.title} href={t.href} className='flex items-center gap-3 border-b border-ui-border py-4 text-sm'>
+            return <Link key={t.title} href={t.href} className='flex items-center gap-2 py-2.5 text-sm hover:text-ui-primary'>
                 <Icon size={16} className={t.done?'text-ui-text':'text-ui-muted'}/>
-                <span className='flex-1'>{t.title}</span>
-                <span className='text-xs text-ui-muted'>{t===next?'Up next':t.unknown && !t.done?'Status unavailable':''}</span>
+                <span className='min-w-0 flex-1'>{t.title}</span>
+                <span className='max-w-[38%] text-right text-xs text-ui-muted'>
+                    {t===next?'Up next':t.unknown && !t.done?'Status unavailable':''}</span>
                 <ArrowUpRight size={15}/>
             </Link>
         })}

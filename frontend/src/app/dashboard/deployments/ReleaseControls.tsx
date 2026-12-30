@@ -104,10 +104,11 @@ export default function ReleaseControls({scope}: {scope?: {vmName: string, servi
         void submit('/ai/releases/'+encodeURIComponent(source.id)+'/'+action,{current:current.id,revision,confirm:phrase})
     }
     return <details id='release-controls' open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
-        <summary className='flex cursor-pointer items-center gap-2 rounded-xl bg-ui-panel p-3'>
+        <summary className='flex cursor-pointer items-center gap-2 border-b border-ui-border py-3'>
             <GitCompare size={16}/> Compare releases, promote or roll back
         </summary>
-        <div className='grid min-w-0 gap-3 rounded-xl bg-ui-panel p-4'>
+        <div className='grid min-w-0 grid-cols-1 gap-3 py-3 wrap-anywhere
+            [&_label]:min-w-0 [&_select]:min-w-0 [&_input]:min-w-0 [&_input]:max-w-full'>
             <p className='text-ui-muted'>Use private GitHub deployments with a stateless Compose build and Docker health check.
                 Launch staging and production on separate VMs from the same imported branch.</p>
             {inventory && !active.length && <p>No verified active releases yet.</p>}

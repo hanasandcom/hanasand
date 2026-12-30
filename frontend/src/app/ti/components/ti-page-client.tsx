@@ -162,7 +162,7 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
     ))
     if (busy) return <SearchLoading query={query} />
     if (visible?.queryKind === 'actor' && hasUsableResult && !error) {
-        return <main className='mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-5 py-4'>
+        return <main className='mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 pt-1 pb-8'>
             <ActorToolbar saved={savedSearches.some(item => item.query.toLowerCase() === visible.query.toLowerCase())}
                 save={saveCurrentSearch} refresh={() => void executeSearch(visible.query)} error={savedSearchError} />
             <Results key={visible.query} result={visible} error={error} />
@@ -172,7 +172,7 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
     }
     return (
         <div className={visible
-            ? 'mx-auto grid w-full min-w-0 max-w-7xl gap-6'
+            ? 'mx-auto grid w-full min-w-0 max-w-7xl grid-cols-1 gap-5'
             : 'mx-auto grid min-h-[calc(100vh-9rem)] w-full max-w-[45rem] place-content-center gap-5 py-10'}>
             <SearchWorkspaceControls
                 query={query}

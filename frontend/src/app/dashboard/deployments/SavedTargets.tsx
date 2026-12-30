@@ -25,7 +25,7 @@ export default function SavedTargets() {
         } catch { fail(true) }
         finally { pending(false) }
     }
-    return <details id='saved-access' className='rounded-xl bg-ui-panel p-3'
+    return <details id='saved-access' className='border-b border-ui-border py-3'
         onToggle={event=>{if (event.currentTarget.open) void refresh()}}>
         <summary className='cursor-pointer'>Manage saved deployment access</summary>
         <p className='py-3 text-xs'>Save variables or issue a CI token in New deployment. Remove access here even after a VM stops.</p>

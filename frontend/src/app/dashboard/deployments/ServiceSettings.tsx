@@ -54,7 +54,7 @@ export default function ServiceSettings({github, name, ...scope}: Props) {
         finally { setPending(false) }
     }
     const button = 'w-fit rounded bg-ui-raised px-3 py-2 text-ui-text disabled:opacity-50'
-    return <details data-private className='sm:col-span-2' onToggle={event=>{
+    return <details data-private className='col-span-full min-w-0' onToggle={event=>{
         if (event.currentTarget.open) void update('inspect')
         else reveal('')
     }}>

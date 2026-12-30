@@ -31,9 +31,9 @@ export default function Center({targets,sources,deployments,releases,quota,ready
     const matches = (text: string)=>text.toLowerCase().includes(query.trim().toLowerCase())
     const runs = deployments.filter(d=>matches([d.vmName,d.serviceName,d.status].join(' ')))
     const versions = releases.filter(r=>matches([r.vmName,r.id,r.status].join(' ')))
-    return <section className='mx-auto w-full max-w-4xl space-y-5 py-6 text-sm'>
+    return <section className='mx-auto w-full min-w-0 max-w-4xl wrap-anywhere space-y-5 py-6 text-sm'>
         <header className='flex items-center justify-between'>
-            <h1 className='text-3xl font-bold tracking-tight'>Deployments</h1>
+            <h1 className='text-2xl font-semibold tracking-tight'>Deployments</h1>
             <button disabled={busy} aria-label='Refresh deployments' onClick={()=>start(()=>router.refresh())}
                 className='rounded-lg p-3 hover:bg-ui-panel'>
                 <RefreshCw size={17} className={busy?'animate-spin':''}/>
@@ -46,17 +46,20 @@ export default function Center({targets,sources,deployments,releases,quota,ready
             {quota && <span>{quota.remaining} launches left · resets {stamp(quota.resetsAt)}</span>}
         </div>
         <PreviewInventory targets={targets}/>
-        {allowPreview && ready && <SavedTargets/>}
-        {allowPreview && ready && <ReleaseControls/>}
-        {allowPreview && ready && <GitPreviews targets={targets} sources={sources} deployments={deployments}/>}
+
         {!ready ? <p role='status'>Deployment history unavailable. Refresh to retry.</p> : <>
-            <details>
-                <summary className='mb-3 flex cursor-pointer items-center gap-2 rounded-xl bg-ui-panel p-3'>
-                    <Rocket size={16}/> New deployment</summary>
-                <Launch allowPreview={allowPreview} sources={sources} targets={targets} deployments={deployments} quota={quota}/>
-            </details>
+            <div className='min-w-0 border-t border-ui-border'>
+                <details>
+                    <summary className='flex cursor-pointer items-center gap-2 border-b border-ui-border py-3'>
+                        <Rocket size={16}/> New deployment</summary>
+                    <Launch allowPreview={allowPreview} sources={sources} targets={targets} deployments={deployments} quota={quota}/>
+                </details>
+                {allowPreview && <GitPreviews targets={targets} sources={sources} deployments={deployments}/>}
+                {allowPreview && <ReleaseControls/>}
+                {allowPreview && <SavedTargets/>}
+            </div>
             <div className='flex flex-wrap justify-between gap-3'>
-                <div className='rounded-xl bg-ui-panel p-1'>
+                <div className='flex flex-wrap rounded-lg bg-ui-panel p-1'>
                     {['Launches','Releases'].map((name,i)=><button key={name} aria-pressed={history===!!i}
                         onClick={()=>{toggle(!!i);search('')}}
                         className='rounded-lg px-3 py-2 text-ui-muted aria-pressed:bg-ui-raised aria-pressed:text-ui-text'>{name}</button>)}

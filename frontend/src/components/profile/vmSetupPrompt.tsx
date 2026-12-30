@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { ArrowUp, Sparkles } from 'lucide-react'
 
 const examples = [
     'Next.js frontend for a bakery…',
@@ -28,13 +28,9 @@ export default function VmSetupPrompt({ visible, value, creating, generate, onCh
     }, [visible, focused, value, creating])
 
     const disabled = creating || value.trim().length < 3
-    return <div className={'flex min-w-0 items-center rounded-lg border border-ui-border bg-ui-raised '
+    return <div className={'flex min-w-0 items-center gap-2 rounded-xl border border-ui-border bg-ui-panel py-1 pl-3 pr-1 '
         + 'focus-within:ring-2 focus-within:ring-ui-primary/40'}>
-        <button type='button' aria-label='Create VM from description' title='Create VM from description (Enter)'
-            onClick={generate} disabled={disabled}
-            className='grid size-10 shrink-0 place-items-center rounded-lg text-ui-primary hover:bg-ui-panel disabled:text-ui-muted'>
-            <Sparkles className='size-4' />
-        </button>
+        <Sparkles className='size-4 shrink-0 text-ui-muted' aria-hidden/>
         <input value={value} onChange={event => onChange(event.target.value)}
             aria-label='Describe what you want to build'
             placeholder={examples[example]} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
@@ -44,6 +40,12 @@ export default function VmSetupPrompt({ visible, value, creating, generate, onCh
                 event.preventDefault()
                 if (!disabled && !event.repeat) void generate()
             }}
-            className='h-10 min-w-0 flex-1 bg-transparent pr-3 text-sm text-ui-text outline-none placeholder:text-ui-muted' />
+            className='h-10 min-w-0 flex-1 bg-transparent text-sm text-ui-text outline-none placeholder:text-ui-muted' />
+        <button type='button' aria-label='Create VM from description' title='Create VM from description (Enter)'
+            onClick={generate} disabled={disabled}
+            className='grid size-9 shrink-0 place-items-center rounded-full bg-ui-text text-ui-canvas
+                disabled:bg-ui-raised disabled:text-ui-muted'>
+            <ArrowUp className='size-4' />
+        </button>
     </div>
 }

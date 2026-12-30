@@ -23,9 +23,10 @@ export default function Applications({apps, selected, connected, input}: {apps: 
             : <input type='search' aria-label='Find an application' placeholder='Find an application, repository or server'
                 className='w-full rounded-xl border border-ui-border bg-ui-panel p-3' value={search} onChange={e=>setSearch(e.target.value)}/>}
         {!!apps.length && !matches.length && <p>No matching applications.</p>}
-        <div className='grid gap-3 sm:grid-cols-2'>{matches.map(a =>
-            <Link key={appKey(a)} href={appLink(a)} className='min-w-0 space-y-2 rounded-xl border border-ui-border bg-ui-panel p-5 wrap-anywhere hover:bg-ui-raised'>
-                <h2 className='flex items-center gap-2 text-lg font-semibold'><Boxes size={20}/>{a.serviceName}</h2>
+        <div className='grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]'>{matches.map(a =>
+            <Link key={appKey(a)} href={appLink(a)}
+                className='min-w-0 space-y-1 border-b border-ui-border px-2 py-3 wrap-anywhere hover:bg-ui-raised'>
+                <h2 className='flex items-center gap-2 text-base font-medium'><Boxes size={20}/>{a.serviceName}</h2>
                 <p>{a.vmName}{a.repo && ' · '+a.repo}</p>
                 <p className='flex items-center gap-2 text-ui-muted'><Activity size={16}/> Latest launch · {a.status}</p>
                 {a.website ? <p>{a.website}</p> : a.endpoint && <p>{new URL(a.endpoint).host}</p>}
@@ -40,7 +41,7 @@ export default function Applications({apps, selected, connected, input}: {apps: 
         <h2 className='text-xl font-semibold wrap-anywhere'>{app.serviceName} · {app.vmName}</h2>
         <nav aria-label='Application tools' className='flex flex-wrap gap-2'>
             {actions.map(([Icon, label, href]) => <Link key={label} href={href}
-                className='flex items-center gap-2 rounded-lg bg-ui-panel px-3 py-3 hover:bg-ui-raised'><Icon size={16}/>{label}</Link>)}
+                className='flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-ui-raised'><Icon size={16}/>{label}</Link>)}
         </nav>
         {app.website && <a href={'https://'+app.website+'/'} target='_blank' rel='noopener noreferrer' className='block underline wrap-anywhere'>Open {app.website} ↗</a>}
         <Delivery key={app.id} app={app} input={input}/>
