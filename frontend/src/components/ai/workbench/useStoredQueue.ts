@@ -1,3 +1,4 @@
+import {bufferFiles,packFiles,unpackFiles} from './storedFiles'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { QueuedPrompt } from './promptQueue'
 
@@ -6,7 +7,8 @@ type Update = (previous: Queue) => Queue
 
 
 // IndexedDB structured cloning keeps the File payloads intact across reloads.
-export function storedQueue(key: string, update?: (items: QueuedPrompt[]) => QueuedPrompt[]) {
+export async function storedQueue(key: string, update?: (items: QueuedPrompt[]) => QueuedPrompt[], retry=true): Promise<QueuedPrompt[]> {
+    let pending: File[]=[]
     const connection = new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('hanasand.ai.prompts', 1)
         request.onupgradeneeded = () => request.result.createObjectStore('queues')
@@ -20,14 +22,20 @@ export function storedQueue(key: string, update?: (items: QueuedPrompt[]) => Que
         const read = store.get(key)
         let items: QueuedPrompt[]
         read.onsuccess = () => {
-            items = read.result ?? []
+            items = (read.result ?? []).map(unpackFiles)
             if (!update) return
             items = update(items)
-            if (items.length) store.put(items, key)
+            pending=items.flatMap(item=>item.files)
+            if (items.length) store.put(items.map(packFiles), key)
             else store.delete(key)
         }
         transaction.oncomplete = () => resolve(items)
-        transaction.onabort = () => reject(transaction.error)
+        transaction.onabort = () => {
+            if(retry && pending.length && transaction.error?.name==='UnknownError'){
+                // The write aborted. Re-read under a new lock to include any intervening edits.
+                bufferFiles(pending).then(()=>storedQueue(key,update,false)).then(resolve,reject)
+            }else reject(transaction.error)
+        }
     }))
 }
 

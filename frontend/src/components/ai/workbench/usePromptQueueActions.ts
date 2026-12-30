@@ -87,10 +87,11 @@ export async function enqueuePrompt(state: WorkbenchState, conversation: AIConve
     files: FileList | File[] | null, onSubmitted?: () => void) {
     const id = crypto.randomUUID()
     const attachments = Array.from(files || [])
+    const answerId=state.isAuthenticated?crypto.randomUUID():undefined
     const saved=await state.setQueuedPromptsByConversation((previous) => ({
         ...previous,
         [conversation.id]: [...(previous[conversation.id] || []), {
-            id, prompt, files: attachments, ...(state.isAuthenticated ? {answerId:crypto.randomUUID()} : {}),
+            id, prompt, files: attachments, ...(answerId ? {answerId} : {}),
         }],
     }))
     if(saved===false || (state.composerRef && state.composerRef.current!==state.composer) || state.activeConversationIdRef?.current && state.activeConversationIdRef.current!==conversation.id)return

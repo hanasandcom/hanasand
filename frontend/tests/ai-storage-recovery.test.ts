@@ -63,3 +63,17 @@ test('device setup can recover without reloading the page',async()=>{
     expect(attempts).toBe(2)
     expect(window.hanasandDeviceProof).toBeDefined()
 })
+
+test('byte fallback preserves files across storage clones and further queue edits',async()=>{
+    const {bufferFiles,packFiles,unpackFiles}=await import('../src/components/ai/workbench/storedFiles')
+    const file=new File(['hello'],'letter.txt',{type:'text/plain',lastModified:42})
+    await bufferFiles([file])
+    const encoded=packFiles({files:[file],id:'42'})
+    expect(encoded.files[0]).not.toBeInstanceOf(File)
+    const restored=unpackFiles(structuredClone(encoded) as {files: File[];id: string})
+    expect(restored.id).toBe('42')
+    expect(restored.files[0].lastModified).toBe(42)
+    expect(restored.files[0].name).toBe('letter.txt')
+    expect(await restored.files[0].text()).toBe('hello')
+    expect(packFiles(restored).files[0]).not.toBeInstanceOf(File)
+})
