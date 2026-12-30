@@ -1,0 +1,47 @@
+name: Hanasand pull request checks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: {}
+concurrency:
+  group: hanasand-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build disposable preview and verify the local service
+        shell: bash
+        run: |
+          set -euo pipefail
+          port=$(jq -er '.port | select(type=="number" and . == floor and . > 0 and . <= 65535)' hanasand.json)
+          probe=$(jq -er '.healthPath | select(test("^/[a-zA-Z0-9_./~-]{0,255}$"))' hanasand.json)
+          [[ "$probe" != *//* && "$probe" != *..* ]]
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 180
+          curl --fail --silent --show-error --max-time 10 --output /dev/null "http://127.0.0.1:$port$probe"
+          if [ -f ./test-preview.sh ]; then bash ./test-preview.sh; fi
+      - name: Remove disposable containers and volumes
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+  report:
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository && !cancelled()
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Report the preview result on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RESULT: ${{ needs.preview.result }}
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body \
+            "Disposable preview for $GITHUB_SHA — $RESULT. Build and test logs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

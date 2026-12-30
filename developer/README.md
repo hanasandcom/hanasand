@@ -55,3 +55,19 @@ before applying. With the local override, skip provider registry initialization.
 For an existing configuration use `terraform import hanasand_delivery.app delivery`.
 Destroy clears the delivery probe only. This provider manages deployment configuration.
 It never creates or deletes a VM.
+
+## Test a proposed patch
+
+Review the suggested diff from the service incident report. Commit the approved
+edits and a regression test on a pull request branch. Copy review.yml to
+.github/workflows/review.yml on the trusted base branch. Include hanasand.json
+and a Compose project at the repository root. An optional test-preview.sh runs
+after the HTTP check and should exit nonzero for a failed regression.
+
+The workflow builds the pull request merge revision on a disposable GitHub-hosted
+runner without deployment credentials. It records build logs in Actions, checks
+the loopback endpoint and removes the Compose stack. A separate job with no checkout
+comments on same-repository pull requests. Omit the report job for checks without
+comments. Do not use a self-hosted runner or expose production secrets to these jobs.
+The temporary test service has no public URL. For a persistent preview use the
+dashboard's dedicated staging VM and connect the same-repository pull request.
