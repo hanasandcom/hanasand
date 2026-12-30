@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- Dormant TI workbench controls remain while the simplified public result view ships. */
 'use client'
 
+import { groupCoverage } from '../groupCoverage'
+
 import { actorBrief } from '@/utils/ti/actorBrief'
 
 import { analystWorkItemsFor, citationNames, formatDate } from '../pageClientShared'
@@ -30,18 +32,7 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
     const actionability = useMemo(() => buildTiActionability(result, actorIntel, victimObservations), [result, actorIntel, victimObservations])
     const actorArtifacts = useMemo(() => buildActorArtifacts(result, actorIntel, victimObservations, actionability), [result, actorIntel, victimObservations, actionability])
     const workItems = useMemo(() => analystWorkItemsFor(result, victimObservations, sourceUrlById, actionability), [result, victimObservations, sourceUrlById, actionability])
-    const coverage = useMemo(() => {
-        const groups = new Map<string, AnalystWorkItem[]>()
-        const visible = workItems.filter(item => item.kind === 'activity' || item.kind === 'exposure')
-        for (const item of visible.sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))) {
-            const headline = item.title.replace(/\s+-\s+[^-]{1,50}$/, '').toLowerCase().trim()
-            const key = actorQuery && headline.length >= 35 ? item.timestamp.slice(0,10) + headline : item.id
-            const group = groups.get(key) ?? []
-            group.push(item)
-            groups.set(key, group)
-        }
-        return [...groups.values()]
-    }, [actorQuery, workItems])
+    const coverage = useMemo(() => groupCoverage(workItems, actorQuery), [actorQuery, workItems])
     const recentItems = useMemo(() => coverage.map(group => group[0]), [coverage])
     const watchlist = useMemo(() => watchlistRelevanceFor(result, victimObservations, sources, actorIntel, actionability), [result, victimObservations, sources, actorIntel, actionability])
     const [selectedId, setSelectedId] = useState(recentItems[0]?.id ?? '')
