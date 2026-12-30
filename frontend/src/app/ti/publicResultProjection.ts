@@ -93,7 +93,7 @@ export function projectPublicResult(result: TiSearchResponse): TiSearchResponse 
                 catalogId: candidate.catalogId,
                 externalId: candidate.externalId,
                 canonicalName: publicTiText(candidate.canonicalName),
-                ...(candidate.catalogEntries?.length ? {
+                ...(candidate.catalogEntries?.length && !result.actorIdentity?.ambiguous ? {
                     catalogEntries: candidate.catalogEntries.map(({ id, name, start, end }) => (
                         { id, name: publicTiText(name), start, end }
                     )),
