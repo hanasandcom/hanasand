@@ -1,5 +1,6 @@
 'use client'
 
+import { goals } from './goals'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, Globe, Sparkles, Radar, ShieldCheck } from 'lucide-react'
@@ -60,6 +61,10 @@ export function PurchaseView({ amount, plan, live, invoice, access, waiting, onR
                     ' Your plan includes ' + access.quotas.aiTokens.toLocaleString('en-US') + ' AI tokens a month.' : ''}</p>
             <div className='mt-10 space-y-1 text-left'>
                 {others.length > 0 && <h2 className='mb-4 text-sm font-medium'>What would you like to do first?</h2>}
+                {others.length > 0 && <div className='flex flex-wrap gap-2 pb-3'>
+                    {goals.map(goal => <Link key={goal.id} href={'/setup?goal=' + goal.id} prefetch={false}
+                        className='rounded-lg bg-ui-panel px-3 py-2 text-sm hover:bg-ui-raised'>{goal.title}</Link>)}
+                </div>}
                 {[primary, ...others].map(({href,label,icon:Icon}, index) =>
                     <Link key={href} href={href} className={'flex items-center gap-3 rounded-xl px-4 py-4 text-sm font-medium transition ' +
                         (index ? 'hover:bg-ui-panel' : 'bg-ui-text text-ui-canvas hover:opacity-90')}>

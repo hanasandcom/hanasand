@@ -40,3 +40,12 @@ test('activated Starter links to products and shows included tokens', () => {
     for (const route of ['/ai', '/sandbox', '/watchlists', '/intelligence', '/subscription'])
         expect(html).toContain('href="' + route + '"')
 })
+
+test('paid workspace has guided setup for each goal', () => {
+    const html = renderToStaticMarkup(<PurchaseView {...verifiedOrder(order, 'owner')!}
+        access={{planId:'workspace-package', quotas:{tier:'Starter'}}} waiting={false} onRetry={() => undefined}/>)
+    for (const goal of ['build', 'deploy', 'monitor']) expect(html).toContain('/setup?goal=' + goal)
+    const monitor = renderToStaticMarkup(<PurchaseView {...verifiedOrder(order, 'owner')!} plan='monitoring'
+        access={{planId:'monitoring', quotas:{}}} waiting={false} onRetry={() => undefined}/>)
+    expect(monitor).not.toContain('/setup?goal=')
+})
