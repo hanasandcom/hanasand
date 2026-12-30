@@ -1,3 +1,4 @@
+import { sandboxInstructions, sandboxTarget } from './sandboxRequest'
 import { pastedRequest } from '../chat/pastePrompt'
 import type { ReadingOptions } from './attachmentReaders'
 import { previousAttachmentRecords, previousConversationFiles } from './previousAttachments'
@@ -21,6 +22,14 @@ export async function preparePromptMessages(input: {
 }) {
     const { conversation, contextMessages, isDraft, prompt, files, imageDataUrls, uploadedFiles, agentThread,
         simple, importedRepos, isAuthenticated, hasCurrentSession, resolvedModel, clients, conversations } = input
+    const sandbox = simple && sandboxTarget(prompt)
+    if (sandbox) return {
+        messages: [
+            {role:'system' as const,content:sandboxInstructions(sandbox)},
+            {role:'user' as const,content:prompt},
+        ],
+        attachmentTimings:{retrievalMs:0,extractionMs:0},
+    }
     const starter = simple && starterRequest(prompt)
     const starterInstruction = 'Use <hanasand-tool>{"action":"create_project"}</hanasand-tool> with no files for the prebuilt starter.'
     // A new default project has no existing files or user-specific inputs.

@@ -1,3 +1,4 @@
+import {InvestigationLinks} from '@/components/ti/InvestigationLinks'
 import {useState} from 'react'
 import {Network,List,Globe2,House,ChartNoAxesCombined,Megaphone,ChevronDown,TriangleAlert} from 'lucide-react'
 import {ReportPanel,NetworkCards,networkRows,type NetworkRequestRow} from './ReportComponents'
@@ -22,6 +23,7 @@ function Branch({group:g}: {group: Group}){
                 <span className='tabular-nums'>{g.rows.length||''}</span>
                 <ChevronDown size={14} className='group-open/host:rotate-180'/>
             </summary>
+            {open && <InvestigationLinks source='search' value={g.host}/>}
             {open && (g.rows.length?<NetworkCards requests={g.rows} urls={[]} complete={false}/>:<span className='text-xs text-ui-muted'>Request details unavailable</span>)}
         </details>
     </li>

@@ -1,3 +1,4 @@
+import { SandboxActions } from './SandboxActions'
 import { ReplyActions } from './ReplyActions'
 import { ProjectActivity } from './ProjectActivity'
 import { streamingTool } from './streamingTool'
@@ -88,6 +89,7 @@ export function ChatTranscript({
                             {message.content ? <div className='ml-auto w-fit max-w-full rounded-3xl bg-ui-raised px-4 py-3'>
                                 <MarkdownBlock content={message.content} />
                             </div> : null}
+                            {!(Array.isArray(message.metadata?.files) && message.metadata.files.length) && <SandboxActions prompt={message.content}/>}
                             {typeof message.metadata?.promptPortalId === 'string' && message.metadata.promptPortalStatus === 'queued' ? <PromptActions id={message.metadata.promptPortalId} onEdit={onEditPrompt} onDelete={onDeletePrompt} onMove={onMovePrompt} /> : null}
                         </> : message.role === 'tool' && message.metadata?.tool === 'create_project'
                             ? <ProjectActivity message={message} onStartupTiming={onProjectStartupTiming} />

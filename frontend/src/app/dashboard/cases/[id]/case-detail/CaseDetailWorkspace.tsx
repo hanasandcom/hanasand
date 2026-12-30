@@ -1,5 +1,6 @@
 'use client'
 
+import { SandboxCaseEvidence } from '../../SandboxCaseEvidence'
 import { CaseDevelopment } from '../../case-development'
 import type { CaseDetail, CaseDetailLoadState, CaseExport } from './contracts'
 import type { DeliveryRow, EvidenceRow, ReceiverReceipt, TimelineRow } from './evidenceTypes'
@@ -52,6 +53,7 @@ export function CaseDetailWorkspace(props: {
         <main className='grid min-w-0 gap-3 text-ui-text'>
             <section className='min-w-0 overflow-hidden rounded-lg border border-ui-border bg-ui-canvas'>
                 <CaseHeader caseRecord={caseRecord} alert={alert} organizationId={returnOrganizationId} latestDelivery={latestDelivery} deliveryCount={detail.deliveryContext?.deliveryCount || 0} caseMeta={caseMeta} />
+                <SandboxCaseEvidence notes={[caseRecord.summary,...timeline.map(t=>t.note || t.rationale)]} sources={evidence.filter(e=>e.id && evidenceControls.selectedEvidenceIds.includes(e.id)).map(e=>e.contentHash || e.provenance?.contentHash)} />
                 <div className='grid min-w-0 gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_320px]'>
                     <section className='grid min-w-0 gap-3'>
                         <CaseDevelopment caseId={caseId} organizationId={organizationId} />

@@ -1,4 +1,4 @@
-import { expectedCliLoad } from "./cliLoadTest.ts"
+import { expectedCliLoad } from './cliLoadTest.ts'
 import { setTimeout as retryDelay } from 'node:timers/promises'
 import { normalizeJsonRule, evaluateJsonRule, sharedJsonSnapshot } from './jsonMonitoring.ts'
 import { hostCheckMessage, hostMetricsDataWarning } from './hostCheckMessage.ts'
@@ -56,7 +56,7 @@ export async function runMonitoringCheck(automation: AutomationRow) {
             if (!healthy) throw new MonitoringResponseError(readableMessage)
             // A successful HTTP/TCP check is healthy regardless of response latency.
             // Latency alerts need an explicit per-check threshold, not an implicit warning.
-            return { provider: 'hanasand-monitoring', model: automation.monitoring_type, message: readableMessage, certificate: certificate!, warning: false }
+            return { provider: 'hanasand-monitoring', model: automation.monitoring_type, message: readableMessage, certificate: certificate!, warning: false, ...('snapshot' in result ? { snapshot: result.snapshot } : {}) }
         } catch (error) {
             if (error instanceof MonitoringResponseError) throw Object.assign(error, { certificate: getCertificateFromError(error) ?? certificate })
             lastError = error instanceof DOMException && error.name === 'TimeoutError'
@@ -104,8 +104,8 @@ async function runJsonCheck(automation: AutomationRow, attempt: number) {
     const { exceeded, observed } = evaluated
     const inverted = invertsMonitoringResult(automation)
     const failed = inverted ? !exceeded : exceeded
-    if (failed && !inverted && automation.target_url === "system:metrics" && await expectedCliLoad(rule, snapshot.payload)) {
-        return { provider: "hanasand-monitoring", model: "json", message: `GPU usage ${observed}% during CLI load test.`, certificate, warning: false }
+    if (failed && !inverted && automation.target_url === 'system:metrics' && await expectedCliLoad(rule, snapshot.payload)) {
+        return { provider: 'hanasand-monitoring', model: 'json', message: `GPU usage ${observed}% during CLI load test.`, certificate, warning: false }
     }
     const message = (automation.target_url === 'system:metrics' ? hostCheckMessage(rule, observed, failed, inverted) : null)
         ?? (automation.target_url === 'system:recovery' ? recoveryCheckMessage(snapshot.payload, rule, inverted) : null)

@@ -9,6 +9,7 @@ export type CaseDetail = {
         id: string
         resolution?: CaseResolution
         title?: string
+        summary?: string
         status?: string
         priority?: string
         organizationId?: string

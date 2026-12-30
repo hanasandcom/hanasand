@@ -23,7 +23,7 @@ export default function AutomationsClient({ setup, initialDomain, initial, mode 
     const [detailsOpen, setDetailsOpen] = useState(true)
     const [selected, setSelected] = useState<AgentAutomation | null>(setup || initialDomain ? null : initial.detail?.automation || initial.automations[0] || null)
     const [draft, setDraft] = useState<AutomationPayload>(() => selected ? toAutomationDraft(selected)
-        : initialDomain ? { ...workflowDraft(), name: `Check ${initialDomain}`, targetUrl: `https://${initialDomain}` }
+        : initialDomain ? { ...workflowDraft(setup), name: setup==='sandbox' ? `Watch ${initialDomain}` : `Check ${initialDomain}`, targetUrl: `https://${initialDomain}` }
             : setup === 'schedule' ? newAutomationDraft('cron') : workflowDraft(setup))
     const [historyFrom, setHistoryFrom] = useState('')
     const [historyTo, setHistoryTo] = useState('')

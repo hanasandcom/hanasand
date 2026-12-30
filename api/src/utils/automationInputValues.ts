@@ -55,7 +55,7 @@ export function parseActionType(value: unknown): AutomationActionType {
 }
 
 export function parseMonitoringType(value: unknown): AutomationRow['monitoring_type'] {
-    return value === 'post' || value === 'tcp' || value === 'ssh' || value === 'json' || value === 'push' ? value : 'fetch'
+    return value === 'changes' || value === 'post' || value === 'tcp' || value === 'ssh' || value === 'json' || value === 'push' ? value : 'fetch'
 }
 
 export function parseDestinations(value: unknown, fallback: string | null) {

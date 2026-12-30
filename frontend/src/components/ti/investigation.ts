@@ -22,3 +22,20 @@ export function investigationTerm(value: unknown) {
     const term = value.trim()
     return term.length <= 120 && /^[\p{L}\p{N}][\p{L}\p{N} ._&'()-]*$/u.test(term) ? term : ''
 }
+
+export function indicator(value: string) {
+    const raw = value.trim()
+    if (!raw || raw.length > 4096 || /[\s\\]/.test(raw)) return ''
+    if (/^(?:[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64})$/i.test(raw)) return raw.toLowerCase()
+    if (raw.includes(':') && /^[a-f\d:]+$/i.test(raw)) {
+        try { return new URL('https://[' + raw + ']').hostname.slice(1,-1) } catch { return '' }
+    }
+    try {
+        const url = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw)
+        if (url.username || url.password || raw.startsWith('/') || /^\w+:\/\//.test(raw) && !/^https?:/i.test(raw)) return ''
+        const host = url.hostname
+        if (host.startsWith('[')) return host.slice(1,-1)
+        if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return raw.includes(host) ? host : ''
+        return investigationDomain(host)
+    } catch { return '' }
+}

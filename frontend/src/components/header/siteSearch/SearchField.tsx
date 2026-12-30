@@ -1,3 +1,5 @@
+import {indicator} from '@/components/ti/investigation'
+import {IndicatorPreview} from '@/components/ti/IndicatorPreview'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Loader2, Search, Sparkles } from 'lucide-react'
 import { currentTool, relatedTools } from '@/utils/routes/toolCatalog'
@@ -26,7 +28,7 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
     const handled = useRef(false)
     const lookup = useRef<AbortController | null>(null)
     useEffect(() => () => lookup.current?.abort(), [])
-    const term = query.trim().toLowerCase()
+    const term = indicator(query) || query.trim().toLowerCase()
     const direct = directIntelligence(term)
     const routes = useCommandRoutes()
     const tool = currentTool(usePathname())
@@ -109,6 +111,7 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
             {children}
         </div>
         <div className='max-h-[60dvh] overflow-auto p-3'>
+            <IndicatorPreview value={query} close={close}/>
             {tool && !term && <button type='button' className='mb-2 flex w-full items-center gap-2 rounded-lg bg-ui-raised p-3 text-left text-sm'
                 onClick={() => { setQuery(tool.prompt); select(null) }}>
                 <Sparkles size={16} aria-hidden /> Draft an AI question · {tool.prompt}

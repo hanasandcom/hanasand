@@ -36,3 +36,14 @@ test('organization names stay single terms and cannot inject extra parameters', 
     expect(ensureTerm('one\ntwo', 'TWO')).toBe('one\ntwo')
     expect(ensureTerm('one\ntwo', 'three')).toBe('one\ntwo\nthree')
 })
+
+test('search recognizes host, IP and hash without forwarding secrets',()=>{
+    for(const [raw,expected] of [['https://news.example.org/a?token=sensitive','news.example.org'],['1.1.1.1','1.1.1.1'],['2001:db8::1','2001%3Adb8%3A%3A1'],['A'.repeat(64),'a'.repeat(64)]]){
+        const html=renderToStaticMarkup(<InvestigationLinks source='search' value={raw}/>)
+        expect(html).toContain('/findings?q='+expected)
+        expect(html).not.toContain('sensitive')
+    }
+    for(const raw of ['https://name:password@example.org','javascript:alert(1)','not a domain','file:///etc/passwd']){
+        expect(renderToStaticMarkup(<InvestigationLinks source='search' value={raw}/>)).toBe('')
+    }
+})

@@ -39,7 +39,7 @@ export function toAutomationDraft(automation: AgentAutomation): AutomationPayloa
     return {
         name: automation.name,
         prompt: automation.prompt,
-        targetUrl: automation.monitoringType === 'fetch' || automation.monitoringType === 'post'
+        targetUrl: automation.monitoringType === 'changes' || automation.monitoringType === 'fetch' || automation.monitoringType === 'post'
             ? normalizeMonitoringUrl(automation.targetUrl || '')
             : automation.targetUrl,
         monitoringType: automation.monitoringType,

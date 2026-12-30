@@ -42,7 +42,7 @@ export default function SiteSearch(props: Props) {
             <span className='hidden lg:inline'>Search</span>
             <kbd className='hidden rounded-md border border-ui-border bg-ui-panel px-1.5 py-0.5 text-xs md:inline'>⌘K</kbd>
         </button>
-        {open && <SearchDialog {...props} prompt={prompt} close={() => setOpen(false)} />}
+        {open && <SearchDialog key={prompt} {...props} prompt={prompt} close={() => setOpen(false)} />}
     </>
 }
 

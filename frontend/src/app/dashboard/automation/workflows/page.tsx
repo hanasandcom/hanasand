@@ -1,5 +1,5 @@
 import Builder from './builder'
-import { ArrowUpRight, Radio, Globe, ChartLine, Clock } from 'lucide-react'
+import { ArrowUpRight, Radio, Globe, ChartLine, Clock, ScanEye } from 'lucide-react'
 import Link from 'next/link'
 import { workflows } from '../workflows'
 
@@ -15,7 +15,7 @@ export default function Workflows() {
         <h2 className='border-t border-ui-border pt-5 text-sm text-ui-muted'>Start from a template</h2>
         {[...workflows,{key:'schedule',name:'Schedule a reminder',
             description:'Choose a one-time or recurring notification.'}].map(({key,name,description},i)=>{
-            const Icon = [Globe,Radio,ChartLine,Clock][i]
+            const Icon = [Globe,Radio,ChartLine,ScanEye,Clock][i]
             return <Link key={key} href={'/automation/health?setup='+key}
                 className='flex items-center gap-4 rounded-xl px-2 py-4 hover:bg-ui-panel'>
                 <Icon size={19} className='shrink-0 text-ui-muted'/>

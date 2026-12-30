@@ -6,6 +6,7 @@ import { ReportLoading } from './ReportLoading'
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
 import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
+import {savedDownloads} from './connectionData'
 import {DownloadPanel} from './DownloadPanel'
 import {ConnectionPanel} from './ConnectionPanel'
 import {NavigationTimeline} from './NavigationTimeline'
@@ -106,7 +107,7 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                         <div className='mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ui-muted'>
                             {exported && Number.isFinite(exported.getTime()) && <time className='inline-flex items-center gap-1.5' dateTime={report.exportedAt} title={'Exported '+exported.toLocaleString()}><Clock3 className='size-3.5'/>{exported.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</time>}
                         </div>
-                        <InvestigationLinks source='sandbox' value={target} />
+                        <InvestigationLinks source='sandbox' value={target} counts={{requests:analystReport.networkEvidence?.requests ?? networkRows(networkRequests,[]).length,screenshots:report.captures?.filter(c=>c.image).length||0,downloads:savedDownloads(report).length}} />
                     </header>
                     <section aria-label='Summary' className='my-6'>
                         <h2 className={'flex items-start gap-2 text-sm leading-6 font-medium '+(suspicious?'text-ui-warning':'text-ui-text')}>

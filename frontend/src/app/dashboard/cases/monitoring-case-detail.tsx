@@ -1,5 +1,7 @@
 'use client'
 
+import { SandboxCaseEvidence } from './SandboxCaseEvidence'
+
 import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import Link from '@/components/organizations/workspaceLink'
 import { ArrowLeft } from 'lucide-react'
@@ -129,6 +131,7 @@ export function MonitoringCaseDetail({ caseId, organizationId }: { caseId: strin
         {item && <>
             <CaseTabs item={item} tab={tab} setTab={setTab} />
             <div id='case-panel-overview' role='tabpanel' aria-labelledby='case-tab-overview' hidden={tab !== 'overview'}>
+                <SandboxCaseEvidence notes={[item.summary,...comments.map(c=>c.body)]}/>
                 <MonitoringCaseOverview item={item} caseId={caseId} organizationId={organizationId} resolving={resolving} comment={comment} setComment={setComment} aiAssisted={aiAssisted} setAiAssisted={setAiAssisted} busy={busy} setResolving={setResolving} save={save} />
                 <MonitoringCaseComments item={item} comments={comments} comment={comment} setComment={setComment} busy={busy} save={save} commentsOpen={commentsOpen} setCommentsOpen={setCommentsOpen} commentFiltersOpen={commentFiltersOpen} setCommentFiltersOpen={setCommentFiltersOpen} commentSearch={commentSearch} setCommentSearch={setCommentSearch} hideAutomatedComments={hideAutomatedComments} setHideAutomatedComments={setHideAutomatedComments} />
             </div>

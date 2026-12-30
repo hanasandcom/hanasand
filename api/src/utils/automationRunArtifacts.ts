@@ -1,7 +1,7 @@
 import type { AutomationRunArtifact, AutomationRunRow } from './automationTypes.ts'
 
 export function toAutomationRun(row: AutomationRunRow) {
-    const artifacts = normalizeRunArtifacts(row.artifacts)
+    const artifacts = normalizeRunArtifacts(row.artifacts).filter(item=>!/^Page fingerprint [a-f0-9]{64}$/.test(item.label))
     return {
         id: row.id,
         automationId: row.automation_id,

@@ -1,3 +1,4 @@
+import { compareSnapshots, isPageSnapshot } from './automationChanges.ts'
 import run from '#db'
 import type { AutomationRow } from './automationTypes.ts'
 import { runMonitoringCheck } from './automationMonitoring.ts'
@@ -65,7 +66,15 @@ export async function runAutomationAction(automation: AutomationRow) {
         }
     }
 
-    return runMonitoringCheck(automation)
+    const result = await runMonitoringCheck(automation)
+    if (automation.monitoring_type !== 'changes' || !('snapshot' in result) || !isPageSnapshot(result.snapshot) || !automation.target_url) return result
+    const prior = await run(`
+        SELECT artifacts FROM agent_automation_runs
+        WHERE automation_id = $1 AND owner_id = $2 AND status = 'completed'
+        ORDER BY completed_at DESC LIMIT 1
+    `, [automation.id, automation.owner_id])
+    const comparison = compareSnapshots(automation.target_url, result.snapshot, prior.rows[0]?.artifacts)
+    return { ...result, ...comparison, message: new URL(automation.target_url).hostname+' · '+comparison.message }
 }
 async function deliverDiscordIfConfigured(automation: AutomationRow, content: string) {
     const destinations = automation.notification_destinations?.length ? automation.notification_destinations : legacyNotificationDestinations(automation.model_name)

@@ -12,7 +12,7 @@ export type AutomationRow = {
     name: string
     prompt: string
     target_url: string | null
-    monitoring_type: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push'
+    monitoring_type: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push' | 'changes'
     follow_redirects: boolean
     user_agent: string | null
     expected_down: boolean
@@ -120,7 +120,7 @@ export type NormalizedAutomationInput = {
     name: string
     prompt: string
     targetUrl: string | null
-    monitoringType: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push'
+    monitoringType: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push' | 'changes'
     followRedirects: boolean
     userAgent: string | null
     expectedDown: boolean

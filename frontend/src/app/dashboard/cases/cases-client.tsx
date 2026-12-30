@@ -9,7 +9,7 @@ import { requiresHumanReview } from './caseResolution'
 import type { CaseRow } from './caseTypes'
 import { CaseCard } from './case-card'
 
-export default function CasesClient({ organizationId }: { organizationId?: string }) {
+export default function CasesClient({ organizationId, tenantId }: { organizationId?: string, tenantId?: string }) {
     const [now, setNow] = useState(Date.now)
     useEffect(() => {
         const tick = window.setInterval(() => setNow(Date.now()), 30_000)
@@ -140,7 +140,7 @@ export default function CasesClient({ organizationId }: { organizationId?: strin
                 <h1 className='text-lg font-semibold text-ui-text'>Cases</h1>
                 {(!loading || rows.length > 0) && !unavailable && <p className='mt-1 text-xs text-ui-muted'>{visible.length} {visible.length === 1 ? 'case' : 'cases'}</p>}
             </div>
-            <div className='flex items-center gap-2'>{selectedIds.length >= 2 && <button type='button' className='rounded border border-ui-border px-3 py-2 text-sm text-ui-text' onClick={() => { setMergeTarget(selectedIds[0]!); setMergeError(''); setMergeOpen(true) }}>Merge {selectedIds.length} cases</button>}<CreateCase organizationId={organizationId} />
+            <div className='flex items-center gap-2'>{selectedIds.length >= 2 && <button type='button' className='rounded border border-ui-border px-3 py-2 text-sm text-ui-text' onClick={() => { setMergeTarget(selectedIds[0]!); setMergeError(''); setMergeOpen(true) }}>Merge {selectedIds.length} cases</button>}<CreateCase organizationId={organizationId} tenantId={tenantId} cases={rows} />
                 <button type='button' aria-label={filtersOpen ? 'Hide filters' : 'Show filters'} aria-expanded={filtersOpen} title={filtersOpen ? 'Hide filters' : 'Show filters'} className='inline-flex h-8 w-8 items-center justify-center rounded text-ui-text transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary' onClick={() => setFiltersOpen(value => !value)}>
                     <Filter className='h-4 w-4' aria-hidden='true' />
                 </button>

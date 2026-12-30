@@ -1,9 +1,14 @@
+import {indicator} from '@/components/ti/investigation'
 import { loadActors } from './searchData'
 import type { SearchItem } from './types'
 
 // Unambiguous identifiers work even when the catalog and inference service are down.
 export function directIntelligence(value: string): SearchItem | null {
     const input = value.trim().toLowerCase()
+    const subject = indicator(input)
+    if(subject && (!subject.includes('.') || /^[.\d]+$/.test(subject))){
+        return {title:subject,detail:subject.includes(':')||subject.includes('.')?'IP lookup':'Hash lookup',id:'ti:'+subject,href:'/ti/'+encodeURIComponent(subject)}
+    }
     const cve = /^cve[- ]?(\d{4})[- ](\d{4,})$/.exec(input)
     const group = /^(apt|fin|unc|ta|dev|storm|itg)[- ]?(\d{1,6})$/.exec(input)
     const domain = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(input)

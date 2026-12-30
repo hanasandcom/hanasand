@@ -15,7 +15,7 @@ mock.module('next/headers', () => ({
     headers: async () => ({ get: () => '/cases' }),
 }))
 const children = ({ children }: { children: ReactNode }) => children
-mock.module('@/components/organizations/workspaceProvider', () => ({ default: children }))
+mock.module('@/components/organizations/workspaceProvider', () => ({ default: children, useWorkspace: () => ({ organizationId: undefined }) }))
 mock.module('@/components/layout/mobileNavigation', () => ({ default: children }))
 mock.module('@/components/layout/routeFrame', () => ({ default: ({ children, sidebar }: { children: ReactNode, sidebar: ReactNode }) => createElement('main', null, sidebar, children) }))
 mock.module('@/components/dashboard/dashboardSidebar', () => ({ default: ({ canManageOrganizations }: { canManageOrganizations: boolean }) => createElement('nav', null, canManageOrganizations ? 'Management allowed' : 'Navigation') }))

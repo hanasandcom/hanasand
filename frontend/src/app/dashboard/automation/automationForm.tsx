@@ -39,7 +39,7 @@ export function AutomationForm({ canManageSystem, draft, selected, busy, message
         </AutomationField>
         <NotificationDestinations draft={draft} canManageSystem={canManageSystem} onChange={onChange} />
         <ScheduleFields draft={draft} onChange={onChange} validation={validation} />
-        {draft.actionType === 'agent_prompt' && draft.monitoringType !== 'push' && <BooleanOption label='Notify me about warnings' description='Warn when a successful check takes 1 second or longer.' checked={Boolean(draft.notifyWarnings)} onChange={value => onChange({ ...draft, notifyWarnings: value })} />}
+        {draft.actionType === 'agent_prompt' && draft.monitoringType !== 'push' && <BooleanOption label='Notify me about warnings' description={draft.monitoringType==='changes' ? 'Notify when the page changes.' : 'Warn when a successful check takes 1 second or longer.'} checked={Boolean(draft.notifyWarnings)} onChange={value => onChange({ ...draft, notifyWarnings: value })} />}
         {draft.actionType === 'agent_prompt' && <TimeoutFields draft={draft} onChange={onChange} />}
         <BooleanOption label='Automation active' description='Start checking as soon as it is saved.' checked={draft.status === 'active'} onChange={active => onChange({ ...draft, status: active ? 'active' : 'paused' })} />
         <div className='grid gap-3 border-t border-ui-border pt-4'>
@@ -55,12 +55,12 @@ export function AutomationForm({ canManageSystem, draft, selected, busy, message
 }
 
 function MonitoringFields({ canManageSystem, draft, selected, onChange, validation }: { canManageSystem: boolean, draft: AutomationPayload, selected: AgentAutomation | null, onChange: Props['onChange'], validation: ReturnType<typeof validateAutomationDraft> }) {
-    const isUrl = draft.monitoringType === 'fetch' || draft.monitoringType === 'post'
+    const isUrl = draft.monitoringType === 'changes' || draft.monitoringType === 'fetch' || draft.monitoringType === 'post'
     return <>
         <div className='grid gap-3 sm:grid-cols-2'>
             <AutomationField label='Type'>
                 <select className={inputClass} disabled={selected?.monitoringType === 'push'} value={draft.monitoringType || 'fetch'} onChange={event => onChange({ ...draft, monitoringType: event.target.value as AutomationPayload['monitoringType'], ...(event.target.value === 'push' ? { targetUrl: '', timeoutSeconds: 180, retryCount: 0, intervalMinutes: 1, scheduleKind: 'interval', expectedDown: false, upsideDown: false } : { timeoutSeconds: 5 }) })}>
-                    <option value='fetch'>Fetch</option><option value='post'>Post</option><option value='tcp'>TCP</option><option value='ssh'>SSH</option><option value='json'>JSON</option><option value='push' disabled={Boolean(selected)}>External events</option>
+                    <option value='fetch'>Fetch</option><option value='changes'>Website changes</option><option value='post'>Post</option><option value='tcp'>TCP</option><option value='ssh'>SSH</option><option value='json'>JSON</option><option value='push' disabled={Boolean(selected)}>External events</option>
                 </select>
             </AutomationField>
             <AutomationField label={targetLabel(draft)} error={fieldError(validation, 'url')}>

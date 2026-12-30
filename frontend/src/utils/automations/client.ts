@@ -14,7 +14,7 @@ export type AgentAutomation = {
     name: string
     prompt: string
     targetUrl: string | null
-    monitoringType: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push'
+    monitoringType: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push' | 'changes'
     followRedirects: boolean
     userAgent: string | null
     expectedDown: boolean
@@ -92,7 +92,7 @@ export type AutomationPayload = {
     name: string
     prompt: string
     targetUrl?: string | null
-    monitoringType?: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push'
+    monitoringType?: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push' | 'changes'
     followRedirects?: boolean
     userAgent?: string | null
     expectedDown?: boolean
