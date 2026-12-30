@@ -5,7 +5,7 @@ import { bundles } from './estimate'
 export const products = [
     ['seats', Users, 'Workspace seats', 'first seat free'],
     ['ai', Bot, 'Hanasand AI', 'million tokens / month'],
-    ['compute', Boxes, 'VMs & containers', '1 GiB instances'],
+    ['compute', Boxes, 'VMs & containers', '1 GiB instances · first 3 free'],
     ['logs', ScrollText, 'Logs', 'GB / month'],
     ['browser', Globe, 'Sandbox', 'runs / month'],
     ['checks', Gauge, 'Load testing', 'checks / month'],

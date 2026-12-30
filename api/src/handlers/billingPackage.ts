@@ -17,7 +17,7 @@ type Subscription = {
 export function unpackSubscription(sub: Subscription) {
     const metadata = sub.metadata
     const limits = JSON.parse(metadata.package_v1) as Package
-    const quote = estimate(limits, metadata.rates !== 'bundles-1')
+    const quote = estimate(limits, !['bundles-1', 'bundles-2'].includes(metadata.rates || ''), metadata.rates !== 'bundles-2')
     const [item] = sub.items.data
     const price = item?.price
     if (!quote || metadata.plan_id !== packageId || !packages.includes(metadata.tier)
@@ -31,7 +31,8 @@ export function unpackSubscription(sub: Subscription) {
         start, end, tier: metadata.tier, limits, price: quote.total,
         paid: sub.status === 'active' && sub.latest_invoice?.status === 'paid',
         quotas: {
-            ...limits, searchesPerDay: limits.intel, watchTerms: limits.monitoring, monitoredTargets: limits.scanner,
+            ...limits, compute: Math.max(3, limits.compute),
+            searchesPerDay: limits.intel, watchTerms: limits.monitoring, monitoredTargets: limits.scanner,
             aiTokens: limits.ai * 1_000_000, freeAiSeats: 1, tier: metadata.tier, monthlyNok: quote.total,
             subscriptionId: sub.id, created: sub.created,
         },

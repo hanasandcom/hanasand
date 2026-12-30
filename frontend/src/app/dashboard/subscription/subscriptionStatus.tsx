@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
+import Refund from './refund'
 import { billingPeriod } from './spending'
 import Usage, { type UsageData } from './usage'
 
@@ -94,11 +95,15 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
                 <p className='text-xs text-ui-muted'>{subscription.status}{period && ' · ' + period}</p>
             </div>
             <button type='button' onClick={openPortal} disabled={opening} className='inline-flex h-9 items-center rounded-md bg-ui-panel px-3 text-sm font-medium text-ui-text hover:border-ui-primary disabled:opacity-60'>
-                {opening ? 'Opening…' : 'Manage plan & invoices ↗'}
+                {opening ? 'Opening…' : 'Manage or cancel in Stripe ↗'}
             </button>
-            <p className='w-full text-xs text-ui-muted'>Review invoices, plan changes and cancellation options in Stripe.</p>
+            {plan?.active && <a href='/purchase' className='w-full text-sm hover:underline'>View purchase &amp; open products ↗</a>}
+            {subscription.status === 'active' && !subscription.cancelAtPeriodEnd &&
+                <p className='w-full text-xs text-ui-muted'>
+                    Select Cancel subscription in Stripe to stop renewal. Access continues through the paid period.</p>}
+            <Refund plan={plan?.tier || planLabel(subscription.planId)}/>
             {plan && <div className='w-full border-t border-ui-border pt-3 text-sm'>
-                <p>{plan.tier} · {plan.monthlyNok} kr/month · {plan.seats} seats</p>
+                <p>{plan.tier} · {plan.monthlyNok} kr/month · {plan.seats} {plan.seats === 1 ? 'seat' : 'seats'}</p>
                 {plan.active ? <>
                     <p>{Math.max(0,plan.aiTokens - plan.used).toLocaleString('en-US')} tokens left · Owner keeps AI access at zero</p>
                     {plan.seats > 1 && <details className='mt-3'>

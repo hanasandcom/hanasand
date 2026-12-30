@@ -166,6 +166,9 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
                                 <span>{Math.floor(100*(m.remaining || 0)/m.limit)}% left</span>
                             </div>
                         </>}
+                        {m.key === 'compute' && m.limit != null && m.used != null && m.used > m.limit &&
+                            <p className='text-xs text-ui-muted'>
+                                Existing instances count toward this limit. New instances are blocked until you have capacity.</p>}
                         {expected != null && m.limit != null && <div className='flex flex-wrap justify-between gap-2 text-xs text-ui-muted'>
                             <span>Projected at reset · {format(m.key,expected)}</span>
                             {expected > m.limit && <Link className='text-ui-text'

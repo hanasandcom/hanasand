@@ -31,7 +31,7 @@ export default function PackageBuilder({ testMode, unavailable = false }: { test
             if (saved && Number.isInteger(saved.index) && presets[saved.index] && estimate(saved.limits)) {
                 setLarge(saved.index >= 3)
                 setIndex(saved.index)
-                setLimits(saved.limits)
+                setLimits({ ...saved.limits, compute: Math.max(starter.compute, saved.limits.compute) })
             }
         } catch { /* The default package remains available without storage. */ }
     }, [])
@@ -152,7 +152,8 @@ export default function PackageBuilder({ testMode, unavailable = false }: { test
                                 <Icon size={18} aria-hidden className='shrink-0 text-ui-muted' />
                                 <span className='grow text-sm font-medium'>{title}<span className='block text-xs font-normal text-ui-muted'>{unit}</span></span>
                                 <Quantity key={index} label={title} value={limits[key]} max={maximum[key]}
-                                    min={key === 'seats' ? 1 : key === 'ai' ? limits.seats * starter.ai : 0}
+                                    min={key === 'seats' ? 1 : key === 'ai' ? limits.seats * starter.ai :
+                                        key === 'compute' ? starter.compute : 0}
                                     step={key === 'ai' ? 5 : 1}
                                     change={next => {
                                         const changed = { ...limits, [key]: next }

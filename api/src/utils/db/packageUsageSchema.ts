@@ -3,6 +3,8 @@ import run from '#db'
 // Charge accepted work in its own transaction. Conflicting inserts and failed
 // transactions roll back the meter along with the resource.
 export const packageSchema = `
+UPDATE billing_entitlements SET quotas=jsonb_set(quotas,'{compute}','3'::jsonb),updated_at=now()
+WHERE plan_id='workspace-package' AND active AND (quotas->>'compute')::int < 3;
 CREATE TABLE IF NOT EXISTS billing_remote_usage (
     user_id text NOT NULL, metric text NOT NULL, period_start timestamptz NOT NULL,
     used bigint NOT NULL, days jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(),

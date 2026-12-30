@@ -54,7 +54,7 @@ export async function GET(request: Request) {
         'line_items[0][price_data][product_data][name]': plan.name,
         'line_items[0][price_data][product_data][description]': `${plan.quota}. ${plan.summary}`,
         'line_items[0][quantity]': '1',
-        success_url: `${siteUrl}/subscription?checkout=success`,
+        success_url: `${siteUrl}/purchase?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${siteUrl}/subscription?checkout=cancelled`,
         'metadata[user_id]': id,
         'metadata[plan_id]': plan.id,

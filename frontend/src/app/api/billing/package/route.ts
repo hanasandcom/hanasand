@@ -16,7 +16,8 @@ export async function POST(request: Request) {
     const input = await request.json().catch(() => null)
     const limits: Package = input?.limits
     const quote = estimate(limits)
-    if (!quote || input.total !== quote.total || !packages.includes(input.name)) return error(400, 'Invalid package or outdated price.')
+    if (!quote || limits.compute < starter.compute || input.total !== quote.total || !packages.includes(input.name))
+        return error(400, 'Invalid package or outdated price.')
     const store = await cookies()
     const id = store.get('id')?.value
     const token = store.get('access_token')?.value
@@ -45,10 +46,11 @@ export async function POST(request: Request) {
             limits.monitoring + ' watch terms', limits.scanner + ' targets',
         ].join(' · '),
         'line_items[0][quantity]': '1',
-        success_url: site + '/subscription?checkout=success',
+        success_url: site + '/purchase?session_id={CHECKOUT_SESSION_ID}',
         cancel_url: site + '/pricing?resume=1',
     })
-    for (const [key, value] of Object.entries({ user_id: id, plan_id: packageId, tier: quote.name, rates: 'bundles-1', package_v1: selection })) {
+    for (const [key, value] of Object.entries({ user_id: id, plan_id: packageId, tier: quote.name,
+        rates: 'bundles-2', package_v1: selection })) {
         body.set('metadata[' + key + ']', value)
         body.set('subscription_data[metadata][' + key + ']', value)
     }
