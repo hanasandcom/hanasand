@@ -55,7 +55,11 @@ BEGIN
     WHERE e.user_id=payer AND e.plan_id='workspace-package' AND e.active AND s.status='active'
       AND now()>=s.current_period_start AND now()<s.current_period_end;
     IF NOT FOUND THEN
-        SELECT (quotas->>metric)::int,starts INTO allowance,cycle FROM billing_free_accounts WHERE user_id=payer;
+        IF metric='compute' THEN
+            SELECT f.allowance INTO allowance FROM billing_free_compute f WHERE f.user_id=payer;
+        ELSE
+            SELECT (quotas->>metric)::int,starts INTO allowance,cycle FROM billing_free_accounts WHERE user_id=payer;
+        END IF;
         IF NOT FOUND THEN RETURN NEW; END IF;
     END IF;
     IF metric='compute' THEN

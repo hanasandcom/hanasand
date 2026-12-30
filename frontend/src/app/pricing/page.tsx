@@ -40,7 +40,7 @@ export default function PricingPage() {
             <details className='text-sm'>
                 <summary className='cursor-pointer'>Free workspace · 0 kr</summary>
                 <p className='mt-2 text-ui-muted'>New accounts get basic AI, 3 Sandbox runs and 1 GB of logs per month.
-                    Create one small instance in your first 7 days. No card required.</p>
+                    Keep up to 3 small instances. They turn off when idle and never expire. No card required.</p>
                 <Link href='/login?path=%2Fsetup' className='mt-3 inline-block underline'>Start free</Link>
             </details>
             <PackageBuilder testMode={mode === 'test'} unavailable={mode === 'unavailable'} />

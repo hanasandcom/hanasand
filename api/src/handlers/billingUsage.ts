@@ -24,7 +24,8 @@ export async function accountUsage(user: string) {
                 ON f.user_id=r.user_id AND r.period_start=f.starts WHERE f.user_id=$1`, [user]),
         run(`SELECT count(*)::int AS used FROM organization_watchlist_items WHERE archived_at IS NULL AND status<>'archived'
             AND organization_id IN (SELECT organization_id FROM organization_members WHERE user_id=$1 AND status='active')`, [user]),
-        run('SELECT count(*)::int AS used FROM vms WHERE owner=$1 AND deleted_at IS NULL', [user]),
+        run(`SELECT count(*)::int AS used, (SELECT allowance FROM billing_free_compute WHERE user_id=$1) AS free_limit
+            FROM vms WHERE owner=$1 AND deleted_at IS NULL`, [user]),
         run(`SELECT (created_at AT TIME ZONE 'UTC')::date::text AS day, key, ${hourBucket('created_at')} AS bucket, grouping(${hourBucket('created_at')}) AS daily, count(*) AS amount
             FROM (
                 SELECT created_at,'aiRuns' AS key FROM ai_usage_events WHERE owner_id=$1 AND kind='ai_run_completed'
@@ -72,7 +73,7 @@ export async function accountUsage(user: string) {
             resetsAt: monthly ? contract?.current_period_end || null : null }
     }
     const spent = (key: string) => Number(counts.rows.find(row => row.quota_key === key)?.used ?? 0)
-    const meters = [meter('compute', q?.compute ?? null, compute.rows[0].used)]
+    const meters = [meter('compute', q?.compute ?? compute.rows[0].free_limit ?? null, compute.rows[0].used)]
     if (q?.free) meters.push(meter('browser', q.browser, spent('browser'), true),
         meter('logBytes', q.logs * 1_000_000_000, reading('logs'), true))
     else if (q) meters.push(
