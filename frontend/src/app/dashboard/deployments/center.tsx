@@ -40,6 +40,7 @@ export default function Center({targets,sources,deployments,releases,quota,ready
             </button>
         </header>
         <div className='flex flex-wrap items-center justify-between gap-2 text-ui-muted'>
+            <Link href='/applications'>Applications ↗</Link>
             <Link href='/agent-activity'>Service overview ↗</Link>
             <Link href='/infrastructure'>Infrastructure ↗</Link>
             {quota && <span>{quota.remaining} launches left · resets {stamp(quota.resetsAt)}</span>}

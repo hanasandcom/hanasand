@@ -58,6 +58,19 @@ export function registerServiceConsole(app: FastifyInstance) {
         return false
     }
 
+    app.get('/service-console/applications', async (req, res) => {
+        const owner = await personal(req, res)
+        if (!owner) return
+        const { rows } = await run(`SELECT d.id, d.owner_id AS "ownerId", d.vm_name AS "vmName",
+            d.service_name AS "serviceName", d.repository_id AS "repositoryId", d.status,
+            d.created_at AS "createdAt", d.updated_at AS "updatedAt", d.healthcheck_url AS "healthcheckUrl",
+            d.access_policy AS "accessPolicy", CASE WHEN d.access_policy='public_preview' THEN d.preview_url END AS "previewUrl"
+            ${allowed} AND NOT EXISTS (SELECT 1 FROM ai_deployments n
+                WHERE n.vm_name=d.vm_name AND n.service_name=d.service_name AND n.id<>d.id AND n.created_at>=d.created_at)
+            ORDER BY d.created_at DESC`, [owner])
+        return res.send(rows)
+    })
+
     app.get('/service-console', async (req, res) => {
         const owner = await personal(req, res)
         if (!owner) return

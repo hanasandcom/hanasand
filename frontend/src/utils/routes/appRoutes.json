@@ -2,6 +2,7 @@
   ["/dashboard/activation", "/activation"],
   ["/dashboard/integrations", "/integrations"],
   ["/dashboard/timeline", "/timeline"],
+  ["/dashboard/applications", "/applications"],
   ["/dashboard/deployments", "/deployments"],
   ["/dashboard/infrastructure", "/infrastructure"],
   ["/dashboard/setup", "/setup"],

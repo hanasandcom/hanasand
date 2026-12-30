@@ -40,6 +40,7 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
             link('Timeline', '/timeline'),
         ]),
         group('Delivery', [
+            link('Applications', '/applications'),
             link('Deployments', '/deployments'),
             link('Infrastructure', '/infrastructure'),
             link('Set up workspace', '/setup'),

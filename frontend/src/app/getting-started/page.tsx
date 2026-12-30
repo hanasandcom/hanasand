@@ -9,6 +9,7 @@ export const metadata = buildRouteMetadata({
 })
 
 const tasks = [
+    ['Deploy an application', 'Connect a repository, test a private deployment and choose when to publish it.', '/applications?new=1', 'Start deploying'],
     ['Investigate an alert', 'Follow a supplier alert through logs, evidence and a decision. The demo uses fictional data and needs no account.', '/demo', 'Open demo'],
     ['Explore public claims', 'Compare recent claims by actor and country. Select a name to see related records.', '/intelligence', 'Explore claims'],
     ['Monitor a company', 'Sign in, choose an organization and add a company or domain. Confirm that it appears on your watchlist.', '/automation?setup=dwm', 'Set up monitoring'],

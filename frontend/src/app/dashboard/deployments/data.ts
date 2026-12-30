@@ -1,3 +1,5 @@
+import config from '@/config'
+import { operations } from '../activity/operations'
 import { canDeploySource } from '@/utils/ai/deploymentSource'
 import { latestPatch } from './incident'
 import { cookies, headers } from 'next/headers'
@@ -8,18 +10,30 @@ import getVMs from '@/utils/vms/fetch/getVMs'
 import { workspaceRepositoryId } from '@/components/ai/workbench/workspaceMetadata'
 import { detectEnvPlaceholders } from '@/components/ai/workbenchPaneDeployProfile'
 
-export async function loadServices(path: '/deployments' | '/infrastructure') {
+async function applicationIndex(id: string, token: string): Promise<Parameters<typeof operations>[0] | null> {
+    try {
+        const response = await fetch(config.url.api + '/service-console/applications', {
+            headers: {id, Authorization: 'Bearer ' + decodeURIComponent(token)},
+            cache: 'no-store', signal: AbortSignal.timeout(5000),
+        })
+        const rows = response.ok ? await response.json() : null
+        return Array.isArray(rows) ? rows : null
+    } catch { return null }
+}
+
+export async function loadServices(path: '/deployments' | '/infrastructure' | '/applications', returnTo: string = path) {
     const session = await cookies()
     const id = session.get('id')?.value
     const token = session.get('access_token')?.value
-    if (!id || !token) redirect('/login?path='+encodeURIComponent(path))
+    if (!id || !token) redirect('/login?path='+encodeURIComponent(returnTo))
     const request = await headers()
     if (session.get('impersonating_id') || session.get('impersonation_token') || request.has('x-impersonating-id')
         || request.has('x-impersonation-token')) return null
 
     const organization = await activeOrganizationId()
-    const [workspace, machines] = await Promise.all([
+    const [workspace, machines, index] = await Promise.all([
         getAiWorkspace({id, token}), getVMs(id,token,id,undefined,organization),
+        path === '/applications' && !organization && !returnTo.includes('?new=') ? applicationIndex(id, token) : [],
     ])
     const targets = machines?.filter(vm=>!vm.deleted_at).map(vm=>({
         personal:!organization && vm.owner===id && vm.created_by===id && !vm.organization_id,
@@ -35,12 +49,14 @@ export async function loadServices(path: '/deployments' | '/infrastructure') {
         if (!repo || chat.archivedAt || chat.collaboration?.role==='reviewer') return []
         return [{id:chat.id,name:repo.fullName,title:chat.title,
             branch:repo.branch,repositoryId:repo.id,deployable:canDeploySource(repo),gitlab:repo.fullName.startsWith('gitlab.com/'),owned:repo.ownerId===id,
-            patch:path==='/deployments' ? latestPatch(chat.messages || []) : null,
+            patch:path!=='/infrastructure' ? latestPatch(chat.messages || []) : null,
             variables:repo.files?detectEnvPlaceholders(repo):[],
             api:repo.stackType==='fastify_postgres'||repo.stackType==='fastify_worker_redis'}]
     })
     const deployments = workspace.deployments.slice().sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt))
-    return {allowPreview:!organization, targets, sources, deployments, releases:workspace.releases, quota:workspace.deployQuota, ready:workspace.authStatus==='ready'}
+    const apps = path === '/applications' && !organization && workspace.authStatus === 'ready'
+        ? operations(index ?? [], workspace.repositories, id) : []
+    return {apps, allowPreview:!organization, targets, sources, deployments, releases:workspace.releases, quota:workspace.deployQuota, ready:index !== null && workspace.authStatus==='ready'}
 }
 
-export type Services = NonNullable<Awaited<ReturnType<typeof loadServices>>>
+export type Services = Omit<NonNullable<Awaited<ReturnType<typeof loadServices>>>, 'apps'>

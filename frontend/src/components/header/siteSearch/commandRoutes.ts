@@ -7,6 +7,7 @@ import isPublicProductPath from '@/utils/routes/isPublicProductPath'
 type Route = { label: string, href: string, titles?: string[] }
 const aliases: Record<string, string[]> = {
     '/timeline': ['resume', 'resume work', 'continue on another device', 'cross-device', 'recent chats'],
+    '/applications': ['applications', 'my apps', 'publish app', 'domains', 'rollback'],
     '/deployments': ['open deployments', 'deploy', 'release history'],
     '/infrastructure': ['infrastructure map', 'machine map'],
     '/subscription?view=analytics': ['usage analytics', 'usage by model', 'usage by platform'],

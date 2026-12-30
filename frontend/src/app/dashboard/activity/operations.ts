@@ -1,3 +1,4 @@
+import { loopbackProbe } from '../deployments/launchPlan'
 import { canDeploySource } from '@/utils/ai/deploymentSource'
 import type { AgentAutomation } from '@/utils/automations/client'
 
@@ -30,7 +31,8 @@ export function operations(runs: Run[], sources: Source[], owner: string) {
             const repo = source && canDeploySource(source) ? source.fullName : ''
             const endpoint = publicCheck(run.healthcheckUrl)
                 || (run.accessPolicy === 'public_preview' ? publicCheck(run.previewUrl) : '')
-            return [{ id, createdAt: run.createdAt, serviceName, vmName, updatedAt, status, endpoint, repo }]
+            const guestPort = loopbackProbe(run.healthcheckUrl)?.port
+            return [{ ...(guestPort ? {guestPort} : {}), id, createdAt: run.createdAt, serviceName, vmName, updatedAt, status, endpoint, repo }]
         })
 }
 export type Operation = Omit<ReturnType<typeof operations>[number], 'createdAt'> & { createdAt?: string }

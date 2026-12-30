@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { openHomeChat } from '@/components/header/homeChat'
 import Link from 'next/link'
-import { ArrowUp, Download, MessageCircle } from 'lucide-react'
+import { Rocket, Server, ShieldCheck, ArrowUp, Download, MessageCircle } from 'lucide-react'
 import Command from './download/command'
 import HomepageTerminal from './homepageTerminal'
 
@@ -27,9 +27,10 @@ export default function HomepageAI() {
                     </h1>
                     <p className='mt-4 leading-7 text-ui-muted'>Use Hanasand AI to review code, trace service errors and investigate threats.</p>
                     <nav aria-label='Explore by task' className='mt-4 flex flex-wrap gap-5 text-sm font-semibold'>
-                        <Link className='hover:underline' href='/tools?area=Build'>Build software</Link>
-                        <Link className='hover:underline' href='/tools?area=Run'>Run services</Link>
-                        <Link className='hover:underline' href='/tools?area=Secure'>Investigate threats</Link>
+                        <Link className='inline-flex items-center gap-2 rounded-lg bg-ui-text px-4 py-3 text-ui-canvas' href='/applications?new=1'>
+                            <Rocket size={17}/> Deploy an application</Link>
+                        <Link className='inline-flex items-center gap-2 hover:underline' href='/vms'><Server size={16}/> Cloud servers</Link>
+                        <Link className='inline-flex items-center gap-2 hover:underline' href='/intelligence'><ShieldCheck size={16}/> Security intelligence</Link>
                     </nav>
                     <div className='mt-4 flex rounded-xl border border-ui-border bg-ui-panel p-1 md:mt-6'
                         role='tablist' aria-label='Get started with Hanasand AI'>

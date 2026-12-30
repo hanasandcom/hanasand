@@ -1,22 +1,14 @@
-import { useEffect, useState } from 'react'
+import ServiceDomains, { type Publication } from './ServiceDomains'
 import Link from 'next/link'
 import useVMMetrics from '@/components/vms/useVMMetrics'
-import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
 import type { AgentAutomation } from '@/utils/automations/client'
 
 const empty: VMMetrics[] = []
-type Routes = { hostname: string, services: { id: string, hostname: string | null, type: string, port: number }[] }
 
-export default function ServiceResources({name, monitor}: {name: string, monitor?: AgentAutomation}) {
+export default function ServiceResources({name, monitor, deployment}: {
+    name: string, monitor?: AgentAutomation, deployment?: Publication,
+}) {
     const {metrics, error} = useVMMetrics(name, empty)
-    const [routes, setRoutes] = useState<Routes | null>()
-    useEffect(()=>{
-        const controller = new AbortController()
-        void backendJsonRequest<Routes>('/vm/'+encodeURIComponent(name)+'/public-services', {
-            signal: controller.signal, cache:'no-store', errorMessage:'Routes unavailable.',
-        }).then(result=>setRoutes(Array.isArray(result?.services) ? result : null)).catch(()=>setRoutes(null))
-        return ()=>controller.abort()
-    },[name])
     const row = metrics.slice().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0]
     const usage = (used: unknown,total: unknown) => used!=null && Number(total)>0 ?
         Math.round(100*Number(used)/Number(total))+'%' : '—'
@@ -30,9 +22,7 @@ export default function ServiceResources({name, monitor}: {name: string, monitor
             </div>
             <p className='text-ui-muted'>Sampled {new Date(row.created_at).toLocaleString()}</p>
         </>}
-        {routes ? <div className='break-all'>{routes.hostname}
-            {routes.services.map(s=><p key={s.id}>{s.hostname || 'No hostname'} · {s.type} · Guest port {s.port}</p>)}
-        </div> : <p>{routes===null?'Routes unavailable.':'Loading routes…'}</p>}
+        <ServiceDomains key={deployment?.id ?? name} name={name} deployment={deployment} />
         {monitor?.certificateStatus && monitor.certificateStatus!=='not_applicable' &&
             <p>Monitor certificate · {monitor.certificateStatus}
                 {monitor.certificateExpiresAt && ' · Expires '+new Date(monitor.certificateExpiresAt).toLocaleDateString()}</p>}

@@ -1,0 +1,44 @@
+'use client'
+
+import {useState} from 'react'
+import Link from 'next/link'
+import {Activity, Boxes, ScrollText, Globe, History, Bell, Server} from 'lucide-react'
+import {serviceLogsLink} from '@/utils/toolHandoffs'
+import type {Operation} from '../activity/operations'
+import ServiceOverview from '../activity/serviceOverview'
+import ReleaseControls from '../deployments/ReleaseControls'
+import {appKey, appLink} from './links'
+
+export default function Applications({apps, selected}: {apps: Operation[], selected: string}) {
+    const [search, setSearch] = useState('')
+    const matches = apps.filter(a => [a.serviceName, a.vmName, a.repo].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+    const app = apps.find(a => appKey(a) === selected)
+    if (selected && !app) return <p role='status'>Application unavailable in this workspace.</p>
+    if (!app) return <>
+        {!apps.length ? <p>Deploy your first repository to see its health, domains and release history here.</p>
+            : <input type='search' aria-label='Find an application' placeholder='Find an application, repository or server'
+                className='w-full rounded-xl border border-ui-border bg-ui-panel p-3' value={search} onChange={e=>setSearch(e.target.value)}/>}
+        {!!apps.length && !matches.length && <p>No matching applications.</p>}
+        <div className='grid gap-3 sm:grid-cols-2'>{matches.map(a =>
+            <Link key={appKey(a)} href={appLink(a)} className='min-w-0 space-y-2 rounded-xl border border-ui-border bg-ui-panel p-5 wrap-anywhere hover:bg-ui-raised'>
+                <h2 className='flex items-center gap-2 text-lg font-semibold'><Boxes size={20}/>{a.serviceName}</h2>
+                <p>{a.vmName}{a.repo && ' · '+a.repo}</p>
+                <p className='flex items-center gap-2 text-ui-muted'><Activity size={16}/> Latest launch · {a.status}</p>
+                {a.endpoint && <p>{new URL(a.endpoint).host}</p>}
+            </Link>)}</div>
+    </>
+    const actions = [
+        [Globe, 'Domains', '#domains'], [History, 'Releases & rollback', '#release-controls'],
+        [ScrollText, 'Logs', serviceLogsLink(app.serviceName)], [Server, 'Server', '/vms/'+encodeURIComponent(app.vmName)],
+        [Bell, 'Alerts', '/notifications'],
+    ] as const
+    return <>
+        <h2 className='text-xl font-semibold wrap-anywhere'>{app.serviceName} · {app.vmName}</h2>
+        <nav aria-label='Application tools' className='flex flex-wrap gap-2'>
+            {actions.map(([Icon, label, href]) => <Link key={label} href={href}
+                className='flex items-center gap-2 rounded-lg bg-ui-panel px-3 py-3 hover:bg-ui-raised'><Icon size={16}/>{label}</Link>)}
+        </nav>
+        <ServiceOverview targets={apps} selected={app} application/>
+        <ReleaseControls scope={app}/>
+    </>
+}

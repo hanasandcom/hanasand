@@ -9,7 +9,7 @@ const maxPortsPerVm = 1000
 const routeTypes = ['minecraft-java', 'tls', 'http', 'tcp', 'udp'] as const
 const firstPublicPort = 32000
 const lastPublicPort = 45000
-const reservedServiceHostnames = ['api', 'api-browsers', 'browsers', 'cashflow', 'cdn', 'cobbleverse', 'git', 'hanasand', 'idk', 'idk-api', 'identity', 'internal', 'logs', 'mail', 'name-pending', 'np', 'status', 'support', 'turn', 'www', '67']
+export const reservedServiceHostnames = ['api', 'api-browsers', 'browsers', 'cashflow', 'cdn', 'cobbleverse', 'git', 'hanasand', 'idk', 'idk-api', 'identity', 'internal', 'logs', 'mail', 'name-pending', 'np', 'status', 'support', 'turn', 'www', '67']
 
 type RouteBody = { name?: unknown, type?: unknown, port?: unknown, game?: unknown }
 

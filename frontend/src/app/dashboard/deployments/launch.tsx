@@ -1,3 +1,6 @@
+'use client'
+
+import { appLink } from '../applications/links'
 import Link from 'next/link'
 import ServiceSettings from './ServiceSettings'
 import RuntimeSecrets, { runtimeValues } from './RuntimeSecrets'
@@ -14,16 +17,22 @@ const field = 'block w-full min-w-0 rounded-lg border border-ui-border bg-ui-pan
 
 type Inputs = Pick<Services, 'targets' | 'sources' | 'allowPreview' | 'deployments' | 'quota'>
 
-export default function Launch({targets, sources, allowPreview, deployments, quota}: Inputs) {
+export default function Launch({targets, sources, allowPreview, deployments, quota, initialSource}: Inputs & {initialSource?: string}) {
     const [environmentName, changeEnv] = useState('staging')
     const [priorId, pickPrior] = useState('')
-    const [source,choose] = useState(sources[0]?.id)
+    const [source,choose] = useState(initialSource || sources[0]?.id)
     const [pending,setPending] = useState(false)
+    const [published,showApplication] = useState('')
     const [message,set] = useState('')
     const [target, chooseTarget] = useState('')
     const request = useRef<AbortController|null>(null)
     useEffect(()=>()=>request.current?.abort(),[])
     const router = useRouter()
+    function resetTarget(value: string) {
+        chooseTarget(value)
+        showApplication('')
+        set('')
+    }
     const preview = target==='@preview' || isPreview(target)
     const selected = sources.find(s=>s.id===source) || sources[0]
     const available = targets?.filter(t=>t.manageable && t.status==='running')
@@ -39,6 +48,7 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
     const formKey = JSON.stringify([selected.id, selected.repositoryId, selected.branch, prior?.run.id])
     return <form className='grid gap-4 rounded-xl border border-ui-border p-4 text-sm text-ui-muted' onSubmit={async event=>{
         event.preventDefault()
+        showApplication('')
         const form = new FormData(event.currentTarget)
         let vmName = String(form.get('vmName'))
         const environment = preview ? 'staging' : String(form.get('environment'))
@@ -72,15 +82,18 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
         try {
             const response = await aiClientRequest('/ai/deployments',{method:'POST',body:JSON.stringify({...input,vmName})})
             const result = await response.json()
-            if (result.deployment?.status==='running') set('Health check passed. Open the launch below for its preview.')
-            else set(result.deployment ? 'Deployment status · '+result.deployment.status+' · See launch events below.'
+            if (allowPreview && result.deployment?.serviceName && result.deployment.vmName) showApplication(appLink(result.deployment))
+            if (result.deployment?.status==='running') set(preview
+                ? 'Preview passed its health check. Deploy to a regular VM to publish.'
+                : 'Private health check passed. Review deployment history for details.')
+            else set(result.deployment ? 'Deployment status · '+result.deployment.status+' · Check deployment history.'
                 : 'Could not start deployment. Check the target and quota.')
         } catch { set('Result unknown. Check the history before retrying.') }
         finally {setPending(false);router.refresh()}
     }}>
         <fieldset disabled={pending} className='grid min-w-0 gap-3 sm:grid-cols-2'>
             <label className='min-w-0 sm:col-span-2'>Repository and conversation
-                <select className={field} value={selected.id} onChange={e=>{choose(e.target.value);pickPrior('');chooseTarget('');set('')}}>
+                <select className={field} value={selected.id} onChange={e=>{choose(e.target.value);pickPrior('');resetTarget('')}}>
                     {sources.map(s=><option key={s.id} value={s.id}>{s.name} · {s.title}</option>)}
                 </select>
             </label>
@@ -89,8 +102,7 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                 Reuse a launch configuration
                 <select value={prior?.run.id ?? ''} className={field} onChange={event => {
                     pickPrior(event.target.value)
-                    chooseTarget('')
-                    set('')
+                    resetTarget('')
                 }}>
                     <option value=''>Stack defaults</option>
                     {profiles.map(({run, probe}) => <option key={run.id} value={run.id}>
@@ -103,14 +115,14 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                 <p>Copied the port and health path. Choose a target and review its saved variables.
                     Launches use the latest remote branch, which may have changed since this run.</p>
                 {allowPreview && <button type='button' className='justify-self-start rounded-lg bg-ui-raised px-3 py-2 text-ui-text'
-                    onClick={() => chooseTarget('@preview')}>Use a new isolated preview</button>}
+                    onClick={() => resetTarget('@preview')}>Use a new isolated preview</button>}
             </div>}
             <p className='text-xs sm:col-span-2'>{!selected.deployable ? bridgeRestriction : preview
                 ? 'Dedicated staging VM · counts toward your quota until you end the preview.' : stagingNotice}</p>
             <fieldset key={formKey} disabled={!selected.deployable}
                 className='grid min-w-0 gap-3 disabled:opacity-50 sm:col-span-2 sm:grid-cols-2'>
                 <label>Target<select required className={field} name='vmName' value={target}
-                    onChange={e=>{changeEnv('staging'); chooseTarget(e.target.value)}}>
+                    onChange={e=>{changeEnv('staging'); resetTarget(e.target.value)}}>
                     <option disabled value=''>Choose a VM</option>
                     {allowPreview && <option value='@preview'>New isolated preview VM</option>}{available.map(t=><option
                         key={t.name} value={t.name}>{t.name}</option>)}</select></label>
@@ -139,6 +151,7 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                     className='rounded-lg bg-ui-raised p-2 text-ui-text'>Deploy · Owner only</button>
             </fieldset>
         </fieldset>
+        {published && <Link className='underline' href={published}>Open application ↗</Link>}
         {message && <p role='status'>{message}</p>}
     </form>
 }

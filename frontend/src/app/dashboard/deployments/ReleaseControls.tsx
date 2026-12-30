@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { GitCompare } from 'lucide-react'
+import { GitCompare, RotateCcw } from 'lucide-react'
 import { aiClientRequest } from '@/utils/ai/client'
 
 type Release = {
@@ -18,14 +18,14 @@ const button = 'rounded-lg bg-ui-raised px-3 py-2 disabled:opacity-50'
 const describe = (r: Release) => [r.vm_name,r.service_name,r.environment,r.revision.slice(0,10),
     new Date(r.created_at).toLocaleString()].join(' · ')
 
-export default function ReleaseControls() {
+export default function ReleaseControls({scope}: {scope?: {vmName: string, serviceName: string}}) {
     const router = useRouter()
     const [inventory,setInventory] = useState<Inventory>()
     const [busy,setBusy] = useState(false)
     const [message,setMessage] = useState('')
     const [selected,select] = useState('')
     const [compared,compare] = useState('')
-    const [open,setOpen] = useState(false)
+    const [open,setOpen] = useState(!!scope)
     useEffect(()=>{
         if (location.hash==='#release-controls') {
             setOpen(true)
@@ -47,7 +47,8 @@ export default function ReleaseControls() {
         const timer = setInterval(()=>{ if (!document.hidden) void load() },60000)
         return ()=>{ live=false; clearInterval(timer) }
     },[open,busy])
-    const active = inventory?.releases.filter(r=>r.live && r.status==='current') || []
+    const active = inventory?.releases.filter(r=>r.live && r.status==='current'
+        && (!scope || (r.vm_name===scope.vmName && r.service_name===scope.serviceName))) || []
     const requested = inventory?.releases.find(r=>r.id===compared)
     const current = active.find(r=>r.id===selected) || active.find(r=>r.vm_name===requested?.vm_name &&
         r.service_name===requested?.service_name) || active[0]
@@ -56,9 +57,14 @@ export default function ReleaseControls() {
     const other = choices.find(r=>r.id===compared)
     const protectedLaunch = inventory?.rollbacks?.some(r=>r.deployment===current?.deployment_id)
     const watch = inventory?.watches.find(w=>w.release_id===current?.id)
-    const rollback = other && other.vm_name===current.vm_name && other.vm_created===current.vm_created &&
-        other.status==='superseded' && !other.live && other.environment===current.environment &&
-        other.config_hash===current.config_hash && other.image!==current.image
+    const eligible = (r: Release) => r.vm_name===current.vm_name && r.vm_created===current.vm_created &&
+        r.status==='superseded' && !r.live && r.environment===current.environment &&
+        r.config_hash===current.config_hash && r.image!==current.image
+    const prior = inventory?.releases.filter(r => current && r.vm_name===current.vm_name &&
+        r.service_name===current.service_name && r.vm_created===current.vm_created && r.status==='superseded')
+        .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0]
+    const previous = choices.filter(eligible).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0]
+    const rollback = other && eligible(other)
     const promote = other && other.live && other.status==='current' && other.environment==='staging' &&
         current.environment==='production' && other.vm_name!==current.vm_name && other.revision!==current.revision
     async function submit(path: string, body?: object) {
@@ -119,16 +125,20 @@ export default function ReleaseControls() {
                     <option value=''>Compare with another release</option>
                     {choices.map(r=><option value={r.id} key={r.id}>{describe(r)}</option>)}
                 </select>}
+                {!other && (previous ? <button className={button+' flex items-center gap-2'} onClick={()=>compare(previous.id)}>
+                    <RotateCcw size={16}/> Review rollback to {previous.revision.slice(0,10)}
+                </button> : <p>No compatible prior image for this server, branch and configuration.</p>)}
                 {other && <div className='space-y-2'>
                     <p>Image {other.image.slice(7,19)} · Config {current.config_hash===other.config_hash?'matches':'differs'}</p>
                     <a className='underline' href={'https://github.com/'+current.repo+'/compare/'+current.revision+'...'+other.revision}
                         target='_blank' rel='noopener noreferrer'>Compare commits on GitHub ↗</a>
-                    {rollback ? <button className={button} disabled={busy} onClick={()=>change('rollback')}>Restore retained image</button>
+                    {rollback && <p>Restarts this service with the retained image. Database contents, volumes and Git checkout stay unchanged.</p>}
+                    {rollback ? <button className={button} disabled={busy} onClick={()=>change('rollback')}><RotateCcw size={16} className='mr-2 inline'/>Roll back to {other.revision.slice(0,10)}</button>
                         : promote ? <button className={button} disabled={busy}
                             onClick={()=>change('promote')}>Verify staging and promote revision</button>
                             : <p>This pair is available for comparison only.</p>}
                 </div>}
-                {rollback && !protectedLaunch && !current.vm_name.startsWith('preview-') && <div className='space-y-2'>
+                {rollback && prior?.id===other.id && !protectedLaunch && !current.vm_name.startsWith('preview-') && <div className='space-y-2'>
                     <p>Enable recovery in Activity and choose the immediately previous image. If a restart fails and
                         three recent health checks fail, the service can roll back once within two hours.</p>
                     <button className={button} disabled={busy} onClick={protect}>Authorize one automatic rollback</button>
@@ -141,13 +151,13 @@ export default function ReleaseControls() {
                     <button disabled={busy} className={button} onClick={()=>change('approve')}>Approve {watch.pending.slice(0,10)}</button>
                 </div>}
             </>}
-            {inventory?.rollbacks?.map(r=><div key={r.id} className='flex flex-wrap items-center justify-between gap-2'>
+            {inventory?.rollbacks?.filter(r=>!scope || (r.vm===scope.vmName && r.service===scope.serviceName)).map(r=><div key={r.id} className='flex flex-wrap items-center justify-between gap-2'>
                 <p className='break-all'>{r.vm} · {r.service} → {r.target_image.slice(7,19)} · Rollback {r.state}
                     {r.state==='armed' && ' until '+new Date(r.expires).toLocaleString()}</p>
                 {r.state==='armed' && <button className={button} disabled={busy}
                     onClick={()=>void submit('/ai/recovery-consent/'+encodeURIComponent(r.id))}>Cancel authorization</button>}
             </div>)}
-            {inventory?.watches.map(w=><div key={w.id} className='flex flex-wrap items-center justify-between gap-2'>
+            {inventory?.watches.filter(w=>!scope || w.release_id===current?.id).map(w=><div key={w.id} className='flex flex-wrap items-center justify-between gap-2'>
                 <p className='break-all'>{w.repo} · {w.branch} → {w.vm} · {w.state}</p>
                 <button disabled={busy || w.state==='deploying'} className={button}
                     onClick={()=>void submit('/ai/production-watches/'+encodeURIComponent(w.id))}>Stop watching</button>
