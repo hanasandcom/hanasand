@@ -84,7 +84,7 @@ function ReportPill({ icon: Icon, label, value, accent = false }: {
     icon: LucideIcon, label: string, value?: string, accent?: boolean
 }) {
     const text = disclosed(value)
-    const fallback = label === 'Claimed data size' ? 'Size —' : label + ' —'
+    const fallback = label === 'Reported size' ? 'Size —' : label + ' —'
     const tone = accent ? 'border-ui-danger/25 bg-ui-danger/10 text-ui-text' : 'border-ui-border/60 bg-ui-raised text-ui-muted'
     return (
         <span title={label + ' · ' + (text || 'Not disclosed')}
@@ -120,7 +120,7 @@ function VictimRow({ item, now }: { item: IncidentFeedItem, now: number }) {
                     <span className='col-span-full flex min-w-0 flex-wrap gap-1.5'>
                         <ReportPill icon={UserRoundX} label='Threat actor' value={item.actor} accent />
                         <ReportPill icon={MapPin} label='Location' value={country} />
-                        <ReportPill icon={Database} label='Claimed data size' value={item.claimedDataSize} />
+                        <ReportPill icon={Database} label='Reported size' value={item.claimedDataSize} />
                     </span>
                 </summary>
                 <div className='grid gap-1 pb-2 text-xs wrap-anywhere text-ui-muted'>
