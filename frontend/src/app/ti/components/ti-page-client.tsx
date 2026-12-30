@@ -1,5 +1,6 @@
 'use client'
 
+import { RelatedEvidence } from '@/components/ti/RelatedEvidence'
 import { InvestigationLinks } from '@/components/ti/InvestigationLinks'
 import { usePublicTiPageEffects } from '../pageClientShared'
 import { addSavedSearch, parseSavedSearches, persistSavedSearches, removeSavedSearch, TI_SAVED_SEARCHES_KEY, type SavedSearch } from '../savedSearches'
@@ -163,6 +164,7 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
             />
 
             {visible && !busy && <InvestigationLinks source='ti' value={visible.query} />}
+            {visible && !busy && <RelatedEvidence key={visible.query} result={visible}/>}
             {busy ? <SearchLoading query={query} /> : visible ? <Results result={visible} error={error} /> : <EmptyState />}
         </div>
     )

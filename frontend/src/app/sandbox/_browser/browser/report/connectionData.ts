@@ -11,6 +11,12 @@ export function webHost(url?: string){
 }
 
 const services=new Map([
+    ['b-cdn.net','CDN'],['bunnycdn.com','CDN'],['jsdelivr.net','CDN'],['unpkg.com','CDN'],
+    ['cloudfront.net','CDN'],['fastly.net','CDN'],['akamaized.net','CDN'],['cdn77.org','CDN'],
+    ['pubmatic.com','Advertising'],['rubiconproject.com','Advertising'],['openx.net','Advertising'],
+    ['criteo.com','Advertising'],['adform.net','Advertising'],['smartadserver.com','Advertising'],
+    ['medietall.no','Analytics'],['matomo.cloud','Analytics'],
+
     ['google-analytics.com','Analytics'],['doubleclick.net','Advertising'],['googlesyndication.com','Advertising'],
     ['hotjar.com','Analytics'],['clarity.ms','Analytics'],['segment.io','Analytics'],['scorecardresearch.com','Analytics'],
     ['adnxs.com','Advertising'],['googletagmanager.com','Tag manager'],['plausible.io','Analytics'],
@@ -34,7 +40,7 @@ export function connectionGroups(target: string,requests: NetworkRequestRow[],do
     return [...groups].map(([host,rows])=>{
         const site=domain(host)
         const external=!!root && domain(root)!==site
-        const service=services.get(site)
+        const service=services.get(getDomain(host)||host)
         const failed=rows.filter(r=>r.failure || (r.status||0)>=400).length
         const insecure=rows.some(r=>/^(http|ws):/i.test(r.url||''))
         return {host,rows,external,service,failed,insecure}

@@ -1,5 +1,6 @@
 'use client'
 
+import {ProfileLink} from '@/components/ti/ProfileLink'
 import { InvestigationLinks } from '@/components/ti/InvestigationLinks'
 import { SitePreview, loadAssessment, missingVerdict } from './reportAssessment'
 import { ReportLoading } from './ReportLoading'
@@ -166,13 +167,10 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                                 <ReportList items={actions} empty='' />
                             </ReportPanel> : null}
                             {threatContext.length ? <ReportPanel title='Threat context'>
-                                <ReportList items={threatContext.map(item => [
-                                    item.name || 'Threat association',
-                                    item.category || 'context',
-                                    item.confidence ? `${item.confidence} confidence` : '',
-                                    item.source ? item.source.replace(/_/g, ' ') : '',
-                                    item.evidence || '',
-                                ].filter(Boolean).join(' · '))} empty='' />
+                                {threatContext.map((item,index)=><div key={index} className='py-2 text-sm [overflow-wrap:anywhere]'>
+                                    {item.name && <ProfileLink value={item.name}/>}
+                                    <p className='text-xs text-ui-muted'>{[item.category,item.confidence && item.confidence+' confidence',item.source?.replace(/_/g,' '),item.evidence].filter(Boolean).join(' · ')}</p>
+                                </div>)}
                             </ReportPanel> : null}
                             {reportIndicators(report).length > 0 ? <ReportPanel title='Indicators'>
                                 <pre className='max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md border border-ui-border bg-ui-canvas p-3 text-xs text-ui-text'>{reportIndicators(report).join('\n')}</pre>
