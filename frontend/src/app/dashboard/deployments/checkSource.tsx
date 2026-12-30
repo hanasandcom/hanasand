@@ -34,7 +34,7 @@ export default function CheckSource({source}: {source: Source}) {
         } catch { setError('Git status unavailable. Check the branch in the editor.') }
         finally { setChecking(false) }
     }
-    return <div className='grid min-w-0 gap-3 text-xs col-span-full min-w-0'>
+    return <div className='grid min-w-0 gap-3 text-xs col-span-full'>
         <div className='flex flex-wrap items-center gap-3'>
             <span className='wrap-anywhere font-mono'>{source.branch}</span>
             <button type='button' className='inline-flex items-center gap-1 text-ui-text' onClick={check} disabled={checking}>
