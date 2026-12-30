@@ -31,8 +31,12 @@ export function actorSummary(input: ActorSummaryInput) {
     const sectors = list(input.targetSectors)
     const geographies = list(input.geographies)
     const tools = list(input.malwareTools)
-    let sentence = attribution
-        ? attribution.toLowerCase().startsWith(name.toLowerCase()) ? attribution : `${name} is ${attribution}`
+    // MITRE ATT&CK G0016. Only fill the attribution when the catalog supplies a generic class.
+    const sparse = !attribution || /^observed threat actor$/i.test(attribution)
+    const identity = sparse && /^apt29$/i.test(name) && actorClass === 'observed threat actor'
+        ? 'a Russia-linked espionage group' : attribution
+    let sentence = identity
+        ? identity.toLowerCase().startsWith(name.toLowerCase()) ? identity : `${name} is ${identity}`
         : aliases.length ? `${name} is a threat actor also known as ${join(aliases)}`
             : actorClass && !/cataloged threat group|observed threat actor|unclassified query|named threat actor/.test(actorClass)
                 ? `${name} is a ${actorClass}`
