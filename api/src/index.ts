@@ -1,3 +1,6 @@
+import { startRecovery } from './utils/recovery/worker.ts'
+import { startAutoscaling } from './utils/vms/autoscaling.ts'
+import config from '#constants'
 import { startContractSync } from './handlers/billingRemote.ts'
 import { initializeTrafficSnapshots } from './handlers/traffic/legacyQuery.ts'
 import { processLiveLogs, processStoredLogs } from '#utils/events/processLogs.ts'
@@ -192,6 +195,13 @@ async function start() {
             fastify.addHook('onClose', async () => { stopLogTuningRefresh() })
         }
         if (!httpWorkerOnly && !recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
+            if (config.vm_host_id !== 'staging-disabled' && !deploymentCandidateOnly) {
+                let stops: (() => void)[] = []
+                const start = () => { stops = [startRecovery(), startAutoscaling()] }
+                if (preparing) process.once('SIGUSR2', start)
+                else start()
+                fastify.addHook('onClose', async () => { stops.forEach(stop => stop()) })
+            }
             const [, stopErrorSummaries] = await Promise.all([
                 initializeTrafficSnapshots(),
                 initializeErrorSummaries(),

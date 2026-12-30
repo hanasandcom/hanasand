@@ -7,14 +7,23 @@ const fixture = registerFixtureBundle({
 
 test('evidence review and scheduled checks need separate explicit actions', async ({ page }) => {
     const posts: unknown[] = []
+    const recovery: string[] = []
     const requests: string[] = []
     await page.route('https://operations.test/**', route => {
         const req = route.request()
         const url = new URL(req.url())
         const path = url.pathname
-        if (path === '/fixture.js') return route.fulfill({ contentType: 'application/javascript', body: fixture.bundle })
+        if (path === '/api/backend/service-recovery/run-1') {
+            if (req.method() === 'GET') return route.fulfill({ json: { policy: recovery.at(-1) === 'enable'
+                ? { enabled: true, restarts: 0, history: [], expires: new Date() } : null } })
+            const { action } = req.postDataJSON()
+            recovery.push(action)
+            if (action === 'inspect') return route.fulfill({ json: { service: 'api', vm: 'web-01', container: 'a'.repeat(64), uuid: 'vm' } })
+            return route.fulfill({ json: { policy: { enabled: action === 'enable', restarts: 0, history: [], expires: new Date() } } })
+        }
+        if (path === '/fixture.js') return route.fulfill({ contentType: 'application/javascript; charset=utf-8', body: fixture.bundle })
         if (path === '/') return route.fulfill({
-            contentType: 'text/html', body: '<div id="root"></div><output></output><script src="/fixture.js"></script>',
+            contentType: 'text/html; charset=utf-8', body: '<div id="root"></div><output></output><script src="/fixture.js"></script>',
         })
         requests.push(path)
         if (path === '/api/backend/automations') {
@@ -40,6 +49,16 @@ test('evidence review and scheduled checks need separate explicit actions', asyn
     await expect(page.locator('output')).toContainText('Investigate api on web-01')
     await expect(page.locator('output')).not.toContainText('hidden log text')
     expect(posts).toHaveLength(0)
+    await page.getByText('Automatic recovery · Off').click()
+    await page.getByText('Inspect recovery target').click()
+    const enable = page.getByText('Enable for seven days')
+    await expect(enable).toBeDisabled()
+    expect(recovery).toEqual(['inspect'])
+    await page.getByLabel('Type api@web-01').fill('api@web-01')
+    await enable.click()
+    await page.getByText('Disable recovery').click()
+    await expect(page.getByText('Automatic recovery · Off')).toBeVisible()
+    expect(recovery).toEqual(['inspect', 'enable', 'disable'])
     await page.getByText('Start recurring check').click()
     await expect(page.getByText('Run check now')).toBeVisible()
     expect(posts).toEqual([expect.objectContaining({

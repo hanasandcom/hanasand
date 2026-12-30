@@ -8,6 +8,7 @@ import { aiClientRequest } from '@/utils/ai/client'
 import { serviceLogsLink } from '@/utils/toolHandoffs'
 import type { Services } from './data'
 import { deploymentContext } from './incident'
+import GitPreviews from './GitPreviews'
 import PreviewInventory from './previewInventory'
 import Launch from './launch'
 
@@ -55,6 +56,7 @@ export default function Center({targets,sources,deployments,releases,quota,ready
             {quota && <span>{quota.remaining} launches left · resets {stamp(quota.resetsAt)}</span>}
         </div>
         <PreviewInventory targets={targets}/>
+        {allowPreview && ready && <GitPreviews targets={targets} sources={sources} deployments={deployments}/>}
         {!ready ? <p role='status'>Deployment history unavailable. Refresh to retry.</p> : <>
             <details>
                 <summary className='mb-3 flex cursor-pointer items-center gap-2 rounded-xl bg-ui-panel p-3'>

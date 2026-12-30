@@ -14,17 +14,8 @@ type Context = {
 }
 
 const hopByHopHeaders = new Set([
-    'connection',
-    'content-encoding',
-    'content-length',
-    'host',
-    'keep-alive',
-    'proxy-authenticate',
-    'proxy-authorization',
-    'te',
-    'trailer',
-    'transfer-encoding',
-    'upgrade',
+    'connection', 'content-encoding', 'content-length', 'host', 'keep-alive',
+    'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade',
 ])
 
 const BACKEND_PROXY_TIMEOUT_MS = Number(process.env.BACKEND_PROXY_TIMEOUT_MS || 12_000)
@@ -66,6 +57,10 @@ async function handler(req: NextRequest, context: Context) {
     const browserTaskTimeout = req.method === 'POST' && pathSegments.join('/') === 'tools/browser/task'
         ? 35_000
         : 0
+    const recovery = req.method === 'POST' && pathSegments.length === 2 && pathSegments[0] === 'service-recovery'
+    const snapshots = pathSegments.length === 3 && pathSegments[0] === 'vm' && pathSegments[2] === 'snapshots'
+    // A restore saves a safety copy before applying the requested snapshot. Each operation can take an hour.
+    const snapshotTimeout = snapshots ? (req.method === 'POST' ? 7_500_000 : 150_000) : 0
     const vmLifecycleTimeout = vmLifecycleProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS)
     const vmSetupPlanTimeout = vmSetupPlanProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS)
     const vmCreateTimeout = vmCreateProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS)
@@ -127,6 +122,8 @@ async function handler(req: NextRequest, context: Context) {
                 BACKEND_PROXY_TIMEOUT_MS,
                 logsProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS) || 0,
                 browserTaskTimeout,
+                recovery ? 180_000 : 0,
+                snapshotTimeout,
                 // CPU transcription can use the worker's full 60-second budget.
                 req.method === 'POST' && pathSegments.join('/') === 'ai/voice/transcribe' ? 65_000 : 0,
                 longLogSearch || rulePreview ? 120_000 : 0,
@@ -137,6 +134,11 @@ async function handler(req: NextRequest, context: Context) {
         } as RequestInit & { duplex: 'half' })
     } catch (error) {
         const isTimeout = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+        if (recovery || (snapshots && req.method === 'POST')) {
+            return NextResponse.json({
+                error: 'The operation could not be confirmed. It may still be running. Refresh its status before trying again.',
+            }, { status: 503 })
+        }
         return NextResponse.json({
             error: isTimeout
                 ? vmCreateTimeout ? vmCreateTimeoutMessage : 'The backend service did not respond in time. Try again shortly; the dashboard is still available.'

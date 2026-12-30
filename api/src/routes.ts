@@ -1,3 +1,6 @@
+import { registerServiceRecovery } from './routes/serviceRecovery.ts'
+import { registerAutoscaling } from './routes/vmAutoscaling.ts'
+import { registerSnapshots } from './routes/vmSnapshots.ts'
 import { registerMonitorGrants } from './utils/monitorGrant.ts'
 import type { FastifyInstance } from 'fastify'
 import { startLoadTestQueue } from './handlers/test/follow.ts'
@@ -26,6 +29,9 @@ export default async function apiRoutes(fastify: FastifyInstance) {
     else if (process.env.API_HTTP_ONLY !== '1') startLoadTestQueue()
 
     registerMonitorGrants(fastify)
+    registerServiceRecovery(fastify)
+    registerAutoscaling(fastify)
+    registerSnapshots(fastify)
     await registerCoreRoutes(fastify)
     await registerUserContentRoutes(fastify)
     await registerOrganizationsAndComputeRoutes(fastify)

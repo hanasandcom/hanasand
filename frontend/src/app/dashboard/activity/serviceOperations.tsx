@@ -6,6 +6,7 @@ import { evidence } from '@/components/ai/assistant/evidence'
 import { openHomeChat } from '@/components/header/homeChat'
 import { serviceLogsLink } from '@/utils/toolHandoffs'
 import { diagnosis, publicCheck, type Operation } from './operations'
+import Recovery from './recovery'
 import ServiceWatch from './serviceWatch'
 
 export default function ServiceOperations({ targets }: { targets: Operation[] }) {
@@ -74,6 +75,7 @@ function Review({ target }: { target: Operation }) {
             <button className='w-fit rounded-lg bg-ui-text px-3 py-2 text-ui-canvas' type='button'
                 onClick={() => openHomeChat(prompt)}>Send investigation to AI</button>
         </>}
+        {target.status === 'running' && <Recovery deployment={target.id} />}
         {endpoint ? <>
             <ServiceWatch key={endpoint} target={{ ...target, endpoint }} />
             <button type='button' className='w-fit text-xs underline' onClick={() => setEndpoint('')}>Change endpoint</button>

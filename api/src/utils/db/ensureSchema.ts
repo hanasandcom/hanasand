@@ -1,4 +1,4 @@
-import ensurePackageUsage from "./packageUsageSchema.ts"
+import ensurePackageUsage from './packageUsageSchema.ts'
 import { ensureVmCatalog } from '../vms/catalog.ts'
 import ensureRuleHitCountSchema from './ruleHitCountSchema.ts'
 import { queryOnce, withDatabaseAdvisoryLock, withSchemaLockTimeout, withTransaction } from '#db'
@@ -8,6 +8,8 @@ import ensureLoadTestSchema from './loadTestSchema.ts'
 import ensureBillingSchema from './billingSchema.ts'
 import ensureSupportSchema from './supportSchema.ts'
 import ensureAccountDeletionSchema from './accountDeletionSchema.ts'
+import ensureAutoscaling from './vmAutoscalingSchema.ts'
+import { ensureRecoverySchema } from '../recovery/store.ts'
 import ensureVmLifecycleSchema from './vmLifecycleSchema.ts'
 import ensureVmPublicPortsSchema from './vmPublicPortsSchema.ts'
 import ensureReservedAccountSchema from './reservedAccountSchema.ts'
@@ -139,6 +141,8 @@ async function applySchema() {
     await ensureSupportSchema()
     await ensureAccountDeletionSchema()
     await ensureVmLifecycleSchema()
+    await ensureAutoscaling()
+    await ensureRecoverySchema()
     await ensureVmPublicPortsSchema()
     await ensureVmCatalog()
     await ensureReservedAccountSchema()

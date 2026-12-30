@@ -1,3 +1,4 @@
+import Autoscaling from './autoscaling'
 import { useEffect, useState } from 'react'
 import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
@@ -68,6 +69,8 @@ function Capacity({ name, workspace }: { name: string, workspace: ReturnType<typ
                 <p className='text-xs text-ui-muted'>Includes 25% above observed peaks, rounded up with a floor of 1 vCPU,
                     2 GiB memory and 20 GiB disk. Check that the sample covers your busiest period.</p>
             </> : <p className='text-ui-muted'>No sizing estimate. Five complete running samples in the last 24 hours are needed.</p>}
+            {canProvision(snapshot.vm, workspace) && snapshot.vm.type === 'virtual-machine' &&
+                <Autoscaling name={name} organizationId={organizationId} cpu={Number(snapshot.vm.limits_cpu)} />}
             {canProvision(snapshot.vm, workspace) && <ProvisionMachine
                 organizationId={organizationId} workspace={workspace.organizationName || organizationId || 'your personal workspace'}
                 suggested={plan?.suggested || { cpu: '2', memory: '4', disk: '20' }} />}
