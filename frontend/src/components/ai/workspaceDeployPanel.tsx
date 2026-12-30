@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { canDeploySource, bridgeRestriction, stagingNotice } from '@/utils/ai/deploymentSource'
 import { workspaceRepositoryId } from './workbench/workspaceMetadata'
 import { Panel, PreviewLink, ChecklistItem, WorkspacePrimaryAction, WorkspaceStatusBadge } from './workbenchPaneDisplay'
@@ -105,9 +106,9 @@ export function WorkspaceDeployPanel({ availableVmTargets, activeRepo, activeCon
                 </div>
             </details>
             <p className='text-xs text-ui-muted'>{!allowed ? bridgeRestriction : deployEnvironment==='staging' ? stagingNotice : 'Deploys to production and checks app health.'}</p>
-            {activeRepo?.fullName.startsWith('gitlab.com/') && <a href='/deployments' className='text-xs underline'>
+            {activeRepo?.fullName.startsWith('gitlab.com/') && <Link href='/deployments' className='text-xs underline'>
                 Deploy a private GitLab project with a one-time token
-            </a>}
+            </Link>}
             <WorkspacePrimaryAction
                 onClick={() => onStartDeployment({ vmName: deployVmName, port: deployPort, healthPath: deployHealthPath, accessPolicy: deployAccessPolicy, environment: deployEnvironment })}
                 disabled={deployPending || !allowed || !deployVmName.trim()}
