@@ -23,8 +23,8 @@ export default function CatalogOnlyActorResult({ result, identity }: { result: T
     const description = usefulActorSummary(candidate?.description) || `${title} is a tracked threat actor.`
     const citations = citationNames(description)
     return (
-        <section data-ti-catalog-only='true' className='grid gap-4 rounded-lg border border-ui-border bg-ui-panel p-4 shadow-sm dark:border-ui-border dark:bg-ui-panel'>
-            <div className={mapped ? 'grid gap-4 lg:grid-cols-2' : 'grid gap-4'}>
+        <section data-ti-catalog-only='true' className='grid min-w-0 gap-5'>
+            <div className={mapped ? 'grid min-w-0 items-start gap-6 md:grid-cols-[minmax(0,1fr)_40%]' : 'grid gap-4'}>
                 <ActorProfileHeader result={result} title={title} actor={actor} aliases={result.aliases} summary={candidate?.description} references={candidate?.referenceSources} activeCitation={activeCitation} onCitationClick={setActiveCitation} />
                 <ThreatActorMap actor={actor} result={result} compact />
             </div>

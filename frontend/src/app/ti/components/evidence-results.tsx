@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- Dormant TI workbench controls remain while the simplified public result view ships. */
 'use client'
 
+import ActorPublications from './actor-publications'
 import IncidentReports from './incident-reports'
 import { groupCoverage } from '../groupCoverage'
-
 
 import { analystWorkItemsFor, citationNames, formatDate } from '../pageClientShared'
 import { alertPacketFor, assertionKindLabel, defaultDecisionReason, displayRequirementText, filteredAnalystWorkItems, formatLabel, kindLabel, linkFromText, selectedAlertActionPlanFor, selectedArtifactPayloadFor, selectedCaseActionTrailFor, selectedCaseCreateRequestFor, selectedCaseDraftFor, selectedCaseOwnershipFor, selectedConsoleLinksFor, selectedDeliveryReadinessPlanFor, selectedEnrichmentTriageFor, selectedReviewHandoffFor, selectedSourceDrilldownFor, selectedWatchlistPlanFor, severityClass, sourceCountsFor, stagedHandoffFor, watchlistRelevanceFor, type AnalystWorkItem, type LocalDecision, type LocalRelevanceMark, type StagedHandoff } from '../pageModel'
@@ -125,8 +125,9 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
 
     return (
         <div className='grid gap-4'>
-            <section data-ti-workspace='true' className='grid gap-4 rounded-lg border border-ui-border bg-ui-panel p-4 shadow-sm dark:border-ui-border dark:bg-ui-panel'>
-                <div className={`grid gap-4 ${mapped ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''} xl:items-start`}>
+            <section data-ti-workspace='true' className={actorQuery ? 'grid min-w-0 gap-5' :
+                'grid gap-4 rounded-lg border border-ui-border bg-ui-panel p-4 shadow-sm dark:border-ui-border dark:bg-ui-panel'}>
+                <div className={`grid min-w-0 items-start gap-6 ${mapped ? 'md:grid-cols-[minmax(0,1fr)_40%]' : ''}`}>
                     <div className='grid gap-4'>
                         {actorQuery ? <ActorProfileHeader result={result} title={humanizeSlug(result.query)} actor={actorIntel}
                             aliases={result.aliases} summary={actorProfileSummary} references={actorReferences}
@@ -145,7 +146,10 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
                 {actorQuery ? <ActorProfileSections result={result} actor={actorIntel} victims={victimObservations} /> : <EvidenceBoundaryStrip result={result} />}
 
                 <IncidentReports result={result} />
-                {showActorActivity && recentItems.length > 0 ? <section id='ti-activity' data-ti-activity='true' className='grid gap-3 border-t border-ui-border pt-4 dark:border-ui-border'>
+                {actorQuery && showActorActivity && coverage.length > 0 && <div data-ti-activity='true'>
+                    <ActorPublications actor={result.query} groups={coverage} />
+                </div>}
+                {!actorQuery && recentItems.length > 0 ? <section id='ti-activity' className='grid gap-3 border-t pt-4'>
                     <div className='flex flex-wrap items-end justify-between gap-3'>
                         <div>
                             <h2 className='text-base font-semibold text-ui-text dark:text-ui-text'>Recent activity</h2>
@@ -192,5 +196,4 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
             </section>
         </div>
     )
-
 }

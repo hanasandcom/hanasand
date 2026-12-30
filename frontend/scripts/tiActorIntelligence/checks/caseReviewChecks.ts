@@ -43,6 +43,7 @@ assert(!pageClientSource.includes('`capture ${row.captureId}`'), 'Public TI sour
 assert(pageClientSource.includes('<span className=\'h-2.5 w-2.5 rounded-full bg-ui-primary\' />Origin'), 'Public TI map legend should use customer-facing origin language.')
 assert(pageClientSource.includes('<span className=\'h-2.5 w-2.5 rounded-full bg-ui-danger\' />Target'), 'Public TI map legend should use customer-facing target language.')
 assert(!pageClientSource.includes('Source review task'), 'Public TI map should not expose internal source-review tasks.')
-assert(pageClientSource.includes('compact ? \'h-60\' : \'h-80\''), 'Public TI compact map should stay subordinate to selected evidence in the first viewport.')
+assert(pageClientSource.includes('compact ? \'h-40\' : \'h-80\''),
+    'Public TI compact map should stay subordinate to selected evidence in the first viewport.')
 assert(!pageClientSource.includes('Country-Level Actor Map'), 'Public TI map title should avoid dashboard/report language.')
 assert(pageClientSource.includes('ti.public_actor.selected_artifact.v1'), 'Selected artifact export should carry a versioned payload schema.')

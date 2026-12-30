@@ -8,6 +8,7 @@ import { getCookie } from 'hanasand/cookies'
 import { rememberSearch } from '@/components/ti/searchSuggestions'
 import { SyntheticEvent, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import ActorToolbar from './actor-toolbar'
 import EmptyState from './empty-state'
 import Results from './results'
 import SearchLoading from './search-loading'
@@ -27,7 +28,6 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
     const activeQueryRef = useRef((initialResult?.query ?? initialQuery).trim().toLowerCase())
     const requestSeqRef = useRef(0)
     usePublicTiPageEffects({ initialQuery, initialResult, query, result, setBusy, setError, setQuery, setResult, activeQueryRef, requestSeqRef })
-
     useEffect(() => {
         if (busy || result?.queryKind !== 'actor') return
         let stopped = false
@@ -51,7 +51,6 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
             window.clearInterval(timer)
         }
     }, [busy, result])
-
     useEffect(() => {
         const token = getCookie('access_token')
         const id = getCookie('id')
@@ -73,11 +72,9 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
             setSavedSearches([])
         }
     }, [])
-
     async function executeSearch(clean: string) {
         if (!clean) return
         rememberSearch(clean)
-
         const requestSeq = requestSeqRef.current + 1
         requestSeqRef.current = requestSeq
         setBusy(true)
@@ -98,13 +95,11 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
             if (requestSeqRef.current === requestSeq) setBusy(false)
         }
     }
-
     async function submit(event: SyntheticEvent<HTMLFormElement>) {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
         await executeSearch(String(form.get('q') ?? query).trim())
     }
-
     async function saveCurrentSearch() {
         const clean = query.trim()
         if (!clean) return
@@ -126,7 +121,6 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
             persistSavedSearches(window.localStorage, next)
         }
     }
-
     async function handleRemoveSavedSearch(queryToRemove: string) {
         setSavedSearchError('')
         const previous = savedSearches
@@ -147,7 +141,6 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
             persistSavedSearches(window.localStorage, next)
         }
     }
-
     function handleQueryChange(value: string) {
         setQuery(value)
         const cleanKey = value.trim().toLowerCase()
@@ -160,7 +153,6 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
             setResult(null)
         }
     }
-
     const visible = result
     const hasUsableResult = Boolean(visible && visible.status !== 'unavailable' && (
         visible.actorIdentity?.catalogMatched ||
@@ -168,9 +160,20 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
         visible.sources.length ||
         visible.recentActivity.length
     ))
-
+    if (busy) return <SearchLoading query={query} />
+    if (visible?.queryKind === 'actor' && hasUsableResult && !error) {
+        return <main className='mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-5 py-4'>
+            <ActorToolbar saved={savedSearches.some(item => item.query.toLowerCase() === visible.query.toLowerCase())}
+                save={saveCurrentSearch} refresh={() => void executeSearch(visible.query)} error={savedSearchError} />
+            <Results key={visible.query} result={visible} error={error} />
+            <InvestigationLinks source='ti' value={visible.query} />
+            <RelatedEvidence key={visible.query} result={visible} />
+        </main>
+    }
     return (
-        <div className={visible ? 'mx-auto grid w-full max-w-7xl gap-6' : 'mx-auto grid min-h-[calc(100vh-9rem)] w-full max-w-[45rem] place-content-center gap-5 py-10'}>
+        <div className={visible
+            ? 'mx-auto grid w-full min-w-0 max-w-7xl gap-6'
+            : 'mx-auto grid min-h-[calc(100vh-9rem)] w-full max-w-[45rem] place-content-center gap-5 py-10'}>
             <SearchWorkspaceControls
                 query={query}
                 busy={busy}
@@ -186,10 +189,9 @@ export default function TiPageClient({ initialQuery, initialResult }: { initialQ
                 onSave={saveCurrentSearch}
                 onRemoveSavedSearch={handleRemoveSavedSearch}
             />
-
-            {visible && !busy && <InvestigationLinks source='ti' value={visible.query} />}
-            {visible && !busy && <RelatedEvidence key={visible.query} result={visible}/>}
-            {busy ? <SearchLoading query={query} /> : visible ? <Results result={visible} error={error} /> : <EmptyState />}
+            {visible && <InvestigationLinks source='ti' value={visible.query} />}
+            {visible && <RelatedEvidence key={visible.query} result={visible}/>}
+            {visible ? <Results result={visible} error={error} /> : <EmptyState />}
         </div>
     )
 }

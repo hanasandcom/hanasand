@@ -1,6 +1,9 @@
 'use client'
 
 import { type ActorReference } from '../pageClientShared'
+import { BookOpen } from 'lucide-react'
+import { safePublicTiUrl } from '../publicResultUrls'
+import ReportRow from './report-row'
 import { useState } from 'react'
 import { copyTextToClipboard } from '@/utils/copyTextToClipboard'
 
@@ -11,7 +14,8 @@ export default function ActorReferences({ citations, references, activeCitation 
         const key = name.toLocaleLowerCase()
         const source = sourceByName.get(key)
         const year = name.match(/\b(?:19|20)\d{2}\b/)?.[0] ?? 'n.d.'
-        return { name, author: source?.url && URL.canParse(source.url) ? new URL(source.url).hostname : '—', year, url: source?.url }
+        return { name, author: source?.url && URL.canParse(source.url) ? new URL(source.url).hostname : '—', year,
+            url: safePublicTiUrl(source?.url) }
     })
     const copyCitation = async (reference: ActorReference, format: 'apa' | 'latex', number: number) => {
         const value = format === 'apa'
@@ -27,8 +31,7 @@ export default function ActorReferences({ citations, references, activeCitation 
             window.setTimeout(() => setCopiedCitation(current => current === copiedKey ? null : current), 1000)
         } catch { setCopiedCitation(null) }
     }
-    return <section className='border-t border-ui-border pt-4 dark:border-ui-border'>
-        <h2 className='text-xs font-semibold uppercase tracking-wide text-ui-muted dark:text-ui-muted'>References ({actorReferences.length})</h2>
+    return <ReportRow icon={BookOpen} title='References' count={actorReferences.length}>
         <div className='mt-2 overflow-x-auto rounded-md border border-ui-border dark:border-ui-border'>
             <table className='min-w-full text-left text-xs leading-5 text-ui-muted dark:text-ui-muted'>
                 <thead className='border-b border-ui-border bg-ui-panel/60 text-[10px] uppercase tracking-wide text-ui-muted dark:border-ui-border dark:bg-ui-panel/60 dark:text-ui-muted'>
@@ -48,5 +51,5 @@ export default function ActorReferences({ citations, references, activeCitation 
                 </tbody>
             </table>
         </div>
-    </section>
+    </ReportRow>
 }

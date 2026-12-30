@@ -6,7 +6,7 @@ import type { victimObservationsFor } from '@/utils/ti/actorProfile'
 export function analystWorkItemsFor(result: TiSearchResponse, victimObservations: ReturnType<typeof victimObservationsFor>, sourceUrlById: Map<string, string | undefined>, actionability: TiActionabilityModel): AnalystWorkItem[] {
     const priorityByRow = new Map(actionability.evidencePriority.map(priority => [priority.rowId, priority]))
     const activityItems: AnalystWorkItem[] = result.recentActivity.map((item, index) => {
-        const href = item.url || item.sourceIds.map(id => sourceUrlById.get(id)).find(Boolean)
+        const href = item.url || (result.queryKind === 'actor' ? undefined : item.sourceIds.map(id => sourceUrlById.get(id)).find(Boolean))
         const exposure = item.victimName || item.claimType === 'victim_claim' || /victim|leak|claim|stolen|exfiltrat|credential/i.test(`${item.title} ${item.detail}`)
         const id = `activity-${index}-${item.date}-${item.title}`.toLowerCase()
         const priority = priorityByRow.get(id)

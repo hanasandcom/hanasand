@@ -48,13 +48,14 @@ export default function SearchWorkspaceControls({
                     <button
                         type='submit'
                         aria-busy={busy}
+                        disabled={busy}
                         aria-label={busy ? 'Searching threat intelligence' : 'Search threat intelligence'}
                         className={`${visible ? 'h-10 min-w-24 rounded-lg' : 'h-11 min-w-28 rounded-lg'} inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-ui-border bg-ui-raised px-4 text-sm font-semibold text-ui-text transition hover:bg-ui-panel disabled:cursor-not-allowed disabled:bg-ui-raised disabled:text-ui-muted dark:border-ui-border dark:bg-ui-raised dark:text-ui-text dark:hover:bg-ui-panel`}
                     >
                         <Search className='h-4 w-4' />
-                        <span>{busy ? 'Searching' : 'Search'}</span>
+                        <span>Search</span>
                     </button>
-                    {query.trim() ? <button
+                    {query.trim() && !busy ? <button
                         type='button'
                         onClick={onSave}
                         aria-label={`Save search ${query.trim()}`}

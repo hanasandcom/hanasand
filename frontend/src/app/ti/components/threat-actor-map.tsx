@@ -5,7 +5,6 @@ import { actorGeoProfile } from '@/utils/ti/actorProfile'
 import { getCountryFocusView, INITIAL_VIEWBOX, MAP_HEIGHT, MAP_WIDTH, panViewBox, project, type ViewBox, zoomViewBox, zoomViewBoxAtPointer } from '@/utils/monitoring/liveTrafficMap'
 import { countryCentroids } from '@/utils/monitoring/geo'
 import { humanizeSlug } from '../../seo'
-import { Move } from 'lucide-react'
 import { TiSearchResponse } from '@/utils/ti/search'
 import { type TiActorIntelligenceProfile } from '@/utils/ti/actorIntelligence'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -76,19 +75,13 @@ export default function ThreatActorMap({ actor, result, onSelectCountry, compact
     if (!hasPoints) return <MapCoverageFallback regions={regionalAreas} actor={actor} compact={compact} />
     return (
         <div className='overflow-hidden rounded-lg border border-ui-border bg-ui-panel'>
-            <div className='flex flex-wrap justify-between gap-2 px-4 py-3'>
-                <h2 className='text-sm font-semibold text-ui-text'>Actor country map</h2>
-            </div>
-            <div className={`${hasPoints ? compact ? 'min-h-60' : 'min-h-80' : ''} relative overflow-hidden bg-ui-raised dark:bg-ui-canvas`}>
+            <h2 className='sr-only'>Actor country map</h2>
+            <div className={`${hasPoints ? compact ? 'min-h-40' : 'min-h-80' : ''}
+                relative overflow-hidden bg-ui-raised dark:bg-ui-canvas`}>
                 {hasPoints ? (
                     <>
-                        <div className='absolute left-3 top-3 z-20 rounded-lg border border-ui-border bg-ui-panel/90 px-3 py-1.5 text-xs text-ui-muted shadow-sm backdrop-blur dark:border-ui-border dark:bg-ui-panel/90 dark:text-ui-muted'>
-                            <span className='inline-flex items-center gap-2'>
-                                <Move className='h-3.5 w-3.5' />
-                                Drag to pan · wheel to zoom
-                            </span>
-                        </div>
-                        <div className='absolute bottom-3 left-3 z-20 flex items-center gap-1 rounded-lg border border-ui-border bg-ui-panel/90 p-1 shadow-sm backdrop-blur dark:border-ui-border dark:bg-ui-panel/90'>
+                        <div className='absolute bottom-1 left-1 z-20 origin-bottom-left scale-75
+                            flex items-center gap-1 rounded-lg border border-ui-border bg-ui-panel/90 p-1'>
                             <MapZoomButton label='−' onClick={() => setViewBox((current) => zoomViewBox(current, 1.18, MAP_WIDTH / 2, MAP_HEIGHT / 2))} />
                             <MapZoomButton label='Reset' wide onClick={() => setViewBox(INITIAL_VIEWBOX)} />
                             <MapZoomButton label='+' onClick={() => setViewBox((current) => zoomViewBox(current, 0.84, MAP_WIDTH / 2, MAP_HEIGHT / 2))} />
@@ -97,7 +90,8 @@ export default function ThreatActorMap({ actor, result, onSelectCountry, compact
                             viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
                             role='img'
                             aria-label={`Country-level actor map for ${humanizeSlug(result.query)}`}
-                            className={`${compact ? 'h-60' : 'h-80'} relative z-10 w-full cursor-grab bg-ui-panel active:cursor-grabbing dark:bg-ui-canvas`}
+                            className={`${compact ? 'h-40' : 'h-80'} relative z-10 w-full cursor-grab
+                                bg-ui-panel active:cursor-grabbing dark:bg-ui-canvas`}
                             onMouseDown={(event) => {
                                 dragRef.current = { x: event.clientX, y: event.clientY, viewBox }
                             }}
@@ -158,7 +152,7 @@ export default function ThreatActorMap({ actor, result, onSelectCountry, compact
                     </>
                 ) : null}
             </div>
-            <div className='grid gap-2 border-t border-ui-border p-3 text-sm'>
+            <div className='grid gap-2 border-t border-ui-border p-2 text-xs'>
                 {(['operator','target'] as const).map(role => {
                     const points = geo.points.filter(point => point.role === role)
                     return points.length ? <div key={role} className='flex flex-wrap items-center gap-x-3 gap-y-1'>

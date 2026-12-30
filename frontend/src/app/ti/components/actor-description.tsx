@@ -19,7 +19,10 @@ export default function ActorDescription({ description, citations, onCitationCli
         event.preventDefault()
         const number = Number(match[1])
         onCitationClick(number)
-        document.getElementById(match[0].slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        const target = document.getElementById(match[0].slice(1))
+        const section = target?.closest('details')
+        if (section) section.open = true
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
     return <div onClick={handleCitationClick} className='mt-3 max-w-3xl text-sm leading-6 text-ui-muted dark:text-ui-muted'>
         <MarkdownRender MDstr={displayRequirementText(renderedDescription)} />
