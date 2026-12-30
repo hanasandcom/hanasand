@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { refreshClientSession } from '@/utils/auth/refreshClientSession'
 import { readPendingConversationDraft } from '@/components/ai/workbench/conversationDraftStorage'
 
 export function useAIWorkspaceLoader({ isAuthenticated, initialWorkspaceLoaded, initialSessionExpired, pathname, router,
@@ -15,15 +16,28 @@ export function useAIWorkspaceLoader({ isAuthenticated, initialWorkspaceLoaded, 
 }) {
     useEffect(() => {
         if (!initialSessionExpired || isAuthenticated) return
-        if (readPendingConversationDraft()?.guest !== false) return
-        router.replace(`/login?path=${encodeURIComponent(pathname || '/ai')}&expired=true`)
-    }, [initialSessionExpired, isAuthenticated, pathname, router])
+        const privateDraft = readPendingConversationDraft()?.guest === false
+        let cancelled = false
+        void refreshClientSession().then(result => {
+            if (!cancelled && privateDraft && result === 'expired')
+                router.replace(`/login?path=${encodeURIComponent(pathname || '/ai')}&expired=true`)
+            if (!cancelled && result === 'refreshed') setIsAuthenticated(true)
+        })
+        return () => { cancelled = true }
+    }, [setIsAuthenticated, initialSessionExpired, isAuthenticated, pathname, router])
 
     useEffect(() => {
-        if (!isAuthenticated || initialWorkspaceLoaded !== false) return
+        if (!isAuthenticated || (initialWorkspaceLoaded !== false && !initialSessionExpired)) return
         const controller = new AbortController()
         void fetch('/api/ai/workspace', { cache: 'no-store', signal: controller.signal })
             .then(async response => {
+                if (response.status === 401) {
+                    const result = await refreshClientSession()
+                    if (controller.signal.aborted) return null
+                    if (result === 'refreshed')
+                        response = await fetch('/api/ai/workspace', { cache: 'no-store', signal: controller.signal })
+                    if (result !== 'expired' && !response.ok) throw new Error('Workspace verification unavailable.')
+                }
                 if (response.status === 401) {
                     if (pathname === '/ai' || pathname === '/ai/window') {
                         setIsAuthenticated(false)
@@ -57,6 +71,6 @@ export function useAIWorkspaceLoader({ isAuthenticated, initialWorkspaceLoaded, 
                 }, [])
             })
         return () => controller.abort()
-    }, [hydrateWorkspace, initialWorkspaceLoaded, isAuthenticated, pathname, router,
+    }, [hydrateWorkspace, initialSessionExpired, initialWorkspaceLoaded, isAuthenticated, pathname, router,
         setChatGPTEnabled, setIsAuthenticated, setStatusNotice])
 }

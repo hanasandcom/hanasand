@@ -28,6 +28,7 @@ test('failed proof refreshes the session and retries verification before becomin
     await page.context().addCookies(['id', 'access_token'].map(name => ({ name, value: 'fixture', url: 'https://chat.test/' })))
     let attempts = 0
     let refreshProof = ''
+    let validations = 0
     await page.routeWebSocket('**/client/ws/gpt**', socket => {
         attempts++
         socket.onMessage(raw => {
@@ -37,6 +38,7 @@ test('failed proof refreshes the session and retries verification before becomin
     })
     await page.route('**/auth/token/fixture', route => {
         refreshProof = route.request().headers().dpop || ''
+        if (++validations === 1) return route.fulfill({ status: 401, body: '' })
         return route.fulfill({ json: { id: 'fixture', token: 'renewed' } })
     })
     await page.goto('https://chat.test/')
@@ -50,6 +52,7 @@ test('failed proof refreshes the session and retries verification before becomin
     await page.getByText('Account').click()
     await expect(page.getByText('Connected')).toBeVisible({ timeout: 12000 })
     expect(attempts).toBe(2)
+    expect(validations).toBe(2)
     expect(refreshProof).toBe('fixture')
 })
 

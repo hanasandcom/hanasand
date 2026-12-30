@@ -64,7 +64,12 @@
         if (!worker) throw new Error('Device proof worker is not active.')
         const { publicJwk } = await messageWorker('get-public-key')
         if (!publicJwk) throw new Error('Device proof key could not be created.')
-        await syncTokenHash()
+        const syncCurrent = () => syncTokenHash().catch(() => {})
+        await syncCurrent()
+        navigator.serviceWorker.addEventListener?.('controllerchange', () => {
+            worker = navigator.serviceWorker.controller || worker
+            void syncCurrent()
+        })
 
         const originalFetch = window.fetch.bind(window)
         window.fetch = async (input, init) => {
@@ -81,7 +86,7 @@
             headers.set('X-Device-Public-Jwk', JSON.stringify(publicJwk))
             headers.set('X-Device-Proof-Url', normalizedUrl(url))
             headers.set('X-Device-Proof-Method', request.method.toUpperCase())
-            if (token) {
+            if (token && !headers.has('DPoP')) {
                 const { proof } = await messageWorker('create-proof', { token, method: request.method, url: normalizedUrl(url) })
                 headers.set('DPoP', proof)
             }
@@ -102,8 +107,8 @@
             sync: syncTokenHash,
         }
         window.dispatchEvent(new Event('hanasand-device-proof-ready'))
-        window.addEventListener('pageshow', () => { void syncTokenHash() })
-        window.addEventListener('focus', () => { void syncTokenHash() })
+        window.addEventListener('pageshow', () => { void syncCurrent() })
+        window.addEventListener('focus', () => { void syncCurrent() })
         return window.hanasandDeviceProof
     }
 

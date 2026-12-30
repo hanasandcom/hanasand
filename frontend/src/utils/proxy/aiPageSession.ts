@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import tokenIsValid, { type TokenValidationResult } from './tokenIsValid'
-import { clearAuthCookies } from '@/app/api/auth/_authCookies'
-import { authCookieOptions } from './authResponses'
 import { identityApiUrl } from '@/utils/auth/authApiUrl'
 
 type AiPageSession = {
@@ -52,15 +50,8 @@ export async function prepareAiPageSession(
 
 function guestResponse(request: NextRequest, headers: Headers, expired: boolean) {
     if (expired) headers.set('x-hanasand-ai-session-expired', '1')
-    const response = NextResponse.next({ request: { headers } })
-    if (expired) {
-        clearAuthCookies(request, response)
-        response.cookies.set('ai_signin_prompt', '1', {
-            path: '/', maxAge: 120, sameSite: 'lax',
-            secure: authCookieOptions(request).secure,
-        })
-    }
-    return response
+    // Keep private data out of guest rendering without clearing a newer browser session.
+    return NextResponse.next({ request: { headers } })
 }
 
 function stripAuthCookies(headers: Headers) {

@@ -117,11 +117,7 @@ export function useWorkbenchConnection(state: WorkbenchState) {
                     redirectToSignIn()
                     return
                 }
-                const expiresAt = Date.parse(getCookie('session_expires_at') || '')
-                if (Number.isFinite(expiresAt) && expiresAt <= Date.now() + 30_000) {
-                    recoverSession()
-                    return
-                }
+                // The server verifies the current token. A stale tab's expiry hint cannot block the socket.
                 authTimeout = setTimeout(() => {
                     if (ws !== socketRef.current || ws.readyState !== WebSocket.OPEN) return
                     recoverSession()
