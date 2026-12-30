@@ -8,9 +8,9 @@ export function incidentTimelines(result: TiSearchResponse) {
     const rows = [...result.recentActivity].sort((a,b) => Date.parse(b.date) - Date.parse(a.date))
     const latest = new Map<string, string>()
     for (const item of rows) {
-        const source = result.sources?.find(source => item.sourceIds?.includes(source.id) && source.url)
+        const source = result.sources?.find(source => item.sourceIds?.includes(source.id) && source.name)
         const url = safePublicTiUrl(item.url || source?.url)
-        if (!url) continue
+        if (!url && (item.url || !source)) continue
         const row = { ...item, url }
         const name = row.victimName?.trim().toLowerCase()
         if (!name || /^(company #|unknown|redacted)|\*/.test(name) || !Number.isFinite(Date.parse(row.date))) continue
@@ -22,7 +22,8 @@ export function incidentTimelines(result: TiSearchResponse) {
             groups.set(key, [])
         }
         const group = groups.get(key)!
-        if (!group.some(other => other.url === row.url && other.title === row.title && other.impact === row.impact)) group.push(row)
+        if (!group.some(other => other.url === row.url && other.sourceIds?.[0] === row.sourceIds?.[0]
+            && other.title === row.title && other.impact === row.impact)) group.push(row)
     }
     return [...groups].flatMap(([key, group]) => {
         const entries = group.map(row => {
@@ -32,8 +33,11 @@ export function incidentTimelines(result: TiSearchResponse) {
                 .filter(value => value && !/^(unknown|undisclosed|not stated)$/i.test(value)).join(' · ')
             const theft = !denial && (/\b(?:Volume|Data): /.test(facts)
                 || /\b(?:data|files) (?:was|were) stolen\b/i.test(text))
-            const { headline } = headlineParts(row.title, result.query)
-            return { row, denial, theft, facts, headline, host: new URL(row.url!).hostname }
+            const source = result.sources?.find(source => row.sourceIds?.includes(source.id))
+            const host = row.url ? new URL(row.url).hostname : source?.name
+            const headline = /has just published a new victim:/i.test(row.title) || row.title === row.victimName
+                ? 'Listed ' + row.victimName : headlineParts(row.title, result.query).headline
+            return { row, denial, theft, facts, headline, host }
         })
         const theft = entries.some(item => item.theft)
         const conflict = theft && entries.some(item => item.denial)
@@ -57,9 +61,10 @@ export default function IncidentReports({ result }: { result: TiSearchResponse }
                 <ol className='mt-2 divide-y divide-ui-border'>
                     {entries.map(({ row, facts, headline, host }, index) =>
                         <li key={index} className='grid gap-1 py-2'>
-                            <a href={row.url} target='_blank' rel='noopener noreferrer' className='text-ui-muted hover:underline'>
+                            {row.url ? <a href={row.url} target='_blank' rel='noopener noreferrer'
+                                className='text-ui-muted hover:underline'>
                                 {row.date.slice(0,10)} · {host} ↗
-                            </a>
+                            </a> : <span className='text-ui-muted'>{row.date.slice(0,10)} · {host}</span>}
                             <span className='line-clamp-2'>{headline}</span>
                             {facts && <span className='font-medium'>{facts}</span>}
                         </li>)}

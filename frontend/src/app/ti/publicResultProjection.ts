@@ -8,6 +8,13 @@ export function activityDate(value: string) {
     return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\[phone redacted\](Z|[+-]\d{2}:\d{2})$/.test(value) ? value.slice(0,10) : value
 }
 
+export function feedVictim(name?: string) {
+    if (!name) return name
+    const [label, fields] = name.split(/\s+post_title:\s*/i)
+    if (fields?.toLowerCase().startsWith(label.toLowerCase() + ',')) return label
+    return name.replace(/\s+N\/A$/i, '')
+}
+
 export function projectPublicResult(result: TiSearchResponse): TiSearchResponse {
 
     const publicResult: TiSearchResponse = {
@@ -25,13 +32,13 @@ export function projectPublicResult(result: TiSearchResponse): TiSearchResponse 
         aliases: result.aliases,
         recentActivity: result.recentActivity.map(item => ({
             date: activityDate(item.date),
-            title: item.title,
+            title: item.victimName && feedVictim(item.victimName) !== item.victimName ? feedVictim(item.victimName)! : item.title,
             detail: item.detail,
             confidence: item.confidence,
             sourceIds: item.sourceIds,
             url: item.url,
             claimType: item.claimType,
-            victimName: item.victimName,
+            victimName: feedVictim(item.victimName),
             affectedSectors: item.affectedSectors,
             countries: item.countries,
             impact: item.impact,

@@ -24,3 +24,15 @@ test('old filtered timestamps retain the calendar day and valid timestamps retai
     expect(activityDate('2026-02-06T09:45:[phone redacted]+00:00')).toBe('2026-02-06')
     expect(activityDate('2026-02-06T09:45:00Z')).toBe('2026-02-06T09:45:00Z')
 })
+
+import { feedVictim } from '../src/app/ti/publicResultProjection'
+
+test('groups named feed citations without exposing restricted links', () => {
+    const rows = ['Vertex post_title: Vertex, discovered: 2026-12-29','Vertex N/A'].map((label,index) => ({
+        ...feed.recentActivity[0], victimName:feedVictim(label), url:undefined, impact:undefined, title:'Vertex', sourceIds:[String(index)]
+    }))
+    const sources = ['First feed','Second feed'].map((name,index) => ({name,id:String(index),type:'feed'}))
+    const [report] = incidentTimelines({...feed,recentActivity:rows,sources})
+    expect(report.name).toBe('Vertex')
+    expect(report.entries.map(item => item.host)).toEqual(['First feed','Second feed'])
+})
