@@ -6,7 +6,7 @@ import { Insights, Attribution } from './insights'
 import type { Package } from '../../pricing/estimate'
 import { BillingControls } from './billingControls'
 import { forecast } from './forecast'
-import { Chart, date, sum, number } from './usageChart'
+import { Chart, date, sum, number, modelLabel } from './usageChart'
 import Link from 'next/link'
 
 export type Meter = { key: string, limit: number | null, used: number | null, remaining: number | null, startsAt?: string, resetsAt?: string }
@@ -54,7 +54,7 @@ function Activity({data,compact=false}: {data: UsageData,compact?: boolean}) {
     const byDay = <T extends {day: string},>(items: T[],get: (r: T) => number)=>days.map(day=>sum(items.filter(r=>r.day===day).map(get)))
     function grouped<T extends {model: string, platform: string,day: string}>(items: T[],get: (r: T) => number) {
         const platforms = ['Web','Desktop','Mobile','CLI']
-        const label = (r: T) => group==='model' ? r.model : platforms.includes(r.platform) ? r.platform : 'Unknown'
+        const label = (r: T) => group==='model' ? modelLabel(r.model) : platforms.includes(r.platform) ? r.platform : 'Unknown'
         const totals = new Map<string,number>()
         for (const r of items) totals.set(label(r),(totals.get(label(r))||0)+get(r))
         const names = [...totals.keys()].sort((a,b)=>totals.get(b)!-totals.get(a)!)
