@@ -8,6 +8,7 @@ const AIPageClient = dynamic(() => import('@/app/ai/pageClient'), {
 
 type Props = {
     isAuthenticated: boolean
+    setup?: boolean
     query: string
     submit: boolean
     fullscreen: boolean

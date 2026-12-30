@@ -16,6 +16,7 @@ import type { AttachmentProgressState } from './workbench/attachmentReaders'
 import type { QueuedPromptDisplay } from './workbench/promptQueue'
 
 type ChatPaneProps = {
+    setup?: boolean
     browser?: import('./workbench/liveBrowser').LiveBrowser
     activeConversation: AIConversation | null
     importedRepos: AIImportedRepo[]
@@ -60,7 +61,7 @@ type ChatPaneProps = {
 }
 
 export default function ChatPane({
-    browser, activeConversation, importedRepos, composer, queuedPrompts, isAuthenticated, readOnly = false, provider, canUseChatGPT,
+    setup, browser, activeConversation, importedRepos, composer, queuedPrompts, isAuthenticated, readOnly = false, provider, canUseChatGPT,
     onStop, composerAwaitingResponse, isThinking, blockedReason, modelAvailable, modelAvailability, promptFiles, promptBusy,
     promptError, attachmentProgress, onCancelUpload, requestControls, showWorkspaceDetails, workspaceDetailsOpen,
     onToggleWorkspaceDetails, onNewConversation, onToggleMobileChats, onProviderChange, onPromptFilesChange,
@@ -77,7 +78,7 @@ export default function ChatPane({
 
     return <Fragment>
         <section className='relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden'>
-            <ChatHeader
+            {!setup && <ChatHeader
                 activity={isAuthenticated && !readOnly && browser && activeConversation && <LiveActivity
                     key={activeConversation.id} browser={browser} conversation={activeConversation} thinking={isThinking}/>}
                 conversation={activeConversation}
@@ -89,11 +90,11 @@ export default function ChatPane({
                 showArtifacts={showArtifacts}
                 latestArtifacts={latestArtifacts}
                 onToggleArtifacts={() => setShowArtifacts(previous => !previous)}
-            />
+            />}
             {!readOnly && <ContextReview draft={composer} onEdit={onComposerChange}/>}
-            <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
+            {(!setup || !!activeConversation?.messages.length) && <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
                 <div className='relative grid min-h-0 min-w-0'>
-                    <ChatTranscript onRetry={readOnly ? undefined : onRetry} browser={browser} stopAgent={onStop}
+                    <ChatTranscript setup={setup} onRetry={readOnly ? undefined : onRetry} browser={browser} stopAgent={onStop}
                         agentSend={isAuthenticated && !readOnly ? agentSend : undefined}
                         conversation={activeConversation}
                         scrollRef={scrollRef}
@@ -112,12 +113,12 @@ export default function ChatPane({
                     <div aria-hidden='true' onClick={() => setShowArtifacts(false)} className='absolute inset-0 z-20 bg-ui-scrim/40 xl:hidden' />
                     <ArtifactSidebar groups={groupedArtifacts} onPreview={setPreviewArtifact} onClose={() => setShowArtifacts(false)} />
                 </> : null}
-            </div>
+            </div>}
             {browser && browser.pages.filter(page => page.conversationId === activeConversation?.id && page.live && page.approval)
                 .map(page => <div key={page.approval?.id} className='mx-auto w-full max-w-4xl px-4'>
                     <BrowserApproval page={page} send={browser.send} />
                 </div>)}
-            <ChatComposer
+            <ChatComposer setup={setup}
                 value={composer}
                 blockedReason={blockedReason}
                 modelAvailable={modelAvailable}

@@ -51,8 +51,9 @@ export default function AIPageClient({
     const adapterState = resolveChatRequestAdapterStateForRuntime(ai.activeConversation, usingChatGPT, ai)
     const queuedPrompts = useMemo(() => usingChatGPT
         ? portal.queueOrder.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length }))
-        : ai.queuedPrompts.map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length })),
-    [ai.queuedPrompts, portal.queueOrder, usingChatGPT])
+        : ai.queuedPrompts.filter(item => !visibleConversation?.messages.some(message => message.id === item.id))
+            .map(item => ({ id: item.id, prompt: item.prompt, attachmentCount: item.files.length })),
+    [ai.queuedPrompts, portal.queueOrder, usingChatGPT, visibleConversation])
     useAIWorkspaceLoader({
         isAuthenticated, initialWorkspaceLoaded: initialData.initialWorkspaceLoaded,
         initialSessionExpired: initialData.initialSessionExpired, pathname, router,
@@ -93,7 +94,7 @@ export default function AIPageClient({
                             onNewConversation={newChat} onSelectConversation={selectFromSidebar} onBranchConversation={branchChat}
                         />
                     </div>
-                    <FloatingChat title={visibleConversation?.title}><ChatPane onNewConversation={newChat} browser={usingChatGPT ? undefined : ai.browser}
+                    <FloatingChat title={visibleConversation?.title}><ChatPane setup={shortcut?.setup} onNewConversation={newChat} browser={usingChatGPT ? undefined : ai.browser}
                         activeConversation={withImageSlots(visibleConversation, ai.imageBatches)}
                         onProjectStartupTiming={(messageId, timing) => persistProjectStartupTiming(
                             ai.activeConversation, messageId, timing, ai.updateLocalConversation, ai.persistMessage)}

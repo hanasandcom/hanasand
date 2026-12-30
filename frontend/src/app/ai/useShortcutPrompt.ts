@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type useAiWorkbench from '@/components/ai/useAiWorkbench'
 
 export type Shortcut = {
+    setup?: boolean
     query: string
     submit: boolean
     fullscreen: boolean

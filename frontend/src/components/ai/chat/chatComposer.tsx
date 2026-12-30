@@ -12,7 +12,7 @@ import { useAttachmentDrop } from './useAttachmentDrop'
 import { AttachmentProgress } from './AttachmentProgress'
 
 export function ChatComposer({
-    value,
+    setup, value,
     blockedReason,
     modelAvailable,
     modelAvailability,
@@ -37,6 +37,7 @@ export function ChatComposer({
     onDeleteQueuedPrompt,
     onSendQueuedPromptNext,
 }: {
+    setup?: boolean
     value: string;
     blockedReason: string | null;
     modelAvailable: boolean;
@@ -79,7 +80,7 @@ export function ChatComposer({
     }, [value])
 
     return (
-        <div {...drop.handlers} className='relative z-10 bg-ui-canvas px-3 pb-4 pt-3 md:px-8 md:pb-6'>
+        <div {...drop.handlers} className={setup ? 'relative pt-2' : 'relative z-10 bg-ui-canvas px-3 pb-4 pt-3 md:px-8 md:pb-6'}>
             <div className='mx-auto max-w-4xl'>
                 {search.list}
                 {!isAuthenticated && <p className='mb-2 text-center text-xs text-ui-muted'>

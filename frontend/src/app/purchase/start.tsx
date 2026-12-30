@@ -2,30 +2,28 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ArrowRight, Check, Sparkles, ChevronLeft, LayoutDashboard, Store, Activity } from 'lucide-react'
+import { ArrowRight, Sparkles, ChevronLeft, LayoutDashboard, Store, Activity } from 'lucide-react'
 import AICommandShortcut from '@/components/header/aiCommandShortcut'
 import { goals, templates } from './goals'
 
 export default function Start({ goalId }: { goalId: string }) {
     const [draft, setDraft] = useState('')
-    const [sent, setSent] = useState(false)
+
     const goal = goals.find(item => item.id === goalId)
     if (!goal) return null
     const icons = [Store, LayoutDashboard, Activity]
     return <section className='mb-7 grid min-w-0 grid-cols-1 gap-4'>
-        <h1 className='text-2xl font-semibold tracking-tight'>{goal.title}</h1>
+        <h1 className='text-3xl font-semibold tracking-tight'>{goal.title}</h1>
         {draft ? <>
             <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-ui-muted'>
                 <button type='button' className='flex min-h-9 items-center gap-1 hover:text-ui-text'
-                    aria-expanded={true} onClick={() => { setDraft(''); setSent(false) }}>
+                    aria-expanded={true} onClick={() => { setDraft('') }}>
                     <ChevronLeft size={15}/>Back to setup
                 </button>
-                <span role='status' className='flex items-center gap-1'>
-                    {sent ? <><Check size={15}/>Conversation started</> : 'Review your message before sending.'}
-                </span>
+                <span className='flex items-center gap-1.5'><Sparkles size={14} className='text-ui-primary'/>Hanasand AI</span>
             </div>
-            <div className='relative isolate h-[clamp(22rem,58dvh,34rem)] min-w-0 overflow-hidden rounded-xl border border-ui-border'>
-                <AICommandShortcut isAuthenticated query={draft} submit={false} fullscreen={false} onSubmitted={() => setSent(true)}/>
+            <div className='relative min-w-0'>
+                <AICommandShortcut setup isAuthenticated query={draft} submit={false} fullscreen={false} onSubmitted={() => undefined}/>
             </div>
         </> : <>
             <button type='button' className='group flex min-h-12 w-full items-center
@@ -48,6 +46,6 @@ export default function Start({ goalId }: { goalId: string }) {
             </div>}
         </>}
         <Link href={goal.href} className='inline-flex min-h-10 w-fit items-center gap-2 text-sm font-medium hover:underline'>
-            {goal.action}<ArrowRight size={15}/></Link>
+            {goal.action}<ArrowRight size={15} className="text-ui-muted"/></Link>
     </section>
 }

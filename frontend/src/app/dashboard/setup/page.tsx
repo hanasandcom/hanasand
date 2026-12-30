@@ -31,17 +31,18 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
     return <DashboardPage><section className='mx-auto w-full min-w-0 max-w-2xl px-1 py-6 wrap-anywhere sm:px-4'>
         {goal ? <Start key={goal.id} goalId={goal.id}/> : <h1 className='text-3xl font-bold tracking-tight'>Set up workspace</h1>}
         <p className='mt-5 text-xs text-ui-muted'>{completed} of {steps.length} complete</p>
-        <progress aria-label='Setup progress' value={completed} max={steps.length} className='mt-2 mb-2 h-1 w-full accent-ui-primary'/>
+        <progress aria-label='Setup progress' value={completed} max={steps.length} className='my-3 h-1 w-full appearance-none overflow-hidden rounded-full border-0 bg-ui-raised
+            [&::-webkit-progress-bar]:bg-ui-raised [&::-webkit-progress-value]:bg-ui-primary [&::-moz-progress-bar]:bg-ui-primary'/>
         {steps.map(t=>{
             const Icon = t.done ? Check : Circle
             return <Link key={t.title} href={t.href} className='flex items-center gap-2 py-2.5 text-sm hover:text-ui-primary'>
-                <Icon size={16} className={t.done?'text-ui-text':'text-ui-muted'}/>
+                <Icon size={16} className={t.done ? 'text-ui-primary' : 'text-ui-muted'}/>
                 <span className='min-w-0 flex-1'>{t.title}</span>
                 <span className='max-w-[38%] text-right text-xs text-ui-muted'>
                     {t===next?'Up next':t.unknown && !t.done?'Status unavailable':''}</span>
-                <ArrowUpRight size={15}/>
+                <ArrowUpRight size={15} className="text-ui-muted"/>
             </Link>
         })}
-        <Link className='mt-7 inline-block text-sm text-ui-muted' href='/getting-started'>Explore other guides ↗</Link>
+        <Link className='mt-7 inline-flex items-center gap-2 text-sm text-ui-muted' href='/getting-started'>Explore other guides <ArrowUpRight size={15}/></Link>
     </section></DashboardPage>
 }
