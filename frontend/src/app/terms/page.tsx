@@ -82,7 +82,13 @@ export default function TermsPage() {
                 },
                 {
                     title: '12. Fees, taxes, and renewals',
-                    body: 'Fees, billing periods, usage allowances, payment terms, taxes, renewal terms, and cancellation rights are stated in the applicable order, checkout flow, invoice, or written agreement. Unless the applicable agreement says otherwise, fees are non-refundable except where required by law or where Hanasand materially fails to provide the purchased service and does not cure the failure within a reasonable time.',
+                    body: [
+                        'Your order, checkout, invoice or agreement states the fees, billing period, limits and renewal terms.',
+                        'Unused accounts can request a full refund of their first workspace payment within 7 days.',
+                        'An automatic refund ends the subscription immediately. Otherwise fees are non-refundable unless your agreement',
+                        'or applicable law provides otherwise or Hanasand materially fails to deliver and does not cure the failure',
+                        'within a reasonable time.',
+                    ].join(' '),
                 },
                 {
                     title: '13. Intellectual property',

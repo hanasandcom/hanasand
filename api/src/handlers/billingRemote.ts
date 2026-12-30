@@ -1,3 +1,4 @@
+import { retryRefundClosures } from './refundPackage.ts'
 import { deliverBillingAlerts } from './billingAlerts.ts'
 import { createHash } from 'node:crypto'
 import run, { withDatabaseAdvisoryLock } from '#db'
@@ -46,6 +47,8 @@ export function startContractSync() {
                     WHERE renewal_grace AND current_period_end<=now() RETURNING user_id,stripe_subscription_id
                 ) UPDATE billing_entitlements e SET active=false,updated_at=now()
                     FROM expired x WHERE e.user_id=x.user_id AND e.quotas->>'subscriptionId'=x.stripe_subscription_id`)
+                try { await retryRefundClosures() }
+                catch { console.warn('Refund closure retry pending') }
                 try { await deliverBillingAlerts(query) }
                 catch { console.warn('Billing alert delivery unavailable') }
                 const plans = await query(`SELECT e.user_id,e.quotas,s.current_period_start starts,s.current_period_end ends

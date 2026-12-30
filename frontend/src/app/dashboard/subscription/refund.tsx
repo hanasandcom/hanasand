@@ -1,5 +1,6 @@
 'use client'
 
+import FirstRefund from './firstRefund'
 import Link from 'next/link'
 import { useState } from 'react'
 import { submitContactRequest } from '@/utils/contact/submitContactRequest'
@@ -11,6 +12,7 @@ export default function Refund({ plan }: { plan: string }) {
     const field = 'rounded-lg border border-ui-border bg-ui-panel p-3'
     return <details className='w-full text-sm'>
         <summary className='cursor-pointer text-ui-muted hover:text-ui-text'>Request a refund</summary>
+        <FirstRefund/>
         {ticket ? <p role='status' className='py-4'>Request received · {ticket}. We’ll reply by email.</p> :
             <form className='mt-4 grid gap-3' onSubmit={async event => {
                 event.preventDefault()
@@ -31,7 +33,7 @@ export default function Refund({ plan }: { plan: string }) {
             }}>
                 <p className='text-ui-muted'>
                     We review refunds under our <Link href='/terms' className='underline'>terms</Link>.
-                    Requesting a refund leaves renewal unchanged.</p>
+                    A manual review request leaves renewal unchanged.</p>
                 <input className={field} name='name' autoComplete='name' required placeholder='Full name' aria-label='Full name'/>
                 <input className={field} name='email' autoComplete='email'
                     required type='email' placeholder='Account email' aria-label='Account email'/>

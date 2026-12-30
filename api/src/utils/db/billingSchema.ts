@@ -1,6 +1,10 @@
 import run from '#db'
 
 export default async function ensureBillingSchema() {
+    await run(`CREATE TABLE IF NOT EXISTS billing_refund_closures (
+        subscription_id text PRIMARY KEY, refund_id text UNIQUE NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), closed_at timestamptz
+    )`)
     await run(`CREATE TABLE IF NOT EXISTS billing_alert_preferences (
         user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         threshold SMALLINT NOT NULL CHECK (threshold IN (0,50,75,80,90,95,100))
