@@ -1,6 +1,6 @@
 type Claim = { country?: string, actor: string, claimTime?: string }
 const regions = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' })
-const countries = new Map<string, string>()
+export const countries = new Map<string, string>()
 for (let i = 0; i < 676; i++) {
     const code = String.fromCharCode(65 + Math.floor(i / 26), 65 + i % 26)
     const name = regions.of(code)

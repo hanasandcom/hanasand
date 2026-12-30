@@ -4,7 +4,7 @@ import { HOMEPAGE_ACTIVITY_CACHE_KEY, HOMEPAGE_ACTIVITY_CACHE_SIZE, LEGACY_HOMEP
 import { requestIncidents } from './requestIncidents'
 
 const PAGE_SIZE = 10
-const REFRESH_MS = 300_000
+const REFRESH_MS = 15_000
 
 export function useHomepageActivityFeed(initialFeed: IncidentFeed) {
     const [feed, setFeed] = useState(initialFeed)
@@ -18,6 +18,7 @@ export function useHomepageActivityFeed(initialFeed: IncidentFeed) {
     const sentinelRef = useRef<HTMLDivElement | null>(null)
     const viewportRef = useRef<HTMLDivElement | null>(null)
     const itemsRef = useRef(items)
+    const busy = useRef(false)
 
     useEffect(() => {
         itemsRef.current = items
@@ -51,9 +52,11 @@ export function useHomepageActivityFeed(initialFeed: IncidentFeed) {
     }, [cacheReady, items, feed])
 
     const mergeFeed = useCallback((nextFeed: IncidentFeed, mode: 'replace' | 'append') => {
-        setFeed(nextFeed)
+        if (mode === 'replace') setFeed(nextFeed)
         setItems((current) => mergeIncidentFeedItems(current, nextFeed.items, mode))
-        setNextOffset(nextFeed.page?.nextOffset ?? null)
+        if (mode === 'append' || itemsRef.current.length <= nextFeed.items.length) {
+            setNextOffset(nextFeed.page?.nextOffset ?? null)
+        }
     }, [])
 
     const fetchFeed = useCallback(async (offset = 0, limit = PAGE_SIZE) => {
@@ -62,17 +65,22 @@ export function useHomepageActivityFeed(initialFeed: IncidentFeed) {
     }, [])
 
     const refresh = useCallback(async () => {
+        if (busy.current) return
+        busy.current = true
         setRefreshing(true)
         try {
             const next = await fetchFeed(0, HOMEPAGE_ACTIVITY_CACHE_SIZE)
             mergeFeed(next, 'replace')
             setError('')
         } catch (reason) {
-            if (!itemsRef.current.length) {
+            if (itemsRef.current.length) {
+                setFeed(current => ({ ...current, status: 'stale' }))
+            } else {
                 setError(activityErrorMessage(reason))
                 setFeed((current) => feedAfterFailedInitialCheck(current, itemsRef.current))
             }
         } finally {
+            busy.current = false
             setRefreshing(false)
         }
     }, [fetchFeed, mergeFeed])
@@ -104,10 +112,22 @@ export function useHomepageActivityFeed(initialFeed: IncidentFeed) {
     }, [initialFeed.status, refresh])
 
     useEffect(() => {
-        const timer = window.setInterval(() => {
-            void refresh()
-        }, REFRESH_MS)
-        return () => window.clearInterval(timer)
+        const panel = viewportRef.current
+        if (!panel) return
+        let visible = false
+        const check = () => { if (visible && !document.hidden) void refresh() }
+        const observer = new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting
+            check()
+        })
+        observer.observe(panel)
+        const timer = window.setInterval(check, REFRESH_MS)
+        document.addEventListener('visibilitychange', check)
+        return () => {
+            observer.disconnect()
+            window.clearInterval(timer)
+            document.removeEventListener('visibilitychange', check)
+        }
     }, [refresh])
 
     useEffect(() => {
