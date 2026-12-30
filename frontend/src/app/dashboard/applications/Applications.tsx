@@ -3,6 +3,9 @@
 import {useState} from 'react'
 import Link from 'next/link'
 import {Activity, Database, Boxes, ScrollText, Globe, History, Bell, GitBranch, HardDrive, Server} from 'lucide-react'
+import ApplicationOverview from './ApplicationOverview'
+import ApplicationTraffic from './ApplicationTraffic'
+import { ChartNoAxesCombined } from 'lucide-react'
 import Delivery, {type DeliveryInput} from './Delivery'
 import SetupProgress from './SetupProgress'
 import ManagedDatabases from './ManagedDatabases'
@@ -35,11 +38,13 @@ export default function Applications({apps, selected, connected, input}: {apps: 
     </>
     const actions = [
         [Globe, 'Domains', '#domains'], [History, 'Releases & rollback', '#release-controls'],
-        [Activity, 'Metrics', '#application-metrics'], [ScrollText, 'Logs', '#application-logs'], [Server, 'Server', '/vms/'+encodeURIComponent(app.vmName)],
-        [GitBranch, 'Delivery', '#delivery'], [HardDrive, 'Backups', '#application-backups'], [Boxes, 'Containers', '#compose'], [Database, 'Databases', '#managed-databases'], [Bell, 'Alerts', '/notifications'],
+        [ChartNoAxesCombined, 'Traffic', '#application-traffic'], [Activity, 'Metrics', '#application-metrics'],
+        [ScrollText, 'Logs', '#application-logs'], [Server, 'Server', '/vms/'+encodeURIComponent(app.vmName)],
+        [GitBranch, 'Delivery', '#delivery'], [HardDrive, 'Backups', '#application-backups'],
+        [Boxes, 'Containers', '#compose'], [Database, 'Databases', '#managed-databases'], [Bell, 'Alerts', '/notifications'],
     ] as const
     return <>
-        <h2 className='text-xl font-semibold wrap-anywhere'>{app.serviceName} · {app.vmName}</h2>
+        <ApplicationOverview key={app.id} app={app} input={input}/>
         <nav aria-label='Application tools' className='flex flex-wrap gap-2'>
             {actions.map(([Icon, label, href]) => <Link key={label} href={href}
                 onClick={event=>{
@@ -49,7 +54,7 @@ export default function Applications({apps, selected, connected, input}: {apps: 
                 }}
                 className='flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-ui-raised'><Icon size={16}/>{label}</Link>)}
         </nav>
-        {app.website && <a href={'https://'+app.website+'/'} target='_blank' rel='noopener noreferrer' className='block underline wrap-anywhere'>Open {app.website} ↗</a>}
+        <ApplicationTraffic key={app.id+'-traffic'} app={app}/>
         <Delivery key={app.id} app={app} input={input}/>
         <ApplicationOperations key={'ops-'+app.id} app={app}/>
         <ServiceOverview targets={apps} selected={app} application/>

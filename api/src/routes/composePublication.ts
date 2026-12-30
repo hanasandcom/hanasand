@@ -50,7 +50,7 @@ export function registerComposePublication(app: FastifyInstance) {
                 if (!latest || latest.vm !== id || latest.service !== target.service || latest.port !== target.port) {
                     return res.code(409).send({error:'The deployment changed. Refresh the application.'})
                 }
-                return postVmPublicPort(req,res)
+                return postVmPublicPort(req,res,{owner,service:target.service})
             })
             if (!lock.acquired) return res.code(409).send({error:'Server busy. Check the stack again shortly.'})
         })

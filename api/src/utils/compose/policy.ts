@@ -28,7 +28,7 @@ export function command(raw: unknown, target: Target) {
     if (!fields(raw,['action','version','confirm','replicas','plan','variables']) || typeof version !== 'string' || !hex.test(version)) return null
     if (action !== 'deploy' && action !== 'configure' && 'variables' in raw) return null
     const suffix = target.service + ' on ' + target.vm
-    if (action === 'stop' || action === 'resume') {
+    if (action === 'stop' || action === 'resume' || action === 'follow' || action === 'unfollow') {
         if (plan !== undefined || replicas !== undefined || confirm !== action + ' ' + suffix) return null
         return { action, version } as const
     }
@@ -45,7 +45,8 @@ export function command(raw: unknown, target: Target) {
     return { action, version, replicas, plan: config, variables: values } as const
 }
 
-export type Command = NonNullable<ReturnType<typeof command>>
+export type Command = NonNullable<ReturnType<typeof command>> |
+    { action: 'advance', image: string, previous: string, stack: string, version: string }
 export function reading(text: string) {
     const row = JSON.parse(text)
     if (!row || typeof row.version !== 'string' || !hex.test(row.version)
@@ -53,11 +54,13 @@ export function reading(text: string) {
     const plan = settings(row.plan)
     if ((row.plan !== null && !plan) || (plan && !count(row.replicas)) || !Number.isInteger(row.running)
         || row.running < 0 || row.running > 6 || typeof row.ready !== 'boolean' || typeof row.stopped !== 'boolean'
-        || !['none','deploy','configure','scale','stop','resume'].includes(row.operation)
+        || !['none','deploy','configure','scale','stop','resume','advance','rollback'].includes(row.operation)
         || !['none','pending','failed','completed'].includes(row.outcome)) throw Error('Malformed Compose state')
     const workers = row.workers ?? 0
     if (!Number.isInteger(workers) || workers < 0 || workers > 4) throw Error('Invalid worker status')
-    return { workers, envNames: names(row.envNames), secretNames: names(row.secretNames), version: row.version as string, image: row.image as string, plan,
+    const stack = typeof row.stack==='string' && hex.test(row.stack) ? row.stack : null
+    return { stack, workers, envNames: names(row.envNames), secretNames: names(row.secretNames),
+        version: row.version as string, image: row.image as string, plan,
         running: row.running as number, replicas: plan ? Number(row.replicas) : 0, ready: row.ready as boolean,
         stopped: row.stopped as boolean, operation: String(row.operation), outcome: String(row.outcome) }
 }

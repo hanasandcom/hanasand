@@ -1,3 +1,5 @@
+import { credentials } from './credentials.ts'
+
 // Guest state is private to this service and survives application redeploys.
 // stdout contains status only. Never pass passwords in argv, environment or exec output.
 export const databaseGuest = String.raw`
@@ -22,13 +24,13 @@ def docker(*args, stdin=None, timeout=20, optional=False):
         if optional: return ''
         raise RuntimeError()
     return r.stdout.decode().strip()
-def health():
+def health(container=name):
     if pg:
-        if not docker('exec',name,'pg_isready','-h','127.0.0.1','-U','postgres',optional=True,timeout=4): return False
-        out=docker('exec','-i',name,'psql','-h','127.0.0.1','-U','postgres','-W','-tAc','select 1',
+        if not docker('exec',container,'pg_isready','-h','127.0.0.1','-U','postgres',optional=True,timeout=4): return False
+        out=docker('exec','-i',container,'psql','-h','127.0.0.1','-U','postgres','-W','-tAc','select 1',
             stdin=password.read_bytes()+b'\n',optional=True,timeout=4)
         return out=='1'
-    out=docker('exec','-i',name,'redis-cli','--raw',stdin=b'AUTH '+password.read_bytes()+b'\nPING\n',optional=True,timeout=4)
+    out=docker('exec','-i',container,'redis-cli','--raw',stdin=b'AUTH '+password.read_bytes()+b'\nPING\n',optional=True,timeout=4)
     return out.splitlines()==['OK','PONG']
 def ready():
     for _ in range(25):
@@ -41,6 +43,7 @@ def inspect():
     return bool(ident)
 def snapshots():
     return sorted([x.name for x in path.glob('backup-*') if re.fullmatch('backup-[0-9]{13}-[a-f0-9]{8}',x.name) and x.is_dir() and not x.is_symlink()],reverse=True)
+` + credentials + String.raw`
 def provision():
     if inspect() or data.exists(): raise RuntimeError()
     docker('image','inspect','-f','{{.Id}}',image,optional=True) or docker('pull',image,timeout=85)
@@ -52,8 +55,7 @@ def provision():
     password.write_text(secret)
     password.chmod(0o400)
     os.chown(password,999,999)
-    uri=('DATABASE_URL=postgresql://postgres:'+secret+'@postgres:5432/postgres' if pg else 'REDIS_URL=redis://:'+secret+'@redis:6379/0')
-    (path/'connect.env').write_text(uri+'\n')
+    connection(secret)
     data.mkdir()
     args=['--name',name,'--network',network,'--network-alias',engine,'--restart','unless-stopped',
         '--label',label+'='+network,'--label','com.hanasand.scope='+scope,'--memory','512m','--cpus','1',
@@ -70,7 +72,7 @@ def provision():
     ready()
 def copy(source,target):
     used=sum(p.lstat().st_size for p in source.rglob('*'))
-    if used>2**30 or shutil.disk_usage(path).free < used+512*2**20: raise RuntimeError()
+    if used>8*2**30 or shutil.disk_usage(path).free < used+512*2**20: raise RuntimeError()
     def preserve(src,dst):
         result=shutil.copy2(src,dst)
         st=os.stat(src)
@@ -98,6 +100,7 @@ def restore():
     old=path/('original-'+secrets.token_hex(8))
     try:
         copy(path/expected,temp)
+        if pg: prepare_postgres(temp)
         docker('stop','-t','15',name,timeout=22)
         try:
             data.rename(old)
@@ -129,13 +132,15 @@ def main():
         if action=='create': provision()
         present=inspect()
         if not present and action!='status': raise RuntimeError()
+        if action=='rotate': rotate()
+        if (path/'rotation').exists() and action!='status': raise RuntimeError()
         if action=='backup': save()
         if action=='restore': restore()
         if action=='start':
             docker('start',name)
             ready()
         state=('ready' if health() else 'offline') if present else ('offline' if data.exists() else 'absent')
-        print(json.dumps(dict(state=state,backups=snapshots()[:3])))
+        print(json.dumps(dict(state=state,backups=snapshots()[:3],interrupted=(path/'rotation').exists())))
 try: main()
 except Exception: sys.exit(1)
 `

@@ -4,6 +4,7 @@ import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
 import { ownedTarget } from '#utils/recovery/store.ts'
 import { execute } from '#utils/compose/execute.ts'
+import { describe, follow } from '#utils/continuous/store.ts'
 import { command } from '#utils/compose/policy.ts'
 
 export function registerApplicationCompose(app: FastifyInstance) {
@@ -36,7 +37,11 @@ export function registerApplicationCompose(app: FastifyInstance) {
                 AND vm_user_can_manage(name,$2)`, [current.vm, owner])
             if (!access.rows.length) return res.code(403).send({ error: 'Requires a VM you manage with failover off.' })
             if (input.action === 'inspect') {
-                try { return res.send(await execute(current, owner, input)) }
+                try {
+                    const receipt=await execute(current,owner,input)
+                    const continuous=await describe(owner,current,id,receipt).catch(()=>null)
+                    return res.send({...receipt,continuous})
+                }
                 catch {
                     return res.code(409).send({ error: 'Requires Docker and one running Compose web image without mounts on the launch port.' })
                 }
@@ -52,6 +57,19 @@ export function registerApplicationCompose(app: FastifyInstance) {
                 context: { service: current.service, replicas: 'replicas' in input ? input.replicas : null },
             })
             await audit('requested')
+            if (action==='follow' || action==='unfollow') {
+                try {
+                    const receipt=await execute(current,owner,{action:'inspect'})
+                    if (receipt.version!==input.version || !await follow(owner,current,id,receipt,action==='follow')) {
+                        throw Error('Changed release')
+                    }
+                    await audit('completed')
+                    return res.send({accepted:true})
+                } catch {
+                    await audit('failed')
+                    return res.code(409).send({error:'Refresh the managed copy and verify the current Git release.'})
+                }
+            }
             res.code(202).send({ accepted: true })
             try {
                 const receipt = await execute(current, owner, input)

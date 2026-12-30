@@ -1,3 +1,6 @@
+import { ensureDatabaseSchedules } from '../managedDatabases/schedules.ts'
+import { ensureContinuousSchema } from '../continuous/store.ts'
+import { ensureApplicationTrafficSchema } from '../applicationTraffic/store.ts'
 import { ensureTelemetrySchema } from '../telemetry/store.ts'
 import { readFile } from 'node:fs/promises'
 import ensurePackageUsage from './packageUsageSchema.ts'
@@ -147,6 +150,9 @@ async function applySchema() {
     await ensureRecoverySchema()
     await ensureTelemetrySchema()
     await ensureVmPublicPortsSchema()
+    await ensureDatabaseSchedules()
+    await ensureContinuousSchema()
+    await ensureApplicationTrafficSchema()
     const pushSchema = await readFile(new URL('../mobilePush.sql', import.meta.url), 'utf8')
     for (const statement of pushSchema.split(';')) if (statement.trim()) await queryOnce(statement)
     await ensureVmCatalog()

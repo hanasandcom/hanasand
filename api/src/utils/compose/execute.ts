@@ -21,7 +21,7 @@ export async function execute(target: Target, owner: string, command: Command) {
     const databaseScopes = Object.fromEntries(['postgres','redis'].map(engine => [engine,
         createHash('sha256').update(JSON.stringify([owner,vm,uuid,service,engine])).digest('hex')]))
     const base = '/1.0/instances/' + encodeURIComponent(vm)
-    const seconds = command.action === 'inspect' ? 14 : 180
+    const seconds = command.action === 'inspect' ? 14 : command.action === 'advance' ? 510 : 180
     return withInput(base, command, payload => invoke(base, seconds, target, scope, { ...payload, databaseScopes }))
 }
 

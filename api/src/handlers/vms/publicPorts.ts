@@ -32,7 +32,8 @@ export async function getVmPublicPorts(req: FastifyRequest, res: FastifyReply) {
         hostname: `${vmName}.hanasand.com`, portAlias: `<port>-${vmName}.hanasand.com` })
 }
 
-export async function postVmPublicPort(req: FastifyRequest<{ Body: RouteBody }>, res: FastifyReply) {
+export async function postVmPublicPort(req: FastifyRequest<{ Body: RouteBody }>, res: FastifyReply,
+    stack?: { owner: string, service: string }) {
     const { id } = req.params as { id: string }
     const viewer = await requireVmAccess(req, res, id, false, true)
     if (!viewer) return
@@ -88,6 +89,11 @@ export async function postVmPublicPort(req: FastifyRequest<{ Body: RouteBody }>,
                     VALUES ($1, $2, $3, $4, $5, $6)
                     RETURNING id, name, route_type, guest_port, public_port, created_at`, [viewer.name, entry.name, entry.type, entry.port,
                     publicPort === null ? null : publicPort + index, viewer.id])
+                if (stack) {
+                    if (stack.owner !== viewer.id || entry.type !== 'http') throw Error('Invalid stack ownership')
+                    await query('INSERT INTO application_stack_routes(route_id,owner_id,vm,service) VALUES ($1,$2,$3,$4)',
+                        [inserted.rows[0].id,stack.owner,viewer.name,stack.service])
+                }
                 rows.push(inserted.rows[0])
             }
             return { rows }

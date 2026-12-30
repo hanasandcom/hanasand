@@ -1,3 +1,6 @@
+import { startDatabaseSchedules } from './utils/managedDatabases/schedules.ts'
+import { startContinuous } from './utils/continuous/worker.ts'
+import { startTrafficRetention } from './utils/applicationTraffic/store.ts'
 import { startTelemetry } from './utils/telemetry/worker.ts'
 import { startMobilePush } from './utils/mobilePush.ts'
 import { startDomainChecks } from './routes/applicationDomains.ts'
@@ -210,7 +213,8 @@ async function start() {
         if (!httpWorkerOnly && !recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
             if (config.vm_host_id !== 'staging-disabled' && !deploymentCandidateOnly) {
                 let stops: (() => void)[] = []
-                const start = () => { stops = [startRecovery(), startTelemetry(), startAutoscaling(), startBackups()] }
+                const start = () => { stops = [startRecovery(), startTelemetry(), startAutoscaling(), startBackups(),
+                    startDatabaseSchedules(), startContinuous(), startTrafficRetention()] }
                 if (preparing) process.once('SIGUSR2', start)
                 else start()
                 fastify.addHook('onClose', async () => { stops.forEach(stop => stop()) })

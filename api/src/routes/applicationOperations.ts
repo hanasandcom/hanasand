@@ -5,7 +5,7 @@ import { ownedTarget } from '#utils/recovery/store.ts'
 import { sampleApplication } from '#utils/recovery/sampleApplication.ts'
 import { configure, history } from '#utils/telemetry/store.ts'
 
-async function personal(req: FastifyRequest, res: FastifyReply) {
+export async function personal(req: FastifyRequest, res: FastifyReply) {
     res.header('Cache-Control', 'private, no-store')
     const auth = await tokenWrapper(req, res)
     if (!auth.valid || !auth.id || req.headers['x-impersonation-token'] || req.headers['x-impersonating-id']

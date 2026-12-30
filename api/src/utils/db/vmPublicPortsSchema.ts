@@ -45,6 +45,10 @@ export default async function ensureVmPublicPortsSchema() {
     END $$`)
     await run('CREATE INDEX IF NOT EXISTS vm_public_ports_vm_name_idx ON vm_public_ports(vm_name)')
     await run('CREATE UNIQUE INDEX IF NOT EXISTS vm_public_ports_public_port_idx ON vm_public_ports(public_port) WHERE public_port IS NOT NULL')
+    await run(`CREATE TABLE IF NOT EXISTS application_stack_routes (
+        route_id bigint PRIMARY KEY REFERENCES vm_public_ports(id) ON DELETE CASCADE,
+        owner_id text NOT NULL, vm text NOT NULL, service text NOT NULL
+    )`)
     await run(`CREATE TABLE IF NOT EXISTS application_domains (
         route_id bigint NOT NULL REFERENCES vm_public_ports(id) ON DELETE CASCADE,
         hostname text NOT NULL, token text NOT NULL UNIQUE,

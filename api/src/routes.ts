@@ -1,3 +1,5 @@
+import { registerApplicationTraffic } from './routes/applicationTraffic.ts'
+import { registerApplicationOverview } from './routes/applicationOverview.ts'
 import { registerManagedDatabases } from './routes/managedDatabases.ts'
 import { registerComposePublication } from './routes/composePublication.ts'
 import { registerApplicationOperations } from './routes/applicationOperations.ts'
@@ -47,6 +49,8 @@ export default async function apiRoutes(fastify: FastifyInstance) {
     registerApplicationCompose(fastify)
     registerComposePublication(fastify)
     registerManagedDatabases(fastify)
+    registerApplicationTraffic(fastify)
+    registerApplicationOverview(fastify)
     registerApplicationOperations(fastify)
     registerAutoscaling(fastify)
     registerSnapshots(fastify)

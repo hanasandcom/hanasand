@@ -70,6 +70,8 @@ async function purgeDeletedAccountWithLock(userId: string) {
 }
 
 async function scrubPersonalAccountData(query: typeof run, userId: string) {
+    await query('DELETE FROM managed_database_schedules WHERE owner_id = $1', [userId])
+    await query('DELETE FROM compose_continuous WHERE owner_id = $1', [userId])
     await query('DELETE FROM application_telemetry WHERE owner_id = $1', [userId])
     // Article bodies are public product content. Remove only the personal
     // ownership association so deletion does not remove published files.

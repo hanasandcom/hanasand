@@ -1,3 +1,4 @@
+import { digest, fleetScript, parseFleet } from './fleet.ts'
 import { parseTelemetry, safePath } from '../telemetry/model.ts'
 import config from '#constants'
 import { physicalName } from '../vms/nginxInstances.ts'
@@ -14,18 +15,27 @@ export function readTelemetry(vm: string, service: string, port: string, path: s
     return read(vm, service, port, [path], parseTelemetry)
 }
 
-async function read<T>(vm: string, service: string, port: string, args: string[], parse: (text: string) => T) {
+export function readFleet(vm: string, service: string, port: string, owner: string) {
+    return read(vm,service,port,[],parseFleet,owner)
+}
+
+async function read<T>(vm: string, service: string, port: string, args: string[], parse: (text: string) => T, owner?: string) {
     if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(vm) || !/^[a-z0-9-]{1,48}$/.test(service)
         || !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) throw Error('Bad target')
     const machine = await getLocalLxdInstance(vm)
     const identity = machine.config?.['volatile.uuid']
     if (!identity || machine.status !== 'Running' || machine.type !== 'virtual-machine'
         || machine.config?.['user.hanasand.delete_after']) throw Error('Instance unavailable')
+    if (owner) {
+        if (machine.ephemeral || machine.config?.['user.hanasand.transfer']) throw Error('Instance unavailable')
+        args = [digest(owner,vm,service,identity).slice(0,40),
+            digest(owner,vm,identity,service,'postgres'),digest(owner,vm,identity,service,'redis')]
+    }
     const base = '/1.0/instances/' + encodeURIComponent(vm)
     // LXD returns log URLs for the physical guest even when exec used an assigned pool alias.
     const outputBase = '/1.0/instances/' + encodeURIComponent(await physicalName(vm))
     const started = await lxdRequest(base + '/exec', { method: 'POST', timeout: 10000, body: {
-        command: ['/usr/bin/timeout', '15', '/usr/bin/python3', '-I', '-c', statsScript, vm, service, port, ...args],
+        command: ['/usr/bin/timeout', '15', '/usr/bin/python3', '-I', '-c', owner ? fleetScript : statsScript, vm, service, port, ...args],
         'record-output': true, 'wait-for-websocket': false, interactive: false,
     } })
     const result = await waitForLxdOperation<Exec>(started.operation, 20)

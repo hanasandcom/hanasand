@@ -74,6 +74,7 @@ test.skipIf(!port)('purges only due accounts and retries provider failures', asy
             user_id text PRIMARY KEY,
             attempt_order bigint NOT NULL DEFAULT nextval('account_deletion_purge_attempt_order_seq')
         );
+        CREATE TABLE compose_continuous(owner_id text); CREATE TABLE managed_database_schedules(owner_id text);
         CREATE TABLE application_telemetry(id text PRIMARY KEY,owner_id text);
         CREATE TABLE application_samples(policy text REFERENCES application_telemetry(id) ON DELETE CASCADE);
         CREATE TABLE article_ownership(article_id text,owner_id text);

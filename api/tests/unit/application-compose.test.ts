@@ -30,7 +30,7 @@ test('only bounded actions with an exact confirmation match are accepted', () =>
 })
 
 test('guest output never passes through arbitrary fields', () => {
-    const state = { workers: 0, envNames: [], secretNames: [], image: 'sha256:' + version, version, ready: true, stopped: false, plan, running: 2,
+    const state = { stack: null, workers: 0, envNames: [], secretNames: [], image: 'sha256:' + version, version, ready: true, stopped: false, plan, running: 2,
         replicas: 2, operation: 'deploy', outcome: 'completed' }
     expect(reading(JSON.stringify({ ...state, credentials: 'hidden' }))).toEqual(state)
     expect(() => reading(JSON.stringify({ ...state, running: 7 }))).toThrow()
