@@ -32,18 +32,25 @@ export default function ActorProfileHeader({ result, title, actor, aliases, summ
         Number.isFinite(Date.parse(actor.lastSeen)) ? { label: 'Latest report', value: formatDate(actor.lastSeen) } : null,
     ].filter((fact): fact is { label: string; value: string } => Boolean(fact))
     const citations = citationNames(description)
-    const lead = description.replace(/\(Citation:[^)]+\)/g, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-        .replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z])/).slice(0, 2).join(' ')
-    const first = citations[0]
-    const source = first && safePublicTiUrl(references?.find(ref => ref.name === first)?.url)
+    const lead = description.replaceAll('§', ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/\bis threat group that has been attributed to\b/g, 'has been attributed to')
+        .replace(/\s*\(Citation:\s*([^)]+)\)/g, (_, name: string) => '§' + citations.indexOf(name.trim()) + '§')
+        .replace(/\s+/g, ' ').trim().split(/(?<=[.!?§])\s+(?=[A-Z])/).slice(0, 2)
     return <section data-ti-actor-info='true' className='grid min-w-0 gap-3 [overflow-wrap:anywhere]'>
         <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
             <h1 className='text-3xl font-semibold tracking-tight text-ui-text'>{headline}</h1>
             {actorQuery && brief?.referenceId && <a className='text-xs text-ui-muted hover:underline'
                 href={'https://attack.mitre.org/groups/' + brief.referenceId + '/'}>MITRE ATT&amp;CK · {brief.referenceId} ↗</a>}
         </div>
-        {lead && <p className='text-sm leading-6 text-ui-text'>{lead}
-            {source && <a className='ml-2 text-xs text-ui-muted underline' href={source}>{first} ↗</a>}
+        {description && <p className='text-sm leading-6 text-ui-text'>
+            {lead.join(' ').split(/§(-?\d+)§/).map((text, index) => {
+                if (index % 2 === 0) return text
+                const name = citations[Number(text)]
+                const url = safePublicTiUrl(references?.find(ref => ref.name === name)?.url)
+                if (!url) return null
+                return <a key={index} href={url} title={name} aria-label={name}
+                    className='ml-1 align-super text-[10px] text-ui-muted underline'>{Number(text) + 1}</a>
+            })}
         </p>}
         {facts.length > 0 && <dl className='flex flex-wrap gap-x-5 gap-y-1 text-xs'>
             {facts.map(fact => <div key={fact.label} className='flex gap-2'>
