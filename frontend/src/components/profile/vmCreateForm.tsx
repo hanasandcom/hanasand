@@ -1,5 +1,6 @@
 'use client'
 
+import VmCreateFooter from './vmCreateFooter'
 import VmServiceTabs from './vmServiceTabs'
 import VmSetupPrompt from './vmSetupPrompt'
 import { usePromptFlow, VmProgress } from './vmPromptFlow'
@@ -57,9 +58,7 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
     const currentSetupKey = `${operatingSystem}\n${setupPrompt.trim()}`
     const unresolvedSetupPrompt = setupPrompt.trim().length >= 3 && suggestedSetupKey !== currentSetupKey
         && selectedServices.length === 0 && customAptPackages.length === 0
-
     useEffect(() => { if (visible) nameInput.current?.focus() }, [visible])
-
     function fitGameResources(gameId: string) {
         const game = vmGameServers.find(option => option.id === gameId)
         if (!game) return
@@ -68,7 +67,6 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
         setCustomDisk(fitted.disk)
         setResourcePlan(fitted.plan)
     }
-
     function create(event: React.FormEvent) {
         return submitVmCreation(event, {
             canCreate, permissionMessage, resourceError, notify, onCreating,
@@ -84,7 +82,6 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
             },
         })
     }
-
     async function suggestSetup() {
         if (!canCreate || creating) return
         setSetupSuggestion('')
@@ -197,14 +194,6 @@ export default function VmCreateForm({ id, visible, organizationId, canCreate, p
                     }} />
             </div>
         </>}
-        {!canCreate && permissionMessage && <p role='status' className='rounded-lg border border-ui-border bg-ui-panel px-3 py-2.5 text-sm leading-5 text-ui-muted'>{permissionMessage}</p>}
-        {unresolvedSetupPrompt && <p className='text-xs text-ui-muted'>Press Enter to create the VM from your description.</p>}
-        <button disabled={creating || Boolean(permissionMessage) || unresolvedSetupPrompt}
-            aria-disabled={!canCreate || undefined}
-            className={'h-10 w-fit justify-self-end rounded-lg bg-ui-primary px-5 text-sm font-semibold text-ui-on-primary '
-                + 'disabled:opacity-50 '
-                + (!canCreate ? 'cursor-not-allowed opacity-50' : '')}>
-            Create VM</button>
-        {creationError && <p role='alert' className='rounded-lg border border-ui-danger/25 bg-ui-danger/5 px-3 py-2.5 text-sm leading-5 text-ui-danger'>{creationError}</p>}
+        <VmCreateFooter {...{canCreate, permissionMessage, unresolvedSetupPrompt, creating, creationError}}/>
     </form>
 }

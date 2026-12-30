@@ -9,6 +9,7 @@ import { asFetch } from './helpers/fetch'
 const components = new URL('../src/components/profile/vms.tsx', import.meta.url)
 const inventoryHook = new URL('../src/components/profile/useVmInventory.ts', import.meta.url)
 const createForm = new URL('../src/components/profile/vmCreateForm.tsx', import.meta.url)
+const formSource = async () => (await readFile(createForm, 'utf8')) + (await readFile(new URL('./vmCreateFooter.tsx', createForm), 'utf8'))
 const createSubmission = new URL('../src/components/profile/vmCreateSubmission.ts', import.meta.url)
 const consoleSession = new URL('../src/components/vms/useVmConsoleSession.ts', import.meta.url)
 const progressHook = new URL('../src/components/vms/useVmProvisioningStatus.ts', import.meta.url)
@@ -18,7 +19,7 @@ const resourcePicker = new URL('../src/components/profile/vmResourcePicker.tsx',
 const createRequest = new URL('../src/utils/vms/fetch/postVM.ts', import.meta.url)
 
 test('the VM create form offers locally bundled operating systems and installable services', async () => {
-    const [source, submission, picker, resourcePickerSource, websiteEditor, minecraftAddonPicker] = await Promise.all([readFile(createForm, 'utf8'), readFile(createSubmission, 'utf8'), readFile(osPicker, 'utf8'), readFile(resourcePicker, 'utf8'), readFile(new URL('../src/components/profile/vmWebsiteEditor.tsx', import.meta.url), 'utf8'), readFile(new URL('../src/components/profile/vmMinecraftAddonPicker.tsx', import.meta.url), 'utf8')])
+    const [source, submission, picker, resourcePickerSource, websiteEditor, minecraftAddonPicker] = await Promise.all([formSource(), readFile(createSubmission, 'utf8'), readFile(osPicker, 'utf8'), readFile(resourcePicker, 'utf8'), readFile(new URL('../src/components/profile/vmWebsiteEditor.tsx', import.meta.url), 'utf8'), readFile(new URL('../src/components/profile/vmMinecraftAddonPicker.tsx', import.meta.url), 'utf8')])
     expect(vmOperatingSystems.map(os => os.id)).toEqual(['ubuntu-24.04', 'ubuntu-24.04-desktop', 'puredarwin', 'ubuntu-26.04', 'ubuntu-22.04', 'debian-13', 'nixos-26.05', 'kali', 'fedora-44', 'almalinux-9', 'rocky-9', 'centos-stream-10'])
     expect(source).not.toContain('Unavailable until Fedora provides a fixed Nginx package')
     expect(vmServices.slice(0, 17).map(service => service.id)).toEqual(['nodejs', 'bun', 'python', 'java', 'go', 'php', 'rust', 'ruby', 'cpp', 'docker', 'postgresql', 'mysql', 'redis', 'sqlite', 'nginx', 'website', 'minecraft-java'])
@@ -152,7 +153,7 @@ test('provisioning status scopes its VM fetch to the active organization', async
 })
 
 test('organization VM creation enforces access without the owner/admin disclaimer', async () => {
-    const [inventory, form, submission, inventorySource] = await Promise.all([readFile(components, 'utf8'), readFile(createForm, 'utf8'), readFile(createSubmission, 'utf8'), readFile(inventoryHook, 'utf8')])
+    const [inventory, form, submission, inventorySource] = await Promise.all([readFile(components, 'utf8'), formSource(), readFile(createSubmission, 'utf8'), readFile(inventoryHook, 'utf8')])
     expect(inventory).toContain('[\'owner\', \'admin\'].includes(activeOrganization?.role || \'\')')
     expect(inventorySource).toContain('}, [organizationId, router])')
     expect(inventorySource).toContain('}, [update])')
