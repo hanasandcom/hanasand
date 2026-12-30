@@ -9,8 +9,10 @@ test('actor summaries turn structured actor facts into customer language', () =>
     assert.doesNotMatch(summary, /captured|reviewed|corroborated|evidence available/i)
 })
 
-test('actor summaries provide a useful identity description when the feed has only a catalog class', () => {
-    assert.match(actorSummary({ name: 'APT29', actorClass: 'observed_threat_actor' }), /Russia-linked espionage group/)
+test('actor summaries never infer attribution from a name and generic class', () => {
+    for (const name of ['APT29', 'Example Group']) {
+        assert.equal(actorSummary({ name, actorClass: 'observed_threat_actor' }), `Threat intelligence results for ${name}.`)
+    }
     assert.doesNotMatch(actorSummary({ name: 'APT29', actorClass: 'observed_threat_actor' }), /observed_threat_actor|tracked threat actor/i)
 })
 
