@@ -42,6 +42,8 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
             ? { title: 'You don’t have access to this page.', description: 'If you need access, contact your administrator.', action: 'View organizations', href: '/organizations' }
             : { title: 'We couldn’t check your organization access.', description: 'Try again, or open your organizations to check your membership.', action: 'View organizations', href: '/organizations' }
 
+    const openCases = loadOpenCases(sessionCookies.toString(), organizationId)
+    const overview = loadOverview(sessionCookies.toString(), organizationId)
     return (
         <DashboardPage>
             {accessDenied ? (
@@ -63,11 +65,11 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
             ) : null}
 
             {!accessDenied && <Suspense fallback={<div role='status' className='py-6 text-sm text-ui-muted'>Loading resources…</div>}>
-                <Personal />
+                <Personal overview={overview} openCases={openCases} />
             </Suspense>}
 
             <Suspense fallback={<div className='min-h-40 rounded-lg border border-ui-border bg-ui-panel' aria-hidden='true' />}>
-                <OverviewContent cookieHeader={sessionCookies.toString()} organizationId={organizationId} />
+                <OverviewContent overview={overview} openCases={openCases} organizationId={organizationId} />
             </Suspense>
 
             {!accessDenied && <TaskGuides dashboard hasOrganization={Boolean(organizationId)} />}
@@ -79,9 +81,12 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
     )
 }
 
-async function OverviewContent({ cookieHeader, organizationId }: { cookieHeader: string, organizationId?: string }) {
-    const openCases = loadOpenCases(cookieHeader, organizationId)
-    const state = await loadOverview(cookieHeader, organizationId)
+async function OverviewContent({ overview, openCases, organizationId }: {
+    overview: ReturnType<typeof loadOverview>
+    openCases: ReturnType<typeof loadOpenCases>
+    organizationId?: string
+}) {
+    const state = await overview
     return <DwmOverviewPanel organizationId={organizationId} state={state} openCases={<Suspense fallback={<OpenCasesMetric count={null} loading />}><OpenCasesCount result={openCases} /></Suspense>} />
 }
 

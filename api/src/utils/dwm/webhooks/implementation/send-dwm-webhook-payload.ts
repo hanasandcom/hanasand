@@ -4,6 +4,19 @@ import { decryptWebhookTarget } from '../../webhookDestinationSecrets.ts'
 import { sanitizeDwmWebhookDeliveryDiagnostic } from '../../webhookDeliveryUtilities.ts'
 import { recordSkippedDwmWebhookDelivery } from './record-skipped-dwm-webhook-delivery.ts'
 
+import { emailDestination, isSlackDestination, notificationText } from '../../alertChannels.ts'
+import { postPublicWebhook } from '../../webhookTransport.ts'
+
+async function sendInboxNotice(owner: string, body: string) {
+    const { default: run } = await import('#db')
+    const { sendSystemMail } = await import('#utils/mail/system.ts')
+    const result = await run('SELECT email FROM users WHERE id = $1 AND email_verified_at IS NOT NULL', [owner])
+    const email = result.rows[0]?.email
+    if (!email) throw new Error('The destination owner needs a verified email address.')
+    await sendSystemMail({ to: email, subject: 'Hanasand monitoring', textBody: notificationText(body) })
+    return { status: 202, body: 'Email submitted' }
+}
+
 export async function sendDwmWebhookPayload(
     destination: DwmWebhookDestinationRow,
     payloadBody: string,
@@ -16,7 +29,12 @@ export async function sendDwmWebhookPayload(
 }> {
     try {
         const target = decryptWebhookTarget(destination.endpoint_encrypted)
-        const response = await sender(target.endpoint, payloadBody, target.signingSecret)
+        const inbox = target.endpoint === emailDestination
+        if (inbox && sender !== postPublicWebhook) throw new Error('Email requires the live delivery service.')
+        const slack = isSlackDestination(target.endpoint)
+        const response = inbox
+            ? await sendInboxNotice(destination.owner_id, payloadBody).catch(() => { throw new Error('Check the owner’s verified email and mail service.') })
+            : await sender(target.endpoint, slack ? JSON.stringify({ text: notificationText(payloadBody), unfurl_links: false }) : payloadBody, target.signingSecret)
         const status = response.status >= 200 && response.status < 300 ? 'delivered' : 'failed'
         return {
             status,

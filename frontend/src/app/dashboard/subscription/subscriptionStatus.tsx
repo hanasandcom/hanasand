@@ -43,6 +43,16 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
         return () => { stopped = true; clearTimeout(timer) }
     }, [revision])
 
+    useEffect(() => {
+        const update = () => { if (document.visibilityState === 'visible') reload(n=>n+1) }
+        const timer = window.setInterval(update,120000)
+        document.addEventListener('visibilitychange',update)
+        return () => {
+            window.clearInterval(timer)
+            document.removeEventListener('visibilitychange',update)
+        }
+    }, [])
+
     const plan = status?.packageSubscription
     async function assign(members: string[]) {
         if (!plan || !status || saving) return

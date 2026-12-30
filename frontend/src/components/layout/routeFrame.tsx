@@ -2,6 +2,8 @@
 
 import { hasAppSidebar, isStudioPath } from '@/utils/routes/appRoutes'
 
+import Link from 'next/link'
+import { quickActions } from '../header/siteSearch/quickActions'
 import { ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import Footer from '@/components/footer/footer'
@@ -40,6 +42,13 @@ export default function RouteFrame({ children, serverPath, token, sidebar, banne
                             <div id='mobile-navigation' onClick={event => {
                                 if ((event.target as HTMLElement).closest('a[href]')) mobile.close()
                             }} className={`${mobile.open ? 'block' : 'hidden'} fixed inset-x-2 top-20 z-101 max-h-[calc(100dvh-5.5rem)] overflow-y-auto lg:contents`}>
+                                {mobile.open && token && <nav aria-label='Quick actions'
+                                    className='mb-1 grid grid-cols-4 gap-1 rounded-xl border border-ui-border bg-ui-panel p-1 lg:hidden'>
+                                    {quickActions.map(({href,title,label,icon:Icon})=><Link key={href} href={href} title={title} prefetch={false}
+                                        className='grid justify-items-center gap-1 rounded-lg py-2 text-xs text-ui-muted hover:bg-ui-raised hover:text-ui-text'>
+                                        <Icon size={18} aria-hidden/>{label}
+                                    </Link>)}
+                                </nav>}
                                 {sidebar}
                             </div>
                             <div className={`min-h-0 min-w-0 ${isBrowserLanding ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain'}`}>{children}</div>

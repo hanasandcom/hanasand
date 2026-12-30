@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { shortcutTarget } from './siteSearch/quickActions'
+import { useEffect, useState, useTransition } from 'react'
 import { Maximize2, Search, X } from 'lucide-react'
 import { homeChat } from './homeChat'
 import AICommandShortcut from './aiCommandShortcut'
@@ -12,6 +14,8 @@ export { actorItems, caseItem, directThreatItem } from './siteSearch/searchData'
 type Props = { id: string, token: boolean }
 
 export default function SiteSearch(props: Props) {
+    const router = useRouter()
+    const [pending,start] = useTransition()
     const [open, setOpen] = useState(false)
     const [prompt, setPrompt] = useState<string>()
     useEffect(() => {
@@ -24,6 +28,13 @@ export default function SiteSearch(props: Props) {
     }, [])
     useEffect(() => {
         function shortcut(event: KeyboardEvent) {
+            if (event.defaultPrevented || event.isComposing) return
+            const target = props.token && props.id && !open && shortcutTarget(event)
+            if (target && !document.querySelector('dialog[open],[aria-modal="true"]')) {
+                event.preventDefault()
+                start(()=>router.push(target))
+                return
+            }
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
                 event.preventDefault()
                 if (!event.repeat) { setPrompt(undefined); setOpen(current => !current) }
@@ -31,8 +42,9 @@ export default function SiteSearch(props: Props) {
         }
         window.addEventListener('keydown', shortcut)
         return () => window.removeEventListener('keydown', shortcut)
-    }, [])
+    }, [open,props.token,props.id,router])
     return <>
+        {pending && <span role='status' aria-label='Opening page' className='fixed inset-x-0 top-0 h-0.5 animate-pulse bg-ui-primary motion-reduce:animate-none'/>}
         <button type='button' onClick={() => { setPrompt(undefined); setOpen(true) }} aria-label='Open search'
             title='Search (⌘K)' aria-keyshortcuts='Meta+K Control+K'
             className={['inline-flex h-10 items-center gap-2 rounded-lg border border-ui-border bg-ui-raised px-3',

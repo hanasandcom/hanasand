@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { RefreshCw, Rocket } from 'lucide-react'
 import { aiClientRequest } from '@/utils/ai/client'
 import type { Services } from './data'
+import { serviceLogsLink } from '@/utils/toolHandoffs'
+import { deploymentContext } from './incident'
 import Launch from './launch'
 
 function stamp(time: string) {
@@ -84,9 +86,18 @@ export default function Center({targets,sources,deployments,releases,quota,ready
                 <div className='mt-4 flex flex-wrap gap-4'>
                     <Link href={'/ai/'+encodeURIComponent(d.conversationId)}>Workspace ↗</Link>
                     <Link href={'/vms/'+encodeURIComponent(d.vmName)}>Machine ↗</Link>
+                    {targets?.some(t=>t.name===d.vmName && t.manageable && t.status==='running') &&
+                        <Link href={'/vms/'+encodeURIComponent(d.vmName)+'/console'}>Live terminal ↗</Link>}
+                    <Link href={serviceLogsLink(d.serviceName)}>Service logs ↗</Link>
+                    <button type='button' onClick={()=>window.dispatchEvent(
+                        new CustomEvent('hanasand:investigate',{detail:deploymentContext(d)}))}>Investigate with AI</button>
                     {d.previewUrl && /^https?:\/\//i.test(d.previewUrl) && <a href={d.previewUrl}
                         target='_blank' rel='noopener noreferrer'>Preview ↗</a>}
                 </div>
+                {d.healthcheckUrl && <p className='mt-3 wrap-anywhere text-xs text-ui-muted'>
+                    Launch check · {d.healthcheckUrl} · {d.status==='running' ? 'Passed at launch' :
+                        d.events?.some(event=>event.stage==='healthcheck_failed') ? 'Failed' : 'No verified result'}
+                </p>}
                 {d.failureReason && <p className='mt-3 wrap-break-word text-ui-danger'>{d.failureReason}</p>}
                 <ol className='mt-3 max-h-80 space-y-2 overflow-auto rounded-xl bg-ui-panel p-4 font-mono text-xs'>
                     {d.events?.length?d.events.map((e,i)=><li key={i} className='whitespace-pre-wrap break-all'>

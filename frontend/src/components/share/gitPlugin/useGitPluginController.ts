@@ -6,7 +6,7 @@ import { createWorkspaceOperations } from './workspaceOperations'
 import type { GitOperationContext } from './operationContext'
 import type { GitPluginProps, GitPluginState, LanguageStat, PendingGitAction, StoredGitWorkspace } from './types'
 
-export function useGitPluginController({ shareRouteId, share }: GitPluginProps): GitPluginState {
+export function useGitPluginController({ shareRouteId, share }: GitPluginProps, importOnly = false): GitPluginState {
     const [input, setInput] = useState('')
     const [githubToken, setGitHubToken] = useState('')
     const [status, setStatus] = useState<string | null>(null)
@@ -31,16 +31,17 @@ export function useGitPluginController({ shareRouteId, share }: GitPluginProps):
     }, [input, share?.git, stored])
 
     useEffect(() => {
+        if (importOnly) return
         const storedWorkspace = readStoredGitWorkspace(shareRouteId)
         setStored(storedWorkspace)
         if (storedWorkspace?.autoPullMinutes !== undefined) setAutoPullMinutes(storedWorkspace.autoPullMinutes)
         if (storedWorkspace?.input) setInput(storedWorkspace.input)
         else if (share?.git) setInput(share.git)
-    }, [share?.git, shareRouteId])
+    }, [importOnly, share?.git, shareRouteId])
 
     useEffect(() => {
-        setAutoPullMinutes(readAutoPullMinutes(shareRouteId))
-    }, [shareRouteId])
+        if (!importOnly) setAutoPullMinutes(readAutoPullMinutes(shareRouteId))
+    }, [importOnly, shareRouteId])
 
     const operationContext: GitOperationContext = {
         shareRouteId, share, userId, accessToken, isSignedIn, currentInput, githubToken,
@@ -54,6 +55,7 @@ export function useGitPluginController({ shareRouteId, share }: GitPluginProps):
     syncRepositoryRef.current = syncRepository
 
     useEffect(() => {
+        if (importOnly) return
         rememberAutoPullMinutes(shareRouteId, autoPullMinutes)
         if (stored) {
             rememberGitWorkspace(shareRouteId, { ...stored, autoPullMinutes })
@@ -65,7 +67,7 @@ export function useGitPluginController({ shareRouteId, share }: GitPluginProps):
             if (!pending) void syncRepositoryRef.current('pull', { automatic: true })
         }, autoPullMinutes * 60 * 1000)
         return () => window.clearInterval(timer)
-    }, [autoPullMinutes, currentInput, isSignedIn, pending, shareRouteId])
+    }, [importOnly, autoPullMinutes, currentInput, isSignedIn, pending, shareRouteId])
 
     return {
         input, setInput, githubToken, setGitHubToken, status, error, pending, stored,

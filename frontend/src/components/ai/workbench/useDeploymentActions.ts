@@ -1,9 +1,11 @@
+import { canDeploySource, bridgeRestriction, stagingNotice } from '@/utils/ai/deploymentSource'
+import { workspaceRepositoryId } from './workspaceMetadata'
 import { useCallback, useMemo } from 'react'
 import { aiClientRequest } from '@/utils/ai/client'
 import type { WorkbenchState } from './useWorkbenchState'
 
 export function useDeploymentActions(state: WorkbenchState, activeConversation: AIConversation | null) {
-    const { isAuthenticated, setStatusNotice, setDeployPending, setDeployments, setDeployQuota, deployments, releases } = state
+    const { importedRepos, isAuthenticated, setStatusNotice, setDeployPending, setDeployments, setDeployQuota, deployments, releases } = state
     const startDeployment = useCallback(async ({ vmName, port, healthPath, accessPolicy, environment }: {
         vmName: string
         port: string
@@ -24,6 +26,13 @@ export function useDeploymentActions(state: WorkbenchState, activeConversation: 
             setStatusNotice('Choose a target VM before deploying.')
             return
         }
+        const source = importedRepos.find(repo=>repo.id===workspaceRepositoryId(activeConversation))
+        if (!source || !canDeploySource(source)) {
+            setStatusNotice(bridgeRestriction)
+            return
+        }
+        const warning = environment==='staging' ? stagingNotice+' ' : ''
+        if (!window.confirm(warning+'Deploy '+source.fullName+' from '+source.branch+' to '+targetVmName+' ('+environment+')?')) return
         setDeployPending(true)
         setStatusNotice('Starting deployment…')
         try {
@@ -58,7 +67,7 @@ export function useDeploymentActions(state: WorkbenchState, activeConversation: 
         } finally {
             setDeployPending(false)
         }
-    }, [activeConversation, isAuthenticated, setDeployPending, setDeployments, setDeployQuota, setStatusNotice])
+    }, [activeConversation, importedRepos, isAuthenticated, setDeployPending, setDeployments, setDeployQuota, setStatusNotice])
     const activeDeployments = useMemo(() => activeConversation
         ? deployments.filter((deployment) => deployment.conversationId === activeConversation.id)
         : [], [activeConversation, deployments])

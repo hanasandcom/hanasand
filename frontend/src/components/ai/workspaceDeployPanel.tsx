@@ -1,3 +1,5 @@
+import { canDeploySource, bridgeRestriction, stagingNotice } from '@/utils/ai/deploymentSource'
+import { workspaceRepositoryId } from './workbench/workspaceMetadata'
 import { Panel, PreviewLink, ChecklistItem, WorkspacePrimaryAction, WorkspaceStatusBadge } from './workbenchPaneDisplay'
 import { useEffect, useState } from 'react'
 import { ServerCog, ShieldCheck } from 'lucide-react'
@@ -9,6 +11,7 @@ export function WorkspaceDeployPanel({ availableVmTargets, activeRepo, activeCon
     const [deployHealthPath, setDeployHealthPath] = useState('/')
     const [deployAccessPolicy, setDeployAccessPolicy] = useState<AIDeploymentAccessPolicy>('owner_only')
     const [deployEnvironment, setDeployEnvironment] = useState<AIDeploymentEnvironment>('staging')
+    const allowed = activeConversation && activeRepo && workspaceRepositoryId(activeConversation)===activeRepo.id && canDeploySource(activeRepo)
     const envPlaceholders = detectEnvPlaceholders(activeRepo)
     const deployProfile = buildDeployProfile({ environment: deployEnvironment, vmName: deployVmName, port: deployPort, healthPath: deployHealthPath, accessPolicy: deployAccessPolicy, activeRepo, activeConversation, envPlaceholders })
     useEffect(() => {
@@ -101,10 +104,10 @@ export function WorkspaceDeployPanel({ availableVmTargets, activeRepo, activeCon
                     </div> : null}
                 </div>
             </details>
-            <p className='text-xs text-ui-muted'>Deploys the repository to this VM, then checks the app’s health.</p>
+            <p className='text-xs text-ui-muted'>{!allowed ? bridgeRestriction : deployEnvironment==='staging' ? stagingNotice : 'Deploys to production and checks app health.'}</p>
             <WorkspacePrimaryAction
                 onClick={() => onStartDeployment({ vmName: deployVmName, port: deployPort, healthPath: deployHealthPath, accessPolicy: deployAccessPolicy, environment: deployEnvironment })}
-                disabled={deployPending || !activeRepo || !deployVmName.trim()}
+                disabled={deployPending || !allowed || !deployVmName.trim()}
                 hover
             >
                 {deployPending ? 'Deploying…' : 'Deploy to ' + deployEnvironment}

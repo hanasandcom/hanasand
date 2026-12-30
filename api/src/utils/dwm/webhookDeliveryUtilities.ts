@@ -63,7 +63,7 @@ export function truncate(value: string, max: number) {
 
 export function redactDeliveryEvidenceText(value: string) {
     const endpointRefs: string[] = []
-    const textWithEndpointRefs = value.replace(/\bhttps?:\/\/discord(?:app)?\.com\/api\/webhooks\/[^\s"'<>]+/gi, match => {
+    const textWithEndpointRefs = value.replace(/\bhttps?:\/\/(?:discord(?:app)?\.com\/api\/webhooks|hooks\.slack\.com\/services)\/[^\s"'<>]+/gi, match => {
         const trailingPunctuation = match.match(/[,!?;:)]+$/)?.[0] || ''
         const endpoint = trailingPunctuation ? match.slice(0, -trailingPunctuation.length) : match
         const marker = `DWMENDPOINTREF${endpointRefs.length}SAFE`

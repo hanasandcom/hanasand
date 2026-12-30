@@ -1,5 +1,6 @@
 'use client'
 
+import { correlateFindings } from './correlations'
 import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import { investigationDomain, investigationTerm } from '@/components/ti/investigation'
 import { useState } from 'react'
@@ -60,8 +61,19 @@ export function MonitoringOverview({ alerts, initialQuery = '', dataHealth, orga
             <Loader2 className='site-loading-icon' aria-hidden='true' />
         </main>
     }
+    const matches = correlateFindings(rows)
     const empty = dataHealth.alerts.state === 'live' && alerts.length === 0
     return <div className='grid min-w-0 gap-y-4' data-dwm-overview>
+        {dataHealth.alerts.state === 'live' && matches.length > 0 && <details className='border-y border-ui-border py-3 text-sm'>
+            <summary className='cursor-pointer font-medium'>Actor matches · {matches.length}</summary>
+            <div className='mt-2 max-h-72 overflow-auto'>
+                {matches.map((group,index) => <div key={index} className='flex flex-wrap items-center gap-3 py-2'>
+                    <button className='min-w-0 truncate' onClick={() => { setQuery(group.subject); setPage(0) }}>{group.subject}</button>
+                    <Link className={link} href={actorProfileHref(group.actor)}>{group.actor}</Link>
+                    <span className='ml-auto text-xs text-ui-muted'>{group.ids.size} findings · {group.captures.size} records</span>
+                </div>)}
+            </div>
+        </details>}
         <section className={panel}>
             <LoadState state={dataHealth.alerts.state} subject='Findings' onRetry={onRefresh} />
             {actionMessage && <p role={actionMessage.ok ? 'status' : 'alert'} className={`p-4 text-sm ${actionMessage.ok ? 'text-ui-text' : 'text-ui-text'}`}>{actionMessage.text}</p>}

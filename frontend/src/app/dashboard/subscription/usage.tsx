@@ -2,16 +2,20 @@
 
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, RefreshCw } from 'lucide-react'
+import { Insights, Attribution } from './insights'
+import type { Package } from '../../pricing/estimate'
 import { BillingControls } from './billingControls'
 import { forecast } from './forecast'
 import { Chart, date, sum, number } from './usageChart'
 import Link from 'next/link'
 
-type Meter = { key: string, limit: number | null, used: number | null, remaining: number | null, startsAt?: string, resetsAt?: string }
+export type Meter = { key: string, limit: number | null, used: number | null, remaining: number | null, startsAt?: string, resetsAt?: string }
 type Point = { day: string, key: string, amount: number }
-type Run = { runs?: number, hour?: string | null, day: string, model: string, platform: string, input: number, output: number, tools: number, title: string, chat: string }
+export type Run = { member?: string, project?: string, cost?: number, runs?: number, hour?: string | null, day: string, model: string, platform: string, input: number, output: number, tools: number, title: string, chat: string }
 type Message = {hour?: string | null, day: string, model: string, platform: string, messages: number}
 export type UsageData = {
+    entitlements?: {planId: string, quotas: Package}[]
+    packageSubscription?: {active: boolean, monthlyNok: number}
     spend?: {recurring: number, pending: number, unknown: boolean}
     checkoutLimit?: number | null
     memberUsage?: {name: string, runs: number, tokens: number}[]
@@ -81,6 +85,7 @@ function Activity({data,compact=false}: {data: UsageData,compact?: boolean}) {
         {group==='platform' && [...runs,...messages].some(r=>!r.platform || r.platform==='Unknown') &&
             <p className='mb-4 text-xs text-ui-muted'>Unknown includes activity recorded before platform tracking began.</p>}
         {chart}
+        <Attribution runs={runs}/>
         {!!chats.size && <section className='border-t border-ui-border py-5 text-sm'>
             <h2 className='mb-3 font-semibold'>Top conversations</h2>
             {[...chats].sort((a,b)=>b[1].total-a[1].total).slice(0,5).map(([id,c])=><details key={id}>
@@ -142,7 +147,7 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
         </nav>
         {!data ? <p className='py-6 text-sm text-ui-muted'>Usage unavailable. Sign in or refresh to try again.</p>
             : analytics ? <Activity data={data} />
-                : <>{plan}<div className='mb-6'>{data.quotas.filter(m=>m.limit!=null || m.used).map(m => {
+                : <>{plan}<Insights data={data} labels={labels}/><div className='mb-6'>{data.quotas.filter(m=>m.limit!=null || m.used).map(m => {
                     const expected = forecast(m)
                     return <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
                         <div className='flex flex-wrap justify-between gap-1'>

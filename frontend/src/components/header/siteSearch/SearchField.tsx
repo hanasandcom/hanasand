@@ -5,6 +5,7 @@ import { Loader2, Search, Sparkles } from 'lucide-react'
 import { currentTool, relatedTools } from '@/utils/routes/toolCatalog'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCommandRoutes } from './CommandSearch'
+import { quickActions } from './quickActions'
 import { matchCommand } from './commandRoutes'
 import { directIntelligence, intelligenceTarget } from './intelligence'
 import { filterItems } from './searchData'
@@ -41,11 +42,15 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
     }))
     const profiles = direct ? [direct] : actors
     const tickets = token ? filterItems(cases, term).slice(0, 6) : []
+    const shortcuts = token && !term ? quickActions.filter(item=>routes.some(r=>r.href===item.href)) : []
     const groups: SearchGroup[] = [
-        { title: 'RELATED TOOLS', icon: 'route', items: related.map(item => ({
+        { title:'QUICK ACTIONS', icon:'route', items:shortcuts.map(item=>({
+            id:'quick:'+item.href, title:item.title, href:item.href, detail:'Alt + Shift + '+item.digit,
+        })) },
+        { title: 'RELATED TOOLS', icon: 'route', items: related.filter(item=>!shortcuts.some(s=>s.href===item.href)).map(item => ({
             id: 'tool:' + item.slug, title: item.title, href: item.href, detail: item.description,
         })) },
-        { title: 'ROUTES', icon: 'route', items: pages.filter(page => !related.some(item => item.href === page.href)) },
+        { title: 'ROUTES', icon: 'route', items: pages.filter(page => ![...shortcuts,...related].some(item => item.href === page.href)) },
         { title: 'THREAT INTELLIGENCE', icon: 'actor', items: profiles },
         { title: 'CASES', icon: 'case', items: tickets },
         { title: 'SAVED SEARCHES', icon: 'route', items: filterItems(savedSearches, term).slice(0, 4) },
@@ -105,9 +110,9 @@ export default function SearchField({ token, query, setQuery, ask, close, childr
                         select((selected + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length)
                     }
                 }}
-                placeholder='Search routes, cases, threat actors or ask AI.'
+                placeholder='Find a page, case or actor, or ask AI'
                 className='h-full min-w-0 flex-1 bg-transparent text-base text-ui-text outline-none placeholder:text-ui-muted sm:text-lg' />
-            {(submitted || pending) && <Loader2 className='h-4 w-4 animate-spin text-ui-muted' />}
+            {(submitted || pending) && <Loader2 role='status' aria-label='Searching' className='size-4 animate-spin text-ui-muted motion-reduce:animate-none' />}
             {children}
         </div>
         <div className='max-h-[60dvh] overflow-auto p-3'>

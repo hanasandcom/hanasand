@@ -108,6 +108,7 @@ export function redactWebhookEndpoint(endpointUrl: string) {
         const url = new URL(endpointUrl)
         url.username = ''
         url.password = ''
+        if (url.hostname === 'hooks.slack.com') return 'https://hooks.slack.com/services/...'
         if (isDiscordWebhookUrl(url)) {
             const parts = url.pathname.split('/').filter(Boolean)
             const webhookId = parts[2] || 'unknown'

@@ -1,4 +1,5 @@
 const topics: Record<string,[string,string]> = {
+    deployments:['Deployment','Propose a unified diff and regression test for this deployment. Report missing evidence. Leave the repository unchanged.'],
     logs:['Logs','Which services explain the spike? Compare error counts with the previous window.'],
     sandbox:['Sandbox','Summarize the selected run and flag unexpected redirects or third-party requests.'],
     vms:['Virtual machines','Which VM is using the most memory? Compare its allocation and host capacity.'],
@@ -54,8 +55,9 @@ export function readScope(path: string, detail='') {
         return value && value!=='all' && /^[\w.-]{1,64}$/.test(value) ? redact(value) : ''
     }
     const target = detail.match(/^Slow responses on ([\w.-]{1,64}) on ([\w.-]{1,64})\. Check request latency/)
-    const service = target?.[1] || field('Service','service')
-    const vm = target?.[2] || (key==='vms' ? id : '')
+    const deployment = key==='deployments' && detail.match(/^Deployment on ([\w.-]{1,64}) on ([\w.-]{1,64})\.\n/)
+    const service = (deployment && deployment[1]) || target?.[1] || field('Service','service')
+    const vm = (deployment && deployment[2]) || target?.[2] || (key==='vms' ? id : '')
     const hours = Number(field('Time range','hours'))
     const windowHours = Number.isInteger(hours) && hours>0 && hours<=168 ? hours : 24
     const severity = field('Severity','severity')

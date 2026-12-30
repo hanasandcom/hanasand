@@ -29,13 +29,20 @@ export async function accountUsage(user: string) {
         run(`SELECT (e.created_at AT TIME ZONE 'UTC')::date::text AS day, ${hourBucket('e.created_at')} AS hour,
             coalesce(nullif(e.metadata->>'model',''),'Other') AS model,
             left(coalesce(c.title,'Untitled'),80) AS title,c.id AS chat,
-            coalesce(e.metadata->>'platform','Unknown') AS platform,count(*)::int AS runs,
-            sum((e.metadata->>'promptTokens')::numeric)::float8 AS input,
+            coalesce(e.metadata->>'platform','Unknown') AS platform,
+            CASE WHEN e.actor_id=$1 THEN 'You' ELSE coalesce(u.username,'Unattributed') END AS member,
+            coalesce(r.full_name,CASE WHEN w.id IS NOT NULL THEN left(w.kind,16)||' · '||left(w.id,12) END,'No project') AS project,
+            count(*)::int AS runs,sum(e.estimated_cost_nok)::float8 AS cost,
+            sum(coalesce((e.metadata->>'promptTokens')::numeric,0)+coalesce((e.metadata->>'contextTokens')::numeric,0))::float8 AS input,
             sum((e.metadata->>'generatedTokens')::numeric)::float8 AS output,
             sum((e.metadata->>'toolCalls')::numeric)::float8 AS tools
             FROM ai_usage_events e LEFT JOIN ai_conversations c ON c.id=coalesce(e.conversation_id,e.metadata->>'chatId') AND c.owner_id=e.owner_id
+            LEFT JOIN users u ON u.id=e.actor_id
+            CROSS JOIN LATERAL (SELECT coalesce(e.repository_id,e.workspace_id,c.workspace_id) AS id,
+                CASE WHEN e.repository_id IS NOT NULL THEN 'repo' ELSE coalesce(e.workspace_kind,c.workspace_kind,'workspace') END AS kind) w
+            LEFT JOIN ai_imported_repositories r ON w.kind='repo' AND r.id=w.id AND r.owner_id=e.owner_id
             WHERE e.owner_id=$1 AND e.kind='ai_run_completed' AND e.created_at>=now()-interval '30 days'
-            GROUP BY 1,2,3,4,5,6`, [user]),
+            GROUP BY 1,2,3,4,5,6,7,8`, [user]),
         run(`SELECT (m.created_at AT TIME ZONE 'UTC')::date::text AS day, ${hourBucket('m.created_at')} AS hour,
             coalesce(nullif(m.model_name,''),'Other') AS model,coalesce(m.metadata->>'usagePlatform','Unknown') AS platform,count(*)::int AS messages
             FROM ai_messages m JOIN ai_conversations c ON c.id=m.conversation_id

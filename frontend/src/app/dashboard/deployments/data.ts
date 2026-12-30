@@ -1,3 +1,5 @@
+import { canDeploySource } from '@/utils/ai/deploymentSource'
+import { latestPatch } from './incident'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { activeOrganizationId } from '@/utils/organizations/serverWorkspace'
@@ -30,7 +32,10 @@ export async function loadServices(path: '/deployments' | '/infrastructure') {
     const sources = workspace.conversations.flatMap(chat=>{
         const repo = workspace.repositories.find(r=>r.id===workspaceRepositoryId(chat))
         if (!repo || chat.archivedAt || chat.collaboration?.role==='reviewer') return []
-        return [{id:chat.id,name:repo.fullName,title:chat.title,variables:repo.files?detectEnvPlaceholders(repo):[],
+        return [{id:chat.id,name:repo.fullName,title:chat.title,
+            branch:repo.branch,repositoryId:repo.id,github:canDeploySource(repo),
+            patch:path==='/deployments' ? latestPatch(chat.messages || []) : null,
+            variables:repo.files?detectEnvPlaceholders(repo):[],
             api:repo.stackType==='fastify_postgres'||repo.stackType==='fastify_worker_redis'}]
     })
     const deployments = workspace.deployments.slice().sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt))
