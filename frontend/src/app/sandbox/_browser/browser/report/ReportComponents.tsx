@@ -27,11 +27,11 @@ export type NetworkRequestRow = {
 }
 
 const symbols: Record<string, typeof Route> = {
-    'Navigation': Route, 'Redirects': Route, Providers: ShieldCheck, Screenshots: Images, 'Network evidence': Network,
+    Downloads: Download, 'Navigation': Route, 'Redirects': Route, Providers: ShieldCheck, Screenshots: Images, 'Network evidence': Network,
     Logs: Terminal, 'Load times': ChartNoAxesCombined, 'Source code': FileCode2, 'Script artifacts': FileCode2,
 }
 
-export function ReportPanel({ title, children, count, warning }: { warning?: string; title: string; children: ReactNode; count?: number }) {
+export function ReportPanel({ title, children, count, warning, manual=false, lazy=false }: { lazy?: boolean; manual?: boolean; warning?: string; title: string; children: ReactNode; count?: number }) {
     const [opened,setOpened]=useState(false)
     if (count === 0) return null
     const Icon = symbols[title] || ListChecks
@@ -45,8 +45,8 @@ export function ReportPanel({ title, children, count, warning }: { warning?: str
             </summary>
             <div className='min-w-0 pb-4 [overflow-wrap:anywhere]'>
                 {warning && <p className='mb-2 text-xs text-ui-muted'>{warning}</p>}
-                {opened && <AskReport section={title}/>}
-                {children}</div>
+                {opened && !manual && <AskReport section={title}/>}
+                {(opened || (!manual && !lazy)) && children}</div>
         </details>
     )
 }

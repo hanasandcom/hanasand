@@ -23,7 +23,7 @@ export type BrowserReport = {
         capturedAt?: string
         reason?: string
         image?: string | null
-        networkSummary?: Pick<SandboxNetworkSummary,'documents'|'documentsTruncated'> & { recentRequests?: NetworkRequestRow[] }
+        networkSummary?: Pick<SandboxNetworkSummary,'documents'|'documentsTruncated'|'downloads'|'domains'> & { recentRequests?: NetworkRequestRow[] }
         frameQuality?: { looksBlank?: boolean; visibleTextLength?: number; elementCount?: number }
         evidence?: { verdict?: string; sourceUrls?: string[]; textExcerpt?: string; sourceCode?: string }
     }>
@@ -46,7 +46,7 @@ export type BrowserReport = {
             redirectChain?: string[]
             urlStates?: string[]
             peerSummary?: NetworkRequestRow[]
-            downloads?: Array<{ url?: string; fileName?: string; bytes?: number; sha256?: string; hashStatus?: string; virusTotal?: { status?: string; flagged?: number; total?: number; detail?: string } }>
+            downloads?: Array<{ id?: string; format?: string; at?: string; url?: string; fileName?: string; bytes?: number; sha256?: string; hashStatus?: string; virusTotal?: { status?: string; flagged?: number; total?: number; detail?: string } }>
             recentRequests?: NetworkRequestRow[]
         }
         scriptArtifacts?: Array<{ scriptId?: string; source?: string; sha256?: string; assessment?: string; summary?: string; indicators?: { domains?: string[]; ips?: string[]; urls?: string[] } }>

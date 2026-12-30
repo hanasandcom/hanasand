@@ -102,7 +102,7 @@ export type SandboxNetworkSummary = {
     documents?: Array<{ url: string; status: number; at: string; durationMs?: number; redirectedFrom?: string }>
     documentsTruncated?: boolean
     redirectChain?: string[]
-    downloads?: Array<{ id?: string; url?: string; fileName?: string; bytes?: number; sha256?: string; hashStatus?: string; at?: string; virusTotal?: { status: string; flagged?: number; total?: number; reportUrl?: string; detail?: string } }>
+    downloads?: Array<{ format?: string;id?: string; url?: string; fileName?: string; bytes?: number; sha256?: string; hashStatus?: string; at?: string; virusTotal?: { status: string; flagged?: number; total?: number; reportUrl?: string; detail?: string } }>
     recentFailures?: Array<{ url?: string; failure?: string; at?: string }>
     lastUpdatedAt?: string
 }

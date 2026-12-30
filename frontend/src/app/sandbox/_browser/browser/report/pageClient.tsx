@@ -6,6 +6,8 @@ import { ReportLoading } from './ReportLoading'
 import SiteNetworkDetails from '../SiteNetworkDetails'
 import Link from 'next/link'
 import {ArrowLeft,RotateCw,Zap,ShieldAlert,ShieldQuestion,Shield,Clock3} from 'lucide-react'
+import {DownloadPanel} from './DownloadPanel'
+import {ConnectionPanel} from './ConnectionPanel'
 import {NavigationTimeline} from './NavigationTimeline'
 import {RunComparison} from './RunComparison'
 import { ReportChat, AskReport, SavedFindings } from './ReportChat'
@@ -19,7 +21,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { browserApiBase } from '../browserSetup'
 import type { BrowserReport } from './reportTypes'
 import { reportResourceUrls, reportIndicators, reportThreatAssociations, scriptIndicatorList } from './reportData'
-import { networkRows, NetworkCards, ReportExport, ReportList, ReportPanel, ReportStatistics } from './ReportComponents'
+import { networkRows, ReportExport, ReportList, ReportPanel, ReportStatistics } from './ReportComponents'
 
 export default function BrowserReportPageClient({ runId = '', token = '', resultId, clientId, onRerun, initialRun = '' }: { initialRun?: string; runId?: string; token?: string; resultId?: string; clientId?: string; onRerun?: (target: string, quick?: boolean) => void }) {
     const [report, setReport] = useState<BrowserReport | null>(null)
@@ -141,9 +143,8 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                                 </div>
                             </ReportPanel>
                             <ReportPictures report={report}/>
-                            <ReportPanel title='Network evidence' count={networkRows(networkRequests, resources).length}>
-                                <NetworkCards requests={networkRequests} urls={resources} complete={typeof analystReport.networkEvidence?.requests === 'number' && analystReport.networkEvidence.requests <= new Set(networkRequests.map(request => request.url)).size} />
-                            </ReportPanel>
+                            <DownloadPanel report={report}/>
+                            <ConnectionPanel report={report} requests={networkRequests} resources={resources}/>
                             <ReportEvidence report={report} logs={logs} requests={networkRows(networkRequests, [])}/>
 
                             <ReportPanel title='Script artifacts' count={analystReport.scriptArtifacts?.length || 0}>
