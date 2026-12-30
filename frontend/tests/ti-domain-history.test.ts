@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test'
-import {domainSnapshot,registrantSnapshot} from '../src/app/sandbox/_browser/browser/report/domainObservations'
+import {domainSnapshot,registrantSnapshot,historySignals} from '../src/app/sandbox/_browser/browser/report/domainObservations'
 import {serviceForHost} from '../src/app/sandbox/_browser/browser/report/connectionData'
 import {companyContext} from '../src/components/ti/companyContextData'
 import {companyRows} from '../src/components/ti/relationships'
@@ -61,4 +61,13 @@ test('distinguishes a registrant name change from registrar or privacy changes',
     expect(domainSnapshot({target,registrations,domainContext}).change).toContain('Other → New')
     facts[0].date='2024-01-01'
     expect(domainSnapshot({target,registrations,domainContext}).change).toContain('Conflicting')
+})
+
+test('connects dated page changes to registrant observations without claiming a transfer',()=>{
+    const facts=[{source:'WHOIS',date:'2012-01-01',text:'First',url:''},{source:'WHOIS',date:'2020-01-01',text:'Second',url:''},
+        {source:'RDAP',date:'2016-01-01',text:'example.org · Registry creation date',url:''}]
+    const events=['Old','New'].map((value,i)=>({kind:'Homepage' as const,value,date:(2014+i)+'-01-01'}))
+    const context={domain:'example.org',facts,events,chosen:null,checkedAt:''}
+    expect(historySignals(context)).toHaveLength(2)
+    expect(historySignals({...context,events:[]})).toEqual([])
 })

@@ -3,7 +3,7 @@ import {screenshot} from './reportAssessment'
 import Link from 'next/link'
 import {useState} from 'react'
 import {Clock3,FilePlus2,Building2,Sparkles} from 'lucide-react'
-import {domainSnapshot,registrantSnapshot} from './domainObservations'
+import {domainSnapshot,registrantSnapshot,historySignals} from './domainObservations'
 
 type Snapshot=ReturnType<typeof domainSnapshot>
 export function DomainHistory({current,history}: {current: Snapshot;history: Snapshot[]}){
@@ -19,6 +19,7 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
     return <details className='my-3 text-xs text-ui-muted'>
         <summary className='flex cursor-pointer list-none items-center gap-2 py-2 text-ui-text'><Clock3 size={14}/>Domain history <span className='ml-auto'>{rows.length}</span></summary>
         {current.change && <p className='mb-3 text-ui-text [overflow-wrap:anywhere]'>{current.change}</p>}
+        {historySignals(intel).map(note=><p key={note} className='mb-2'>{note}</p>)}
         {!!facts?.length && <section className='mb-4 grid gap-2 [overflow-wrap:anywhere]'>
             {facts.slice(0,expanded?facts.length:3).map((fact,i)=><div key={i} className='flex items-start gap-2'>
                 {fact.chosen && <Sparkles size={14} className='mt-0.5 shrink-0' aria-label='Highlighted by Hanasand AI'/>}

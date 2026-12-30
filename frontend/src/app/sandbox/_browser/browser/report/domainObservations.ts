@@ -79,3 +79,25 @@ export function registrantChange(report: BrowserReport,host: string){
     }
     return ''
 }
+
+export function historySignals(context: BrowserReport['domainContext']){
+    if(!Array.isArray(context?.events)||!Array.isArray(context.facts))return []
+    const pages=context.events.filter(e=>e?.kind==='Homepage'&&Number.isFinite(Date.parse(e.date)))
+        .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))
+    const notes: string[]=[]
+    const created=context.facts.find(f=>f.source==='RDAP'&&f.text.endsWith('Registry creation date'))?.date
+    if(created&&pages[0]&&Date.parse(pages[0].date)<Date.parse(created))
+        notes.push(`Archived page from ${pages[0].date.slice(0,10)} predates the registry creation date (${created}).`)
+    const names=context.facts.filter(f=>['WHOIS','RDAP registrant'].includes(f.source)&&f.date&&Number.isFinite(Date.parse(f.date)))
+        .sort((a,b)=>Date.parse(a.date!)-Date.parse(b.date!))
+    for(let i=names.length-1;i>0;i--){
+        const before=names[i-1],after=names[i]
+        if(before.date===after.date||before.text.trim().toLowerCase()===after.text.trim().toLowerCase())continue
+        const within=pages.filter(p=>p.date.slice(0,10)>=before.date!&&p.date.slice(0,10)<=after.date!&&p.value!==context.domain)
+        const first=within[0],last=within.at(-1)
+        if(first&&last&&first.value!==last.value)
+            notes.push(`The homepage title also changed between ${first.date.slice(0,10)} and ${last.date.slice(0,10)}.`)
+        break
+    }
+    return notes
+}
