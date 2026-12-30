@@ -1,3 +1,5 @@
+import { startMobilePush } from './utils/mobilePush.ts'
+import { startDomainChecks } from './routes/applicationDomains.ts'
 import { startBackups } from './utils/vms/backupScheduler.ts'
 import { startRecovery } from './utils/recovery/worker.ts'
 import { startAutoscaling } from './utils/vms/autoscaling.ts'
@@ -178,6 +180,15 @@ async function start() {
             fastify.addHook('onClose', async () => { await Promise.all([stopProcessing(), stopLiveProcessing(), stopReprocessing()]) })
         }
         if (!httpWorkerOnly) {
+            let stopDomains: (() => void) | undefined
+            let stopPush: (() => void) | undefined
+            const beginDomains = () => {
+                stopDomains = startDomainChecks()
+                stopPush = startMobilePush()
+            }
+            if (preparing) process.once('SIGUSR2', beginDomains)
+            else beginDomains()
+            fastify.addHook('onClose', async () => { stopDomains?.(); stopPush?.() })
             let stopSync: (() => void) | undefined
             const beginSync = () => { stopSync = startContractSync() }
             if (preparing) process.once('SIGUSR2', beginSync)

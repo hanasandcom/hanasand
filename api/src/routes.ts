@@ -1,3 +1,5 @@
+import { registerMobilePush } from './routes/mobilePush.ts'
+import { registerApplicationDomains } from './routes/applicationDomains.ts'
 import { registerVmBackups } from './routes/vmBackups.ts'
 import { registerServiceConsole } from './routes/serviceConsole.ts'
 import { registerServiceRecovery } from './routes/serviceRecovery.ts'
@@ -34,6 +36,8 @@ export default async function apiRoutes(fastify: FastifyInstance) {
     registerServiceRecovery(fastify)
     registerVmBackups(fastify)
     registerServiceConsole(fastify)
+    registerApplicationDomains(fastify)
+    registerMobilePush(fastify)
     registerAutoscaling(fastify)
     registerSnapshots(fastify)
     await registerCoreRoutes(fastify)

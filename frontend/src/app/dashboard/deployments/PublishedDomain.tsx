@@ -1,3 +1,4 @@
+import CustomDomains from './CustomDomains'
 import { useState } from 'react'
 import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
 import { vmPublicServiceAddress, type VmPublicService } from '@/utils/vms/fetch/publicServices'
@@ -62,17 +63,6 @@ export default function PublishedDomain({ route, path, canManage, created, vmHos
         {notice && <p role='status'>{notice}</p>}
         {check && <p role='status'>HTTPS · HTTP {check.status} · {new Date(check.checkedAt).toLocaleString()}
             {' · '}{interpretation(check.status)} This checks the public root path. Confirm the expected app opens.</p>}
-        <details>
-            <summary className='cursor-pointer'>Use your own domain</summary>
-            <p className='mt-2 leading-5'>Hanasand serves the hostname above. A DNS alias alone won’t set up routing or a certificate
-                for your domain. Use a reverse proxy that supports custom domains.</p>
-            <ol className='list-decimal space-y-1 pl-4 leading-5'>
-                <li>Add your domain at the proxy provider and follow its DNS verification instructions.</li>
-                <li className='wrap-anywhere'>Set the HTTPS origin to {url} and use {route.hostname} for both the origin Host
-                    header and TLS server name. Keep certificate verification enabled.</li>
-                <li>Wait for the provider to issue your certificate. Open your own HTTPS address and check the app and redirects.</li>
-                <li>Remove the proxy origin before releasing this Hanasand hostname.</li>
-            </ol>
-        </details>
+        {canManage && <CustomDomains path={path+'/'+encodeURIComponent(route.id)+'/domains'} target={route.hostname}/>}
     </article>
 }

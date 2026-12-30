@@ -114,7 +114,8 @@ export async function getInternalVmPublicPorts(req: FastifyRequest, res: Fastify
           AND LOWER(v.name) <> ALL($2::text[])
           AND NULLIF(BTRIM(d.device_eth0_ipv4_address), '') IS NOT NULL
         ORDER BY v.name`, [config.vm_host_id, reservedServiceHostnames])
-    const servicesResult = await run(`SELECT p.name, p.route_type, p.guest_port, p.public_port, v.name AS vm_name, d.device_eth0_ipv4_address AS vm_ip
+    const servicesResult = await run(`SELECT p.name, p.route_type, p.guest_port, p.public_port, v.name AS vm_name, d.device_eth0_ipv4_address AS vm_ip,
+        ARRAY(SELECT a.hostname FROM application_domains a WHERE a.route_id=p.id AND a.valid_until>now()) AS domains
         FROM vm_public_ports p JOIN vms v ON v.name = p.vm_name
         JOIN vm_details d ON d.name = v.name
         WHERE v.deleted_at IS NULL AND v.primary_host = $1
@@ -131,6 +132,7 @@ export async function getInternalVmPublicPorts(req: FastifyRequest, res: Fastify
         name: row.name, hostname: `${row.name}.hanasand.com`, type: row.route_type,
         vmName: row.vm_name, vmIp: row.vm_ip, port: Number(row.guest_port),
         ...(row.public_port == null ? {} : { publicPort: Number(row.public_port) }),
+        ...(row.route_type === 'http' && row.domains?.length ? {domains:row.domains} : {}),
     }))
     return res.send([...vmRoutes, ...serviceRoutes])
 }

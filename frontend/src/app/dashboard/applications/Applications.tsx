@@ -5,6 +5,7 @@ import Link from 'next/link'
 import {Activity, Boxes, ScrollText, Globe, History, Bell, Server} from 'lucide-react'
 import {serviceLogsLink} from '@/utils/toolHandoffs'
 import type {Operation} from '../activity/operations'
+import ApplicationComposer from './ApplicationComposer'
 import ServiceOverview from '../activity/serviceOverview'
 import ReleaseControls from '../deployments/ReleaseControls'
 import {appKey, appLink} from './links'
@@ -30,7 +31,7 @@ export default function Applications({apps, selected}: {apps: Operation[], selec
     const actions = [
         [Globe, 'Domains', '#domains'], [History, 'Releases & rollback', '#release-controls'],
         [ScrollText, 'Logs', serviceLogsLink(app.serviceName)], [Server, 'Server', '/vms/'+encodeURIComponent(app.vmName)],
-        [Bell, 'Alerts', '/notifications'],
+        [Boxes, 'Containers', '#compose'], [Bell, 'Alerts', '/notifications'],
     ] as const
     return <>
         <h2 className='text-xl font-semibold wrap-anywhere'>{app.serviceName} · {app.vmName}</h2>
@@ -39,6 +40,7 @@ export default function Applications({apps, selected}: {apps: Operation[], selec
                 className='flex items-center gap-2 rounded-lg bg-ui-panel px-3 py-3 hover:bg-ui-raised'><Icon size={16}/>{label}</Link>)}
         </nav>
         <ServiceOverview targets={apps} selected={app} application/>
+        <ApplicationComposer app={app}/>
         <ReleaseControls scope={app}/>
     </>
 }

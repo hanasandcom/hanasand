@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import ensurePackageUsage from './packageUsageSchema.ts'
 import { ensureVmCatalog } from '../vms/catalog.ts'
 import ensureRuleHitCountSchema from './ruleHitCountSchema.ts'
@@ -144,6 +145,8 @@ async function applySchema() {
     await ensureAutoscaling()
     await ensureRecoverySchema()
     await ensureVmPublicPortsSchema()
+    const pushSchema = await readFile(new URL('../mobilePush.sql', import.meta.url), 'utf8')
+    for (const statement of pushSchema.split(';')) if (statement.trim()) await queryOnce(statement)
     await ensureVmCatalog()
     await ensureReservedAccountSchema()
     await ensureAuthenticationSchema()
