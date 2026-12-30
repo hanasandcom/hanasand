@@ -125,8 +125,7 @@ async function handler(req: NextRequest, context: Context) {
                 browserTaskTimeout,
                 req.method === 'POST' && pathSegments[0] === 'ai' &&
                     ['delivery', 'deployments', 'releases', 'release-controls'].includes(pathSegments[1]) ? 900_000 : 0,
-                req.method==='POST' && pathSegments[0]==='applications' && pathSegments[2]==='compose' ? 300_000 : 0,
-                recovery || pathSegments[0]==='service-console' || pathSegments[2]==='backups' ? 180_000 : 0,
+                recovery || ['applications','service-console'].includes(pathSegments[0]) || pathSegments[2]==='backups' ? 180_000 : 0,
                 snapshotTimeout,
                 // CPU transcription can use the worker's full 60-second budget.
                 req.method === 'POST' && pathSegments.join('/') === 'ai/voice/transcribe' ? 65_000 : 0,
