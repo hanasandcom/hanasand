@@ -4,7 +4,7 @@ import { internalHostFetch } from './hostTransport.ts'
 import { getLocalLxdInstance, lxdProjectPath, updateLocalLxdConfig } from './lxd.ts'
 import { getLocalProvisionState } from './localProvisionState.ts'
 
-type Vm = { config_image_os?: string; device_eth0_ipv4_address?: string; name: string; primary_host?: string | null; deleted_at?: string | Date | null; status?: string; last_checked?: string | Date | null }
+type Vm = { config_image_os?: string; created?: string | Date | null; device_eth0_ipv4_address?: string; name: string; primary_host?: string | null; deleted_at?: string | Date | null; status?: string; last_checked?: string | Date | null }
 type State = { status: string; status_reason?: string; instance_missing?: true }
 type LocalInstance = Partial<import('./lxdDetails.ts').LxdInstance>
 const checks = new Map<string, { expires: number; result: Promise<State> }>()
@@ -212,6 +212,11 @@ async function workerStatus(host: string, name: string): Promise<State> {
 export async function withLiveVmStatus<T extends Vm>(vm: T, check: (name: string, host?: string) => Promise<State> = probe) {
     if (vm.deleted_at) return { ...vm, status: 'PENDING_DELETION', status_reason: 'Scheduled for deletion. Restore the VM to use it again.', status_checked_at: new Date().toISOString() }
     const status_checked_at = new Date().toISOString()
+    const lastCheckedAt = vm.last_checked instanceof Date ? vm.last_checked.getTime() : Date.parse(vm.last_checked || '')
+    const createdAt = vm.created instanceof Date ? vm.created.getTime() : Date.parse(vm.created || '')
+    if (!Number.isFinite(lastCheckedAt) && Number.isFinite(createdAt) && Date.now() - createdAt > vmStartupGraceMs) {
+        return { ...vm, ...missingInstance, status: 'ERROR', status_checked_at }
+    }
     try {
         const state = await check(vm.name, vm.primary_host || config.vm_host_id)
         if (state.instance_missing) return { ...vm, ...state, status: 'ERROR', status_checked_at }

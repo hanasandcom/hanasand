@@ -99,6 +99,40 @@ test('a host 503 remains offline rather than being reported as a missing VM', as
     expect(result.status_reason).toBe('Cannot reach this VM on its host.')
 })
 
+test('an old VM without a host status is marked missing without another host probe', async () => {
+    let checks = 0
+    const result = await withLiveVmStatus({
+        name: 'old-without-status-vm',
+        primary_host: 'ovhcloud',
+        created: new Date(Date.now() - 3 * 60_000).toISOString(),
+    }, async () => {
+        checks++
+        return { status: 'Running' }
+    })
+
+    expect(result).toMatchObject({
+        status: 'ERROR',
+        instance_missing: true,
+        status_reason: 'VM could not be found on its host. Contact Support if the problem persists.',
+    })
+    expect(checks).toBe(0)
+})
+
+test('a VM without a host status remains probeable during its startup grace', async () => {
+    let checks = 0
+    const result = await withLiveVmStatus({
+        name: 'new-without-status-vm',
+        primary_host: 'ovhcloud',
+        created: new Date(Date.now() - 30_000).toISOString(),
+    }, async () => {
+        checks++
+        return { status: 'Provisioning' }
+    })
+
+    expect(result.status).toBe('PROVISIONING')
+    expect(checks).toBe(1)
+})
+
 test('a VM missing during local allocation resolves to an error when the host confirms 404', async () => {
     hostWorkerHttpStatus = 404
     globalThis.fetch = (async () => { throw new Error('Local LXD inventory is unavailable.') }) as typeof fetch
