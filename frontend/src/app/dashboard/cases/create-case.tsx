@@ -4,15 +4,17 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { investigationTerm } from '@/components/ti/investigation'
 import { sandboxEvidence } from './sandboxEvidence'
+import { createCaseFromAlert } from './alertCaseHandoff'
 import type { CaseRow } from './caseTypes'
 import { Plus } from 'lucide-react'
 
 const control = 'w-full rounded-lg border border-ui-border bg-ui-canvas px-3 py-2 text-sm text-ui-text disabled:opacity-50'
-export function CreateCase({ organizationId, draft, cases = [], tenantId }: { cases?: CaseRow[], tenantId?: string, organizationId?: string, draft?: { title: string, summary: string } }) {
+export function CreateCase({ organizationId, draft, cases = [], tenantId, alertId }: { cases?: CaseRow[], tenantId?: string, organizationId?: string, alertId?: string, draft?: { title: string, summary: string } }) {
     const headingId = useId()
     const router = useRouter()
     const search = useSearchParams()
     const evidence = draft ? undefined : sandboxEvidence(search)
+    const sourceAlertId = alertId || search?.get('alert') || undefined
     const subject = evidence?.subject || investigationTerm(search?.get('investigate'))
     const autoOpenedDraft = useRef('')
     const [destination,setDestination] = useState('')
@@ -55,12 +57,12 @@ export function CreateCase({ organizationId, draft, cases = [], tenantId }: { ca
                 router.push('/cases/' + path)
                 return
             }
-            const response = await fetch(`/api/cases?${params}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sourceType: 'manual', title: title.trim(), summary: summary.trim(), priority, idempotencyKey: requestId.current }) })
-            const payload = await response.json()
-            if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : payload.error?.message || 'Could not create the case. Please retry.')
-            if (typeof payload.case?.id !== 'string' || !payload.case.id) throw new Error('The server did not return a case. Please retry.')
+            const caseId = sourceAlertId
+                ? await createCaseFromAlert(sourceAlertId, { tenantId, organizationId, note: summary.trim(), idempotencyKey: requestId.current })
+                : await createManualCase(title.trim(), summary.trim(), priority, requestId.current, params)
             dialog.current?.close()
-            router.push(`/cases/${encodeURIComponent(payload.case.id)}${params.size ? `?${params}` : ''}`)
+            if (sourceAlertId) params.set('alertId', sourceAlertId)
+            router.push(`/cases/${encodeURIComponent(caseId)}${params.size ? `?${params}` : ''}`)
         } catch (error) { setError(error instanceof Error ? error.message : 'Could not create the case. Please retry.') }
         finally { setBusy(false) }
     }
@@ -82,4 +84,12 @@ export function CreateCase({ organizationId, draft, cases = [], tenantId }: { ca
             </form>
         </dialog>
     </>
+}
+
+async function createManualCase(title: string, summary: string, priority: string, idempotencyKey: string, params: URLSearchParams) {
+    const response = await fetch(`/api/cases?${params}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sourceType: 'manual', title, summary, priority, idempotencyKey }) })
+    const payload = await response.json()
+    if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : payload.error?.message || 'Could not create the case. Please retry.')
+    if (typeof payload.case?.id !== 'string' || !payload.case.id) throw new Error('The server did not return a case. Please retry.')
+    return payload.case.id as string
 }

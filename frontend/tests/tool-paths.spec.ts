@@ -35,8 +35,21 @@ test('signed-in directory, tool details, related links and destinations cover al
 
 test('alert handoff opens a prefilled case draft after the sign-in boundary', async ({ page, context, baseURL }) => {
     await setupRenderProofSession(context, baseURL)
+    await page.route('**/api/cases**', route => route.fulfill({ json: { items: [], cases: [], total: 0, warnings: [] } }))
+    let handoffBody: Record<string, unknown> | undefined
+    await page.route('**/api/findings/alerts/alert-42/case-handoff', async route => {
+        handoffBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({ json: { alertCaseHandoff: { caseId: 'case-42' } } })
+    })
     await page.goto('/cases?alert=alert-42&investigate=alert-42&draft=case')
 
     await expect(page.getByRole('heading', { name: 'Create case' })).toBeVisible()
     await expect(page.getByLabel('Title')).toHaveValue('Investigate alert-42')
+    await page.getByLabel('Description').fill('Review the alert evidence and determine impact.')
+    await page.getByRole('button', { name: 'Create case', exact: true }).click()
+    await expect(page).toHaveURL(/\/cases\/case-42\?alertId=alert-42$/)
+    expect(handoffBody).toMatchObject({
+        tenantId: 'dashboard-render-proof-user', actor: 'dashboard',
+        note: 'Review the alert evidence and determine impact.',
+    })
 })
