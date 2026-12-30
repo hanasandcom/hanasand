@@ -41,23 +41,37 @@ function fingerprint(screenshot: Uint8Array) {
     return samples
 }
 
-export function compareVisual(target: string, screenshot: Uint8Array, prior: unknown) {
+export function compareVisual(target: string, screenshot: Uint8Array, prior: unknown, history: unknown[] = []) {
     const label = 'Visual fingerprint ' + createHash('sha256').update(target).digest('hex')
     const current = fingerprint(screenshot)
     const artifacts = [{ type: 'log' as const, label, text: prefix + current.toString('base64') }]
-    const saved = Array.isArray(prior) ? prior.find(item => item?.label === label)?.text : undefined
-    if (typeof saved !== 'string' || saved.length !== artifacts[0].text.length || !saved.startsWith(prefix)
-        || !/^[a-zA-Z0-9+/]+$/.test(saved.slice(prefix.length))) {
-        return { message: 'Visual baseline saved', warning: false, artifacts }
+    const baselines: Buffer[] = []
+    for (const run of [prior, ...history.slice(0, 4)]) {
+        const saved = Array.isArray(run) ? run.find(item => item?.label === label)?.text : undefined
+        if (typeof saved !== 'string' || saved.length !== artifacts[0].text.length || !saved.startsWith(prefix)
+            || !/^[a-zA-Z0-9+/]+$/.test(saved.slice(prefix.length))) break
+        baselines.push(Buffer.from(saved.slice(prefix.length), 'base64'))
     }
-    const previous = Buffer.from(saved.slice(prefix.length), 'base64')
+    if (!baselines.length) return { message: 'Visual baseline saved', warning: false, artifacts }
     let changed = 0
+    let recurring = 0
     for (let i = 0; i < current.length; i += 3) {
-        if (Math.max(Math.abs(current[i] - previous[i]), Math.abs(current[i + 1] - previous[i + 1]),
-            Math.abs(current[i + 2] - previous[i + 2])) >= 36) changed++
+        if (!different(current, baselines[0], i)) continue
+        changed++
+        // Learn rotating regions only from previous runs, never the new observation.
+        let rotations = 0
+        for (let j = 1; j < baselines.length; j++) {
+            if (different(baselines[j], baselines[j - 1], i)) rotations++
+        }
+        if (rotations >= 2) recurring++
     }
-    // Small clocks, badges and rotating counters should not trigger notifications.
-    const warning = changed / tiles >= 0.03
-    const message = changed ? `Visual change · ${(100 * changed / tiles).toFixed(1)}% of tiles` : 'No visual change'
+    // Keep the full delta in evidence. Large changes always warrant review.
+    const warning = changed / tiles >= 0.25 || (changed - recurring) / tiles >= 0.03
+    const detail = recurring ? ` · ${recurring} recurring tiles` : ''
+    const message = changed ? `Visual change · ${(100 * changed / tiles).toFixed(1)}% of tiles${detail}` : 'No visual change'
     return { message, warning, artifacts }
+}
+
+function different(a: Buffer, b: Buffer, i: number) {
+    return Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) >= 36
 }

@@ -10,6 +10,8 @@ import {savedDownloads} from './connectionData'
 import {DownloadPanel} from './DownloadPanel'
 import {ConnectionPanel} from './ConnectionPanel'
 import {NavigationTimeline} from './NavigationTimeline'
+import {InvestigationTimeline} from './InvestigationTimeline'
+import {Infrastructure} from './Infrastructure'
 import {RunComparison} from './RunComparison'
 import { ReportChat, AskReport, SavedFindings } from './ReportChat'
 import { ReportPictures } from './ReportPictures'
@@ -119,6 +121,8 @@ export default function BrowserReportPageClient({ runId = '', token = '', result
                             {providers.map((provider,i)=><span key={i}>{provider.tool || 'Provider'} · {provider.error ? 'Check failed' : provider.verdict || provider.status || 'No result'}</span>)}
                         </div>}
                     </section>
+                    {resultId && <InvestigationTimeline key={report.runId} report={report} endpoint={endpoint} onSelect={setSelectedRun}/>}
+                    <Infrastructure key={report.runId} report={report} clientId={resultId ? clientId : undefined}/>
                     {resultId && <RunComparison key={report.runId} report={report} endpoint={endpoint}/>}
                     <SavedFindings/>
                     <AskReport/>

@@ -72,8 +72,8 @@ export async function browserCheck(automation: AutomationRow,value: string,id: s
     const {image,scores,resultId}=await collect(session,target,grant)
     const prior=await run(`SELECT artifacts FROM agent_automation_runs WHERE automation_id=$1 AND owner_id=$2 AND id<>$3
         AND EXISTS (SELECT 1 FROM jsonb_array_elements(artifacts) item WHERE item->>'label' LIKE 'Visual fingerprint %')
-        ORDER BY started_at DESC LIMIT 1`,[automation.id,automation.owner_id,id])
-    const visual=compareVisual(target,image,prior.rows[0]?.artifacts)
+        ORDER BY started_at DESC, id DESC LIMIT 5`,[automation.id,automation.owner_id,id])
+    const visual=compareVisual(target,image,prior.rows[0]?.artifacts,prior.rows.slice(1).map(row=>row.artifacts))
     const checks=reputation(scores)
     const artifacts=[...visual.artifacts,{type:'log',label:'Reputation',text:checks.text},
         {type:'log',label:'Visual change',text:visual.message},

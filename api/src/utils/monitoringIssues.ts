@@ -1,4 +1,4 @@
-import { selectIncident } from './monitoringCause.ts'
+import { browserWarningCause, selectIncident } from './monitoringCause.ts'
 import { attachDiskDiagnostics } from './monitoringDiskDiagnostics.ts'
 import { monitoringAlertReady } from './monitoringAlertPolicy.ts'
 import { correlationKey, isIntelHealthCheck, monitoringScope, monitoringTargetIdentity, monitoringTransportTarget } from './monitoringCorrelation.ts'
@@ -20,6 +20,10 @@ export function isRootStorageThresholdCheck(automation: Pick<AutomationRow, 'tar
 
 export function monitoringIssueFingerprint(automation: Pick<AutomationRow, 'target_url' | 'monitoring_type' | 'json_rule'>, kind: string, message: string) {
     const targetUrl = monitoringTargetIdentity(automation.target_url)
+    if (automation.monitoring_type === 'browser' && kind === 'warning') {
+        const cause = browserWarningCause(message)
+        if (cause) return createHash('sha256').update(JSON.stringify([targetUrl, kind, cause])).digest('hex')
+    }
     if (automation.monitoring_type === 'push') return createHash('sha256').update(JSON.stringify(['push', targetUrl, kind])).digest('hex')
     // A job defines the family. Compare its actual blocker before reusing a case.
     if (targetUrl?.startsWith('system:cron:')) return createHash('sha256').update(targetUrl).digest('hex')

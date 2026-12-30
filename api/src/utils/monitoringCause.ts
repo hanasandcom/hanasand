@@ -2,7 +2,18 @@ import { createHash } from 'node:crypto'
 import type { queryOnce } from './db.ts'
 import { redactSecretBearingText } from './alerts/discordWebhookFile.ts'
 
+// Percentages and engine totals are evidence, not separate incidents.
+export function browserWarningCause(message: string) {
+    const scores = / · VirusTotal (unavailable|[0-9]+\/[0-9]+) · urlquery (unavailable|[0-9]+)$/.exec(message)
+    if (!scores) return null
+    if (parseInt(scores[1], 10) > 0 || Number(scores[2]) > 0) return 'browser:detection'
+    if (scores.includes('unavailable')) return 'browser:coverage'
+    return 'browser:visual'
+}
+
 export function monitoringCause(raw: string) {
+    const browser = browserWarningCause(raw)
+    if (browser) return browser
     const message = redactSecretBearingText(raw).replace(/ Failed after \d+ attempts?\.$/i, '')
         .replace(/\b\d+(?:\.\d+)?\s*(?:milliseconds?|ms|seconds?|minutes?|hours?|days?)\b/gi, '<duration>')
         .replace(/(incoming event rate|processing rate|NPPS\b.*?\))\s+(?:unknown|-?[\d.]+)(?= (below|above))/gi, '$1 <rate>')

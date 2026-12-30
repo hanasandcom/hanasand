@@ -29,3 +29,14 @@ test('ignore small color noise and highlight the changed area',()=>{
     expect(diff.overlay[3]).toBe(0)
     expect(diff.overlay[7]).toBeGreaterThan(0)
 })
+
+test('describes dominant brightness and location without guessing the cause',()=>{
+    const white=new Uint8ClampedArray(4*4*4).fill(255)
+    const image=white.slice()
+    for(const index of [2,3,6,7])image.fill(0,index*4,index*4+3)
+    expect(highlightChanges(white,image,4).summary).toBe('25.0% of sampled pixels darkened, mostly in the top right.')
+    expect(highlightChanges(image,white,4).summary).toContain('brightened')
+    expect(highlightChanges(image,image,4).summary).toContain('No visible changes')
+    expect(highlightChanges(image,white.fill(0),4).summary).not.toContain('mostly')
+    expect(()=>highlightChanges(image,white,3)).toThrow()
+})

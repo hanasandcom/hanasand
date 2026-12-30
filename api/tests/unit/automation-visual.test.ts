@@ -44,3 +44,15 @@ test('rejects missing, broken and oversized screenshots before storing a baselin
         expect(() => compareVisual(target, data, undefined)).toThrow()
     }
 })
+
+test('learns moving regions without dropping evidence or hiding new and large changes', () => {
+    const base = compareVisual(target, screenshot(0), null).artifacts
+    const banner = compareVisual(target, screenshot(40), base).artifacts
+    const rotating = compareVisual(target, screenshot(40), base, [banner, base])
+    expect(rotating.warning).toBe(false)
+    expect(rotating.message).toContain('12.5% of tiles · 72 recurring tiles')
+    expect(compareVisual(target, screenshot(80), base, [banner, base]).warning).toBe(true)
+    const large = compareVisual(target, screenshot(160), base).artifacts
+    expect(compareVisual(target, screenshot(160), base, [large, base]).warning).toBe(true)
+    expect(compareVisual(target, screenshot(40), base, [banner, null, base]).warning).toBe(true)
+})
