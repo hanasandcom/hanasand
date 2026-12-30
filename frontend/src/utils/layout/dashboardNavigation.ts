@@ -8,6 +8,7 @@ export type NavigationItem = {
 export type NavigationAccess = {
     id: string
     canManageOrganizations?: boolean
+    canViewBusiness?: boolean
     canViewInternalPages?: boolean
     hasContentOrganization?: boolean
     hasHanasandOrganization?: boolean
@@ -167,6 +168,7 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
         group('Administration', [
             link('Organizations', '/management/organizations', canManageOrganizations),
             link('Users', '/management/users', isAdmin),
+            link('Business', '/management/business', access.canViewBusiness === true),
         ]),
         group('Resources', [link('API Docs', '/api'), link('OpenAPI JSON', '/api/openapi')]),
         group('Account', [

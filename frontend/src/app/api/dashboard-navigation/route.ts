@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import requireApiSession from '@/utils/proxy/requireApiSession'
 import { getDashboardNavigation } from '@/utils/layout/dashboardNavigation'
-import { canManageHanasandOrganizations, canViewHanasandInternalPages } from '@/utils/organizations/internalPageAccess'
+import {
+    canManageHanasandOrganizations, canViewBusinessReport, canViewHanasandInternalPages,
+} from '@/utils/organizations/internalPageAccess'
 import { readWorkspace, WORKSPACE_COOKIE } from '@/utils/organizations/workspace'
 import { loadThesisForRender } from '@/utils/thesis'
 import { thesisNavigationFromDocument } from '@/utils/layout/thesisNavigationData'
@@ -37,5 +39,11 @@ export async function GET(request: NextRequest) {
             if (vmResponse.ok) { const vms: unknown = await vmResponse.json(); hasVMs = Array.isArray(vms) && vms.length > 0 }
         } catch { /* The rest of the navigation remains available. */ }
     }
-    return NextResponse.json({ sections: getDashboardNavigation({ id, canViewInternalPages: internal, canManageOrganizations: canManageHanasandOrganizations(organizations), hasHanasandOrganization, hasContentOrganization: Boolean(workspace?.organizationId), hasVMs, thesisSheets: thesis?.state === 'loaded' ? thesisNavigationFromDocument(thesis.document) : [] }) }, { headers: cors })
+    const sections = getDashboardNavigation({
+        id, canViewInternalPages: internal, canManageOrganizations: canManageHanasandOrganizations(organizations),
+        canViewBusiness: canViewBusinessReport(organizations), hasHanasandOrganization,
+        hasContentOrganization: Boolean(workspace?.organizationId), hasVMs,
+        thesisSheets: thesis?.state === 'loaded' ? thesisNavigationFromDocument(thesis.document) : [],
+    })
+    return NextResponse.json({ sections }, { headers: cors })
 }

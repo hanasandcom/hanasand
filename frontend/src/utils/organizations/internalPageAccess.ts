@@ -17,3 +17,9 @@ export function canManageHanasandOrganizations(organizations: InternalPageOrgani
         && organization.lifecycleStatus === 'active'
         && ['owner', 'admin', 'content'].includes(organization.role?.toLowerCase() || ''))
 }
+
+export function canViewBusinessReport(organizations: InternalPageOrganization[]) {
+    return organizations.some(organization => organization.id === HANASAND_ORGANIZATION_ID
+        && organization.lifecycleStatus === 'active'
+        && ['owner', 'admin'].includes(organization.role || ''))
+}

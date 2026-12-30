@@ -22,7 +22,7 @@ const aliases: Record<string, string[]> = {
 }
 
 const gated = new Set(navigationLinks(getDashboardNavigation({
-    id: '', hasVMs: true, canViewInternalPages: true, canManageOrganizations: true, hasHanasandOrganization: true,
+    id: '', hasVMs: true, canViewInternalPages: true, canManageOrganizations: true, canViewBusiness: true, hasHanasandOrganization: true,
 })).map(link => link.href))
 const flowOnly = new Set(['/logout', '/login/identity-callback'])
 const publicPages = new Set(['/ai', '/ai/window', '/faq', '/sandbox', '/game/shop', '/signup'])

@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { getDashboardNavigation, navigationLinks, type NavigationAccess, type NavigationItem } from '@/utils/layout/dashboardNavigation'
 import { getThesisNavigation, subscribeThesisNavigation } from '@/utils/layout/thesisNavigation'
-import { canManageHanasandOrganizations, canViewHanasandInternalPages } from '@/utils/organizations/internalPageAccess'
+import {
+    canManageHanasandOrganizations, canViewBusinessReport, canViewHanasandInternalPages,
+} from '@/utils/organizations/internalPageAccess'
 
 type OrganizationAccess = Array<{ id: string; name?: string; slug?: string; role?: string; lifecycleStatus?: string }>
 
@@ -35,6 +37,7 @@ export function useDashboardSidebarNavigation({
         ...access,
         canViewInternalPages,
         canManageOrganizations,
+        canViewBusiness: canViewBusinessReport(organizations),
         canReviewIntel: access.canReviewIntel || canViewInternalPages,
         hasVMs: hasVMs || canViewInternalPages,
         hasContentOrganization: Boolean(organizationId),

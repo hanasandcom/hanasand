@@ -1,5 +1,6 @@
 import { registerApplicationOperations } from './routes/applicationOperations.ts'
 import { registerApplicationCompose } from './routes/applicationCompose.ts'
+import { registerBusinessReport } from './routes/businessReport.ts'
 import { registerMobilePush } from './routes/mobilePush.ts'
 import { registerApplicationDomains } from './routes/applicationDomains.ts'
 import { registerVmBackups } from './routes/vmBackups.ts'
@@ -35,6 +36,7 @@ export default async function apiRoutes(fastify: FastifyInstance) {
     else if (process.env.API_HTTP_ONLY !== '1') startLoadTestQueue()
 
     registerMonitorGrants(fastify)
+    registerBusinessReport(fastify)
     registerServiceRecovery(fastify)
     registerVmBackups(fastify)
     registerServiceConsole(fastify)
