@@ -34,6 +34,16 @@ export function actorRows(result: TiSearchResponse){
     if(actor.attribution && actor.attributionEvidence?.sourceName)
         rows.push({label:'Reported attribution',value:actor.attribution,sourceId:actor.attributionEvidence.sourceId,source:actor.attributionEvidence.sourceName,date:observationDate(actor.attributionEvidence.reportDate)})
     if(actor.targetSectors?.length)rows.push({label:'Target sectors',value:actor.targetSectors.join(' · ')})
+    for(const link of result.actorRelationships||[]){
+        const source=result.sources.find(s=>s.captureId && link.captureIds.includes(s.captureId))
+        if(!source)continue
+        const name=link.to.toLowerCase()===result.query.toLowerCase()?link.from:link.to
+        rows.push({label:'Relationship',value:[link.from,link.relation,link.to].join(' '),term:name,sourceId:source.id,source:source.name,date:observationDate(source.reportDate)})
+    }
+    for(const entry of actor.cooperation||[]){
+        const source=entry.sourceIds.map(id=>sources.get(id)).find(Boolean)
+        if(source)rows.push({label:'Reported practice',value:entry.kind==='revenueShareClaims'?'Revenue sharing claim':'Intermediary communication',sourceId:source.id,source:source.name,date:observationDate(source.reportDate)})
+    }
     const business=actor.businessModel
     for(const entry of [...business?.intermediaryCommunications||[],...business?.revenueShareClaims||[]]){
         if(/reject|contradict/i.test(entry.reviewState+' '+entry.corroborationState))continue

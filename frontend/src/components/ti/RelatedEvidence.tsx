@@ -46,7 +46,7 @@ export function RelatedEvidence({result}: {result: TiSearchResponse}){
         {open && <div className='grid gap-2 pb-3 [overflow-wrap:anywhere]'>
             {rows.map((row,i)=><div key={i} className='grid gap-1 sm:grid-cols-[10rem_1fr]'>
                 <span className='text-ui-muted'>{row.label}</span>
-                <span>{row.term?<ProfileLink value={row.term}/>:row.value}
+                <span>{row.term?<ProfileLink value={row.term}>{row.value}</ProfileLink>:row.value}
                     <small className='block text-ui-muted'>
                         {row.sourceId && sources.get(row.sourceId) ? <a target='_blank' rel='noopener noreferrer' className='underline underline-offset-2' href={sources.get(row.sourceId)}>{row.source}</a> : row.source}
                         {row.date && ' · '+row.date}

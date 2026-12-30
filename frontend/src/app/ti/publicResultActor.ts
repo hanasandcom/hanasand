@@ -6,6 +6,7 @@ export function sanitizeActorIntelligence(actorIntelligence?: TiActorIntelligenc
     if (!actorIntelligence) return undefined
 
     return {
+        cooperation: actorIntelligence.cooperation?.map(({kind,sourceIds})=>({kind,sourceIds})),
         actorClass: actorIntelligence.actorClass,
         attribution: actorIntelligence.attribution ? publicTiText(actorIntelligence.attribution) : undefined,
         firstSeen: actorIntelligence.firstSeen,
