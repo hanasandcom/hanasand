@@ -7,6 +7,7 @@ type Snapshot=ReturnType<typeof domainSnapshot>
 export function DomainHistory({current,history}: {current: Snapshot;history: Snapshot[]}){
     const [records,setRecords]=useState<NonNullable<ReturnType<typeof registrantSnapshot>>[]>([])
     const [error,setError]=useState('')
+    const [expanded,setExpanded]=useState(false)
     const intel=current.intelligence
     const facts=intel?.facts.map((fact,i)=>({...fact,chosen:i===intel.chosen}))
         .filter(f=>typeof f.text==='string'&&typeof f.source==='string')
@@ -16,7 +17,7 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
     return <details className='my-3 text-xs text-ui-muted'>
         <summary className='flex cursor-pointer list-none items-center gap-2 py-2 text-ui-text'><Clock3 size={14}/>Domain history <span className='ml-auto'>{rows.length}</span></summary>
         {!!facts?.length && <section className='mb-4 grid gap-2 [overflow-wrap:anywhere]'>
-            {facts.map((fact,i)=><div key={i} className='flex items-start gap-2'>
+            {facts.slice(0,expanded?facts.length:3).map((fact,i)=><div key={i} className='flex items-start gap-2'>
                 {fact.chosen && <Sparkles size={14} className='mt-0.5 shrink-0' aria-label='Highlighted by Hanasand AI'/>}
                 <div className='min-w-0 flex-1'>
                     <div className='text-ui-text'>{['WHOIS','RDAP registrant'].includes(fact.source)&&'Registrant · '}{fact.text}</div>
@@ -26,6 +27,8 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
                         :fact.source}
                 </div>
             </div>)}
+            {facts.length>3 && <button type='button' className='w-fit py-1 hover:text-ui-text' aria-expanded={expanded}
+                onClick={()=>setExpanded(!expanded)}>{expanded?'Show less':`Show ${facts.length-3} more`}</button>}
         </section>}
         {!!current.registrations.length && <section className='mb-4 grid gap-2'>
             <h4 className='flex items-center gap-2'><Building2 size={14}/>Registrant · {current.registrations[0].domain}</h4>
