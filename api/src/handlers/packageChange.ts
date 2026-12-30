@@ -25,13 +25,13 @@ export async function reviewChange(call: StripeCall, sub: Current, limits: Packa
         currency: 'nok', unit_amount: String(quote.total * 100), 'recurring[interval]': 'month',
     })
     const base = digest([sub.id, item.price.id, current.end, meta, date])
-    // Create catalog entries only on confirmation.
-    const getPrice = async () => {
-        const product = await call('products', new URLSearchParams({ name: 'Hanasand · ' + quote.name }),
-            digest(['product', quote.name, Math.floor(date / 86400)]))
-        if (!product.id) throw new Error('Missing product')
-        price.set('product', String(product.id))
-        const result = await call('prices', price, digest(['price', product.id, quote.total]))
+    // Checkout inline products are archived immediately. Use the same active product for preview and payment.
+    const product = 'hanasand_workspace_v1'
+    price.set('product', product)
+    async function getPrice(monthly: number) {
+        const body = new URLSearchParams(price)
+        body.set('unit_amount', String(monthly * 100))
+        const result = await call('prices', body, digest(['price', product, monthly]))
         if (!result.id) throw new Error('Missing price')
         return String(result.id)
     }
@@ -44,7 +44,6 @@ export async function reviewChange(call: StripeCall, sub: Current, limits: Packa
             const [first, ...rest] = key.split('[')
             preview.set('subscription_details[' + first + ']' + (rest.length ? '[' + rest.join('[') : ''), value)
         }
-        price.set('product', item.price.product)
         for (const [key, value] of price) {
             preview.set('subscription_details[items][0][price_data][' + key.replace('[', '][').replace(/\]$/, '') + ']', value)
         }
@@ -54,7 +53,7 @@ export async function reviewChange(call: StripeCall, sub: Current, limits: Packa
     }
     const review = { date, due, monthly: quote.total, immediate, renewal: current.end, confirmation: digest([base, due]) }
     async function apply() {
-        const id = await getPrice()
+        const id = await getPrice(quote!.total)
         if (immediate) {
             changes.set('items[0][price]', id)
             changes.set('payment_behavior', 'error_if_incomplete')
@@ -62,13 +61,14 @@ export async function reviewChange(call: StripeCall, sub: Current, limits: Packa
             await call('subscriptions/' + sub.id, changes, base)
             return
         }
+        const priorPrice = item.price.product === product ? item.price.id : await getPrice(current.price)
         const schedule = await call('subscription_schedules', new URLSearchParams({ from_subscription: sub.id }), base)
         if (!schedule.id) throw new Error('Missing schedule')
         const path = 'subscription_schedules/' + schedule.id
         const phases = new URLSearchParams({
             end_behavior: 'release', proration_behavior: 'none',
             'phases[0][start_date]': String(current.start), 'phases[0][end_date]': String(current.end),
-            'phases[0][items][0][price]': item.price.id, 'phases[0][items][0][quantity]': '1',
+            'phases[0][items][0][price]': priorPrice, 'phases[0][items][0][quantity]': '1',
             'phases[1][start_date]': String(current.end), 'phases[1][items][0][price]': id,
             'phases[1][items][0][quantity]': '1', 'phases[1][proration_behavior]': 'none',
             'phases[1][duration][interval]': 'month', 'phases[1][duration][interval_count]': '1',

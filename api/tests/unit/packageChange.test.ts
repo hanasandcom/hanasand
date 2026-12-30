@@ -8,7 +8,7 @@ function subscription(index = 0): Current {
         id: 'sub_example', customer: 'customer', livemode: false, status: 'active', created: 10, cancel_at_period_end: false,
         current_period_start: 10, current_period_end: 500, latest_invoice: { status: 'paid' },
         metadata: { user_id: 'owner', plan_id: 'workspace-package', tier, package_v1: JSON.stringify(limits), rates: 'bundles-2' },
-        items: { data: [{ id: 'item', quantity: 1, price: { id: 'old', product: 'prod', currency: 'nok',
+        items: { data: [{ id: 'item', quantity: 1, price: { id: 'old', product: 'hanasand_workspace_v1', currency: 'nok',
             unit_amount: price * 100, recurring: { interval: 'month', interval_count: 1 } } }] },
     }
 }
@@ -28,6 +28,7 @@ test('upgrade previews only and reuses the proration instant', async () => {
     expect(calls.size).toBe(1)
     const preview = calls.get('invoices/create_preview')!
     expect(preview.get('subscription_details[items][0][price_data][recurring][interval]')).toBe('month')
+    expect(preview.get('subscription_details[items][0][price_data][product]')).toBe('hanasand_workspace_v1')
     expect(preview.get('subscription_details[items][0][price_data][unit_amount]')).toBe('9900')
     await offer!.apply()
     const update = calls.get('subscriptions/sub_example')!
