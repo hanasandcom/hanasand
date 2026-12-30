@@ -13,7 +13,9 @@ test('distinguishes site, private tenants, known services and lookalikes',()=>{
     expect(hosts).toHaveLength(5)
     expect(hosts[0]).toMatchObject({host:'b.github.io',failed:1,external:true,insecure:true})
     expect(hosts.find(h=>!h.external)?.host).toBe('cdn.a.github.io')
-    expect(hosts.filter(h=>h.service).map(h=>h.host)).toEqual(['x.google-analytics.com'])
+    expect(hosts.filter(h=>h.service==='Shared hosting').map(h=>h.host)).toEqual(['b.github.io','cdn.a.github.io'])
+    expect(hosts.filter(h=>h.service==='Analytics').map(h=>h.host)).toEqual(['x.google-analytics.com'])
+    expect(hosts.find(h=>h.host==='google-analytics.com.example.org')?.service).toBeUndefined()
     expect(hosts.find(h=>!h.rows.length)?.host).toBe('cdn.example.com')
 })
 
