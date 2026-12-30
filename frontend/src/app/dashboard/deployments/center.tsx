@@ -8,13 +8,14 @@ import { aiClientRequest } from '@/utils/ai/client'
 import { serviceLogsLink } from '@/utils/toolHandoffs'
 import type { Services } from './data'
 import { deploymentContext } from './incident'
+import PreviewInventory from './previewInventory'
 import Launch from './launch'
 
 function stamp(time: string) {
     return new Date(time).toLocaleString('en-GB',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC'
 }
 
-export default function Center({targets,sources,deployments,releases,quota,ready}: Services) {
+export default function Center({targets,sources,deployments,releases,quota,ready,allowPreview}: Services) {
     const router = useRouter()
     const [busy,start] = useTransition()
     const [pending,wait] = useState(false)
@@ -53,11 +54,12 @@ export default function Center({targets,sources,deployments,releases,quota,ready
             <Link href='/infrastructure'>Infrastructure ↗</Link>
             {quota && <span>{quota.remaining} launches left · resets {stamp(quota.resetsAt)}</span>}
         </div>
+        <PreviewInventory targets={targets}/>
         {!ready ? <p role='status'>Deployment history unavailable. Refresh to retry.</p> : <>
             <details>
                 <summary className='mb-3 flex cursor-pointer items-center gap-2 rounded-xl bg-ui-panel p-3'>
                     <Rocket size={16}/> New deployment</summary>
-                <Launch sources={sources} targets={targets}/>
+                <Launch allowPreview={allowPreview} sources={sources} targets={targets}/>
             </details>
             <div className='flex flex-wrap justify-between gap-3'>
                 <div className='rounded-xl bg-ui-panel p-1'>

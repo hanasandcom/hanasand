@@ -17,11 +17,12 @@ export type UsageData = {
     entitlements?: {planId: string, quotas: Package}[]
     packageSubscription?: {active: boolean, monthlyNok: number}
     spend?: {recurring: number, pending: number, unknown: boolean}
+    alertThreshold?: number
     checkoutLimit?: number | null
     memberUsage?: {name: string, runs: number, tokens: number}[]
     hourly?: Point[], runs?: Run[], messages?: Message[], quotas: Meter[], history: Point[] }
 const labels: Record<string,string> = {
-    aiRuns: 'Completed AI runs', browserRuns: 'Sandbox activity', newTests: 'New load tests',
+    monthlyNok:'Spending limit', aiRuns: 'Completed AI runs', browserRuns: 'Sandbox activity', newTests: 'New load tests',
     aiTokens: 'AI tokens', logBytes: 'Logs', checks: 'Load tests', browser: 'Sandbox runs', compute: 'VMs & containers',
     searchesPerDay: 'Intelligence searches', watchTerms: 'Watch terms', monitoredTargets: 'Scanner targets', seats: 'Seats',
 }
@@ -148,7 +149,7 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
         </nav>
         {!data ? <p role='status' className='py-6 text-sm text-ui-muted'>Usage data is unavailable. Refresh to try again.</p>
             : analytics ? <Activity data={data} />
-                : <>{plan}<Insights data={data} labels={labels}/><div className='mb-6'>{meters.length ? meters.map(m => {
+                : <>{plan}<Insights data={data} labels={labels} refresh={refresh}/><div className='mb-6'>{meters.length ? meters.map(m => {
                     const expected = forecast(m)
                     return <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
                         <div className='flex flex-wrap justify-between gap-1'>

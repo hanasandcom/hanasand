@@ -9,10 +9,10 @@ async function requestGitHubJson<T>(path: string, init: RequestInit | undefined,
     return body
 }
 
-export async function importGitHubRepository(input: string, existingId?: string, githubToken?: string) {
+export async function importGitHubRepository(input: string, existingId?: string, githubToken?: string, gitlabToken?: string) {
     const body = await requestGitHubJson<Partial<AIImportedRepo>>('/ai/import-repository', {
         method: 'POST',
-        body: JSON.stringify({ input, existingId, githubToken: githubToken?.trim() || undefined }),
+        body: JSON.stringify({ input, existingId, githubToken: githubToken?.trim() || undefined, gitlabToken: gitlabToken?.trim() || undefined }),
     }, 'Failed to import repository.')
 
     return {

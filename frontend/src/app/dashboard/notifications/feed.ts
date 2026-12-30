@@ -6,13 +6,14 @@ export type Notice = { high: boolean, id: string, title: string,
     kind: 'Cases' | 'Monitoring' | 'Usage', detail: string, href: string, time?: string }
 type Meter = { key: string, used: number | null, limit: number | null, resetsAt?: string }
 const names: Record<string,string> = {
-    aiTokens:'AI tokens', browser:'Sandbox runs', checks:'Load tests', logBytes:'Log volume',
+    monthlyNok:'Monthly spending limit', aiTokens:'AI tokens', browser:'Sandbox runs', checks:'Load tests', logBytes:'Log volume',
     searchesPerDay:'Intelligence searches', compute:'Compute', seats:'Team seats',
     monitoredTargets:'Scanner targets', watchTerms:'Watch terms',
 }
 
+type BillingAlert = {id: string, key: string, used: number, limit: number, threshold: number, time: string}
 type Failure = Pick<AIDeployment,'id'|'serviceName'|'status'|'updatedAt'|'conversationId'>
-export function notices(cases: CaseRow[], jobs: AgentAutomation[], meters: Meter[], failures: Failure[] = []) {
+export function notices(cases: CaseRow[], jobs: AgentAutomation[], meters: Meter[], failures: Failure[] = [], alerts?: BillingAlert[]) {
     const items: Notice[] = []
     for (const row of cases) {
         if (!row.id || /^(closed|resolved|archived|dismissed)$/i.test(row.status)) continue
@@ -35,6 +36,16 @@ export function notices(cases: CaseRow[], jobs: AgentAutomation[], meters: Meter
         items.push({id:'deploy-'+d.id+'-'+d.updatedAt,kind:'Monitoring',high:true,title:d.serviceName,time:d.updatedAt,
             detail:'Deployment '+d.status,href:'/ai/'+encodeURIComponent(d.conversationId)})
     }
+    if (alerts) {
+        for (const {id,key,used,limit,threshold,time} of alerts) {
+            const detail = key==='monthlyNok' ? used+' of '+limit+' kr committed or pending'
+                : Math.floor(used*100/limit)+'% used'
+            items.push({id,kind:'Usage',high:used>=limit,time,href:'/subscription',title:names[key]||key,
+                detail:detail+' · '+threshold+'% alert'})
+        }
+        return items.sort((a,b)=>(b.time || '').localeCompare(a.time || ''))
+    }
+    // Compatibility with servers before account-level alerts.
     items.sort((a,b)=>(b.time || '').localeCompare(a.time || ''))
     for (const {key,used,limit,resetsAt} of meters) {
         if (!limit || used===null || used<limit*0.8 || !resetsAt) continue

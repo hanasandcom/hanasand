@@ -22,6 +22,7 @@ export async function loadServices(path: '/deployments' | '/infrastructure') {
         getAiWorkspace({id, token}), getVMs(id,token,id,undefined,organization),
     ])
     const targets = machines?.filter(vm=>!vm.deleted_at).map(vm=>({
+        personal:!organization && vm.owner===id && vm.created_by===id && !vm.organization_id,
         name:vm.name, label:vm.display_name || vm.name, host:vm.primary_host || 'Unassigned',
         standby:vm.failover_enabled ? vm.failover_host : null,
         status:vm.instance_missing?'missing':vm.status?.toLowerCase() || 'unknown',
@@ -33,13 +34,13 @@ export async function loadServices(path: '/deployments' | '/infrastructure') {
         const repo = workspace.repositories.find(r=>r.id===workspaceRepositoryId(chat))
         if (!repo || chat.archivedAt || chat.collaboration?.role==='reviewer') return []
         return [{id:chat.id,name:repo.fullName,title:chat.title,
-            branch:repo.branch,repositoryId:repo.id,github:canDeploySource(repo),
+            branch:repo.branch,repositoryId:repo.id,deployable:canDeploySource(repo),gitlab:repo.fullName.startsWith('gitlab.com/'),owned:repo.ownerId===id,
             patch:path==='/deployments' ? latestPatch(chat.messages || []) : null,
             variables:repo.files?detectEnvPlaceholders(repo):[],
             api:repo.stackType==='fastify_postgres'||repo.stackType==='fastify_worker_redis'}]
     })
     const deployments = workspace.deployments.slice().sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt))
-    return {targets, sources, deployments, releases:workspace.releases, quota:workspace.deployQuota, ready:workspace.authStatus==='ready'}
+    return {allowPreview:!organization, targets, sources, deployments, releases:workspace.releases, quota:workspace.deployQuota, ready:workspace.authStatus==='ready'}
 }
 
 export type Services = NonNullable<Awaited<ReturnType<typeof loadServices>>>

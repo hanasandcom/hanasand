@@ -1,6 +1,20 @@
 import run from '#db'
 
 export default async function ensureBillingSchema() {
+    await run(`CREATE TABLE IF NOT EXISTS billing_alert_preferences (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        threshold SMALLINT NOT NULL CHECK (threshold IN (0,50,75,80,90,95,100))
+    )`)
+    await run(`CREATE TABLE IF NOT EXISTS billing_alerts (
+        id BIGSERIAL PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        metric TEXT NOT NULL, period_start TIMESTAMPTZ NOT NULL,
+        threshold SMALLINT NOT NULL, used BIGINT NOT NULL, allowance BIGINT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE(user_id, metric, period_start, threshold)
+    )`)
+    await run('CREATE INDEX IF NOT EXISTS billing_alerts_recent ON billing_alerts(user_id,created_at DESC)')
+    await run('CREATE INDEX IF NOT EXISTS billing_alerts_expiry ON billing_alerts(created_at)')
     await run(`CREATE TABLE IF NOT EXISTS billing_checkout_holds (
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         checkout_key TEXT NOT NULL, amount_nok INTEGER NOT NULL CHECK (amount_nok>0),

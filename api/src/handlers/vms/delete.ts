@@ -1,3 +1,4 @@
+import { isPreviewName, verifyOwnedPreview } from './preview.ts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { vmViewer } from '#utils/vms/access.ts'
 import { recordSystemEvent } from '#utils/systemEvent.ts'
@@ -12,11 +13,13 @@ export async function restoreVM(req: FastifyRequest, res: FastifyReply) { return
 async function changeDeletion(req: FastifyRequest, res: FastifyReply, restore: boolean) {
     const viewer = await vmViewer(req, res)
     if (!viewer) return
-    if (!viewer.admin) return res.status(403).send({ error: 'Only an administrator can delete or restore VMs.' })
     const { id } = req.params as { id: string }
+    const preview = !restore && isPreviewName(id) && (req.body as { preview?: boolean } | undefined)?.preview === true
+    if (!viewer.admin && !preview) return res.status(403).send({ error: 'Only an administrator can delete or restore VMs.' })
     if (!id) return res.status(400).send({ error: 'Missing VM name.' })
     try {
-        const result = restore ? await restoreVm(id) : await scheduleVmDeletion(id, (req.body as { confirmation?: string } | undefined)?.confirmation)
+        const result = restore ? await restoreVm(id) : await scheduleVmDeletion(id, (req.body as { confirmation?: string } | undefined)?.confirmation,
+            preview ? ()=>verifyOwnedPreview(id, viewer.id) : undefined)
         const { deletion_notification_pending: notifyResponsibleUsers, ...vm } = result
         const removed = !restore && vm.deletion_restore?.instanceMissing
         const actionType = restore ? 'vm.restored' : removed ? 'vm.deleted' : 'vm.deletion_scheduled'

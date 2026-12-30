@@ -2,12 +2,12 @@
 
 import fetchWithRetry from '@/utils/fetchWithRetry'
 
-export default async function deleteVM(vmId: string, confirmation: string): Promise<{ status: number, message: string }> {
+export default async function deleteVM(vmId: string, confirmation: string, preview = false): Promise<{ status: number, message: string }> {
     try {
         const response = await fetchWithRetry(`/api/backend/vm/${encodeURIComponent(vmId)}`, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ confirmation }),
+            body: JSON.stringify({ confirmation, ...(preview ? {preview:true} : {}) }),
             timeoutMs: 180000,
             retries: 0,
         })

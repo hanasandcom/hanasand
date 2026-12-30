@@ -11,6 +11,16 @@ export async function setCheckoutLimit(req: FastifyRequest, reply: FastifyReply)
     if (req.headers['x-impersonation-token']) return reply.status(403).send()
     const auth = await tokenWrapper(req, reply)
     if (!auth.valid || !auth.id) return reply.status(401).send()
+    if (req.body && typeof req.body === 'object' && 'alertThreshold' in req.body) {
+        const threshold = req.body.alertThreshold
+        if (typeof threshold !== 'number' || ![0,50,75,80,90,95,100].includes(threshold) || 'limit' in req.body) {
+            return reply.status(400).send({ error: 'Choose an alert percentage.' })
+        }
+        if (auth.impersonating) return reply.status(403).send()
+        await run(`INSERT INTO billing_alert_preferences(user_id,threshold) VALUES ($1,$2)
+            ON CONFLICT (user_id) DO UPDATE SET threshold=excluded.threshold`, [auth.id,threshold])
+        return reply.send({alertThreshold:threshold})
+    }
     const limit = (req.body as { limit?: unknown })?.limit
     if (limit !== null && (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 0 || limit > 999999)) {
         return reply.status(400).send({ error: 'Enter a whole number from 0 to 999999.' })

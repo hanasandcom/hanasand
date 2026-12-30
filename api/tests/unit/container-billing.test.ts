@@ -151,7 +151,7 @@ test('monthly guard counts active and pending amounts, admitting an identical re
 
 test('reservation route refuses forged totals and keys outside the web namespace', async () => {
     const { reserveCheckout } = await import('../../src/handlers/billingSpend.ts')
-    const attempt = async (total:number,key:string) => {
+    const attempt = async (total: number,key: string) => {
         const res = reply()
         await reserveCheckout({headers:{},body:{plan:'monitoring',total,key}} as never,res as never)
         return res.statusCode
@@ -162,4 +162,22 @@ test('reservation route refuses forged totals and keys outside the web namespace
     expect(await attempt(499,'a'.repeat(64))).toBe(422)
     limit = 698
     expect(await attempt(499,'a'.repeat(64))).toBe(200)
+})
+
+test('alerts are account-scoped and cannot overwrite the checkout limit',async()=>{
+    const {setCheckoutLimit} = await import('../../src/handlers/billingControls.ts')
+    limit = 199
+    async function save(body: object,headers = {}) {
+        const res = reply()
+        await setCheckoutLimit({body,headers} as never,res as never)
+        return res
+    }
+    expect((await save({alertThreshold:0})).value).toEqual({alertThreshold:0})
+    expect((await save({alertThreshold:95})).value).toEqual({alertThreshold:95})
+    for (const alertThreshold of [null,'80',-1,99,101]) expect((await save({alertThreshold})).statusCode).toBe(400)
+    expect((await save({alertThreshold:90,limit:null})).statusCode).toBe(400)
+    expect((await save({alertThreshold:90},{'x-impersonation-token':'test'})).statusCode).toBe(403)
+    user = null
+    expect((await save({alertThreshold:90})).statusCode).toBe(401)
+    expect(limit).toBe(199)
 })

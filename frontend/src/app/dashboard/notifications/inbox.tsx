@@ -58,7 +58,8 @@ function Inbox({ storageKey }: {storageKey: string}) {
             setErrors(missing)
             setRows(notices(cases.status==='fulfilled'?cases.value.items || []:[],
                 jobs.status==='fulfilled'?jobs.value.automations:[],billing.status==='fulfilled'?billing.value.quotas || []:[],
-                deployments.status==='fulfilled'?deployments.value.failures:[]))
+                deployments.status==='fulfilled'?deployments.value.failures:[],
+                billing.status==='fulfilled'?billing.value.billingAlerts:undefined))
             setBusy(false)
             timer = setTimeout(check,90000)
         }

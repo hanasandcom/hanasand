@@ -9,7 +9,7 @@ import { buildLanguageOverview, readStoredGitWorkspace, rememberGitWorkspace } f
 import type { GitOperationContext } from './operationContext'
 
 export function createRepositorySync(context: GitOperationContext, loadGitStatus: (repositoryId: string) => Promise<void>) {
-    return async function syncRepository(mode: 'import' | 'pull', options: { automatic?: boolean } = {}) {
+    return async function syncRepository(mode: 'import' | 'pull', options: { automatic?: boolean, gitlabToken?: string } = {}) {
         const { isSignedIn, currentInput, setError, setPending, setSyncProgress, setSyncStartedAt, setLanguageOverview, share, shareRouteId, githubToken, autoPullMinutes, accessToken, userId, setStatus, setGitHubToken, setStored } = context
         if (!isSignedIn) {
             setError('Sign in to load Git repositories.')
@@ -29,7 +29,7 @@ export function createRepositorySync(context: GitOperationContext, loadGitStatus
 
         try {
             const existingId = mode === 'pull' ? share?.id || shareRouteId : undefined
-            const repo = await importGitHubRepository(currentInput, existingId, githubToken)
+            const repo = await importGitHubRepository(currentInput, existingId, githubToken, options.gitlabToken)
             setLanguageOverview(buildLanguageOverview(repo.files))
             setSyncProgress({ syncedFiles: 0, totalFiles: repo.files.length, currentPath: null })
             const persistedRepo = { ...repo, syncStatus: 'syncing' as const }

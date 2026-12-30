@@ -43,7 +43,7 @@ export default function CheckSource({source}: {source: Source}) {
             <Link href={'/s/'+encodeURIComponent(source.repositoryId)} className='inline-flex items-center gap-1'>
                 <SquareTerminal size={14}/>Editor
             </Link>
-            {source.github && <Link className='inline-flex items-center gap-1' href='/repositories#credentials'>
+            {source.deployable && !source.gitlab && <Link className='inline-flex items-center gap-1' href='/repositories#credentials'>
                 <KeyRound size={14}/>Credentials
             </Link>}
         </div>

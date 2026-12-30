@@ -3,9 +3,12 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import tokenWrapper from '#utils/auth/tokenWrapper.ts'
 import { estimate, packageId, type Package } from './billingPackageRates.ts'
 
-export async function recurringSpend(user: string, query = run, key = '') {
-    const result = await query(`
-        WITH recurring AS (
+// Use identical price and hold rules for the checkout guard and background alerts.
+export function spendingSql(batch: boolean) {
+    const owner = batch ? 'budget.user_id' : '$1'
+    const skip = batch ? '\'\'' : '$2'
+    const excluded = batch ? '$1' : '$3'
+    return `WITH recurring AS (
             SELECT CASE
                 WHEN s.plan_id='threat-intelligence' THEN 199
                 WHEN s.plan_id='monitoring' THEN 499
@@ -13,20 +16,28 @@ export async function recurringSpend(user: string, query = run, key = '') {
             END AS amount
             FROM billing_subscriptions s LEFT JOIN billing_entitlements e ON e.user_id=s.user_id
                 AND e.plan_id=s.plan_id AND e.quotas->>'subscriptionId'=s.stripe_subscription_id
-            WHERE s.user_id=$1 AND s.status NOT IN ('canceled','incomplete_expired')
-                AND s.plan_id<>$3
+            WHERE s.user_id=${owner} AND s.status NOT IN ('canceled','incomplete_expired')
+                AND s.plan_id<>${excluded}
             UNION ALL
             SELECT CASE WHEN feature='failover' THEN 49 END FROM container_subscriptions
-            WHERE user_id=$1 AND status NOT IN ('pending','expired','canceled','incomplete_expired','inactive')
+            WHERE user_id=${owner} AND status NOT IN ('pending','expired','canceled','incomplete_expired','inactive')
         ), holds AS (
             SELECT amount_nok FROM billing_checkout_holds
-            WHERE user_id=$1 AND expires_at>now() AND checkout_key<>$2
+            WHERE user_id=${owner} AND expires_at>now() AND checkout_key<>${skip}
         )
-        SELECT (SELECT limit_nok FROM billing_checkout_limits WHERE user_id=$1) AS cap,
+        SELECT (SELECT limit_nok FROM billing_checkout_limits WHERE user_id=${owner}) AS cap,
             coalesce(sum(amount),0)::int AS recurring, count(*)<>count(amount) AS unknown,
             (SELECT coalesce(sum(amount_nok),0)::int FROM holds) AS pending
         FROM recurring
-    `, [user, key, process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_') ? 'workspace-package-test' : 'workspace-package'])
+    `
+}
+
+export function excludedPackage() {
+    return process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_') ? 'workspace-package-test' : 'workspace-package'
+}
+
+export async function recurringSpend(user: string, query = run, key = '') {
+    const result = await query(spendingSql(false), [user, key, excludedPackage()])
     const row = result.rows[0]
     return { limit: row.cap as number | null, recurring: Number(row.recurring), pending: Number(row.pending),
         unknown: Boolean(row.unknown) }

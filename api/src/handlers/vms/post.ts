@@ -1,3 +1,4 @@
+import { isPreviewName } from './preview.ts'
 import { warmReserve } from '#utils/vms/warmReserve.ts'
 import { reserveName } from '#utils/vms/nginxInstances.ts'
 import { vmLifecycleLock } from '#utils/vms/lifecycleLock.ts'
@@ -43,6 +44,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
         custom_dnf_packages?: unknown
         website?: unknown
         project_files?: unknown
+        deployment_preview?: boolean
         automatic_starter_name?: boolean | 'retry'
     } ?? {}
     const { access_users } = body
@@ -67,6 +69,11 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
 
     if (!name || !owner || !created_by) {
         return res.status(400).send({ error: 'Missing required fields' })
+    }
+    const preview = body.deployment_preview === true
+    if (preview !== isPreviewName(name) || (preview && (!actorId || owner!==actorId || created_by!==actorId ||
+        body.organization_id || body.provision_local===false || access_users?.length || body.automatic_starter_name))) {
+        return res.status(400).send({ error: 'Previews require a new private machine in your personal workspace.' })
     }
     if (reserveName.test(name) || warmReserve.test(name)) {
         return res.status(400).send({ error: 'Choose another VM name. This name is reserved.' })
@@ -144,7 +151,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
             } | undefined
 
             // Automatic selections can race. Never reuse, update or transfer an existing VM.
-            if (automatic && existing) return res.status(409).send({ error: 'VM already exists.' })
+            if ((automatic || preview) && existing) return res.status(409).send({ error: 'VM already exists.' })
             if (existing?.deleted_at) return res.status(409).send({ error: 'This VM is scheduled for deletion. Restore it before making changes.' })
             if (existing && (existing.organization_id ?? null) !== organizationId) return res.status(409).send({ error: 'A VM with the name already exists in another workspace.' })
 
@@ -229,7 +236,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
 
             const assignedVm = await run('UPDATE vms SET primary_host = $2 WHERE name = $1 RETURNING *', [name, config.vm_host_id])
             if (!assignedVm.rows[0]) throw new Error('VM primary host assignment did not update the new VM.')
-            if (body.provision_local !== false) await queueVmProvision(name, config.vm_host_id, provisionOptions, [owner, created_by, ...(access_users ?? [])], req.log, req.id)
+            if (!preview && body.provision_local !== false) await queueVmProvision(name, config.vm_host_id, provisionOptions, [owner, created_by, ...(access_users ?? [])], req.log, req.id)
 
             await recordSystemEvent(req, {
                 actionType: 'vm.created',
@@ -240,6 +247,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
                 context: {
                     owner,
                     creator: created_by,
+                    ...(preview ? { purpose:'deployment-preview' } : {}),
                     accessUsers: access_users ?? [],
                     setup: {
                         operatingSystem: provisionOptions.os,
@@ -255,6 +263,7 @@ export default async function postVM(req: FastifyRequest, res: FastifyReply) {
                 },
             })
 
+            if (preview) await queueVmProvision(name, config.vm_host_id, provisionOptions, [owner], req.log, req.id)
             return res.status(201).send(assignedVm.rows[0])
         })
     } catch (error) {

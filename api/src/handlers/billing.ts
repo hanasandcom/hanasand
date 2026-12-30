@@ -1,3 +1,4 @@
+import { readBillingAlerts } from './billingAlerts.ts'
 import { recurringSpend } from './billingSpend.ts'
 import { memberUsage } from './billingControls.ts'
 import { accountUsage } from './billingUsage.ts'
@@ -81,7 +82,7 @@ export async function getBillingSubscription(req: FastifyRequest, reply: Fastify
     `, [auth.id])
     const subscription = result.rows[0]
     const quotaKeys: BillingQuotaKey[] = ['searchesPerDay', 'watchTerms', 'monitoredTargets']
-    const [spend, activity, usage, quotas] = await Promise.all([recurringSpend(auth.id),
+    const [alerts, spend, activity, usage, quotas] = await Promise.all([readBillingAlerts(auth.id), recurringSpend(auth.id),
         memberUsage(auth.id), accountUsage(auth.id), Promise.all(quotaKeys.map(key => getBillingQuota(auth.id!, key)))])
     const watch = quotas.find(q => q.key === 'watchTerms')
     if (watch) {
@@ -89,7 +90,7 @@ export async function getBillingSubscription(req: FastifyRequest, reply: Fastify
         watch.remaining = watch.limit === null ? null : Math.max(0, watch.limit - watch.used)
     }
     return reply.send({
-        checkoutLimit: spend.limit, spend, memberUsage: activity,
+        ...alerts, checkoutLimit: spend.limit, spend, memberUsage: activity,
         packageSubscription: await packageStatus(auth.id),
         subscription: subscription ? {
             planId: subscription.plan_id,

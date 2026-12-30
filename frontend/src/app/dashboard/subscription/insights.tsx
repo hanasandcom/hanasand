@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Bell, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { openHomeChat } from '@/components/header/homeChat'
@@ -6,19 +6,31 @@ import { bundles, packageId } from '../../pricing/estimate'
 import { comparePackage, splitUsage, warnings } from './forecast'
 import type { Run, UsageData } from './usage'
 
-const preference = 'usage-alert-percent-v1'
 const thresholds = [0,50,75,80,90,95,100]
 const money = (n: number)=>n.toLocaleString('en-US',{maximumFractionDigits:2})+' kr'
 
-export function Insights({data,labels}: {data: UsageData,labels: Record<string,string>}) {
-    const [threshold,setThreshold] = useState(80)
-    useEffect(()=>{
+export function Insights({data,labels,refresh}: {data: UsageData,labels: Record<string,string>,refresh: () => void}) {
+    const [saving,setSaving] = useState(false)
+    const [note,setNote] = useState('')
+    const threshold = data.alertThreshold ?? 80
+    async function save(value: number) {
+        setSaving(true)
+        setNote('')
         try {
-            const stored = localStorage.getItem(preference)
-            if (stored && thresholds.includes(Number(stored))) setThreshold(Number(stored))
-        } catch { /* Use the default when storage is unavailable. */ }
-    },[])
-    const alerts = warnings(data.quotas,threshold)
+            const response = await fetch('/api/billing/status?limit=1',{
+                method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({alertThreshold:value}),
+            })
+            if (!response.ok || (await response.json()).alertThreshold!==value) throw Error()
+            setNote(value?'Saved for your account.':'New alerts turned off.')
+            refresh()
+        } catch { setNote('Could not save your alert setting. Try again.') }
+        finally { setSaving(false) }
+    }
+    const meters = data.quotas.filter(m=>m.resetsAt)
+    if (data.spend && !data.spend.unknown && data.checkoutLimit!=null) {
+        meters.push({key:'monthlyNok',used:data.spend.recurring+data.spend.pending,limit:data.checkoutLimit,remaining:null})
+    }
+    const alerts = warnings(meters,threshold)
     const pkg = data.packageSubscription
     const limits = data.entitlements?.find(e=>e.planId===packageId)?.quotas
     const recommendation = pkg?.active && limits ? comparePackage(limits,pkg.monthlyNok,data.quotas) : null
@@ -36,16 +48,16 @@ export function Insights({data,labels}: {data: UsageData,labels: Record<string,s
         </div>}
         {!!data.spend?.pending && <p className='text-xs text-ui-muted'>Pending checkouts could add {money(data.spend.pending)} per month.</p>}
         <label className='flex flex-wrap items-center gap-2 text-xs text-ui-muted'>
-            <Bell size={14}/>Alert on this page at
+            <Bell size={14}/>Notify me at
             <select value={threshold} className='rounded-lg bg-ui-panel px-2 py-1.5 text-ui-text'
-                onChange={e=>{
-                    setThreshold(Number(e.target.value))
-                    try { localStorage.setItem(preference,e.target.value) } catch { /* Session only. */ }
-                }}>
+                disabled={saving || data.alertThreshold==null} onChange={e=>void save(Number(e.target.value))}>
                 {thresholds.map(n=><option key={n} value={n}>{n?n+'%':'Off'}</option>)}
             </select>
         </label>
+        <p className='text-xs text-ui-muted'>Applies to daily and monthly quotas and your spending limit, including pending checkouts.{' '}
+            <Link href='/notifications' className='underline'>View notifications</Link></p>
         <div role='status' className='empty:hidden'>
+            {note && <p className='text-xs'>{note}</p>}
             {!!alerts.length && <p className='text-ui-danger'>{alerts.map(m=>labels[m.key]||m.key).join(', ')} · {threshold}% or more used</p>}
         </div>
         {recommendation && <details>

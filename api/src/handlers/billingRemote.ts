@@ -1,3 +1,4 @@
+import { deliverBillingAlerts } from './billingAlerts.ts'
 import { createHash } from 'node:crypto'
 import run, { withDatabaseAdvisoryLock } from '#db'
 
@@ -40,6 +41,8 @@ export function startContractSync() {
         busy = true
         try {
             await withDatabaseAdvisoryLock('billing-contract-sync', async query => {
+                try { await deliverBillingAlerts(query) }
+                catch { console.warn('Billing alert delivery unavailable') }
                 const plans = await query(`SELECT e.user_id,e.quotas,s.current_period_start starts,s.current_period_end ends
                     FROM billing_entitlements e JOIN billing_subscriptions s ON s.user_id=e.user_id AND s.plan_id=e.plan_id
                     AND s.stripe_subscription_id=e.quotas->>'subscriptionId'

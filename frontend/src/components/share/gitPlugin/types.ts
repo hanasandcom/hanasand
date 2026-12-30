@@ -41,7 +41,7 @@ export type GitPluginState = {
     languageOverview: LanguageStat[]
     isSignedIn: boolean
     currentInput: string
-    syncRepository(mode: 'import' | 'pull', options?: { automatic?: boolean }): Promise<void>
+    syncRepository(mode: 'import' | 'pull', options?: { automatic?: boolean, gitlabToken?: string }): Promise<void>
     loadGitStatus(repositoryId?: string): Promise<void>
     pullGitWorkspace(): Promise<void>
     commitSelectedFiles(): Promise<void>

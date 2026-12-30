@@ -30,7 +30,7 @@ test('deployment evidence includes the service but excludes raw launch output an
     expect(result).not.toContain('private')
 })
 
-test('only a matching, unambiguous GitHub root may use the VM deployment bridge',()=>{
+test('only a matching, unambiguous provider root may use the VM deployment bridge',()=>{
     const repo = {sourceUrl:'https://github.com/acme/shop/tree/main', fullName:'acme/shop', branch:'main',sourcePath:''}
     expect(canDeploySource(repo)).toBe(true)
     expect(canDeploySource({...repo,sourceUrl:'https://github.com/acme/shop.git'})).toBe(true)
@@ -40,4 +40,11 @@ test('only a matching, unambiguous GitHub root may use the VM deployment bridge'
         expect(canDeploySource({...repo,sourceUrl})).toBe(false)
     expect(canDeploySource({...repo,sourcePath:'subdir'})).toBe(false)
     expect(canDeploySource({...repo,fullName:'gitlab.com/acme/shop'})).toBe(false)
+})
+
+test('GitLab nested paths match the complete repository',()=>{
+    const repo = {sourceUrl:'https://gitlab.com/org/team/shop/tree/main', fullName:'gitlab.com/org/team/shop', branch:'main',sourcePath:''}
+    expect(canDeploySource(repo)).toBe(true)
+    expect(canDeploySource({...repo,sourceUrl:'https://gitlab.com/team/shop'})).toBe(false)
+    expect(canDeploySource({...repo,sourceUrl:'https://github.com/team/shop'})).toBe(false)
 })

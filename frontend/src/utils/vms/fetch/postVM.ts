@@ -19,6 +19,7 @@ export type CreateVmRequest = Pick<VM, 'name'> & {
     minecraft_addons?: string[],
     website?: VmWebsitePlan | null,
     organization_id?: string | null,
+    deployment_preview?: boolean
     automatic_starter_name?: boolean | 'retry'
     project_files?: Array<{ path: string, content: string }>
 }

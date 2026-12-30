@@ -40,6 +40,7 @@ export function useDeploymentActions(state: WorkbenchState, activeConversation: 
                 method: 'POST',
                 body: JSON.stringify({
                     conversationId: activeConversation.id,
+                    expectedRepositoryId: source.id,
                     vmName: targetVmName,
                     port,
                     healthPath,
