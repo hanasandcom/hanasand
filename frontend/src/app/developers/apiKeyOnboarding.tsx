@@ -2,7 +2,6 @@
 
 import { eventExample } from './eventExample'
 import Link from 'next/link'
-import { createPortal } from 'react-dom'
 import { ArrowRight, CheckCircle2, LoaderCircle, Plus, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -11,7 +10,6 @@ import { errorMessage, responseJson } from './apiKeyOnboardingData'
 import type { ApiKey, Organization } from './apiKeyOnboardingTypes'
 
 export default function ApiKeyOnboarding({ server }: { server: string }) {
-    const [headerAction, setHeaderAction] = useState<HTMLElement | null>(null)
     const [state, setState] = useState<'loading' | 'signed-out' | 'ready' | 'error'>('loading')
     const [organizations, setOrganizations] = useState<Organization[]>([])
     const [organizationId, setOrganizationId] = useState('')
@@ -22,7 +20,6 @@ export default function ApiKeyOnboarding({ server }: { server: string }) {
     const [confirmRevoke, setConfirmRevoke] = useState('')
 
     useEffect(() => {
-        setHeaderAction(document.getElementById('api-key-header-action'))
         void loadOrganizations()
     }, [])
 
@@ -148,17 +145,16 @@ export default function ApiKeyOnboarding({ server }: { server: string }) {
 
     return (
         <section id='api-access' className='scroll-mt-24 border-b border-ui-border bg-ui-canvas'>
-            {headerAction && createPortal(state === 'signed-out' ? (
-                <Link href='/register?path=%2Fdevelopers%23api-access' className={headerActionClass}>Create account<ArrowRight className='h-4 w-4' /></Link>
-            ) : state === 'ready' && !activeKey ? (
-                <button type='submit' form={selected ? 'create-api-key-form' : 'create-api-organization-form'} disabled={Boolean(busy)} className={headerActionClass}>
-                    {busy === 'load' ? 'Loading…' : busy ? 'Creating…' : selected ? 'Create API key' : 'Create organization'}<ArrowRight className='h-4 w-4' />
-                </button>
-            ) : null, headerAction)}
             <div className='mx-auto grid max-w-7xl gap-6 px-4 py-6 md:px-8'>
                 <div className='max-w-3xl'>
-                    <p className='text-sm font-semibold uppercase text-ui-primary'>Customer onboarding</p>
-                    <h2 className='mt-2 text-3xl font-semibold'>Organization, API key, first request.</h2>
+                    <div id='api-key-header-action' className='mb-4'>
+                        {state === 'ready' && !activeKey && (
+                            <button type='submit' form={selected ? 'create-api-key-form' : 'create-api-organization-form'} disabled={Boolean(busy)} className={headerActionClass}>
+                                {busy === 'load' ? 'Loading…' : busy ? 'Creating…' : selected ? 'Create API key' : 'Create organization'}<ArrowRight className='h-4 w-4' />
+                            </button>
+                        )}
+                    </div>
+                    <h2 className='text-2xl font-medium tracking-tight'>Organization, API key, first request.</h2>
                     <p className='mt-3 text-sm leading-7 text-ui-muted'>New keys allow event intake through POST /mill. Each key is for one organization, expires after 90 days, and is shown only once.</p>
                 </div>
 
@@ -175,7 +171,7 @@ export default function ApiKeyOnboarding({ server }: { server: string }) {
                 {state === 'error' ? <StateLine icon={<ShieldCheck className='h-4 w-4 text-ui-text' />} text={message || 'API access onboarding is temporarily unavailable.'} /> : null}
 
                 {state === 'ready' ? (
-                    <div className='grid gap-4 lg:grid-cols-3'>
+                    <div className='grid items-start gap-4 lg:grid-cols-[1fr_1fr_1.4fr]'>
                         <OrganizationStep organizations={organizations} organizationId={organizationId} busy={busy} onSelect={selectOrganization} onCreate={createOrganization} />
                         <ApiKeyStep selected={Boolean(selected)} activeKey={activeKey} busy={busy} confirmRevoke={confirmRevoke} onCreate={createApiKey} onRevoke={revokeApiKey} />
                         <FirstRequestStep secret={secret} code={firstRequest} />
