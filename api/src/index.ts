@@ -1,3 +1,4 @@
+import { startTelemetry } from './utils/telemetry/worker.ts'
 import { startMobilePush } from './utils/mobilePush.ts'
 import { startDomainChecks } from './routes/applicationDomains.ts'
 import { startBackups } from './utils/vms/backupScheduler.ts'
@@ -209,7 +210,7 @@ async function start() {
         if (!httpWorkerOnly && !recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
             if (config.vm_host_id !== 'staging-disabled' && !deploymentCandidateOnly) {
                 let stops: (() => void)[] = []
-                const start = () => { stops = [startRecovery(), startAutoscaling(), startBackups()] }
+                const start = () => { stops = [startRecovery(), startTelemetry(), startAutoscaling(), startBackups()] }
                 if (preparing) process.once('SIGUSR2', start)
                 else start()
                 fastify.addHook('onClose', async () => { stops.forEach(stop => stop()) })

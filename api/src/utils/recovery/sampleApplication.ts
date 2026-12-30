@@ -1,3 +1,4 @@
+import { parseTelemetry, safePath } from '../telemetry/model.ts'
 import config from '#constants'
 import { physicalName } from '../vms/nginxInstances.ts'
 import { getLocalLxdInstance, lxdProjectPath, lxdRequest, waitForLxdOperation } from '../vms/lxd.ts'
@@ -5,7 +6,15 @@ import { parseStats, statsScript } from './applicationStats.ts'
 
 type Exec = { status: string, metadata: { return: number, output?: Record<string, string> } }
 
-export async function sampleApplication(vm: string, service: string, port: string) {
+export const sampleApplication = (vm: string, service: string, port: string) =>
+    read(vm, service, port, [], text => parseStats(text))
+
+export function readTelemetry(vm: string, service: string, port: string, path: string) {
+    if (!safePath(path)) throw Error('Invalid health endpoint')
+    return read(vm, service, port, [path], parseTelemetry)
+}
+
+async function read<T>(vm: string, service: string, port: string, args: string[], parse: (text: string) => T) {
     if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(vm) || !/^[a-z0-9-]{1,48}$/.test(service)
         || !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) throw Error('Bad target')
     const machine = await getLocalLxdInstance(vm)
@@ -16,7 +25,7 @@ export async function sampleApplication(vm: string, service: string, port: strin
     // LXD returns log URLs for the physical guest even when exec used an assigned pool alias.
     const outputBase = '/1.0/instances/' + encodeURIComponent(await physicalName(vm))
     const started = await lxdRequest(base + '/exec', { method: 'POST', timeout: 10000, body: {
-        command: ['/usr/bin/timeout', '15', '/usr/bin/python3', '-I', '-c', statsScript, vm, service, port],
+        command: ['/usr/bin/timeout', '15', '/usr/bin/python3', '-I', '-c', statsScript, vm, service, port, ...args],
         'record-output': true, 'wait-for-websocket': false, interactive: false,
     } })
     const result = await waitForLxdOperation<Exec>(started.operation, 20)
@@ -38,7 +47,7 @@ export async function sampleApplication(vm: string, service: string, port: strin
         let text = ''
         for (;;) {
             const { done, value } = await reader.read()
-            if (done) return parseStats(text + decoder.decode())
+            if (done) return parse(text + decoder.decode())
             text += decoder.decode(value, { stream: true })
             if (text.length > 8192) {
                 await reader.cancel()

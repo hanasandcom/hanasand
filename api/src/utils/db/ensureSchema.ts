@@ -1,3 +1,4 @@
+import { ensureTelemetrySchema } from '../telemetry/store.ts'
 import { readFile } from 'node:fs/promises'
 import ensurePackageUsage from './packageUsageSchema.ts'
 import { ensureVmCatalog } from '../vms/catalog.ts'
@@ -144,6 +145,7 @@ async function applySchema() {
     await ensureVmLifecycleSchema()
     await ensureAutoscaling()
     await ensureRecoverySchema()
+    await ensureTelemetrySchema()
     await ensureVmPublicPortsSchema()
     const pushSchema = await readFile(new URL('../mobilePush.sql', import.meta.url), 'utf8')
     for (const statement of pushSchema.split(';')) if (statement.trim()) await queryOnce(statement)

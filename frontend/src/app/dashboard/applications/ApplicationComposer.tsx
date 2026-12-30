@@ -47,7 +47,7 @@ function VmScaling({ name }: { name: string }) {
 }
 
 export default function ApplicationComposer({ app }: { app: AppTarget }) {
-    const [plan, setPlan] = useState(() => initialPlan(app.guestPort))
+    const [plan, setPlan] = useState(() => initialPlan(app.guestPort, true))
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
     const [doc, select] = useState<keyof ReturnType<typeof composeFiles>>('docker-compose.yml')
@@ -79,7 +79,7 @@ export default function ApplicationComposer({ app }: { app: AppTarget }) {
             <Boxes size={18}/> Compose services and scale
         </summary>
         <div className='mt-4 grid min-w-0 gap-4'>
-            <p>Build a new Docker Compose plan for {app.serviceName}. Start with the launch port, then export or review a separate managed copy below.</p>
+            <p>Build a new Docker Compose plan for {app.serviceName}. The suggested VM port is separate from your launch. Check that it’s free before deploying.</p>
             <fieldset disabled={busy} className='grid min-w-0 gap-3'>
                 <div className='grid min-w-0 gap-3 sm:grid-cols-3'>
                     {([['port', 'VM port'], ['container', 'Web container port'], ['path', 'Health path']] as const)
@@ -91,9 +91,9 @@ export default function ApplicationComposer({ app }: { app: AppTarget }) {
                 </div>
                 <label className='flex items-center gap-2'>
                     <input type='checkbox' checked={plan.expose} onChange={e => change({ expose: e.target.checked })}/>
-                    Bind the gateway to all VM interfaces for external routing
+                    Export only · Bind the gateway to all VM interfaces
                 </label>
-                {plan.expose && <p role='status'>The port may be reachable directly after deployment. Check your firewall and app authentication.</p>}
+                {plan.expose && <p role='status'>Running the exported project may expose this port directly. Check your firewall and app authentication.</p>}
                 <ComposeDiagram plan={plan} change={change}/>
                 <p>{count} containers · One VM · Use stateless web replicas or shared sessions.</p>
                 {plan.postgres && <p className='wrap-anywhere'>For an exported project, set up /etc/hanasand/{app.serviceName}/db-password on the VM.

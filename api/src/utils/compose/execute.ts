@@ -1,3 +1,4 @@
+import { withInput } from './transfer.ts'
 import { createHash } from 'node:crypto'
 import config from '#constants'
 import { getLocalLxdInstance, lxdProjectPath, lxdRequest, waitForLxdOperation } from '#utils/vms/lxd.ts'
@@ -17,11 +18,17 @@ export async function execute(target: Target, owner: string, command: Command) {
     if (!uuid || instance.type !== 'virtual-machine' || instance.status !== 'Running' || instance.ephemeral
         || instance.config?.['user.hanasand.delete_after'] || instance.config?.['user.hanasand.transfer']) throw Error('VM unavailable')
     const scope = createHash('sha256').update(JSON.stringify([owner, vm, service, uuid])).digest('hex').slice(0,40)
+    const databaseScopes = Object.fromEntries(['postgres','redis'].map(engine => [engine,
+        createHash('sha256').update(JSON.stringify([owner,vm,uuid,service,engine])).digest('hex')]))
     const base = '/1.0/instances/' + encodeURIComponent(vm)
     const seconds = command.action === 'inspect' ? 14 : 180
+    return withInput(base, command, payload => invoke(base, seconds, target, scope, { ...payload, databaseScopes }))
+}
+
+async function invoke(base: string, seconds: number, target: Target, scope: string, payload: object) {
     const started = await lxdRequest(base + '/exec', { method: 'POST', timeout: 10000, body: {
         command: ['/usr/bin/timeout','-k','5',String(seconds),'/usr/bin/python3','-I','-c',guest,
-            JSON.stringify(target),JSON.stringify(command),JSON.stringify(scope)],
+            JSON.stringify(target),JSON.stringify(payload),JSON.stringify(scope)],
         'record-output': true, 'wait-for-websocket': false, interactive: false,
     } })
     if (!started.operation) throw Error('Missing operation')

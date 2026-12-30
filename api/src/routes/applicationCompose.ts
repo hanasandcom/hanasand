@@ -7,7 +7,7 @@ import { execute } from '#utils/compose/execute.ts'
 import { command } from '#utils/compose/policy.ts'
 
 export function registerApplicationCompose(app: FastifyInstance) {
-    app.post<{Params: {id: string}}>('/applications/:id/compose', { bodyLimit: 2048 }, async (req,res) => {
+    app.post<{Params: {id: string}}>('/applications/:id/compose', { bodyLimit: 65536 }, async (req,res) => {
         res.header('Cache-Control','private, no-store')
         if (req.headers['x-impersonating-id'] || req.headers['x-impersonation-token'] || req.headers['x-api-key']
             || req.headers['x-organization-id'] || ('apiKeyAuth' in req && req.apiKeyAuth)
@@ -40,6 +40,11 @@ export function registerApplicationCompose(app: FastifyInstance) {
                 catch {
                     return res.code(409).send({ error: 'Requires Docker and one running Compose web image without mounts on the launch port.' })
                 }
+            }
+            if ('plan' in input && input.plan?.publicHttp) {
+                const conflict = await run('SELECT 1 FROM vm_public_ports WHERE vm_name=$1 AND guest_port=$2 LIMIT 1',
+                    [current.vm, input.plan.port])
+                if (conflict.rows.length) return res.code(409).send({ error: 'Remove the existing public route on this port first.' })
             }
             const audit = (phase: 'requested'|'completed'|'failed') => recordSystemEvent(req, {
                 actionType: 'vm.compose.' + action + '.' + phase, actorId: owner, targetType: 'vm', targetId: current.vm,

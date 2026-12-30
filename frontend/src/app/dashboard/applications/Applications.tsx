@@ -2,9 +2,10 @@
 
 import {useState} from 'react'
 import Link from 'next/link'
-import {Activity, Boxes, ScrollText, Globe, History, Bell, GitBranch, HardDrive, Server} from 'lucide-react'
+import {Activity, Database, Boxes, ScrollText, Globe, History, Bell, GitBranch, HardDrive, Server} from 'lucide-react'
 import Delivery, {type DeliveryInput} from './Delivery'
 import SetupProgress from './SetupProgress'
+import ManagedDatabases from './ManagedDatabases'
 import ApplicationOperations from './ApplicationOperations'
 import type {Operation} from '../activity/operations'
 import ApplicationComposer from './ApplicationComposer'
@@ -35,18 +36,24 @@ export default function Applications({apps, selected, connected, input}: {apps: 
     const actions = [
         [Globe, 'Domains', '#domains'], [History, 'Releases & rollback', '#release-controls'],
         [Activity, 'Metrics', '#application-metrics'], [ScrollText, 'Logs', '#application-logs'], [Server, 'Server', '/vms/'+encodeURIComponent(app.vmName)],
-        [GitBranch, 'Delivery', '#delivery'], [HardDrive, 'Backups', '#application-backups'], [Boxes, 'Containers', '#compose'], [Bell, 'Alerts', '/notifications'],
+        [GitBranch, 'Delivery', '#delivery'], [HardDrive, 'Backups', '#application-backups'], [Boxes, 'Containers', '#compose'], [Database, 'Databases', '#managed-databases'], [Bell, 'Alerts', '/notifications'],
     ] as const
     return <>
         <h2 className='text-xl font-semibold wrap-anywhere'>{app.serviceName} · {app.vmName}</h2>
         <nav aria-label='Application tools' className='flex flex-wrap gap-2'>
             {actions.map(([Icon, label, href]) => <Link key={label} href={href}
+                onClick={event=>{
+                    if (!href.startsWith('#') || event.metaKey || event.ctrlKey || event.shiftKey) return
+                    const panel = document.getElementById(href.slice(1))
+                    if (panel instanceof HTMLDetailsElement) panel.open = true
+                }}
                 className='flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-ui-raised'><Icon size={16}/>{label}</Link>)}
         </nav>
         {app.website && <a href={'https://'+app.website+'/'} target='_blank' rel='noopener noreferrer' className='block underline wrap-anywhere'>Open {app.website} ↗</a>}
         <Delivery key={app.id} app={app} input={input}/>
         <ApplicationOperations key={'ops-'+app.id} app={app}/>
         <ServiceOverview targets={apps} selected={app} application/>
+        <ManagedDatabases app={app}/>
         <ApplicationComposer app={app}/>
         <ReleaseControls scope={app}/>
     </>

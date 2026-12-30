@@ -1,3 +1,5 @@
+import { registerManagedDatabases } from './routes/managedDatabases.ts'
+import { registerComposePublication } from './routes/composePublication.ts'
 import { registerApplicationOperations } from './routes/applicationOperations.ts'
 import { registerApplicationCompose } from './routes/applicationCompose.ts'
 import { registerBusinessReport } from './routes/businessReport.ts'
@@ -43,6 +45,8 @@ export default async function apiRoutes(fastify: FastifyInstance) {
     registerApplicationDomains(fastify)
     registerMobilePush(fastify)
     registerApplicationCompose(fastify)
+    registerComposePublication(fastify)
+    registerManagedDatabases(fastify)
     registerApplicationOperations(fastify)
     registerAutoscaling(fastify)
     registerSnapshots(fastify)

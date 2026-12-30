@@ -4,8 +4,9 @@ export type ComposePlan = {
     postgres: boolean, redis: boolean, expose: boolean,
 }
 
-export function initialPlan(port = 3000): ComposePlan {
-    return { port: String(port), container: String(port), path: '/', replicas: 2, workers: 0,
+export function initialPlan(port = 3000, separate = false): ComposePlan {
+    const suggested = port >= 1024 && port < 65535 ? port + 1 : 8080
+    return { port: String(separate ? suggested : port), container: String(port), path: '/', replicas: 2, workers: 0,
         postgres: false, redis: false, expose: false }
 }
 

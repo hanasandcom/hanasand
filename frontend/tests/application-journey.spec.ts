@@ -17,6 +17,7 @@ import {AppRouterContext} from 'next/dist/shared/lib/app-router-context.shared-r
 import WorkspaceProvider from './src/components/organizations/workspaceProvider'
 import {SearchParamsContext,PathnameContext} from 'next/dist/shared/lib/hooks-client-context.shared-runtime'
 import Launch from './src/app/dashboard/deployments/launch'
+import ComposePublication from './src/app/dashboard/applications/ComposePublication'
 import ServiceDomains from './src/app/dashboard/deployments/ServiceDomains'
 const target = {name:'e2e-app-north', manageable:true, status:'running', personal:true}
 const source = {id:'chat',name:'fixture/web',repositoryId:'git',branch:'main',title:'Web',deployable:true,
@@ -25,7 +26,8 @@ const deployment = {id:'run',guestPort:3000,serviceName:'web',status:'running'}
 createRoot(document.querySelector('#root')).render(<AppRouterContext.Provider value={{refresh(){},prefetch(){}}}>
 <SearchParamsContext.Provider value={new URLSearchParams(location.search)}><PathnameContext.Provider value={location.pathname}>
 <WorkspaceProvider initial={null} enabled>{location.search==='?new=1' ? <Launch targets={[target]} sources={[source]} allowPreview deployments={[]}
-    quota={{remaining:3,runningRemaining:1}}/> : <ServiceDomains name={target.name} deployment={deployment}/>}
+    quota={{remaining:3,runningRemaining:1}}/> : location.search==='?stack' ?
+    <ComposePublication app={{...deployment,vmName:target.name}} port={8080} version={'a'.repeat(64)}/> : <ServiceDomains name={target.name} deployment={deployment}/>}
 </WorkspaceProvider></PathnameContext.Provider></SearchParamsContext.Provider></AppRouterContext.Provider>)`
     return execFileSync('bun', ['-'], { cwd: process.cwd(), maxBuffer: 10000000, encoding: 'utf8', input: `
 const result=await Bun.build({entrypoints:['virtual:app'],target:'browser',define:{'process.env.NODE_ENV':'"production"'},
@@ -77,9 +79,11 @@ async function localSession(page: Page) {
         if (path === services && request.method() === 'GET') return route.fulfill({ json: {
             services: published ? [published] : [], canManage: true, hostname: fixture.vm + '.hanasand.com',
         } })
-        if (launched && path === services && request.method() === 'POST' && !published) {
+        const stack = path==='/api/backend/applications/run/publish/'+fixture.vm
+        if ((stack || (launched && path === services)) && request.method() === 'POST' && !published) {
             const { name, type, port } = request.postDataJSON()
-            expect({ type, port }).toEqual({ type: 'http', port: 3000 })
+            expect({ type, port }).toEqual({ type: 'http', port: stack ? 8080 : 3000 })
+            if (stack) expect(request.postDataJSON()).toMatchObject({version:'a'.repeat(64),confirm:name+'.hanasand.com'})
             published = { name, type, port, hostname: name + '.hanasand.com', id: '11' }
             return route.fulfill({ status: 201, json: published })
         }
@@ -177,4 +181,18 @@ test('opt-in disposable application deployment', async ({ browser }) => {
     const context = await browser.newContext({ storageState: env.APP_E2E_STATE, serviceWorkers: 'block' })
     try { await walkthrough(await context.newPage(), { origin, vm, user, repo, source }) }
     finally { await context.close() }
+})
+
+test('a public stack requires confirming the hostname and uses its verified port',async ({page})=>{
+    await localSession(page)
+    await page.goto(fixture.origin+'/applications?stack')
+    await page.getByText('Publish web stack').click()
+    await expect(page.getByLabel('Guest HTTP port')).not.toBeEditable()
+    await page.getByLabel(/Website name/).fill('stack-shop')
+    await page.getByRole('button',{name:'Review public access'}).click()
+    const submit=page.getByRole('button',{name:'Publish publicly'})
+    await expect(submit).toBeDisabled()
+    await page.getByLabel(/Type stack-shop/).fill('stack-shop.hanasand.com')
+    await submit.click()
+    await expect(page.getByRole('article')).toContainText('Guest port 8080')
 })

@@ -9,6 +9,7 @@ import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
 import type { Operation } from '../activity/operations'
 import Recovery from '../activity/recovery'
 import ServiceWatch from '../activity/serviceWatch'
+import ApplicationHistory from './ApplicationHistory'
 import ApplicationLogs from './ApplicationLogs'
 
 export type Sample = {
@@ -85,6 +86,7 @@ function Telemetry({ app }: { app: Operation }) {
     const last = rows.at(-1)
     return <>
         <section id='application-metrics' className={panel}>
+            <ApplicationHistory id={app.id}/>
             <div className='flex flex-wrap items-center justify-between gap-2'>
                 <h3 className='font-semibold'>Container metrics</h3>
                 {eligible && <div className='flex gap-2'>

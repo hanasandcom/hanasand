@@ -1,5 +1,7 @@
+import { guestRuntime } from './guestRuntime.ts'
+
 // All artifacts are generated in the guest. Credentials never cross the VM boundary.
-export const guestConfig = String.raw`
+export const guestConfig = guestRuntime + String.raw`
 def topology(state):
     plan = state['plan']
     common = {'restart':'unless-stopped','mem_limit':'512m','cpus':0.5,'pids_limit':256,
@@ -10,7 +12,8 @@ def topology(state):
     deps = {}
     web = {**common,'image':state['project']+':web','pull_policy':'never','environment':env,
            'security_opt':['no-new-privileges:true'],'cap_drop':['ALL']}
-    services = {'web':web,'gateway':{**common,'image':'nginx:1.28-alpine','ports':['127.0.0.1:%d:80'%plan['port']],
+    bind = '0.0.0.0' if plan.get('publicHttp') else '127.0.0.1'
+    services = {'web':web,'gateway':{**common,'image':'nginx:1.28-alpine','ports':['%s:%d:80'%(bind,plan['port'])],
         'volumes':['./gateway.conf:/etc/nginx/conf.d/default.conf:ro'],'depends_on':['web'],
         'healthcheck':check('wget','-q','-O','/dev/null','http://127.0.0.1'+plan['path'])}}
     model = {'services':services}
@@ -32,7 +35,7 @@ def topology(state):
             'volumes':['redisdata:/data'],'healthcheck':check('redis-cli','ping')}
         deps['cache'] = {'condition':'service_healthy'}
     if deps: web['depends_on'] = deps
-    return model
+    return runtime(model,state)
 
 def gateway(port):
     return """resolver 127.0.0.11 valid=5s ipv6=off;

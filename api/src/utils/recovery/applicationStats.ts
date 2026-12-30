@@ -2,7 +2,7 @@
 // Return counters and event categories. Keep log lines and config inside the guest.
 export const statsScript = String.raw`
 import json, os, pwd, re, subprocess, sys
-login, service, port = sys.argv[1:]
+login, service, port = sys.argv[1:4]
 root = os.path.join(pwd.getpwnam(login).pw_dir, 'apps', service)
 def docker(*args):
     return subprocess.check_output(['/usr/bin/docker', *args], timeout=6, stderr=subprocess.DEVNULL).decode().strip()
@@ -13,7 +13,8 @@ for item in json.loads(docker('inspect', '--type=container', *ids)):
     labels = item['Config']['Labels']
     if not labels.get('com.docker.compose.project') or labels.get('com.docker.compose.project.working_dir') != root: continue
     ports = item['NetworkSettings']['Ports'] or {}
-    if any(p.get('HostPort') == port for k, items in ports.items() if k.endswith('/tcp') for p in (items or [])):
+    if any(p.get('HostPort') == port and (len(sys.argv)==4 or p.get('HostIp') in ('127.0.0.1','0.0.0.0'))
+           for k, items in ports.items() if k.endswith('/tcp') for p in (items or [])):
         matches.append(item)
 if len(matches) != 1: sys.exit(3)
 item = matches[0]
@@ -23,6 +24,24 @@ stats = json.loads(docker('stats','--no-stream','--format','{{json .}}',cid))
 def mib(value):
     number, unit = re.fullmatch(r'([0-9.]+)(B|KiB|MiB|GiB|TiB)',value.strip()).groups()
     return round(float(number)*1024**(['B','KiB','MiB','GiB','TiB'].index(unit)-2),3)
+if len(sys.argv)>4:
+    import http.client, time
+    def mb(value):
+        number, unit = re.fullmatch(r'([0-9.]+)(B|kB|KB|MB|GB|TB|PB)',value.strip()).groups()
+        return round(float(number)*1000**(['B','kB','MB','GB','TB','PB'].index(unit.replace('KB','kB'))-2),6)
+    incoming, outgoing = map(mb,stats['NetIO'].split('/'))
+    status, latency = 0, None
+    client = http.client.HTTPConnection('127.0.0.1',int(port),timeout=2)
+    try:
+        start = time.monotonic()
+        client.request('GET',sys.argv[4],headers={'Connection':'close','User-Agent':'HanasandHealth/1'})
+        status = client.getresponse().status
+        latency = round((time.monotonic()-start)*1000,1)
+    except (OSError,http.client.HTTPException): pass
+    finally: client.close()
+    print(json.dumps(dict(cpu=float(stats['CPUPerc'].rstrip('%')), memory=mib(stats['MemUsage'].split('/')[0]),
+                          incoming=incoming,outgoing=outgoing,status=status,latency=latency)))
+    sys.exit(0)
 events = []
 try:
     with subprocess.Popen(['/usr/bin/docker','logs','--since','15m','--timestamps','--tail','100',cid],

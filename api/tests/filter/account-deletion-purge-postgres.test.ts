@@ -74,6 +74,8 @@ test.skipIf(!port)('purges only due accounts and retries provider failures', asy
             user_id text PRIMARY KEY,
             attempt_order bigint NOT NULL DEFAULT nextval('account_deletion_purge_attempt_order_seq')
         );
+        CREATE TABLE application_telemetry(id text PRIMARY KEY,owner_id text);
+        CREATE TABLE application_samples(policy text REFERENCES application_telemetry(id) ON DELETE CASCADE);
         CREATE TABLE article_ownership(article_id text,owner_id text);
         CREATE TABLE articles(id text PRIMARY KEY,body text NOT NULL);
         CREATE TABLE share(id text PRIMARY KEY,organization_id text,owner text NOT NULL,parent text);
@@ -90,6 +92,8 @@ test.skipIf(!port)('purges only due accounts and retries provider failures', asy
         INSERT INTO mail_accounts(user_id,mail_username) VALUES('due-user','due-mail');
         INSERT INTO tokens(id,token) VALUES('due-user','due-token'),('future-user','future-token');
         INSERT INTO articles(id,body) VALUES('public-article','Public article remains');
+        INSERT INTO application_telemetry VALUES('a','due-user'),('b','other-user');
+        INSERT INTO application_samples VALUES('a'),('b');
         INSERT INTO article_ownership(article_id,owner_id) VALUES('public-article','due-user');
         INSERT INTO share(id,organization_id,owner,parent) VALUES
             ('personal-root',NULL,'due-user',''),('personal-child',NULL,'other-user','personal-root'),
@@ -128,6 +132,7 @@ test.skipIf(!port)('purges only due accounts and retries provider failures', asy
     expect((await query('SELECT id FROM users WHERE id = \'future-user\'')).rows).toEqual([{ id: 'future-user' }])
     expect((await query('SELECT token FROM tokens')).rows).toEqual([{ token: 'future-token' }])
     expect((await query('SELECT body FROM articles WHERE id=\'public-article\'')).rows).toEqual([{ body: 'Public article remains' }])
+    expect((await query('SELECT * FROM application_samples')).rows).toEqual([{ policy: 'b' }])
     expect((await query('SELECT * FROM article_ownership')).rows).toHaveLength(0)
     expect((await query('SELECT id FROM share')).rows).toEqual([{ id: 'organization-share' }])
     expect((await query('SELECT owner FROM share WHERE id=\'organization-share\'')).rows[0].owner).toBe('')

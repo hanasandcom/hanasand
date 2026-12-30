@@ -9,6 +9,7 @@ let samples = 0
 let eligible = true
 let rotate = false
 mock.module('#utils/auth/tokenWrapper.ts', () => ({ default: async () => ({ valid: !!owner, id: owner }) }))
+mock.module('#utils/telemetry/store.ts', () => ({ history: async () => null, configure: async () => false }))
 mock.module('#db', () => ({
     tryWithDatabaseAdvisoryLock: async (key: string, work: () => Promise<unknown>) => {
         assert.equal(key, 'vm-lifecycle:vm')
@@ -35,8 +36,12 @@ const { registerApplicationOperations } = await import('../src/routes/applicatio
 const app = Fastify()
 registerApplicationOperations(app)
 const poll = (headers = {}) => app.inject({ method: 'POST', url: '/service-console/d1/operations', headers, payload: {} })
-for (const header of ['x-api-key', 'x-impersonation-token', 'x-impersonating-id', 'sec-fetch-site']) {
+for (const header of ['x-organization-id', 'x-api-key', 'x-impersonation-token', 'x-impersonating-id', 'sec-fetch-site']) {
     assert.equal((await poll({ [header]: 'cross-site' })).statusCode, 403)
+}
+for (const method of ['GET', 'POST'] as const) {
+    const response = await app.inject({ method, url: '/service-console/d1/telemetry', headers: { 'x-organization-id': 'other' } })
+    assert.equal(response.statusCode, 403)
 }
 owner = ''
 assert.equal((await poll()).statusCode, 403)
