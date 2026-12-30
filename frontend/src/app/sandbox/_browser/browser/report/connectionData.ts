@@ -11,7 +11,13 @@ export function webHost(url?: string){
 }
 
 const services=new Map([
-    ['b-cdn.net','CDN'],['bunnycdn.com','CDN'],['jsdelivr.net','CDN'],['unpkg.com','CDN'],
+    ['gcore.com','CDN'],['stackpathcdn.com','CDN'],['kxcdn.com','CDN'],['staticaly.com','CDN'],
+    ['b-cdn.net','CDN'],['edgekey.net','CDN'],['edgesuite.net','CDN'],['cloudflareinsights.com','Analytics'],
+    ['casalemedia.com','Advertising'],['indexww.com','Advertising'],['openx.com','Advertising'],
+    ['adsrvr.org','Advertising'],['yieldmo.com','Advertising'],['seedtag.com','Advertising'],
+    ['github.io','Shared hosting'],['pages.dev','Shared hosting'],['vercel.app','Shared hosting'],['netlify.app','Shared hosting'],
+
+    ['bunnycdn.com','CDN'],['jsdelivr.net','CDN'],['unpkg.com','CDN'],
     ['cloudfront.net','CDN'],['fastly.net','CDN'],['akamaized.net','CDN'],['cdn77.org','CDN'],
     ['pubmatic.com','Advertising'],['rubiconproject.com','Advertising'],['openx.net','Advertising'],
     ['criteo.com','Advertising'],['adform.net','Advertising'],['smartadserver.com','Advertising'],
@@ -22,6 +28,10 @@ const services=new Map([
     ['adnxs.com','Advertising'],['googletagmanager.com','Tag manager'],['plausible.io','Analytics'],
 ])
 const domain=(host: string)=>getDomain(host,{allowPrivateDomains:true})||host
+
+export function serviceForHost(host: string){
+    return services.get(getDomain(host)||host)
+}
 
 export function connectionGroups(target: string,requests: NetworkRequestRow[],domains: string[]){
     const root=webHost(target)
@@ -40,7 +50,7 @@ export function connectionGroups(target: string,requests: NetworkRequestRow[],do
     return [...groups].map(([host,rows])=>{
         const site=domain(host)
         const external=!!root && domain(root)!==site
-        const service=services.get(getDomain(host)||host)
+        const service=serviceForHost(host)
         const failed=rows.filter(r=>r.failure || (r.status||0)>=400).length
         const insecure=rows.some(r=>/^(http|ws):/i.test(r.url||''))
         return {host,rows,external,service,failed,insecure}

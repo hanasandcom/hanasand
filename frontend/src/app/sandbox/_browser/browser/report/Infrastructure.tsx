@@ -1,7 +1,9 @@
-import {ProfileLink} from '@/components/ti/ProfileLink'
-import {investigationDomain} from '@/components/ti/investigation'
+import {DomainHistory} from './DomainHistory'
+import {domainSnapshot} from './domainObservations'
+import {EvidenceGraph} from './EvidenceGraph'
+import {webHost} from './connectionData'
 import {useEffect,useState} from 'react'
-import {Network,ChevronDown,ShieldAlert} from 'lucide-react'
+import {Network,ChevronDown} from 'lucide-react'
 import {fetchPagedBrowserHistory} from '../historyApi'
 import {browserApiBase} from '../browserSetup'
 import {signals,relationships} from './infrastructureSignals'
@@ -10,6 +12,7 @@ import type {BrowserReport} from './reportTypes'
 export function Infrastructure({report,clientId}: {report: BrowserReport;clientId?: string}){
     const [open,setOpen]=useState(false)
     const [history,setHistory]=useState<ReturnType<typeof signals>[]>([])
+    const [snapshots,setSnapshots]=useState<ReturnType<typeof domainSnapshot>[]>([])
     const [status,setStatus]=useState('')
     useEffect(()=>{
         if(!open||!clientId)return
@@ -18,8 +21,13 @@ export function Infrastructure({report,clientId}: {report: BrowserReport;clientI
             setStatus('Checking recent runs…')
             const {runs}=await fetchPagedBrowserHistory(clientId,0,controller.signal)
             const batches: ReturnType<typeof signals>[]=[]
+            const observed: ReturnType<typeof domainSnapshot>[]=[]
             let missed=0
-            for(const run of runs.filter(r=>r.id!==report.runId).slice(0,5)){
+            const host=webHost(report.target)
+            const recent=runs.filter(r=>r.id!==report.runId)
+            const related=recent.filter(r=>webHost(r.target)===host).slice(0,5)
+            const candidates=[...new Set([...recent.slice(0,5),...related])]
+            for(const run of candidates){
                 if(controller.signal.aborted)return
                 const params=new URLSearchParams({clientId,run:run.id})
                 try{
@@ -29,10 +37,12 @@ export function Infrastructure({report,clientId}: {report: BrowserReport;clientI
                     const saved: BrowserReport=await response.json()
                     if(saved.runId!==run.id)throw Error()
                     batches.push(signals(saved))
+                    observed.push(domainSnapshot(saved,run.startedAt,'/sandbox/'+encodeURIComponent(run.resultId)+'?run='+encodeURIComponent(run.id)))
                 }catch{missed++}
             }
             if(controller.signal.aborted)return
             setHistory(batches)
+            setSnapshots(observed)
             setStatus(['This run',batches.length && batches.length+' recent',missed && missed+' unavailable'].filter(Boolean).join(' · '))
         }
         void load().catch(()=>{if(!controller.signal.aborted)setStatus('Recent runs unavailable')})
@@ -46,11 +56,8 @@ export function Infrastructure({report,clientId}: {report: BrowserReport;clientI
         {open && <div className='pb-3 text-xs text-ui-muted'>
             {status}
             {!links.length && !status.includes('…') && <p className='py-2'>No shared indicators found.</p>}
-            {links.map(g=><div key={g.kind+g.value} className='my-2 rounded-lg border border-ui-border p-3 [overflow-wrap:anywhere]'>
-                <div className='flex items-center gap-2'>{g.flagged && <ShieldAlert size={15}/>}
-                    {g.flagged?'Flagged download · SHA-256':g.kind} · {[g.value,...g.networks].join(' · ')}</div>
-                <div className='mt-2 border-l border-ui-border pl-3 text-sm text-ui-text'>{[...g.hosts].map(h=><div key={h}>{investigationDomain(h)?<ProfileLink value={h}/>:h}</div>)}</div>
-            </div>)}
+            <DomainHistory current={domainSnapshot(report)} history={snapshots}/>
+            <EvidenceGraph links={links} history={history} snapshots={snapshots}/>
             {!!links.length && <p>Shared infrastructure alone does not establish common control.</p>}
         </div>}
     </details>

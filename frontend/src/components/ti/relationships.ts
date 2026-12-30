@@ -73,6 +73,7 @@ export function companyRows(result: TiSearchResponse): ReturnType<typeof actorRo
     if(result.mode!=='scraper' && result.mode!=='live_search')return []
     const rows: ReturnType<typeof actorRows>=[]
     const sectors=new Set<string>()
+    const countries=new Set<string>()
     const name=result.query.trim().toLowerCase()
     const valid=result.recentActivity.filter(item=>!item.contradictingSourceIds?.length &&
         !/reject|contradict|withdraw/i.test(item.reviewState+' '+item.corroborationState) &&
@@ -81,14 +82,16 @@ export function companyRows(result: TiSearchResponse): ReturnType<typeof actorRo
         if(item.victimName?.trim().toLowerCase()!==name)continue
         const source=result.sources.find(s=>item.sourceIds.includes(s.id))
         rows.push({label:item.reviewState==='confirmed'?'Reviewed report':'Name match',value:item.title,sourceId:source?.id,source:source?.name,date:observationDate(item.date)})
-        for(const sector of item.affectedSectors||[])if(sector.trim())sectors.add(sector.trim().toLowerCase())
+        for(const country of item.countries||[])if(country.trim()&&!/unknown|not disclosed|global|worldwide/i.test(country))countries.add(country.trim().toLowerCase())
+        for(const sector of item.affectedSectors||[])if(sector.trim()&&!/^(unknown|other|unspecified|not disclosed)$/i.test(sector.trim()))sectors.add(sector.trim().toLowerCase())
     }
     for(const item of valid){
         if(item.victimName?.trim().toLowerCase()===name)continue
         const sector=item.affectedSectors?.find(value=>sectors.has(value.trim().toLowerCase()))
-        if(!sector)continue
+        const country=item.countries?.find(value=>countries.has(value.trim().toLowerCase()))
+        if(!sector&&!country)continue
         const source=result.sources.find(s=>item.sourceIds.includes(s.id))
-        rows.push({label:'Sector activity · '+sector,value:item.title,sourceId:source?.id,source:source?.name,date:observationDate(item.date)})
+        rows.push({label:[sector && 'Sector activity · '+sector,country && 'Regional activity · '+country].filter(Boolean).join(' · '),value:item.title,sourceId:source?.id,source:source?.name,date:observationDate(item.date)})
     }
     return rows
 }

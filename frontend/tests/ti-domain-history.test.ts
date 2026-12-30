@@ -1,0 +1,37 @@
+import {test,expect} from 'bun:test'
+import {domainSnapshot,registrantSnapshot} from '../src/app/sandbox/_browser/browser/report/domainObservations'
+import {serviceForHost} from '../src/app/sandbox/_browser/browser/report/connectionData'
+import {companyContext} from '../src/components/ti/companyContextData'
+import {companyRows} from '../src/components/ti/relationships'
+import type {TiSearchResponse} from '../src/utils/ti/search/response'
+
+test('isolate destination observations and exclude provider traffic',()=>{
+    const row={url:'https://next.example.org/private?secret=1',ip:'192.0.2.1',tlsIssuer:'Test CA',tlsSubject:'next.example.org',tlsValidTo:1800000000}
+    const value=domainSnapshot({target:'https://example.org',finalUrl:row.url,
+        captures:[{kind:'tool',networkSummary:{recentRequests:[{...row,ip:'192.0.2.4'}]}}],
+        analystReport:{networkEvidence:{recentRequests:[row,{...row,url:'https://third.example',ip:'192.0.2.2'}]}}})
+    expect(value.addresses).toEqual(['192.0.2.1'])
+    expect(value.certificates).toHaveLength(1)
+    expect(JSON.stringify(value)).not.toContain('secret')
+})
+test('registrant history excludes contacts, privacy services and records for other domains',()=>{
+    const record=(org: string)=>JSON.stringify({objectClassName:'domain',ldhName:'example.org',events:[{eventAction:'last update of RDAP database',eventDate:'2024-01-01'}],
+        entities:[{roles:['registrant'],vcardArray:['vcard',[['email',{},'text','private'],['org',{},'text',org]]]}]})
+    expect(registrantSnapshot(record('Example'),'www.example.org')).toEqual({organization:'Example',domain:'example.org',at:Date.parse('2024-01-01')})
+    expect(registrantSnapshot(record('Privacy Proxy'),'example.org')).toBeNull()
+    expect(registrantSnapshot(record('Example'),'another.org')).toBeNull()
+})
+test('service boundaries do not match lookalikes',()=>{
+    expect(serviceForHost('foo.pages.dev')).toBe('Shared hosting')
+    expect(serviceForHost('foo.pages.dev.other.org')).toBeUndefined()
+    expect(serviceForHost('static.kxcdn.com')).toBe('CDN')
+})
+test('group claims and keep regional context separate',()=>{
+    const report={victimName:'Example',sourceIds:['a'],countries:['Norway'],affectedSectors:['Press'],title:'One'}
+    const result={query:'Example',mode:'scraper',sources:[{id:'a',name:'Source'}],recentActivity:[report,{...report,victimName:'Other',affectedSectors:[]}]} as unknown as TiSearchResponse
+    const claim={id:'1',actor:'Actor',company:'Example',status:'claimed',claimedData:'',claimedDataSize:'',claimTime:'2024-01-02'}
+    const context=companyContext(result,[claim,{...claim,id:'2',claimTime:'2024-01-01'},{...claim,company:'Other',actor:'Other actor'}])
+    expect(context.actors).toHaveLength(1)
+    expect(context.actors[0].first).toBe('2024-01-01')
+    expect(companyRows(result)[1].label).toBe('Regional activity · Norway')
+})

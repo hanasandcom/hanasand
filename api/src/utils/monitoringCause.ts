@@ -6,7 +6,9 @@ import { redactSecretBearingText } from './alerts/discordWebhookFile.ts'
 export function browserWarningCause(message: string) {
     const scores = / · VirusTotal (unavailable|[0-9]+\/[0-9]+) · urlquery (unavailable|[0-9]+)$/.exec(message)
     if (!scores) return null
+    if (message.includes(' · New flagged download from ')) return 'browser:download'
     if (parseInt(scores[1], 10) > 0 || Number(scores[2]) > 0) return 'browser:detection'
+    if (message.includes(' · Destination changed ')) return 'browser:redirect'
     if (scores.includes('unavailable')) return 'browser:coverage'
     return 'browser:visual'
 }

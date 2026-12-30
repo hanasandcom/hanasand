@@ -1,4 +1,5 @@
 'use client'
+import {CompanyContext} from './CompanyContext'
 import {DomainMatches} from './DomainMatches'
 import Link from 'next/link'
 import {useEffect,useState} from 'react'
@@ -44,6 +45,7 @@ export function RelatedEvidence({result}: {result: TiSearchResponse}){
             <ChevronDown className='ml-auto group-open/related:rotate-180' size={15}/>
         </summary>
         {open && <div className='grid gap-2 pb-3 [overflow-wrap:anywhere]'>
+            {!actor && <CompanyContext result={result} claims={failed?[]:claims||[]}/>}
             {rows.map((row,i)=><div key={i} className='grid gap-1 sm:grid-cols-[10rem_1fr]'>
                 <span className='text-ui-muted'>{row.label}</span>
                 <span>{row.term?<ProfileLink value={row.term}>{row.value}</ProfileLink>:row.value}
@@ -57,7 +59,7 @@ export function RelatedEvidence({result}: {result: TiSearchResponse}){
                 <span className='text-xs text-ui-muted'>Suggested watchlist links</span>
                 {candidates.map(c=><span key={c.kind+c.value} title={c.reason}><ProfileLink value={c.value}/></span>)}
             </div>}
-            {failed?<span role='status'>Claim feed unavailable</span>:!claims?<span role='status'>Checking claims…</span>:claims.length?
+            {failed?<span role='status'>Claim feed unavailable</span>:!claims?<span role='status'>Checking claims…</span>:!actor && claims.length?null:claims.length?
                 <div className='grid gap-2'>
                     <span className='text-xs text-ui-muted'>Unverified claims · exact name matches</span>
                     {claims.map(item=><div key={item.id} className='flex flex-wrap items-center gap-2'>
