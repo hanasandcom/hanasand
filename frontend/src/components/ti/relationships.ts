@@ -59,7 +59,9 @@ export function actorRows(result: TiSearchResponse){
         const source=activity.sourceIds.map(id=>sources.get(id)).find(Boolean)
         if(!source || activity.contradictingSourceIds?.length || /reject|contradict|withdraw/i.test(activity.reviewState+' '+activity.corroborationState))continue
         const date=observationDate(activity.date)
-        if(activity.victimName)rows.push({label:'Victim claim',value:activity.victimName,term:activity.victimName,sourceId:source.id,source:source.name,date})
+        if (activity.victimName) rows.push({
+            label: 'Reported victim', value: activity.victimName, term: activity.victimName, sourceId: source.id, source: source.name, date,
+        })
         if(activity.countries?.length)rows.push({label:'Affected regions',value:activity.countries.join(' · '),sourceId:source.id,source:source.name,date})
     }
     for(const value of new Set([...(actor.infrastructure||[]),...(actor.indicators||[])].map(reportDomain).filter(Boolean)))
