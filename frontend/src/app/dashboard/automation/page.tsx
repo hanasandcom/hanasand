@@ -1,3 +1,4 @@
+import ControlCenter from './controlCenter'
 import { investigationDomain } from '@/components/ti/investigation'
 import { DashboardPage } from 'hanasand/dashboard'
 import MonitoringSetup from './MonitoringSetup'
@@ -16,5 +17,9 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
     if (setup === 'dwm') return <DashboardPage><MonitoringSetup /></DashboardPage>
     const initial = await loadAutomations()
     const domain = setup === 'health' || setup === 'sandbox' || setup === 'browser' ? investigationDomain(params?.domain) : ''
-    return <DashboardPage><AutomationsClient key={setup+'-'+domain} setup={setup === 'sandbox' || setup === 'browser' ? setup : undefined} initialDomain={domain} initial={initial} /></DashboardPage>
+    return <DashboardPage>
+        {!setup && <ControlCenter />}
+        <AutomationsClient key={setup+'-'+domain} setup={setup === 'sandbox' || setup === 'browser' ? setup : undefined}
+            initialDomain={domain} initial={initial} />
+    </DashboardPage>
 }

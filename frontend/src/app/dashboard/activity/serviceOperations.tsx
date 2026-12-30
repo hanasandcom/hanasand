@@ -6,25 +6,26 @@ import { evidence } from '@/components/ai/assistant/evidence'
 import { openHomeChat } from '@/components/header/homeChat'
 import { serviceLogsLink } from '@/utils/toolHandoffs'
 import { diagnosis, publicCheck, type Operation } from './operations'
+import ServiceOverview from './serviceOverview'
 import Recovery from './recovery'
 import ServiceWatch from './serviceWatch'
 
-export default function ServiceOperations({ targets }: { targets: Operation[] }) {
-    const [id, select] = useState('')
+export default function ServiceOperations({ targets, selected }: { targets: Operation[], selected?: string }) {
+    const [choice, choose] = useState('')
+    const id = selected || choice
     const target = targets.find(item => item.id === id)
     return <section aria-label='Service operations' className='mb-6 grid gap-3 rounded-xl border border-ui-border p-4 text-sm'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
             <h2 className='font-semibold'>Service operations</h2>
             <Link className='text-xs hover:underline' href='/deployments'>Review deployments ↗</Link>
         </div>
+        {!selected && targets.length > 0 && <select aria-label='Service and VM'
+            className='min-w-0 rounded-lg bg-ui-panel p-2' value={target?.id || ''} onChange={event => choose(event.target.value)}>
+            <option value=''>All services</option>
+            {targets.map(item => <option key={item.id} value={item.id}>{item.serviceName} on {item.vmName}</option>)}
+        </select>}
         {!targets.length ? <p className='text-ui-muted'>Deploy a service to investigate its logs and monitor availability here.</p>
-            : <select className='min-w-0 rounded-lg bg-ui-panel p-3' value={target?.id || ''} aria-label='Service and VM'
-                onChange={event => select(event.target.value)}>
-                <option value=''>Choose a service and VM</option>
-                {targets.map(item => <option key={item.id} value={item.id}>
-                    {item.serviceName} on {item.vmName} · {item.status}
-                </option>)}
-            </select>}
+            : <ServiceOverview targets={targets} selected={target} clear={selected ? undefined : () => choose('')} />}
         {id && !target && <p role='status'>The deployment changed. Select the current service to continue.</p>}
         {target && <Review key={JSON.stringify(target)} target={target} />}
     </section>

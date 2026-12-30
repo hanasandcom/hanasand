@@ -1,3 +1,5 @@
+import { registerVmBackups } from './routes/vmBackups.ts'
+import { registerServiceConsole } from './routes/serviceConsole.ts'
 import { registerServiceRecovery } from './routes/serviceRecovery.ts'
 import { registerAutoscaling } from './routes/vmAutoscaling.ts'
 import { registerSnapshots } from './routes/vmSnapshots.ts'
@@ -30,6 +32,8 @@ export default async function apiRoutes(fastify: FastifyInstance) {
 
     registerMonitorGrants(fastify)
     registerServiceRecovery(fastify)
+    registerVmBackups(fastify)
+    registerServiceConsole(fastify)
     registerAutoscaling(fastify)
     registerSnapshots(fastify)
     await registerCoreRoutes(fastify)

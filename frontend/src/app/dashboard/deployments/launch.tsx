@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import ServiceSettings from './ServiceSettings'
 import RuntimeSecrets, { runtimeValues } from './RuntimeSecrets'
 import { isPreview, provisionPreview } from './previewVm'
 import { useState, useRef, useEffect } from 'react'
@@ -14,6 +15,7 @@ const field = 'block w-full min-w-0 rounded-lg border border-ui-border bg-ui-pan
 type Inputs = Pick<Services, 'targets' | 'sources' | 'allowPreview' | 'deployments' | 'quota'>
 
 export default function Launch({targets, sources, allowPreview, deployments, quota}: Inputs) {
+    const [environmentName, changeEnv] = useState('staging')
     const [priorId, pickPrior] = useState('')
     const [source,choose] = useState(sources[0]?.id)
     const [pending,setPending] = useState(false)
@@ -32,7 +34,8 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
         return probe ? [{ run, probe }] : []
     })
     const prior = profiles.find(entry => entry.run.id === priorId)
-    const blocked = launchBlock(quota, target === '@preview')
+    const replacing = preview && target!=='@preview' && deployments.some(d=>d.vmName===target && d.status==='running')
+    const blocked = launchBlock(replacing && quota ? {...quota, runningRemaining:1} : quota, target === '@preview')
     const formKey = JSON.stringify([selected.id, selected.repositoryId, selected.branch, prior?.run.id])
     return <form className='grid gap-4 rounded-xl border border-ui-border p-4 text-sm text-ui-muted' onSubmit={async event=>{
         event.preventDefault()
@@ -97,7 +100,7 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                 </select>
             </label>}
             {prior && <div className='grid gap-2 text-xs sm:col-span-2'>
-                <p>Copied the port and health path. Choose a target and re-enter any secrets.
+                <p>Copied the port and health path. Choose a target and review its saved variables.
                     Launches use the latest remote branch, which may have changed since this run.</p>
                 {allowPreview && <button type='button' className='justify-self-start rounded-lg bg-ui-raised px-3 py-2 text-ui-text'
                     onClick={() => chooseTarget('@preview')}>Use a new isolated preview</button>}
@@ -106,13 +109,19 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                 ? 'Dedicated staging VM · counts toward your quota until you end the preview.' : stagingNotice}</p>
             <fieldset key={formKey} disabled={!selected.deployable}
                 className='grid min-w-0 gap-3 disabled:opacity-50 sm:col-span-2 sm:grid-cols-2'>
-                <label>Target<select required className={field} name='vmName' value={target} onChange={e=>chooseTarget(e.target.value)}>
+                <label>Target<select required className={field} name='vmName' value={target}
+                    onChange={e=>{changeEnv('staging'); chooseTarget(e.target.value)}}>
                     <option disabled value=''>Choose a VM</option>
                     {allowPreview && <option value='@preview'>New isolated preview VM</option>}{available.map(t=><option
                         key={t.name} value={t.name}>{t.name}</option>)}</select></label>
-                <label>Environment<select key={target} className={field} name='environment'><option
-                    value='staging'>Staging</option>{!preview && <option value='production'>Production</option>}</select></label>
-                {!preview && <RuntimeSecrets key={target}/>}
+                <label>Environment<select className={field} name='environment' value={preview?'staging':environmentName}
+                    onChange={e=>changeEnv(e.target.value)}><option
+                        value='staging'>Staging</option>{!preview && <option value='production'>Production</option>}</select></label>
+                {!preview && <RuntimeSecrets key={target+environmentName}/>}
+                {!preview && !selected.gitlab && selected.owned && available.some(t=>t.name===target && t.personal) &&
+                    <ServiceSettings key={JSON.stringify([target,environmentName,selected.id,selected.branch])}
+                        conversationId={selected.id} vmName={target} environment={environmentName} repositoryId={selected.repositoryId}
+                        name={selected.name} github={!selected.gitlab} branch={selected.branch}/>}
                 {selected.gitlab && selected.owned && <label className='sm:col-span-2' data-private>
                     One-time GitLab token · private repositories only
                     <input key={target} type='password' autoComplete='off' className={field} name='gitlabToken'

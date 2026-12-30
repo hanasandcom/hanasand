@@ -30,10 +30,10 @@ export function operations(runs: Run[], sources: Source[], owner: string) {
             const repo = source && canDeploySource(source) ? source.fullName : ''
             const endpoint = publicCheck(run.healthcheckUrl)
                 || (run.accessPolicy === 'public_preview' ? publicCheck(run.previewUrl) : '')
-            return [{ id, serviceName, vmName, updatedAt, status, endpoint, repo }]
+            return [{ id, createdAt: run.createdAt, serviceName, vmName, updatedAt, status, endpoint, repo }]
         })
 }
-export type Operation = ReturnType<typeof operations>[number]
+export type Operation = Omit<ReturnType<typeof operations>[number], 'createdAt'> & { createdAt?: string }
 
 export function matchingCheck(checks: AgentAutomation[], endpoint: string) {
     return checks.find(check => endpoint && check.status === 'active' && check.monitoringType === 'fetch'

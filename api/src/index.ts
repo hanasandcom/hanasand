@@ -1,3 +1,4 @@
+import { startBackups } from './utils/vms/backupScheduler.ts'
 import { startRecovery } from './utils/recovery/worker.ts'
 import { startAutoscaling } from './utils/vms/autoscaling.ts'
 import config from '#constants'
@@ -197,7 +198,7 @@ async function start() {
         if (!httpWorkerOnly && !recoveryReadOnly() && process.env.AUTH_SERVICE_ONLY !== '1' && process.env.RECOVERY_ESSENTIAL_ONLY !== '1') {
             if (config.vm_host_id !== 'staging-disabled' && !deploymentCandidateOnly) {
                 let stops: (() => void)[] = []
-                const start = () => { stops = [startRecovery(), startAutoscaling()] }
+                const start = () => { stops = [startRecovery(), startAutoscaling(), startBackups()] }
                 if (preparing) process.once('SIGUSR2', start)
                 else start()
                 fastify.addHook('onClose', async () => { stops.forEach(stop => stop()) })

@@ -14,10 +14,10 @@ const field = 'min-w-0 rounded-lg border border-ui-border bg-ui-panel px-3 py-2 
 export default function RuntimeSecrets() {
     const [keys,setKeys] = useState<string[]>([])
     return <section className='grid gap-2 sm:col-span-2' data-private>
-        <button type='button' className='justify-self-start text-ui-text' aria-expanded={!!keys.length}
+        <button data-toggle-secrets type='button' className='justify-self-start text-ui-text' aria-expanded={!!keys.length}
             onClick={()=>setKeys(keys.length ? [] : [''])}>{keys.length ? 'Remove runtime secrets' : '+ Runtime secrets'}</button>
         {!!keys.length && <>
-            <p className='text-xs'>Only deploy to a trusted VM. The service and VM administrators can read these values. Re-enter them on every launch.</p>
+            <p className='text-xs'>The service and VM administrators can read these values. Save below to reuse.</p>
             <input className={field} required name='runtimeService' aria-label='Compose service' placeholder='Compose service, e.g. web'
                 pattern='[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,62}'/>
             {keys.map((key,index)=><div className='grid grid-cols-2 gap-2' key={index}>

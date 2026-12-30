@@ -5,9 +5,12 @@ import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { formatMegabytes } from '@/utils/vms/metricPresentation'
 import type { VmPublicServicesResponse } from '@/utils/vms/fetch/publicServices'
 import { capacityPlan, canProvision, networkAddress } from './capacity'
+import ReplicaGuide from './replicaGuide'
 import ProvisionMachine from './provisionMachine'
 
-type Snapshot = { vm: VM, routes: number | null, plan: ReturnType<typeof capacityPlan> }
+import { forecast } from './forecast'
+
+type Snapshot = { trend: ReturnType<typeof forecast>, vm: VM, routes: number | null, plan: ReturnType<typeof capacityPlan> }
 
 export default function MachineCapacity({ name }: { name: string }) {
     const workspace = useWorkspace()
@@ -42,13 +45,16 @@ function Capacity({ name, workspace }: { name: string, workspace: ReturnType<typ
                 ? capacityPlan(samples.value, name, Date.now()) : null
             const routes =
                 services.status === 'fulfilled' && Array.isArray(services.value?.services) ? services.value.services.length : null
-            setSnapshot({ vm, plan, routes })
+            const trend = samples.status === 'fulfilled' && Array.isArray(samples.value)
+                ? forecast(samples.value, name, Date.now()) : null
+            setSnapshot({ vm, plan, routes, trend })
         })
         return () => controller.abort()
     }, [name, organizationId, version])
 
     if (!snapshot && !error) return <p className='p-3 text-xs text-ui-muted' role='status'>Loading network and usage…</p>
     const plan = snapshot?.plan
+    const trend = snapshot?.trend
     return <section aria-label={'Capacity for ' + name} className='grid gap-3 rounded-lg border border-ui-border p-3 text-sm'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
             <h2 className='font-semibold'>Network and capacity</h2>
@@ -69,11 +75,26 @@ function Capacity({ name, workspace }: { name: string, workspace: ReturnType<typ
                 <p className='text-xs text-ui-muted'>Includes 25% above observed peaks, rounded up with a floor of 1 vCPU,
                     2 GiB memory and 20 GiB disk. Check that the sample covers your busiest period.</p>
             </> : <p className='text-ui-muted'>No sizing estimate. Five complete running samples in the last 24 hours are needed.</p>}
+            {trend ? <div>
+                <p>Projected use in {trend.horizon.toFixed(1)} hours</p>
+                <ul className='flex flex-wrap gap-4'>
+                    {(['cpu', 'memory', 'disk'] as const).map(key => <li key={key}>
+                        {key === 'cpu' ? 'CPU' : key === 'disk' ? 'Disk' : 'Memory'} · {trend[key] === null ? 'unavailable' :
+                            trend[key] + '%' + (trend[key] >= 85 ? ' · review capacity' : '')}
+                    </li>)}
+                </ul>
+                <p className='text-xs text-ui-muted'>Linear trend from median readings over {trend.hours.toFixed(1)} hours.
+                    Short bursts and changes in demand can shift this estimate.</p>
+            </div> : <p className='text-xs text-ui-muted'>Forecast needs 12 recent readings covering an hour at the same size.</p>}
+            <a className='text-ui-primary hover:underline' href={'/vms/' + encodeURIComponent(name)}>
+                Open VM for backups, disk and memory
+            </a>
             {canProvision(snapshot.vm, workspace) && snapshot.vm.type === 'virtual-machine' &&
                 <Autoscaling name={name} organizationId={organizationId} cpu={Number(snapshot.vm.limits_cpu)} />}
             {canProvision(snapshot.vm, workspace) && <ProvisionMachine
                 organizationId={organizationId} workspace={workspace.organizationName || organizationId || 'your personal workspace'}
                 suggested={plan?.suggested || { cpu: '2', memory: '4', disk: '20' }} />}
+            {canProvision(snapshot.vm, workspace) && <ReplicaGuide />}
         </> : <p role='alert'>Machine details unavailable in this workspace.</p>}
     </section>
 }

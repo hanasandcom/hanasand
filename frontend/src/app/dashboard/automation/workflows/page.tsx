@@ -7,6 +7,8 @@ export default function Workflows() {
     return <main className='mx-auto max-w-3xl px-5 py-10'>
         <h1 className='mb-6 text-3xl font-bold tracking-tight'>Automations</h1>
         <div className='mb-7 flex flex-wrap gap-4 text-sm text-ui-muted'>
+            <Link href='/agent-activity'>Services and incidents ↗</Link>
+            <Link href='/automation'>Automation center ↗</Link>
             <Link href='/automation/health'>Health checks ↗</Link>
             <Link href='/automation/cron'>Cron jobs ↗</Link>
             <Link href='/notifications'>Notifications ↗</Link>

@@ -4,10 +4,11 @@ import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { RefreshCw, Rocket } from 'lucide-react'
-import { aiClientRequest } from '@/utils/ai/client'
 import { serviceLogsLink } from '@/utils/toolHandoffs'
 import type { Services } from './data'
 import { deploymentContext } from './incident'
+import SavedTargets from './SavedTargets'
+import ReleaseControls from './ReleaseControls'
 import GitPreviews from './GitPreviews'
 import PreviewInventory from './previewInventory'
 import Launch from './launch'
@@ -19,8 +20,6 @@ function stamp(time: string) {
 export default function Center({targets,sources,deployments,releases,quota,ready,allowPreview}: Services) {
     const router = useRouter()
     const [busy,start] = useTransition()
-    const [pending,wait] = useState(false)
-    const [notice,set] = useState('')
     const [query,search] = useState('')
     const [history,toggle] = useState(false)
     const live = deployments.some(d=>['syncing','building','healthchecking'].includes(d.status))
@@ -29,17 +28,6 @@ export default function Center({targets,sources,deployments,releases,quota,ready
         const timer = setInterval(()=>{if (!document.hidden) start(()=>router.refresh())},10000)
         return ()=>clearInterval(timer)
     },[live,busy,router])
-    async function mark(release: AIRelease) {
-        if (!confirm('Mark '+stamp(release.createdAt)+' on '+release.vmName
-            +' for rollback? Runtime restoration is a separate manual step.')) return
-        wait(true)
-        try {
-            const response = await aiClientRequest('/ai/releases/'+encodeURIComponent(release.id)+'/rollback',{method:'POST'})
-            set(response.ok && (await response.json()).release
-                ?'Rollback target marked. Restore the runtime manually.':'Could not mark rollback target.')
-        } catch { set('Check the release history before retrying.') }
-        finally { wait(false);router.refresh() }
-    }
     const matches = (text: string)=>text.toLowerCase().includes(query.trim().toLowerCase())
     const runs = deployments.filter(d=>matches([d.vmName,d.serviceName,d.status].join(' ')))
     const versions = releases.filter(r=>matches([r.vmName,r.id,r.status].join(' ')))
@@ -52,10 +40,13 @@ export default function Center({targets,sources,deployments,releases,quota,ready
             </button>
         </header>
         <div className='flex flex-wrap items-center justify-between gap-2 text-ui-muted'>
+            <Link href='/agent-activity'>Service overview ↗</Link>
             <Link href='/infrastructure'>Infrastructure ↗</Link>
             {quota && <span>{quota.remaining} launches left · resets {stamp(quota.resetsAt)}</span>}
         </div>
         <PreviewInventory targets={targets}/>
+        {allowPreview && ready && <SavedTargets/>}
+        {allowPreview && ready && <ReleaseControls/>}
         {allowPreview && ready && <GitPreviews targets={targets} sources={sources} deployments={deployments}/>}
         {!ready ? <p role='status'>Deployment history unavailable. Refresh to retry.</p> : <>
             <details>
@@ -72,15 +63,11 @@ export default function Center({targets,sources,deployments,releases,quota,ready
                 <input type='search' className='min-w-0 rounded-xl border border-ui-border bg-ui-panel px-3 py-2' value={query}
                     placeholder='Filter by VM or status' aria-label='Filter history' onChange={e=>search(e.target.value)}/>
             </div>
-            {notice && <p role='status'>{notice}</p>}
             {!(history?versions:runs).length && <p className='py-6 text-center text-ui-muted'>{query?'No matches.':'No history yet.'}</p>}
             {history ? versions.map(r=><div key={r.id}
                 className='flex flex-wrap items-center justify-between gap-3 border-t border-ui-border pt-4'>
                 <Link href={'/ai/'+encodeURIComponent(r.conversationId)}>{r.vmName} · {stamp(r.createdAt)} ↗</Link>
                 <span>{r.status.replaceAll('_',' ')}</span>
-                {r.status==='superseded' && r.trust?.recovery?.rollbackAvailable!==false &&
-                    <button className='rounded-lg bg-ui-panel p-2' disabled={pending}
-                        onClick={()=>void mark(r)}>Mark rollback target</button>}
             </div>) : runs.map(d=><details key={d.id} id={'run-'+d.id} className='border-t border-ui-border pt-4'>
                 <summary className='cursor-pointer wrap-break-word'>
                     <span className='float-right ml-2 text-ui-muted'>{d.status}</span>

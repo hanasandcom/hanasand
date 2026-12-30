@@ -1,0 +1,25 @@
+name: Deploy to Hanasand
+on:
+  push:
+    branches: [main]
+permissions: {}
+concurrency:
+  group: hanasand-staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 20
+    steps:
+      - name: Deploy the verified branch head
+        env:
+          HANASAND_DEPLOY_TOKEN: ${{ secrets.HANASAND_DEPLOY_TOKEN }}
+        run: |
+          set -eu
+          test -n "$HANASAND_DEPLOY_TOKEN"
+          curl --fail-with-body --silent --show-error --max-time 900 \
+            -H "Authorization: Bearer $HANASAND_DEPLOY_TOKEN" \
+            -H 'Content-Type: application/json' \
+            --data "$(jq -nc --arg revision "$GITHUB_SHA" '{revision:$revision}')" \
+            https://hanasand.com/api/backend/ai/delivery

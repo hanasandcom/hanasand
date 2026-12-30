@@ -40,7 +40,8 @@ async function handler(req: NextRequest, context: Context) {
         req.headers.get('x-hanasand-browser-client-id'),
         req.headers.get('x-hanasand-browser-chat-id')
     )
-    if ((!token || !id) && !anonymousAllowed && !guestBrowserTask) {
+    const delivery = pathSegments.join('/') === 'ai/delivery' && /^hdeploy_[0-9a-f]{64}$/.test(token)
+    if (!delivery && (!token || !id) && !anonymousAllowed && !guestBrowserTask) {
         return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
     }
 
@@ -122,7 +123,9 @@ async function handler(req: NextRequest, context: Context) {
                 BACKEND_PROXY_TIMEOUT_MS,
                 logsProxyTimeoutMs(req.method, pathSegments, BACKEND_PROXY_TIMEOUT_MS) || 0,
                 browserTaskTimeout,
-                recovery ? 180_000 : 0,
+                req.method === 'POST' && pathSegments[0] === 'ai' &&
+                    ['delivery', 'deployments', 'releases', 'release-controls'].includes(pathSegments[1]) ? 900_000 : 0,
+                recovery || pathSegments[0]==='service-console' || pathSegments[2]==='backups' ? 180_000 : 0,
                 snapshotTimeout,
                 // CPU transcription can use the worker's full 60-second budget.
                 req.method === 'POST' && pathSegments.join('/') === 'ai/voice/transcribe' ? 65_000 : 0,

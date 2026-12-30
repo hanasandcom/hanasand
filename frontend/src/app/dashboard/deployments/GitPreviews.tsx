@@ -6,7 +6,7 @@ import { aiClientRequest } from '@/utils/ai/client'
 import type { Services } from './data'
 
 type Source = { vm: string, repo: string, branch: string }
-type Watch = Source & { id: string, state: string, checked_at: string, head: string }
+type Watch = Source & { id: string, state: string, checked_at: string, head: string, pull_number?: number }
 type Candidate = Source & { deploymentId: string }
 const path = '/ai/git-deployments'
 const action = 'rounded-lg bg-ui-raised px-3 py-2 disabled:opacity-50'
@@ -14,12 +14,13 @@ const states: Record<string,string> = {
     paused:'Paused. Check access and launch a fresh preview before enabling again.',
     failed:'Launch failed. Review history and disable before setting up again.',
     quota:'Waiting for deployment quota', unavailable:'Check failed. Retrying automatically.',
-    watching:'Watching', deploying:'Deployment claimed',
+    closed:'Pull request closed. Preview stopped.', watching:'Watching', deploying:'Deployment claimed',
 }
 
 export default function GitPreviews({targets,sources,deployments}: Pick<Services,'targets'|'sources'|'deployments'>) {
     const [watches,setWatches] = useState<Watch[] | null>(null)
     const [busy,setBusy] = useState(false)
+    const [pulls,setPulls] = useState<Record<string,string>>({})
     const [error,setError] = useState('')
     const candidates = (targets || []).flatMap(vm=>{
         if (!vm.personal || !vm.manageable || vm.status!=='running' || !/^preview-[a-f0-9]{20}$/.test(vm.name)) return []
@@ -32,9 +33,12 @@ export default function GitPreviews({targets,sources,deployments}: Pick<Services
 
     async function refresh(change?: Candidate | Watch) {
         if (busy) return
+        const pull = change && 'deploymentId' in change && pulls[change.vm] ? Number(pulls[change.vm]) : undefined
+        if (pull !== undefined && (!Number.isSafeInteger(pull) || pull < 1)) return setError('Enter a positive pull request number.')
         if (change && 'deploymentId' in change && !window.confirm(
             'Allow anyone who can push to '+change.repo+' ('+change.branch+') to deploy code to '+change.vm+
-            '? Future changes use your deployment quota. Only enable this for a trusted branch.'
+            '? Future changes use your deployment quota. Only enable this for a trusted branch.' +
+            (pull ? ' Closing PR #'+pull+' will stop this preview container. The VM will remain.' : '')
         )) return
         setBusy(true)
         setError('')
@@ -42,7 +46,7 @@ export default function GitPreviews({targets,sources,deployments}: Pick<Services
             if (change) {
                 const result = 'id' in change
                     ? await aiClientRequest(path+'/'+encodeURIComponent(change.id),{method:'DELETE'})
-                    : await aiClientRequest(path,{method:'POST',body:JSON.stringify({...change,consent:true})})
+                    : await aiClientRequest(path,{method:'POST',body:JSON.stringify({...change,pull,consent:true})})
                 if (!result.ok) {
                     const info = await result.json().catch(()=>null)
                     setError(typeof info?.error==='string'?info.error:'Unable to update. Refresh to retry.')
@@ -66,10 +70,12 @@ export default function GitPreviews({targets,sources,deployments}: Pick<Services
         </summary>
         <div className='space-y-3 rounded-xl bg-ui-panel p-4'>
             <p className='text-ui-muted'>Start with a private GitHub preview. We check for changes about every five minutes
-                and deploy the latest branch to staging. Enabling skips the current revision. Disabling lets active jobs finish.</p>
+                and deploy the latest branch to staging. Enabling skips the current revision.
+                Add an open pull request number for a guarded single-service preview on the same repository.
+                Closing it stops the container. Remove the VM separately when finished.</p>
             {watches?.map(w=><div key={w.id} className='flex flex-wrap items-center justify-between gap-2'>
                 <div className='min-w-0 break-all'>
-                    <p>{w.repo} · {w.branch} → {w.vm}</p>
+                    <p>{w.repo} · {w.branch}{w.pull_number ? ' · PR #'+w.pull_number : ''} → {w.vm}</p>
                     <p className='text-ui-muted'>{states[w.state] || w.state} · Last recorded {w.head.slice(0,8)}
                         {' · '}{new Date(w.checked_at).toLocaleString()}</p>
                 </div>
@@ -77,6 +83,9 @@ export default function GitPreviews({targets,sources,deployments}: Pick<Services
             </div>)}
             {watches && candidates.map(c=><div key={c.vm} className='flex flex-wrap items-center justify-between gap-2'>
                 <p className='break-all'>{c.repo} · {c.branch} → {c.vm}</p>
+                <label>PR number (optional) <input type='number' min={1} value={pulls[c.vm] || ''}
+                    className='w-24 rounded bg-ui-raised px-2 py-1'
+                    onChange={e=>setPulls({...pulls,[c.vm]:e.target.value})}/></label>
                 <button disabled={busy} className={action} onClick={()=>void refresh(c)}>Enable</button>
             </div>)}
             {watches && !watches.length && !candidates.length && <p>No eligible previews yet.</p>}

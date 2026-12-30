@@ -49,19 +49,20 @@ export function compatible(vm: LxdInstance, saved: LxdInstance) {
 export function visibleSnapshots(all: Snapshot[], scope: string) {
     const prefix = 'hs-' + scope + '-'
     return all.filter(s => !s.stateful && s.name.startsWith(prefix)
-        && /^(manual|safety)-[a-f0-9]{24}$/.test(s.name.slice(prefix.length)) && Number.isFinite(Date.parse(s.created_at)))
+        && /^(manual|safety|daily)-[a-f0-9]{24}$/.test(s.name.slice(prefix.length)) && Number.isFinite(Date.parse(s.created_at)))
         .map(s => ({ id: s.name, createdAt: s.created_at, safety: s.name.startsWith(prefix + 'safety-') }))
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 
 export function validatePlan(input: SnapshotRequest, scope: string, name: string, rows: ReturnType<typeof visibleSnapshots>) {
+    const used = rows.filter(row => !row.id.startsWith('hs-' + scope + '-daily-')).length
     if (!input || input.scope !== scope) return 'Refresh the snapshot list before continuing.'
-    if (input.action === 'create') return rows.length < 5 ? '' : 'Keep one slot free for a recovery snapshot. Delete an older copy first.'
+    if (input.action === 'create') return used < 5 ? '' : 'Keep one slot free for a recovery snapshot. Delete an older copy first.'
     if ((input.action !== 'restore' && input.action !== 'delete') || !rows.some(row => row.id === input.snapshot)) {
         return 'Choose a snapshot from this VM.'
     }
     if (input.confirmation !== name) return 'Enter the VM name to confirm.'
-    if (input.action === 'restore' && rows.length >= 6) return 'Delete an older snapshot to make room for a recovery copy.'
+    if (input.action === 'restore' && used >= 6) return 'Delete an older snapshot to make room for a recovery copy.'
     return ''
 }
 

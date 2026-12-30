@@ -8,6 +8,7 @@ import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import { openHomeChat } from '@/components/header/homeChat'
 import { fetchAutomations } from '@/utils/automations/client'
 import { decodeSettings, matches, priorities, sources, type Settings } from './settings'
+import { serviceNotices } from './serviceNotices'
 import { notices, type Notice } from './feed'
 
 const icons = { Cases:Bell, Monitoring:Activity, Usage:Gauge }
@@ -46,20 +47,30 @@ function Inbox({ storageKey }: {storageKey: string}) {
         let stopped = false
         let timer: ReturnType<typeof setTimeout>
         async function update() {
-            const [cases,jobs,billing,deployments] = await Promise.allSettled([
+            const [cases,jobs,billing,deployments,policies,releases,previews] = await Promise.allSettled([
                 load('/api/cases'),fetchAutomations(),load('/api/billing/status'),
-                load('/api/ai/workspace?view=failures')])
+                load('/api/ai/workspace?view=failures'),
+                organizationId ? undefined : load('/api/backend/service-console'),
+                organizationId ? undefined : load('/api/backend/ai/release-controls'),
+                organizationId ? undefined : load('/api/backend/ai/git-deployments'),
+            ])
             if (stopped) return
             const missing = []
             if (cases.status==='rejected' || cases.value.warnings?.length) missing.push('some cases')
             if (jobs.status==='rejected') missing.push('monitoring')
             if (billing.status==='rejected') missing.push('usage')
             if (deployments.status==='rejected') missing.push('deployments')
+            if ([policies,releases,previews].some(result=>result.status==='rejected')) missing.push('service alerts')
+            const service = serviceNotices({
+                policies: policies.status==='fulfilled' ? policies.value : undefined,
+                releases: releases.status==='fulfilled' ? releases.value : undefined,
+                previews: previews.status==='fulfilled' ? previews.value : undefined,
+            })
             setErrors(missing)
-            setRows(notices(cases.status==='fulfilled'?cases.value.items || []:[],
+            setRows(service.concat(notices(cases.status==='fulfilled'?cases.value.items || []:[],
                 jobs.status==='fulfilled'?jobs.value.automations:[],billing.status==='fulfilled'?billing.value.quotas || []:[],
                 deployments.status==='fulfilled'?deployments.value.failures:[],
-                billing.status==='fulfilled'?billing.value.billingAlerts:undefined))
+                billing.status==='fulfilled'?billing.value.billingAlerts:undefined)))
             setBusy(false)
             timer = setTimeout(check,90000)
         }
@@ -69,7 +80,7 @@ function Inbox({ storageKey }: {storageKey: string}) {
         }
         void update()
         return ()=>{ stopped=true; clearTimeout(timer) }
-    },[refresh])
+    },[refresh,organizationId])
     const visible = rows.filter(item=>matches(item,view) && (!unread || !read.includes(item.id)))
     return <main className='mx-auto max-w-3xl px-4 py-10 text-sm sm:px-8'>
         <header className='mb-5 flex items-center justify-between'>

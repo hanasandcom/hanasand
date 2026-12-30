@@ -47,7 +47,7 @@ function WorkspaceReleasePanelsContent({ trustRelease, trust, launchReport, rele
                                 releaseId={trustRelease.id}
                                 pendingReleaseId={rollbackPendingId}
                                 onRollback={onRollbackRelease}
-                                label='Rollback'
+                                label='Review rollback options'
                                 className='inline-flex items-center gap-2 rounded-lg bg-ui-panel px-2.5 py-1.5 text-xs text-ui-text outline outline-ui-border transition-colors hover:text-ui-primary disabled:opacity-60'
                                 showIcon
                             />
@@ -99,7 +99,7 @@ function WorkspaceReleasePanelsContent({ trustRelease, trust, launchReport, rele
                                     releaseId={release.id}
                                     pendingReleaseId={rollbackPendingId}
                                     onRollback={onRollbackRelease}
-                                    label='Rollback to this release'
+                                    label='Review rollback options'
                                     className='mt-3 rounded-lg bg-ui-panel px-2.5 py-1.5 text-xs text-ui-text outline outline-ui-border transition-colors hover:text-ui-primary disabled:opacity-60'
                                 />
                             ) : null}
