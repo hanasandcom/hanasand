@@ -1,3 +1,4 @@
+import './dashboard.css'
 import { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
@@ -12,5 +13,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-    return children
+    return <div className='dashboard-surface'>{children}</div>
 }

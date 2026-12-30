@@ -1,5 +1,5 @@
 import ChangeReview from './ChangeReview'
-import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { AskAboutResource } from '@/components/dashboard/AskAboutResource'
 import { containerLink } from '@/utils/toolHandoffs'
 import Link from 'next/link'
 import { Copy, RefreshCw } from 'lucide-react'

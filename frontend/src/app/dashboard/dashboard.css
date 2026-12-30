@@ -1,0 +1,60 @@
+/* Preserve the route frame's scroll owner and full-height console layouts. */
+.dashboard-surface {
+  display: contents;
+}
+
+/* The shared DashboardPage and DashboardPanel come from hanasand/dashboard. */
+.dashboard-surface > .grid.content-start.min-h-full {
+  min-inline-size: 0;
+  grid-auto-columns: minmax(0, 1fr);
+  padding-inline: clamp(0.5rem, 1.5vw, 1.5rem);
+}
+
+.dashboard-surface :where(form.grid, fieldset.grid):not([class*="gap-"]) {
+  gap: 0.75rem;
+}
+
+.dashboard-surface :where(form, fieldset) > :where(header, footer).flex:not(.flex-nowrap) {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+}
+
+.dashboard-surface > .grid.content-start.min-h-full > *,
+.dashboard-surface :where(form, fieldset, legend, label, select, textarea, input:not([type=checkbox], [type=radio], [type=range])) {
+  min-inline-size: 0;
+}
+
+.dashboard-surface :where(fieldset, legend, select, textarea, input:not([type=checkbox], [type=radio], [type=range])) {
+  max-inline-size: 100%;
+}
+
+.dashboard-surface :where(label, legend, h1, h2, h3) {
+  overflow-wrap: anywhere;
+}
+
+.dashboard-surface :where(select, textarea, input):focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
+/* Flatten neutral groups only. Keep status panels, controls and overlays distinct. */
+.dashboard-surface :where(section, article, div).border.border-ui-border.bg-ui-panel.shadow-sm:not([role], .fixed, .absolute) {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.dashboard-surface :where(form, fieldset) :where(select, textarea,
+  input:is([type=text], [type=url], [type=email], [type=password], [type=number], [type=search], :not([type]))).border-ui-border {
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+@media (pointer: coarse) {
+  .dashboard-surface :where(form, fieldset) :where(select, textarea, input).border-ui-border {
+    font-size: 1rem;
+  }
+}

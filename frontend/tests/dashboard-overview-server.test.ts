@@ -15,7 +15,10 @@ mock.module('next/headers', () => ({ headers: async () => new Headers(), cookies
     },
     toString: () => 'id=user-a; access_token=session-a',
 }) }))
-mock.module('next/navigation', () => ({ redirect: (path: string) => { throw new Error(`redirect:${path}`) } }))
+mock.module('next/navigation', () => ({
+    redirect: (path: string) => { throw new Error(`redirect:${path}`) },
+    useRouter: () => ({ refresh: () => {} }),
+}))
 mock.module('../src/utils/organizations/serverWorkspace', () => ({ activeOrganizationId: async () => 'org-a' }))
 mock.module('../src/utils/proxy/tokenIsValid', () => ({ default: async () => ({ valid: false }) }))
 const { loadOpenCases, loadOverview } = await import('../src/app/dashboard/overview/loadOverview')

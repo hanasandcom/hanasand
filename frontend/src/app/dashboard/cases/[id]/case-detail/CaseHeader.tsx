@@ -1,4 +1,4 @@
-import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { AskAboutResource } from '@/components/dashboard/AskAboutResource'
 import Link from '@/components/organizations/workspaceLink'
 import { ArrowLeft } from 'lucide-react'
 import type { DeliveryRow } from './evidenceTypes'

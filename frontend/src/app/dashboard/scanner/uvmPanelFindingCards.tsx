@@ -6,7 +6,7 @@ import type { UvmAssetCriticality, UvmDashboard, UvmFinding, UvmFindingGroup, Uv
 import { filterAndSortUvmFindings, type UvmFindingFilters } from './uvmPanelFindingOrdering'
 import { formatDate } from './uvmPanelHelpers'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
-import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { AskAboutResource } from '@/components/dashboard/AskAboutResource'
 import { CreateCase } from '../cases/create-case'
 import { UvmHelp } from './uvmPanelHelp'
 

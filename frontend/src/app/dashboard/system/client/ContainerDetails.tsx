@@ -1,4 +1,4 @@
-import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { AskAboutResource } from '@/components/dashboard/AskAboutResource'
 import { serviceLogsLink } from '@/utils/toolHandoffs'
 import Link from 'next/link'
 import { ExternalLink, RefreshCcw } from 'lucide-react'

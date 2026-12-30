@@ -1,4 +1,4 @@
-import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { AskAboutResource } from '@/components/dashboard/AskAboutResource'
 import Link from 'next/link'
 import { StopCircle } from 'lucide-react'
 import { DashboardPanel, DashboardTable } from 'hanasand/dashboard'

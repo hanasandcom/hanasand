@@ -1,7 +1,7 @@
 'use client'
 
 import { correlateFindings } from './correlations'
-import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { AskAboutResource } from '@/components/dashboard/AskAboutResource'
 import { investigationDomain, investigationTerm } from '@/components/ti/investigation'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'

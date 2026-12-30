@@ -58,7 +58,7 @@ export default function Board(props: Props) {
         try { localStorage.setItem(storage,JSON.stringify(next)) } catch { setWarning(true) }
     }
     const visible = layout.order.filter(key=>!layout.hidden.includes(key))
-    return <section className='min-w-0 py-4 text-sm text-ui-text'>
+    return <section className='@container/board min-w-0 py-4 text-sm text-ui-text'>
         <header className='mb-4 flex flex-wrap items-center gap-2'>
             <h1 className='mr-auto text-3xl font-bold tracking-tight'>Dashboard</h1>
             <button className={control} onClick={refresh} disabled={pending} aria-label='Refresh dashboard'>
@@ -78,7 +78,7 @@ export default function Board(props: Props) {
             {warning && <span role='status'>This browser could not save your layout.</span>}
         </div>}
         <Suspense fallback={loading}><Brief {...props} events={events}/></Suspense>
-        <div className='mt-5 grid gap-x-9 gap-y-5 md:grid-cols-2'>
+        <div className='mt-5 grid gap-x-9 gap-y-5 @min-[44rem]/board:grid-cols-2'>
             {visible.map((key,i)=><section key={key} aria-label={titles[key][0]} className='min-w-0 border-t border-ui-border pt-2'
                 onDragOver={e=>{if (drag.current) e.preventDefault()}}
                 onDrop={e=>{
@@ -125,8 +125,8 @@ function Brief({activity,machines,events}: LiveProps) {
             (failed??'unknown')+' of those failed or blocked.',
         ].join('\n'))
     }
-    return <div className='flex flex-wrap items-center gap-2 rounded-xl border border-ui-border bg-ui-panel px-4 py-2'>
-        <span className='mr-auto'>{line}</span>
+    return <div className='flex flex-wrap items-center gap-x-4 gap-y-1 py-2'>
+        <span className='mr-auto min-w-0 text-ui-muted'>{line}</span>
         <button className={control} onClick={summarize}><Sparkles size={16}/>Ask AI for a daily brief</button>
     </div>
 }

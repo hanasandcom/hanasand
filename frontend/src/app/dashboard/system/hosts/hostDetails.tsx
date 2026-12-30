@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AskAboutResource } from '@/components/ai/AskAboutResource'
+import { AskAboutResource } from '@/components/dashboard/AskAboutResource'
 import { getHostOverview, getPowerImpact, type HostOverview, type ProfileSshKey } from '@/utils/sshKeys'
 import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
 import SshKeys from '@/components/profile/sshKeys'
