@@ -23,7 +23,12 @@ try {
         createRoot(root, { onUncaughtError: showError }).render(React.createElement(exports.default))
     } }
     const script = document.createElement('script')
-    script.textContent = '(function({React, require, exports}){\n' + code + '\n})(window.previewRuntime);window.previewRuntime.render()'
+    script.textContent = [
+        '(function(React, require, exports){',
+        code,
+        '})(window.previewRuntime.React, window.previewRuntime.require, window.previewRuntime.exports);',
+        'window.previewRuntime.render()',
+    ].join('\n')
     document.body.appendChild(script)
 } catch (error) {
     showError(error)
