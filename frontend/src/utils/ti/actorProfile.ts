@@ -1,3 +1,4 @@
+import type { actorBrief } from './actorBrief'
 import type { TiSearchResponse } from './search'
 
 export type MapCountry = {
@@ -58,9 +59,9 @@ export const countries: Record<string, MapCountry> = {
 
 const rejectedLocationPattern = /continent|europe|north america|latin america|asia|middle east|africa|oceania|global|multiple|various|unknown|nato|allied|live source|source context/
 
-export function actorGeoProfile(result: TiSearchResponse) {
+export function actorGeoProfile(result: TiSearchResponse, brief?: ReturnType<typeof actorBrief>) {
     const points = new Map<string, ActorMapPoint>()
-    const origin = operatorOriginFor(result)
+    const origin = brief ? countryFromValue(brief.origin) : operatorOriginFor(result)
     if (origin) points.set(`operator:${origin.code}`, { ...origin, role: 'operator', count: 1, detail: operatorOriginDetail() })
 
     const targetCounts = new Map<string, { country: MapCountry; victims: Set<string>; fallbackCount: number }>()
@@ -74,6 +75,7 @@ export function actorGeoProfile(result: TiSearchResponse) {
         targetCounts.set(key, existing)
     }
 
+    for (const country of brief?.targets ?? []) addTarget(country)
     for (const observation of victimObservationsFor(result)) {
         addTarget(observation.country, observation.victim)
     }
@@ -102,7 +104,7 @@ export function countryFromValue(value: string) {
     const cleaned = value.trim().toLowerCase().replace(/\s+/g, ' ')
     if (!cleaned) return null
     if (rejectedLocationPattern.test(cleaned)) return null
-    return countries[cleaned] ?? null
+    return countries[cleaned] ?? Object.values(countries).find(item => item.code === cleaned.toUpperCase()) ?? null
 }
 
 export function victimObservationsFor(result: TiSearchResponse): VictimObservation[] {
@@ -136,7 +138,9 @@ function operatorOriginFor(result: TiSearchResponse) {
     const catalogDescription = result.actorIdentity?.candidates.length === 1 ? result.actorIdentity.candidates[0]?.description ?? '' : ''
     const sourceText = `${result.actorIntelligence?.attribution ?? ''} ${catalogDescription}`.toLowerCase()
     if (!result.actorIntelligence?.attributionEvidence && !catalogDescription) return null
-    if (/\brussian\b|\brussia\b|\bsvr\b/.test(sourceText)) return countries.russia
+    if (/russian svr|russia.s foreign intelligence service/i.test(sourceText)) return countries.russia
+    const attributed = /(?:attributed to|operat(?:es|ing) from|linked to|based in)\s+(?:the )?([a-z ]{2,30})/i.exec(sourceText)?.[1]?.trim()
+    if (attributed) return Object.entries(countries).find(([key]) => attributed === key || attributed.startsWith(key + ' '))?.[1] ?? null
     return null
 }
 

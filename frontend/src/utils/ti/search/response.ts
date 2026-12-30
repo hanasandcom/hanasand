@@ -8,6 +8,7 @@ import type { TiCollectionStrategy } from './collectionStrategy'
 import type { TiOperationalStatus, TiAnalystLoop } from './operations'
 
 export interface TiSearchResponse {
+    actorRelationships?: Array<{ from: string; relation: string; to: string; captureIds: string[] }>
     query: string
     queryKind?: 'actor' | 'domain' | 'cve' | 'indicator' | 'organization' | 'free_text'
     generatedAt: string

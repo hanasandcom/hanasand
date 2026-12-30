@@ -1,3 +1,4 @@
+import { actorBrief } from '../src/utils/ti/actorBrief'
 import { actorGeoProfile, countryFromValue, victimObservationsFor } from '../src/utils/ti/actorProfile'
 import type { TiSearchResponse } from '../src/utils/ti/search'
 
@@ -96,3 +97,7 @@ function apt29Fixture(): TiSearchResponse {
 function assert(condition: unknown, message: string): asserts condition {
     if (!condition) throw new Error(message)
 }
+
+const referenced = actorGeoProfile(result, actorBrief(result))
+assert(referenced.points.filter(point => point.role === 'target').map(point => point.code).sort().join() === 'CA,GB,US', 'Advisory targets must match the published country list.')
+assert(!actorBrief({...result, query: 'APT290'}), 'Do not match an actor by prefix.')

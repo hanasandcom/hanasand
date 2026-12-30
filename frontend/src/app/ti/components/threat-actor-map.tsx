@@ -9,17 +9,16 @@ import { Move } from 'lucide-react'
 import { TiSearchResponse } from '@/utils/ti/search'
 import { type TiActorIntelligenceProfile } from '@/utils/ti/actorIntelligence'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import MapCoverageFallback from './map-coverage-fallback'
+import { actorBrief } from '@/utils/ti/actorBrief'
 import mapData from '@parent/public/world.json'
-import MapPointActionRow from './map-point-action-row'
+
 import MapZoomButton from './map-zoom-button'
 import { mapGeometryPath } from './mapGeometry'
 
-export default function ThreatActorMap({ actor, result, onSelectCountry, compact = false }: { actor: TiActorIntelligenceProfile; result: TiSearchResponse; onSelectCountry?: (country: string) => void; compact?: boolean }) {
-    const geo = actorGeoProfile(result)
+export default function ThreatActorMap({ result, onSelectCountry, compact = false }: { actor: TiActorIntelligenceProfile; result: TiSearchResponse; onSelectCountry?: (country: string) => void; compact?: boolean }) {
+    const geo = actorGeoProfile(result, actorBrief(result))
     const hasPoints = geo.points.length > 0
-    const regionalAreas = actor.geographies.filter(Boolean).slice(0, 6)
-    const hasRegionalAreas = !hasPoints && regionalAreas.length > 0
+    const brief = actorBrief(result)
     const [viewBox, setViewBox] = useState<ViewBox>(INITIAL_VIEWBOX)
     const [selectedCode, setSelectedCode] = useState(geo.points[0]?.code ?? '')
     const dragRef = useRef<{ x: number, y: number, viewBox: ViewBox } | null>(null)
@@ -71,16 +70,12 @@ export default function ThreatActorMap({ actor, result, onSelectCountry, compact
         }
     }, [geo.points, selectedCode])
 
+    if (!hasPoints) return null
     return (
-        <div className='overflow-hidden rounded-lg border border-ui-border bg-ui-raised dark:border-ui-border dark:bg-ui-panel'>
-            <div className='flex items-center justify-between gap-3 border-b border-ui-border px-4 py-3 dark:border-ui-border'>
-                <div>
-                    <h2 className='text-sm font-semibold text-ui-text dark:text-ui-text'>Actor country map</h2>
-                    <p className='mt-0.5 text-xs text-ui-muted dark:text-ui-muted'>
-                        {hasPoints || hasRegionalAreas ? 'Known origin and target countries associated with this actor.' : 'No origin or target countries are available yet.'}
-                    </p>
-                </div>
-                <span className='rounded-lg bg-ui-panel px-2 py-1 text-xs font-semibold text-ui-primary dark:bg-ui-raised dark:text-ui-primary'>{hasPoints ? `${geo.points.length} countries` : hasRegionalAreas ? `${regionalAreas.length} region${regionalAreas.length === 1 ? '' : 's'}` : 'Source coverage'}</span>
+        <div className='overflow-hidden rounded-lg border border-ui-border bg-ui-panel'>
+            <div className='flex flex-wrap justify-between gap-2 px-4 py-3'>
+                <h2 className='text-sm font-semibold text-ui-text'>Actor country map</h2>
+                {brief && <a className='text-xs text-ui-primary underline' href={brief.targeting}>Vaccine research · July 2020 ↗</a>}
             </div>
             <div className={`${hasPoints ? compact ? 'min-h-60' : 'min-h-80' : ''} relative overflow-hidden bg-ui-raised dark:bg-ui-canvas`}>
                 {hasPoints ? (
@@ -159,28 +154,21 @@ export default function ThreatActorMap({ actor, result, onSelectCountry, compact
                             })}
                         </svg>
                     </>
-                ) : (
-                    <MapCoverageFallback regions={regionalAreas} actor={actor} compact={compact} />
-                )}
+                ) : null}
             </div>
-            {hasPoints ? (
-                <div className='grid gap-3 border-t border-ui-border bg-ui-panel px-4 py-3 dark:border-ui-border dark:bg-ui-panel'>
-                    <div className='flex flex-wrap gap-3 text-xs'>
-                        <span className='inline-flex items-center gap-1.5 text-ui-muted dark:text-ui-muted'><span className='h-2.5 w-2.5 rounded-full bg-ui-primary' />Origin</span>
-                        <span className='inline-flex items-center gap-1.5 text-ui-muted dark:text-ui-muted'><span className='h-2.5 w-2.5 rounded-full bg-ui-danger' />Target</span>
-                    </div>
-                    <div className='grid gap-2 sm:grid-cols-2'>
-                        {geo.points.map(point => (
-                            <MapPointActionRow
-                                key={`${point.role}-row-${point.code}`}
-                                point={point}
-                                active={selectedPoint?.code === point.code}
-                                onFocus={() => focusCountry(point.code)}
-                            />
-                        ))}
-                    </div>
-                </div>
-            ) : null}
+            <div className='grid gap-2 border-t border-ui-border p-3 text-sm'>
+                {(['operator','target'] as const).map(role => {
+                    const points = geo.points.filter(point => point.role === role)
+                    return points.length ? <div key={role} className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                        <span className='inline-flex min-w-24 items-center gap-2 text-xs text-ui-muted'>
+                            <span className={role === 'operator' ? 'size-2 rounded-full bg-ui-primary' : 'size-2 rounded-full bg-ui-danger'} />
+                            {role === 'operator' ? 'Attribution' : 'Targets'}
+                        </span>
+                        {points.map(point => <button type='button' key={point.code} onClick={() => focusCountry(point.code)}
+                            className='font-medium text-ui-text hover:underline'>{point.label}</button>)}
+                    </div> : null
+                })}
+            </div>
         </div>
     )
 }
