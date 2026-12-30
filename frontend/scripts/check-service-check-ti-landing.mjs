@@ -65,9 +65,12 @@ assertExcludes(loadTestingClient, 'needs proof', 'dashboard command center must 
 assertExcludes(loadTestingClient, 'needs work', 'dashboard command center must not ship blocker-style placeholder copy')
 
 const searchFormStart = tiControls.indexOf('<form onSubmit={onSubmit}')
-const resultsGate = tiClient.indexOf('{busy ? <SearchLoading')
+const resultsGate = tiClient.indexOf('if (busy) return <SearchLoading')
 assert.ok(searchFormStart >= 0, 'TI search controls were not found')
 assert.ok(resultsGate >= 0, 'TI page result visibility gate was not found')
+for (const component of ['<Results ', '<SearchWorkspaceControls']) {
+    assert.ok(tiClient.indexOf(component) > resultsGate, component + ' must render after the loading guard')
+}
 const landingForm = tiControls.slice(searchFormStart)
 
 assertIncludes(landingForm, 'Search threat intelligence', 'TI landing must use a concise search-focused heading')
