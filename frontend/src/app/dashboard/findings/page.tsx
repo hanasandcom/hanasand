@@ -6,7 +6,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import tokenIsValid from '@/utils/proxy/tokenIsValid'
 import { Findings, type FindingsView } from './findings'
-import { firstSearchParam } from './searchParams'
+import { contextualLoginPath, firstSearchParam } from './searchParams'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,8 +19,18 @@ export default async function DashboardDwmPage({
     const identityId = cookieStore.get('id')?.value
     const token = cookieStore.get('access_token')?.value
     if (!identityId || !token) {
-        const returnPath = firstSearchParam(params?.panel) === 'watchlists' ? '/watchlists' : '/findings'
-        redirect(`/login?path=${encodeURIComponent(returnPath)}`)
+        const watchlists = firstSearchParam(params?.panel) === 'watchlists'
+        const returnPath = contextualLoginPath(watchlists ? '/watchlists' : '/findings', params,
+            watchlists ? ['org', 'organizationId', 'orgId'] : ['q', 'org', 'organizationId', 'orgId', 'alert', 'panel'])
+        const handoff = firstSearchParam(params?.handoff)
+        const payload = firstSearchParam(params?.payload)
+        const intent = firstSearchParam(params?.intent)
+        const decoded = handoff === PUBLIC_TI_HANDOFF_SOURCE
+            ? decodePublicTiHandoffPayload(payload, intent) : null
+        const withHandoff = decoded?.ok
+            ? contextualLoginPath(returnPath, { handoff, payload, intent }, ['handoff', 'payload', 'intent'])
+            : returnPath
+        redirect(`/login?path=${encodeURIComponent(withHandoff)}`)
     }
 
     if (firstSearchParam(params?.panel) === 'actions') {
@@ -32,7 +42,12 @@ export default async function DashboardDwmPage({
     const view = normalizeDwmView(firstSearchParam(params?.panel))
     if (firstSearchParam(params?.panel) === 'alerts') {
         const sharedOrg = firstSearchParam(params?.org) || firstSearchParam(params?.organizationId) || firstSearchParam(params?.orgId)
-        redirect(sharedOrg ? `/cases?org=${encodeURIComponent(sharedOrg)}` : '/cases')
+        redirect(contextualLoginPath('/cases', {
+            org: sharedOrg,
+            alert: firstSearchParam(params?.alert),
+            investigate: firstSearchParam(params?.alert),
+            draft: 'case',
+        }, ['org', 'alert', 'investigate', 'draft']))
     }
     const tenantId = organizationId || identityId
     // This view has no internal-page controls, so it does not need the extra admin-access lookup.

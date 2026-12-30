@@ -44,3 +44,12 @@ test('inventory search matches row metadata and combines with status', () => {
     }
     assert.deepEqual(filterVms(rows, { ...defaultVmFilters, name: 'sind' }), rows)
 })
+
+test('host handoff filters to virtual machines placed on the selected host', () => {
+    const rows = [
+        { name: 'api-prod', primary_host: 'Inspur', status: 'RUNNING' },
+        { name: 'worker', primary_host: 'ovhcloud', status: 'RUNNING' },
+        { name: 'unplaced', primary_host: null, status: 'STOPPED' },
+    ] as unknown as VM[]
+    assert.deepEqual(filterVms(rows, { ...defaultVmFilters, name: 'inspur' }).map(vm => vm.name), ['api-prod'])
+})

@@ -130,6 +130,7 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
         window.addEventListener('popstate',update)
         return () => window.removeEventListener('popstate',update)
     }, [])
+    const meters = data?.quotas.filter(m=>m.limit!=null || m.used) || []
     return <section className='mx-auto w-full max-w-2xl py-10 md:py-20 text-ui-text'>
         <div className='flex items-center justify-between gap-2'>
             <h1 className='text-3xl font-bold tracking-tight'>Usage & billing</h1>
@@ -145,9 +146,9 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
             </div>
             <Link href='/pricing' className='ml-auto flex items-center gap-1 text-sm'>Plans <ArrowUpRight size={14}/></Link>
         </nav>
-        {!data ? <p className='py-6 text-sm text-ui-muted'>Usage unavailable. Sign in or refresh to try again.</p>
+        {!data ? <p role='status' className='py-6 text-sm text-ui-muted'>Usage data is unavailable. Refresh to try again.</p>
             : analytics ? <Activity data={data} />
-                : <>{plan}<Insights data={data} labels={labels}/><div className='mb-6'>{data.quotas.filter(m=>m.limit!=null || m.used).map(m => {
+                : <>{plan}<Insights data={data} labels={labels}/><div className='mb-6'>{meters.length ? meters.map(m => {
                     const expected = forecast(m)
                     return <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
                         <div className='flex flex-wrap justify-between gap-1'>
@@ -169,7 +170,7 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
                             {expected > m.limit && <Link className='text-ui-text'
                                 href='/pricing'>Compare plans for {format(m.key,expected)} {labels[m.key]} ↗</Link>}
                         </div>}
-                    </div>})}</div>
+                    </div>}) : <p role='status' className='py-4 text-sm text-ui-muted'>No metered usage to report yet.</p>}</div>
                 <BillingControls data={data} refresh={refresh}/>
                 <Activity data={data} compact/>
                 {children}</>}

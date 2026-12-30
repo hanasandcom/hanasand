@@ -1,6 +1,66 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk007 = [
     {
+        id: 'route:/sandbox',
+        title: 'Sandbox',
+        detail: 'Page · /sandbox',
+        href: '/sandbox',
+    },
+    {
+        id: 'route:/secure-account',
+        title: 'Secure Account',
+        detail: 'Page · /secure-account',
+        href: '/secure-account',
+    },
+    {
+        id: 'route:/signup',
+        title: 'Signup',
+        detail: 'Page · /signup',
+        href: '/signup',
+    },
+    {
+        id: 'route:/solutions/scanner',
+        title: 'Solutions · Scanner',
+        detail: 'Page · /solutions/scanner',
+        href: '/solutions/scanner',
+    },
+    {
+        id: 'route:/solutions/security-monitoring',
+        title: 'Solutions · Security Monitoring',
+        detail: 'Page · /solutions/security-monitoring',
+        href: '/solutions/security-monitoring',
+    },
+    {
+        id: 'route:/studio',
+        title: 'Studio',
+        detail: 'Page · /studio',
+        href: '/studio',
+    },
+    {
+        id: 'route:/studio/base/decorations',
+        title: 'Studio · Base · Decorations',
+        detail: 'Page · /studio/base/decorations',
+        href: '/studio/base/decorations',
+    },
+    {
+        id: 'route:/studio/music',
+        title: 'Studio · Music',
+        detail: 'Page · /studio/music',
+        href: '/studio/music',
+    },
+    {
+        id: 'route:/studio/terrain/villages',
+        title: 'Studio · Terrain · Villages',
+        detail: 'Page · /studio/terrain/villages',
+        href: '/studio/terrain/villages',
+    },
+    {
+        id: 'route:/support',
+        title: 'Support',
+        detail: 'Page · /support',
+        href: '/support',
+    },
+    {
         id: 'route:/switch-account',
         title: 'Switch Account',
         detail: 'Page · /switch-account',
@@ -59,29 +119,5 @@ export const routeChunk007 = [
         title: 'Trust',
         detail: 'Page · /trust',
         href: '/trust',
-    },
-    {
-        id: 'route:/upload',
-        title: 'Upload',
-        detail: 'Page · /upload',
-        href: '/upload',
-    },
-    {
-        id: 'route:/user',
-        title: 'User',
-        detail: 'Page · /user',
-        href: '/user',
-    },
-    {
-        id: 'route:/users',
-        title: 'Users',
-        detail: 'Page · /users',
-        href: '/users',
-    },
-    {
-        id: 'route:/watchlists',
-        title: 'Watchlists',
-        detail: 'Page · /watchlists',
-        href: '/watchlists',
     },
 ] as const

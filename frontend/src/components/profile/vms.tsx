@@ -16,8 +16,9 @@ import VmCreateForm from './vmCreateForm'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
 import useVmDiskFilter from './useVmDiskFilter'
 import useVmInventory from './useVmInventory'
-
-export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, initialNow: number }) {
+import HostFilterStatus from './hostFilterStatus'
+import { vmCreatePermissionMessage } from './vmCreatePermissionMessage'
+export default function VMs({ vms: serverVMs, initialNow, hostFilter }: { vms: VM[] | null, initialNow: number, hostFilter?: string }) {
     const { organizationId, organizationName, organizations,
         loading: organizationsLoading, unavailable: organizationsUnavailable } = useWorkspace()
     const { vms, setVms, unavailable: inventoryUnavailable, checkingEmpty: checkingEmptyInventory, update } = useVmInventory(serverVMs, organizationId)
@@ -43,18 +44,14 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
 
     const createFormId = useId()
     const [creating, setCreating] = useState(false)
-    const [filters, setFilters] = useState<VmFilters>(defaultVmFilters)
+    const [filters, setFilters] = useState<VmFilters>(() => ({ ...defaultVmFilters, name: hostFilter || '' }))
     const [showScheduledDeletions, setShowScheduledDeletions] = useState(false)
     const { diskState, diskTotalsMb, loadDiskMetrics } = useVmDiskFilter(organizationId)
     const { items, notify, dismiss } = useVmActionFeedback()
     const activeOrganization = organizations.find(organization => organization.id === organizationId)
     const hasOrganizationContext = Boolean(organizationId || organizationName)
     const canCreateInWorkspace = !hasOrganizationContext || (!organizationsLoading && !organizationsUnavailable && ['owner', 'admin'].includes(activeOrganization?.role || ''))
-    const createPermissionMessage = !hasOrganizationContext ? '' : organizationsUnavailable
-        ? 'Organization access could not be checked. Reload to try again.'
-        : organizationsLoading
-            ? 'Checking organization access…'
-            : ''
+    const createPermissionMessage = vmCreatePermissionMessage(hasOrganizationContext, organizationsUnavailable, organizationsLoading)
     const scheduledDeletionCount = vms.filter(vm => Boolean(vm.deleted_at || vm.delete_after)).length
     const filteredVms = filterVms(vms, filters, diskTotalsMb)
     const scheduledVms = filteredVms.filter(vm => Boolean(vm.deleted_at || vm.delete_after))
@@ -66,6 +63,9 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
     const editorOptions = Array.from(new Set(vms.flatMap(vm => vm.access_users || []))).sort((a, b) => a.localeCompare(b))
 
     useEffect(() => { setSelection([]) }, [organizationId])
+    useEffect(() => {
+        if (hostFilter) setFilters(current => ({ ...current, name: hostFilter }))
+    }, [hostFilter])
     useEffect(() => {
         setNow(Date.now())
         const timer = setInterval(() => setNow(Date.now()), 60000)
@@ -108,6 +108,7 @@ export default function VMs({ vms: serverVMs, initialNow }: { vms: VM[] | null, 
                     </button>
                 </div>
             </div>
+            {hostFilter && filters.name === hostFilter && <HostFilterStatus host={hostFilter} clearFilter={() => setFilters(current => ({ ...current, name: '' }))} />}
             {hasOrganizationContext && !canCreateInWorkspace && createPermissionMessage && <p role='status' className='-mt-2 text-xs leading-5 text-ui-muted'>{createPermissionMessage}</p>}
             <VmCreateDialog open={showCreate} busy={creating} close={() => setShowCreate(false)}>
                 <VmCreateForm id={createFormId} visible={showCreate}

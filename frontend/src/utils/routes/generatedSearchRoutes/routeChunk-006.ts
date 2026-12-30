@@ -1,6 +1,66 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk006 = [
     {
+        id: 'route:/git-session',
+        title: 'Git Session',
+        detail: 'Page · /git-session',
+        href: '/git-session',
+    },
+    {
+        id: 'route:/help',
+        title: 'Help',
+        detail: 'Page · /help',
+        href: '/help',
+    },
+    {
+        id: 'route:/help/email-encryption',
+        title: 'Help · Email Encryption',
+        detail: 'Page · /help/email-encryption',
+        href: '/help/email-encryption',
+    },
+    {
+        id: 'route:/intelligence',
+        title: 'Intelligence',
+        detail: 'Page · /intelligence',
+        href: '/intelligence',
+    },
+    {
+        id: 'route:/login',
+        title: 'Login',
+        detail: 'Page · /login',
+        href: '/login',
+    },
+    {
+        id: 'route:/login/identity-callback',
+        title: 'Login · Identity Callback',
+        detail: 'Page · /login/identity-callback',
+        href: '/login/identity-callback',
+    },
+    {
+        id: 'route:/logout',
+        title: 'Logout',
+        detail: 'Page · /logout',
+        href: '/logout',
+    },
+    {
+        id: 'route:/monitor',
+        title: 'Monitor',
+        detail: 'Page · /monitor',
+        href: '/monitor',
+    },
+    {
+        id: 'route:/notes',
+        title: 'Notes',
+        detail: 'Page · /notes',
+        href: '/notes',
+    },
+    {
+        id: 'route:/organizations',
+        title: 'Organizations',
+        detail: 'Page · /organizations',
+        href: '/organizations',
+    },
+    {
         id: 'route:/pricing',
         title: 'Pricing',
         detail: 'Page · /pricing',
@@ -59,65 +119,5 @@ export const routeChunk006 = [
         title: 'S',
         detail: 'Page · /s',
         href: '/s',
-    },
-    {
-        id: 'route:/sandbox',
-        title: 'Sandbox',
-        detail: 'Page · /sandbox',
-        href: '/sandbox',
-    },
-    {
-        id: 'route:/secure-account',
-        title: 'Secure Account',
-        detail: 'Page · /secure-account',
-        href: '/secure-account',
-    },
-    {
-        id: 'route:/signup',
-        title: 'Signup',
-        detail: 'Page · /signup',
-        href: '/signup',
-    },
-    {
-        id: 'route:/solutions/scanner',
-        title: 'Solutions · Scanner',
-        detail: 'Page · /solutions/scanner',
-        href: '/solutions/scanner',
-    },
-    {
-        id: 'route:/solutions/security-monitoring',
-        title: 'Solutions · Security Monitoring',
-        detail: 'Page · /solutions/security-monitoring',
-        href: '/solutions/security-monitoring',
-    },
-    {
-        id: 'route:/studio',
-        title: 'Studio',
-        detail: 'Page · /studio',
-        href: '/studio',
-    },
-    {
-        id: 'route:/studio/base/decorations',
-        title: 'Studio · Base · Decorations',
-        detail: 'Page · /studio/base/decorations',
-        href: '/studio/base/decorations',
-    },
-    {
-        id: 'route:/studio/music',
-        title: 'Studio · Music',
-        detail: 'Page · /studio/music',
-        href: '/studio/music',
-    },
-    {
-        id: 'route:/studio/terrain/villages',
-        title: 'Studio · Terrain · Villages',
-        detail: 'Page · /studio/terrain/villages',
-        href: '/studio/terrain/villages',
-    },
-    {
-        id: 'route:/support',
-        title: 'Support',
-        detail: 'Page · /support',
-        href: '/support',
     },
 ] as const

@@ -1,6 +1,42 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk005 = [
     {
+        id: 'route:/dashboard/ti/timeliness',
+        title: 'Dashboard · Ti · Timeliness',
+        detail: 'Page · /dashboard/ti/timeliness',
+        href: '/dashboard/ti/timeliness',
+    },
+    {
+        id: 'route:/dashboard/ti/workbench',
+        title: 'Dashboard · Ti · Workbench',
+        detail: 'Page · /dashboard/ti/workbench',
+        href: '/dashboard/ti/workbench',
+    },
+    {
+        id: 'route:/dashboard/timeline',
+        title: 'Dashboard · Timeline',
+        detail: 'Page · /dashboard/timeline',
+        href: '/dashboard/timeline',
+    },
+    {
+        id: 'route:/dashboard/traffic',
+        title: 'Dashboard · Traffic',
+        detail: 'Page · /dashboard/traffic',
+        href: '/dashboard/traffic',
+    },
+    {
+        id: 'route:/dashboard/traffic/blocklist',
+        title: 'Dashboard · Traffic · Blocklist',
+        detail: 'Page · /dashboard/traffic/blocklist',
+        href: '/dashboard/traffic/blocklist',
+    },
+    {
+        id: 'route:/dashboard/traffic/map',
+        title: 'Dashboard · Traffic · Map',
+        detail: 'Page · /dashboard/traffic/map',
+        href: '/dashboard/traffic/map',
+    },
+    {
         id: 'route:/dashboard/traffic/recent',
         title: 'Dashboard · Traffic · Recent',
         detail: 'Page · /dashboard/traffic/recent',
@@ -25,6 +61,12 @@ export const routeChunk005 = [
         href: '/dashboard/vulnerabilities',
     },
     {
+        id: 'route:/demo',
+        title: 'Demo',
+        detail: 'Page · /demo',
+        href: '/demo',
+    },
+    {
         id: 'route:/developers',
         title: 'Developers',
         detail: 'Page · /developers',
@@ -35,6 +77,12 @@ export const routeChunk005 = [
         title: 'Download',
         detail: 'Page · /download',
         href: '/download',
+    },
+    {
+        id: 'route:/executive-reports',
+        title: 'Executive Reports',
+        detail: 'Page · /executive-reports',
+        href: '/executive-reports',
     },
     {
         id: 'route:/faq',
@@ -67,57 +115,9 @@ export const routeChunk005 = [
         href: '/game/shop',
     },
     {
-        id: 'route:/git-session',
-        title: 'Git Session',
-        detail: 'Page · /git-session',
-        href: '/git-session',
-    },
-    {
-        id: 'route:/help',
-        title: 'Help',
-        detail: 'Page · /help',
-        href: '/help',
-    },
-    {
-        id: 'route:/help/email-encryption',
-        title: 'Help · Email Encryption',
-        detail: 'Page · /help/email-encryption',
-        href: '/help/email-encryption',
-    },
-    {
-        id: 'route:/login',
-        title: 'Login',
-        detail: 'Page · /login',
-        href: '/login',
-    },
-    {
-        id: 'route:/login/identity-callback',
-        title: 'Login · Identity Callback',
-        detail: 'Page · /login/identity-callback',
-        href: '/login/identity-callback',
-    },
-    {
-        id: 'route:/logout',
-        title: 'Logout',
-        detail: 'Page · /logout',
-        href: '/logout',
-    },
-    {
-        id: 'route:/monitor',
-        title: 'Monitor',
-        detail: 'Page · /monitor',
-        href: '/monitor',
-    },
-    {
-        id: 'route:/notes',
-        title: 'Notes',
-        detail: 'Page · /notes',
-        href: '/notes',
-    },
-    {
-        id: 'route:/organizations',
-        title: 'Organizations',
-        detail: 'Page · /organizations',
-        href: '/organizations',
+        id: 'route:/getting-started',
+        title: 'Getting Started',
+        detail: 'Page · /getting-started',
+        href: '/getting-started',
     },
 ] as const

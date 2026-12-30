@@ -1,6 +1,36 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk004 = [
     {
+        id: 'route:/dashboard/setup',
+        title: 'Dashboard · Setup',
+        detail: 'Page · /dashboard/setup',
+        href: '/dashboard/setup',
+    },
+    {
+        id: 'route:/dashboard/status-event-bridge',
+        title: 'Dashboard · Status Event Bridge',
+        detail: 'Page · /dashboard/status-event-bridge',
+        href: '/dashboard/status-event-bridge',
+    },
+    {
+        id: 'route:/dashboard/subscription',
+        title: 'Dashboard · Subscription',
+        detail: 'Page · /dashboard/subscription',
+        href: '/dashboard/subscription',
+    },
+    {
+        id: 'route:/dashboard/system',
+        title: 'Dashboard · System',
+        detail: 'Page · /dashboard/system',
+        href: '/dashboard/system',
+    },
+    {
+        id: 'route:/dashboard/system/ai',
+        title: 'Dashboard · System · Ai',
+        detail: 'Page · /dashboard/system/ai',
+        href: '/dashboard/system/ai',
+    },
+    {
         id: 'route:/dashboard/system/console',
         title: 'Dashboard · System · Console',
         detail: 'Page · /dashboard/system/console',
@@ -89,35 +119,5 @@ export const routeChunk004 = [
         title: 'Dashboard · Ti · Sources',
         detail: 'Page · /dashboard/ti/sources',
         href: '/dashboard/ti/sources',
-    },
-    {
-        id: 'route:/dashboard/ti/timeliness',
-        title: 'Dashboard · Ti · Timeliness',
-        detail: 'Page · /dashboard/ti/timeliness',
-        href: '/dashboard/ti/timeliness',
-    },
-    {
-        id: 'route:/dashboard/ti/workbench',
-        title: 'Dashboard · Ti · Workbench',
-        detail: 'Page · /dashboard/ti/workbench',
-        href: '/dashboard/ti/workbench',
-    },
-    {
-        id: 'route:/dashboard/traffic',
-        title: 'Dashboard · Traffic',
-        detail: 'Page · /dashboard/traffic',
-        href: '/dashboard/traffic',
-    },
-    {
-        id: 'route:/dashboard/traffic/blocklist',
-        title: 'Dashboard · Traffic · Blocklist',
-        detail: 'Page · /dashboard/traffic/blocklist',
-        href: '/dashboard/traffic/blocklist',
-    },
-    {
-        id: 'route:/dashboard/traffic/map',
-        title: 'Dashboard · Traffic · Map',
-        detail: 'Page · /dashboard/traffic/map',
-        href: '/dashboard/traffic/map',
     },
 ] as const

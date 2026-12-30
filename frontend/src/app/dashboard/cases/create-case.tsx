@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { investigationTerm } from '@/components/ti/investigation'
 import { sandboxEvidence } from './sandboxEvidence'
@@ -14,6 +14,7 @@ export function CreateCase({ organizationId, draft, cases = [], tenantId }: { ca
     const search = useSearchParams()
     const evidence = draft ? undefined : sandboxEvidence(search)
     const subject = evidence?.subject || investigationTerm(search?.get('investigate'))
+    const autoOpenedDraft = useRef('')
     const [destination,setDestination] = useState('')
     const targets = evidence ? cases.filter(row => row.canManage !== false && (row.caseId || row.id)) : []
     const dialog = useRef<HTMLDialogElement>(null)
@@ -31,6 +32,11 @@ export function CreateCase({ organizationId, draft, cases = [], tenantId }: { ca
         setPriority('medium'); setError('')
         dialog.current?.showModal()
     }
+    useEffect(() => {
+        if (search?.get('draft') !== 'case' || !subject || autoOpenedDraft.current === subject) return
+        autoOpenedDraft.current = subject
+        open()
+    }, [search, subject])
     async function create(event: React.FormEvent) {
         event.preventDefault()
         if (busy) return

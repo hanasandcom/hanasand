@@ -1,6 +1,30 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk003 = [
     {
+        id: 'route:/dashboard/load-testing',
+        title: 'Dashboard · Load Testing',
+        detail: 'Page · /dashboard/load-testing',
+        href: '/dashboard/load-testing',
+    },
+    {
+        id: 'route:/dashboard/logs',
+        title: 'Dashboard · Logs',
+        detail: 'Page · /dashboard/logs',
+        href: '/dashboard/logs',
+    },
+    {
+        id: 'route:/dashboard/logs/errors',
+        title: 'Dashboard · Logs · Errors',
+        detail: 'Page · /dashboard/logs/errors',
+        href: '/dashboard/logs/errors',
+    },
+    {
+        id: 'route:/dashboard/logs/realtime',
+        title: 'Dashboard · Logs · Realtime',
+        detail: 'Page · /dashboard/logs/realtime',
+        href: '/dashboard/logs/realtime',
+    },
+    {
         id: 'route:/dashboard/logs/search',
         title: 'Dashboard · Logs · Search',
         detail: 'Page · /dashboard/logs/search',
@@ -95,29 +119,5 @@ export const routeChunk003 = [
         title: 'Dashboard · Scanner',
         detail: 'Page · /dashboard/scanner',
         href: '/dashboard/scanner',
-    },
-    {
-        id: 'route:/dashboard/status-event-bridge',
-        title: 'Dashboard · Status Event Bridge',
-        detail: 'Page · /dashboard/status-event-bridge',
-        href: '/dashboard/status-event-bridge',
-    },
-    {
-        id: 'route:/dashboard/subscription',
-        title: 'Dashboard · Subscription',
-        detail: 'Page · /dashboard/subscription',
-        href: '/dashboard/subscription',
-    },
-    {
-        id: 'route:/dashboard/system',
-        title: 'Dashboard · System',
-        detail: 'Page · /dashboard/system',
-        href: '/dashboard/system',
-    },
-    {
-        id: 'route:/dashboard/system/ai',
-        title: 'Dashboard · System · Ai',
-        detail: 'Page · /dashboard/system/ai',
-        href: '/dashboard/system/ai',
     },
 ] as const

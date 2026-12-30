@@ -6,6 +6,7 @@ import { routeChunk004 } from './generatedSearchRoutes/routeChunk-004.ts'
 import { routeChunk005 } from './generatedSearchRoutes/routeChunk-005.ts'
 import { routeChunk006 } from './generatedSearchRoutes/routeChunk-006.ts'
 import { routeChunk007 } from './generatedSearchRoutes/routeChunk-007.ts'
+import { routeChunk008 } from './generatedSearchRoutes/routeChunk-008.ts'
 export const generatedSearchRoutes = [
     ...routeChunk001,
     ...routeChunk002,
@@ -14,4 +15,5 @@ export const generatedSearchRoutes = [
     ...routeChunk005,
     ...routeChunk006,
     ...routeChunk007,
+    ...routeChunk008,
 ] as const

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { AskAboutResource } from '@/components/ai/AskAboutResource'
 import { getHostOverview, getPowerImpact, type HostOverview, type ProfileSshKey } from '@/utils/sshKeys'
 import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
 import SshKeys from '@/components/profile/sshKeys'
@@ -65,6 +66,14 @@ export default function HostDetails({ host, keys }: { host: Identity, keys: Prof
         {notice && <p role='status'>{notice}</p>}
         {tab === 'Overview' && <>
             <p>CPU {percent(snapshot?.cpuPercent)} · Memory {percent(snapshot?.memoryPercent)}</p>
+            <div className='flex flex-wrap items-center gap-4'>
+                <Link className='text-sm font-semibold text-ui-primary hover:underline' href={`/vms?host=${encodeURIComponent(host)}`}>
+                    View virtual machines on this host ↗
+                </Link>
+                <AskAboutResource question='What should I investigate on this host and its workloads next?'
+                    facts={{ host: row?.name || host, status: row?.status,
+                        cpu: snapshot?.cpuPercent ?? undefined, memory: snapshot?.memoryPercent ?? undefined }} />
+            </div>
             {impact && <div className='grid gap-3 md:grid-cols-2'>
                 {['reboot', 'poweroff'].map(action => <HostPowerPreview key={action}
                     data={{ ...impact, host: { id: host }, action, confirmationRequired: true }} />)}

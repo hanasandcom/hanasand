@@ -1,6 +1,12 @@
 // Generated from static App Router page files by scripts/generate-site-search-routes.mjs.
 export const routeChunk002 = [
     {
+        id: 'route:/dashboard/automation',
+        title: 'Dashboard · Automation',
+        detail: 'Page · /dashboard/automation',
+        href: '/dashboard/automation',
+    },
+    {
         id: 'route:/dashboard/automation/cron',
         title: 'Dashboard · Automation · Cron',
         detail: 'Page · /dashboard/automation/cron',
@@ -55,6 +61,12 @@ export const routeChunk002 = [
         href: '/dashboard/db/restore',
     },
     {
+        id: 'route:/dashboard/deployments',
+        title: 'Dashboard · Deployments',
+        detail: 'Page · /dashboard/deployments',
+        href: '/dashboard/deployments',
+    },
+    {
         id: 'route:/dashboard/findings',
         title: 'Dashboard · Findings',
         detail: 'Page · /dashboard/findings',
@@ -97,27 +109,15 @@ export const routeChunk002 = [
         href: '/dashboard/findings/sources',
     },
     {
-        id: 'route:/dashboard/load-testing',
-        title: 'Dashboard · Load Testing',
-        detail: 'Page · /dashboard/load-testing',
-        href: '/dashboard/load-testing',
+        id: 'route:/dashboard/infrastructure',
+        title: 'Dashboard · Infrastructure',
+        detail: 'Page · /dashboard/infrastructure',
+        href: '/dashboard/infrastructure',
     },
     {
-        id: 'route:/dashboard/logs',
-        title: 'Dashboard · Logs',
-        detail: 'Page · /dashboard/logs',
-        href: '/dashboard/logs',
-    },
-    {
-        id: 'route:/dashboard/logs/errors',
-        title: 'Dashboard · Logs · Errors',
-        detail: 'Page · /dashboard/logs/errors',
-        href: '/dashboard/logs/errors',
-    },
-    {
-        id: 'route:/dashboard/logs/realtime',
-        title: 'Dashboard · Logs · Realtime',
-        detail: 'Page · /dashboard/logs/realtime',
-        href: '/dashboard/logs/realtime',
+        id: 'route:/dashboard/integrations',
+        title: 'Dashboard · Integrations',
+        detail: 'Page · /dashboard/integrations',
+        href: '/dashboard/integrations',
     },
 ] as const
