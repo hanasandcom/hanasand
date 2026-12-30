@@ -136,7 +136,7 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
                             <p className='text-sm text-ui-muted'>{result.summary}</p>
                         </>}
                     </div>
-                    {mapped ? <section data-ti-map='true' className='min-w-0'>
+                    {actorQuery ? <section data-ti-map='true' className='min-w-0'>
                         <ThreatActorMap actor={actorIntel} result={result} onSelectCountry={(country) => selectArtifactBy('country', country)} compact />
                     </section> : null}
                 </div>

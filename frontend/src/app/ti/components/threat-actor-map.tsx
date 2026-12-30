@@ -9,13 +9,17 @@ import { Move } from 'lucide-react'
 import { TiSearchResponse } from '@/utils/ti/search'
 import { type TiActorIntelligenceProfile } from '@/utils/ti/actorIntelligence'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import MapCoverageFallback from './map-coverage-fallback'
 import { actorBrief } from '@/utils/ti/actorBrief'
 import mapData from '@parent/public/world.json'
 
 import MapZoomButton from './map-zoom-button'
 import { mapGeometryPath } from './mapGeometry'
 
-export default function ThreatActorMap({ result, onSelectCountry, compact = false }: { actor: TiActorIntelligenceProfile; result: TiSearchResponse; onSelectCountry?: (country: string) => void; compact?: boolean }) {
+export default function ThreatActorMap({ actor, result, onSelectCountry, compact = false }: {
+    actor: TiActorIntelligenceProfile
+    result: TiSearchResponse
+    onSelectCountry?: (country: string) => void; compact?: boolean }) {
     const geo = actorGeoProfile(result, actorBrief(result))
     const hasPoints = geo.points.length > 0
     const brief = actorBrief(result)
@@ -70,7 +74,8 @@ export default function ThreatActorMap({ result, onSelectCountry, compact = fals
         }
     }, [geo.points, selectedCode])
 
-    if (!hasPoints) return null
+    const regionalAreas = actor.geographies.filter(area => area && !/unknown|not stated|not available/i.test(area))
+    if (!hasPoints) return <MapCoverageFallback regions={regionalAreas} actor={actor} compact={compact} />
     return (
         <div className='overflow-hidden rounded-lg border border-ui-border bg-ui-panel'>
             <div className='flex flex-wrap justify-between gap-2 px-4 py-3'>
@@ -161,8 +166,9 @@ export default function ThreatActorMap({ result, onSelectCountry, compact = fals
                     const points = geo.points.filter(point => point.role === role)
                     return points.length ? <div key={role} className='flex flex-wrap items-center gap-x-3 gap-y-1'>
                         <span className='inline-flex min-w-24 items-center gap-2 text-xs text-ui-muted'>
-                            <span className={role === 'operator' ? 'size-2 rounded-full bg-ui-primary' : 'size-2 rounded-full bg-ui-danger'} />
-                            {role === 'operator' ? 'Attribution' : 'Targets'}
+                            {role === 'operator'
+                                ? <><span className='h-2.5 w-2.5 rounded-full bg-ui-primary' />Origin (attributed)</>
+                                : <><span className='h-2.5 w-2.5 rounded-full bg-ui-danger' />Targets</>}
                         </span>
                         {points.map(point => <button type='button' key={point.code} onClick={() => focusCountry(point.code)}
                             className='font-medium text-ui-text hover:underline'>{point.label}</button>)}
