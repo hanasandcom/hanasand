@@ -24,3 +24,8 @@ test('search preserves restricted routes and never matches a partial segment', (
     expect(currentTool('/sandboxed')).toBeUndefined()
     expect(isPublicProductPath('/toolshed')).toBe(false)
 })
+
+test('private tool labels describe an account requirement without telling signed-in users to sign in', () => {
+    expect(tools.filter(item => item.access === 'Account required')).toHaveLength(12)
+    expect(tools.some(item => item.access === 'Sign in')).toBe(false)
+})
