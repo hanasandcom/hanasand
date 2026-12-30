@@ -1,0 +1,113 @@
+export type Entry = [question: string, answer: string, guide: string, ...steps: string[]]
+
+export const buildRun: Record<string, Entry> = {
+    ai: [
+        'How do I get a useful code review?',
+        'Give Hanasand AI the change, the expected behavior and a failing example. Include only the code it needs.',
+        'Review a change with AI',
+        'Paste the relevant diff without credentials or customer data.',
+        'Ask which inputs could break the change and request a test for each.',
+        'Run the suggested tests in your workspace and compare the results.',
+    ],
+    workspace: [
+        'Should I start in Workspace or Repositories?',
+        'Use Workspace to work together on files or notes. Start in Repositories to inspect code already in Git.',
+        'Prepare a shared workspace',
+        'Open the workspace and add the files or notes your teammate needs.',
+        'Remove private values and check who can access the workspace before sharing the link.',
+    ],
+    repositories: [
+        'Why can’t I see a repository?',
+        'Check the signed-in account and organization. A workspace link alone does not grant access to a private repository.',
+        'Find the change behind a regression',
+        'Open the repository and find the last revision that worked.',
+        'Compare the changes since then with the affected files. Reproduce the failure in a workspace before editing.',
+    ],
+    api: [
+        'Why does my API key work for events but not search?',
+        'New organization keys allow POST /mill. Protected intelligence requests need the exact method and route in ' +
+            'the key’s permissions.',
+        'Troubleshoot a 401 or 403 response',
+        'Select the endpoint in API reference and check its authentication requirements.',
+        'Compare X-API-Key and the allowed method and path. For alerts, check the organization that owns the key.',
+        'Retry with a permitted request. Keep the request ID for support and leave out the secret.',
+    ],
+    organizations: [
+        'Which organization owns my alerts?',
+        'Watchlists, findings and API keys belong to the organization you selected when you created them.',
+        'Find a missing team resource',
+        'Sign in and check the organization selector.',
+        'Switch to the team that created the resource. If it is missing, ask an owner to check your membership.',
+    ],
+    activity: [
+        'Where can I find an earlier AI session?',
+        'AI activity lists recent sessions for your account. Open one to review the conversation and its actions.',
+        'Resume an investigation',
+        'Find the session by the time you worked on it.',
+        'Read the last action and its result before repeating a command or changing a file.',
+    ],
+    resources: [
+        'Where can I find a machine or container?',
+        'Resource explorer brings together machines, containers, repositories and workspaces you can access.',
+        'Locate a deployed service',
+        'Search for the service or resource name.',
+        'Check the resource type and follow its link. If it is missing, verify your account and access.',
+    ],
+    workflows: [
+        'Which monitoring template should I use?',
+        'Choose uptime for unreachable services, deployment events for release changes or error volume for spikes in failures.',
+        'Set up a monitoring workflow',
+        'Choose the template that matches the symptom.',
+        'Select the service and review the trigger and destination before enabling it.',
+    ],
+    tests: [
+        'What does a slow service check tell me?',
+        'It measures one request. Compare several checks and the matching logs to tell a brief delay from a recurring problem.',
+        'Check website response time',
+        'Enter a website or API URL you control.',
+        'Record the status code, duration and time. Repeat with the same URL after a fix.',
+    ],
+    vms: [
+        'Why is my virtual machine running but the app is down?',
+        'A running VM tells you the machine is on. The application inside it may still be starting or failing.',
+        'Check a virtual machine',
+        'Select the VM and confirm its state and address.',
+        'Check the application endpoint separately. Compare any failure with logs from the same time.',
+    ],
+    containers: [
+        'Why does a container keep restarting?',
+        'A startup error or a process exiting can cause repeated restarts. The logs just before the restart are the ' +
+            'best place to look.',
+        'Trace a container restart',
+        'Open the container and note its state and restart time.',
+        'Find the first error before that time in Log search. Check whether a deployment happened at the same time.',
+    ],
+    hosts: [
+        'Who can inspect host capacity?',
+        'Host information requires administrator access. A VM owner may only see their own machines.',
+        'Check a busy host',
+        'Choose the host running the affected workload.',
+        'Compare available CPU, memory and storage with the workload that slowed down. Check other services on the same host.',
+    ],
+    logs: [
+        'Why is my log search empty?',
+        'Check the time range and service first. Multiple filters can exclude the event you need.',
+        'Find a request in logs',
+        'Start with the service and a short period around the failure.',
+        'Search for the request ID. If it is missing, widen the time range and remove one filter at a time.',
+    ],
+    errors: [
+        'How do I tell which error matters first?',
+        'Start with the earliest error affecting the failing service. Later timeouts may be a consequence.',
+        'Investigate an error spike',
+        'Note when the error volume changed and which service reported it.',
+        'Open logs around that time and compare with the previous release.',
+    ],
+    automation: [
+        'How is automation different from a service check?',
+        'A service check runs once. Automation repeats a check on a schedule.',
+        'Schedule a recurring check',
+        'Choose a service you own and set the interval.',
+        'Verify the destination and review the first scheduled result before relying on notifications.',
+    ],
+}
