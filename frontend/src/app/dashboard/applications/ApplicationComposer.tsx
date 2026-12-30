@@ -8,6 +8,7 @@ import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
 import Autoscaling from '../infrastructure/autoscaling'
 import { canProvision } from '../infrastructure/capacity'
 import { composeFiles, initialPlan, planError, readPlan, type AppTarget, type ComposePlan } from './composePlan'
+import ManagedCompose from './ManagedCompose'
 import ComposeDiagram from './ComposeDiagram'
 
 const button = 'inline-flex items-center gap-2 rounded-lg bg-ui-raised px-3 py-2 text-sm disabled:opacity-50'
@@ -36,7 +37,7 @@ function VmScaling({ name }: { name: string }) {
     }
     return <div className='grid gap-2 border-t border-ui-border pt-3 text-xs'>
         <h4 className='font-semibold'>Live server capacity · {name}</h4>
-        <p>CPU changes affect every application on this VM. Replica counts change only after you deploy the Compose file.</p>
+        <p>CPU changes affect every application on this VM. CPU autoscaling does not adjust container counts.</p>
         {cpu === undefined ? <button type='button' className={button + ' w-fit'} disabled={busy} onClick={inspect}>
             {busy ? 'Checking server…' : 'Load live CPU controls'}
         </button> : <Autoscaling name={name} cpu={cpu} organizationId=''/>}
@@ -78,8 +79,7 @@ export default function ApplicationComposer({ app }: { app: AppTarget }) {
             <Boxes size={18}/> Compose services and scale
         </summary>
         <div className='mt-4 grid min-w-0 gap-4'>
-            <p>Build a new Docker Compose plan for {app.serviceName}. This draft starts with the launch port.
-                It doesn’t read or change your running containers.</p>
+            <p>Build a new Docker Compose plan for {app.serviceName}. Start with the launch port, then export or review a separate managed copy below.</p>
             <fieldset disabled={busy} className='grid min-w-0 gap-3'>
                 <div className='grid min-w-0 gap-3 sm:grid-cols-3'>
                     {([['port', 'VM port'], ['container', 'Web container port'], ['path', 'Health path']] as const)
@@ -96,7 +96,7 @@ export default function ApplicationComposer({ app }: { app: AppTarget }) {
                 {plan.expose && <p role='status'>The port may be reachable directly after deployment. Check your firewall and app authentication.</p>}
                 <ComposeDiagram plan={plan} change={change}/>
                 <p>{count} containers · One VM · Use stateless web replicas or shared sessions.</p>
-                {plan.postgres && <p className='wrap-anywhere'>Set up /etc/hanasand/{app.serviceName}/db-password on the VM.
+                {plan.postgres && <p className='wrap-anywhere'>For an exported project, set up /etc/hanasand/{app.serviceName}/db-password on the VM.
                     Your app must read POSTGRES_PASSWORD_FILE. Back up the database before changing storage.</p>}
                 <div className='flex flex-wrap items-center gap-3'>
                     <button type='button' disabled={!files} onClick={download} className={button}>
@@ -127,6 +127,7 @@ export default function ApplicationComposer({ app }: { app: AppTarget }) {
             </details>}
             <p className='text-xs leading-5 text-ui-muted'>Read SETUP.txt, merge with your repository’s Dockerfile and Compose configuration,
                 then test on a separate staging VM. This layout uses manual recovery. Keep existing guarded deployments separate.</p>
+            {app.id && <ManagedCompose key={app.id} app={app} plan={plan} invalid={!!invalid}/>}
             <VmScaling name={app.vmName}/>
         </div>
     </details>

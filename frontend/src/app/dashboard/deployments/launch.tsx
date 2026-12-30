@@ -36,6 +36,7 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
     const preview = target==='@preview' || isPreview(target)
     const selected = sources.find(s=>s.id===source) || sources[0]
     const available = targets?.filter(t=>t.manageable && t.status==='running')
+    if (initialSource && !sources.some(s=>s.id===initialSource)) return <Link href='/applications?new=1'>Source unavailable. Choose a repository ↗</Link>
     if (!selected) return <Link href='/ai'>Attach a repository in AI ↗</Link>
     if (!available || (!available.length && !allowPreview)) return <Link href='/vms'>Open VMs to choose a running target ↗</Link>
     const profiles = deployments.flatMap(run => {
@@ -125,7 +126,7 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                     onChange={e=>{changeEnv('staging'); resetTarget(e.target.value)}}>
                     <option disabled value=''>Choose a VM</option>
                     {allowPreview && <option value='@preview'>New isolated preview VM</option>}{available.map(t=><option
-                        key={t.name} value={t.name}>{t.name}</option>)}</select></label>
+                        key={t.name} value={t.name}>{t.name} · {t.host}{t.standby ? ' · standby '+t.standby : ''}</option>)}</select></label>
                 <label>Environment<select className={field} name='environment' value={preview?'staging':environmentName}
                     onChange={e=>changeEnv(e.target.value)}><option
                         value='staging'>Staging</option>{!preview && <option value='production'>Production</option>}</select></label>
@@ -139,10 +140,11 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                     <input key={target} type='password' autoComplete='off' className={field} name='gitlabToken'
                         data-runtime-secret placeholder='read_repository'/>
                 </label>}
+                {!prior && selected.profile?.framework && <p className='sm:col-span-2'>Detected {selected.profile.framework}. Check the suggested port and health path against your container.</p>}
                 <label>Port<input className={field} key={selected.id} required name='port' type='number'
-                    min={1} max={65535} defaultValue={prior?.probe.port ?? (selected.api ? 3001 : 3000)}/></label>
+                    min={1} max={65535} defaultValue={prior?.probe.port ?? selected.profile?.port ?? (selected.api ? 3001 : 3000)}/></label>
                 <label>Health path<input className={field} key={selected.id} required name='healthPath'
-                    pattern='/.*' defaultValue={prior?.probe.path ?? (selected.api ? '/ready' : '/')}/></label>
+                    pattern='/.*' defaultValue={prior?.probe.path ?? selected.profile?.health ?? (selected.api ? '/ready' : '/')}/></label>
                 {!!selected.variables.length && <p className='break-all sm:col-span-2'>
                     Environment keys · {selected.variables.join(', ')}</p>}
                 <Link className='self-center' href={'/ai/'+encodeURIComponent(selected.id)}>Open workspace ↗</Link>

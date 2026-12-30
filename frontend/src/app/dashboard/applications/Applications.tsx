@@ -2,20 +2,23 @@
 
 import {useState} from 'react'
 import Link from 'next/link'
-import {Activity, Boxes, ScrollText, Globe, History, Bell, Server} from 'lucide-react'
-import {serviceLogsLink} from '@/utils/toolHandoffs'
+import {Activity, Boxes, ScrollText, Globe, History, Bell, GitBranch, HardDrive, Server} from 'lucide-react'
+import Delivery, {type DeliveryInput} from './Delivery'
+import SetupProgress from './SetupProgress'
+import ApplicationOperations from './ApplicationOperations'
 import type {Operation} from '../activity/operations'
 import ApplicationComposer from './ApplicationComposer'
 import ServiceOverview from '../activity/serviceOverview'
 import ReleaseControls from '../deployments/ReleaseControls'
 import {appKey, appLink} from './links'
 
-export default function Applications({apps, selected}: {apps: Operation[], selected: string}) {
+export default function Applications({apps, selected, connected, input}: {apps: Operation[], selected: string, connected: boolean, input: DeliveryInput}) {
     const [search, setSearch] = useState('')
     const matches = apps.filter(a => [a.serviceName, a.vmName, a.repo].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
     const app = apps.find(a => appKey(a) === selected)
     if (selected && !app) return <p role='status'>Application unavailable in this workspace.</p>
     if (!app) return <>
+        <SetupProgress apps={apps} connected={connected}/>
         {!apps.length ? <p>Deploy your first repository to see its health, domains and release history here.</p>
             : <input type='search' aria-label='Find an application' placeholder='Find an application, repository or server'
                 className='w-full rounded-xl border border-ui-border bg-ui-panel p-3' value={search} onChange={e=>setSearch(e.target.value)}/>}
@@ -25,13 +28,13 @@ export default function Applications({apps, selected}: {apps: Operation[], selec
                 <h2 className='flex items-center gap-2 text-lg font-semibold'><Boxes size={20}/>{a.serviceName}</h2>
                 <p>{a.vmName}{a.repo && ' · '+a.repo}</p>
                 <p className='flex items-center gap-2 text-ui-muted'><Activity size={16}/> Latest launch · {a.status}</p>
-                {a.endpoint && <p>{new URL(a.endpoint).host}</p>}
+                {a.website ? <p>{a.website}</p> : a.endpoint && <p>{new URL(a.endpoint).host}</p>}
             </Link>)}</div>
     </>
     const actions = [
         [Globe, 'Domains', '#domains'], [History, 'Releases & rollback', '#release-controls'],
-        [ScrollText, 'Logs', serviceLogsLink(app.serviceName)], [Server, 'Server', '/vms/'+encodeURIComponent(app.vmName)],
-        [Boxes, 'Containers', '#compose'], [Bell, 'Alerts', '/notifications'],
+        [Activity, 'Metrics', '#application-metrics'], [ScrollText, 'Logs', '#application-logs'], [Server, 'Server', '/vms/'+encodeURIComponent(app.vmName)],
+        [GitBranch, 'Delivery', '#delivery'], [HardDrive, 'Backups', '#application-backups'], [Boxes, 'Containers', '#compose'], [Bell, 'Alerts', '/notifications'],
     ] as const
     return <>
         <h2 className='text-xl font-semibold wrap-anywhere'>{app.serviceName} · {app.vmName}</h2>
@@ -39,6 +42,9 @@ export default function Applications({apps, selected}: {apps: Operation[], selec
             {actions.map(([Icon, label, href]) => <Link key={label} href={href}
                 className='flex items-center gap-2 rounded-lg bg-ui-panel px-3 py-3 hover:bg-ui-raised'><Icon size={16}/>{label}</Link>)}
         </nav>
+        {app.website && <a href={'https://'+app.website+'/'} target='_blank' rel='noopener noreferrer' className='block underline wrap-anywhere'>Open {app.website} ↗</a>}
+        <Delivery key={app.id} app={app} input={input}/>
+        <ApplicationOperations key={'ops-'+app.id} app={app}/>
         <ServiceOverview targets={apps} selected={app} application/>
         <ApplicationComposer app={app}/>
         <ReleaseControls scope={app}/>

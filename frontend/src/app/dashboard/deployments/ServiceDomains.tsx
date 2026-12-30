@@ -1,3 +1,4 @@
+import { suggestion } from '../applications/deliveryModel'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useWorkspace } from '@/components/organizations/workspaceProvider'
@@ -18,7 +19,7 @@ export default function ServiceDomains({ name, deployment }: { name: string, dep
 function Domains({ name, deployment, interactive }: { name: string, deployment?: Publication, interactive: boolean }) {
     const [routes, setRoutes] = useState<VmPublicServicesResponse>()
     const [version, refresh] = useState(0)
-    const [alias, setAlias] = useState('')
+    const [alias, setAlias] = useState(()=>deployment ? suggestion(deployment.serviceName,name) : '')
     const [port, setPort] = useState(deployment?.guestPort?.toString() ?? '')
     const [review, setReview] = useState(false)
     const [busy, setBusy] = useState(false)

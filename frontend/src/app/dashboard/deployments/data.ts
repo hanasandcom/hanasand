@@ -1,3 +1,4 @@
+import { detectLaunch } from '../applications/deliveryModel'
 import config from '@/config'
 import { operations } from '../activity/operations'
 import { canDeploySource } from '@/utils/ai/deploymentSource'
@@ -50,6 +51,7 @@ export async function loadServices(path: '/deployments' | '/infrastructure' | '/
         return [{id:chat.id,name:repo.fullName,title:chat.title,
             branch:repo.branch,repositoryId:repo.id,deployable:canDeploySource(repo),gitlab:repo.fullName.startsWith('gitlab.com/'),owned:repo.ownerId===id,
             patch:path!=='/infrastructure' ? latestPatch(chat.messages || []) : null,
+            profile:detectLaunch(repo.files ?? [],repo.stackType==='fastify_postgres'||repo.stackType==='fastify_worker_redis'),
             variables:repo.files?detectEnvPlaceholders(repo):[],
             api:repo.stackType==='fastify_postgres'||repo.stackType==='fastify_worker_redis'}]
     })

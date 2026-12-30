@@ -1,4 +1,4 @@
-export type AppTarget = { vmName: string, serviceName: string, guestPort?: number }
+export type AppTarget = { id?: string, vmName: string, serviceName: string, guestPort?: number }
 export type ComposePlan = {
     port: string, container: string, path: string, replicas: number, workers: number,
     postgres: boolean, redis: boolean, expose: boolean,

@@ -14,7 +14,7 @@ export function publicCheck(raw?: string | null) {
 }
 
 type Run = Pick<AIDeployment, 'id' | 'ownerId' | 'vmName' | 'serviceName' | 'repositoryId' | 'status' | 'createdAt'
-    | 'updatedAt' | 'healthcheckUrl' | 'previewUrl' | 'accessPolicy'>
+    | 'updatedAt' | 'healthcheckUrl' | 'previewUrl' | 'accessPolicy'> & {website?: string}
 type Source = Pick<AIImportedRepo, 'id' | 'ownerId' | 'accessScope' | 'sourcePath' | 'sourceUrl' | 'fullName' | 'branch'>
 
 export function operations(runs: Run[], sources: Source[], owner: string) {
@@ -32,7 +32,8 @@ export function operations(runs: Run[], sources: Source[], owner: string) {
             const endpoint = publicCheck(run.healthcheckUrl)
                 || (run.accessPolicy === 'public_preview' ? publicCheck(run.previewUrl) : '')
             const guestPort = loopbackProbe(run.healthcheckUrl)?.port
-            return [{ ...(guestPort ? {guestPort} : {}), id, createdAt: run.createdAt, serviceName, vmName, updatedAt, status, endpoint, repo }]
+            const website = guestPort && /^[a-z0-9-]{1,41}\.hanasand\.com$/.test(run.website || '') ? run.website : undefined
+            return [{ ...(website ? {website} : {}), ...(guestPort ? {guestPort} : {}), id, createdAt: run.createdAt, serviceName, vmName, updatedAt, status, endpoint, repo }]
         })
 }
 export type Operation = Omit<ReturnType<typeof operations>[number], 'createdAt'> & { createdAt?: string }

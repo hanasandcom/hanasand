@@ -17,13 +17,13 @@ const states: Record<string,string> = {
     closed:'Pull request closed. Preview stopped.', watching:'Watching', deploying:'Deployment claimed',
 }
 
-export default function GitPreviews({targets,sources,deployments}: Pick<Services,'targets'|'sources'|'deployments'>) {
+export default function GitPreviews({targets,sources,deployments,scope}: Pick<Services,'targets'|'sources'|'deployments'> & {scope?: string}) {
     const [watches,setWatches] = useState<Watch[] | null>(null)
     const [busy,setBusy] = useState(false)
     const [pulls,setPulls] = useState<Record<string,string>>({})
     const [error,setError] = useState('')
     const candidates = (targets || []).flatMap(vm=>{
-        if (!vm.personal || !vm.manageable || vm.status!=='running' || !/^preview-[a-f0-9]{20}$/.test(vm.name)) return []
+        if ((scope && vm.name!==scope) || !vm.personal || !vm.manageable || vm.status!=='running' || !/^preview-[a-f0-9]{20}$/.test(vm.name)) return []
         const launch = deployments.filter(d=>d.vmName===vm.name).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0]
         if (!launch || launch.status!=='running' || launch.accessPolicy!=='owner_only' || launch.startedBy!==launch.ownerId) return []
         const source = sources.find(s=>s.repositoryId===launch.repositoryId && s.id===launch.conversationId)
@@ -57,7 +57,7 @@ export default function GitPreviews({targets,sources,deployments}: Pick<Services
             if (!response.ok) throw new Error()
             const data = await response.json()
             if (!Array.isArray(data?.previews)) throw new Error()
-            setWatches(data.previews)
+            setWatches(data.previews.filter((w: Watch)=>!scope || w.vm===scope))
         } catch {
             setWatches(null)
             setError('Unable to confirm Git preview settings. Refresh to check them.')

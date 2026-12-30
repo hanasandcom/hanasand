@@ -4,6 +4,7 @@ import { DashboardPage } from 'hanasand/dashboard'
 import { Rocket, Globe, GitBranch, Boxes } from 'lucide-react'
 import { loadServices } from '../deployments/data'
 import Launch from '../deployments/launch'
+import {appKey} from './links'
 import Applications from './Applications'
 
 export const dynamic = 'force-dynamic'
@@ -15,6 +16,8 @@ export default async function Page({searchParams}: {searchParams: Promise<{app?:
     const key = typeof params.app === 'string' ? params.app : ''
     const path = '/applications' + (create ? '?new=1' : key ? '?app=' + encodeURIComponent(key) : '')
     const data = await loadServices('/applications', path)
+    const selected = data?.apps.find(a=>appKey(a)===key)
+    const deployments = data?.deployments.filter(d=>d.vmName===selected?.vmName).map(d=>({...d, events:[], failureReason:null})) || []
     return <DashboardPage>
         <section className='mx-auto w-full max-w-4xl space-y-5 py-6 text-sm'>
             <header className='flex flex-wrap items-center justify-between gap-3'>
@@ -40,7 +43,10 @@ export default async function Page({searchParams}: {searchParams: Promise<{app?:
                             </ol>
                             <ImportRepository known={data.sources.map(source=>source.name)}/>
                             {!!data.sources.length && <Launch key={String(params.source)} {...data} initialSource={params.source}/>}
-                        </> : <Applications apps={data.apps} selected={key} key={key}/>}
+                        </> : <Applications apps={data.apps} selected={key} key={key}
+                            connected={data.sources.some(s=>s.owned && s.deployable)}
+                            input={{targets:data.targets?.filter(t=>t.name===selected?.vmName) || [],
+                                sources:data.sources.filter(s=>deployments.some(d=>d.conversationId===s.id)).map(s=>({...s,patch:null,variables:[]})),deployments}}/>}
             <footer className='flex flex-wrap gap-5 border-t border-ui-border pt-4 text-ui-muted'>
                 {(create || key) && <Link href='/applications'>All applications</Link>}
                 <Link href='/deployments'>Deployment history</Link>

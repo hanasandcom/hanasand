@@ -1,3 +1,4 @@
+import { cloudflareSetup } from './cloudflareSetup'
 import { useState } from 'react'
 import { Copy, Globe, RefreshCw, Trash2 } from 'lucide-react'
 import { backendJsonRequest } from '@/utils/auth/backendJsonRequest'
@@ -51,6 +52,20 @@ export default function CustomDomains({path, target}: {path: string, target: str
                 <RefreshCw size={14}/>Refresh domains</button>
             {list?.domains.map(d=><section className='grid min-w-0 gap-3 rounded-lg border border-ui-border p-3' key={d.hostname}>
                 <strong className='wrap-anywhere'>{d.hostname} · {d.active ? 'DNS verified' : 'Pending verification'}</strong>
+                {!d.active && <details>
+                    <summary className='cursor-pointer py-2 font-semibold'>Set up Cloudflare DNS</summary>
+                    <p>For an unused hostname, run the downloaded Python 3 script locally. It asks for your zone ID and a scoped DNS token,
+                        checks existing records and shows a preview before creating missing records. Your token stays off Hanasand.</p>
+                    <button type='button' className={button} onClick={()=>{
+                        const link = document.createElement('a')
+                        link.download = 'hanasand-dns.py'
+                        link.href = URL.createObjectURL(new Blob([cloudflareSetup(d.hostname,d.token,target)],{type:'text/plain'}))
+                        link.click()
+                        setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+                    }}>Download Cloudflare setup</button>
+                    <code className='block py-2'>python3 hanasand-dns.py</code>
+                    <p>For root domains with existing records use the A record below.</p>
+                </details>}
                 <p>Keep the TXT record in place. Point the hostname directly at Hanasand with DNS proxying off.</p>
                 {record('TXT _hanasand.'+d.hostname,d.token)}
                 {record('CNAME '+d.hostname,target)}

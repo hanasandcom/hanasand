@@ -1,3 +1,4 @@
+import { reservedServiceHostnames } from '../handlers/vms/publicPorts.ts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import run from '#db'
 import { automationReadScope, automationWriteScope } from '#utils/automationAccess.ts'
@@ -58,16 +59,37 @@ export function registerServiceConsole(app: FastifyInstance) {
         return false
     }
 
+    app.get('/service-console/:id/delivery', async (req,res) => {
+        const owner = await personal(req,res)
+        if (!owner) return
+        const {id} = req.params as {id: string}
+        const result = await run(`WITH target AS (
+            SELECT d.vm_name,d.service_name ${allowed} AND d.id::text=$2
+            AND NOT EXISTS (SELECT 1 FROM ai_deployments n WHERE n.vm_name=d.vm_name
+                AND n.service_name=d.service_name AND n.id<>d.id AND n.created_at>=d.created_at)
+        ) SELECT d.id,d.status,d.created_at AS started,d.completed_at AS finished
+            ${allowed} AND d.created_at>=now()-interval '30 days'
+            AND EXISTS (SELECT 1 FROM target WHERE target.vm_name=d.vm_name AND target.service_name=d.service_name)
+            ORDER BY d.created_at DESC LIMIT 50`,[owner,id])
+        return {history:result.rows}
+    })
+
     app.get('/service-console/applications', async (req, res) => {
         const owner = await personal(req, res)
         if (!owner) return
         const { rows } = await run(`SELECT d.id, d.owner_id AS "ownerId", d.vm_name AS "vmName",
+            (SELECT p.name||'.hanasand.com' FROM vm_public_ports p
+                WHERE p.vm_name=d.vm_name AND p.route_type='http' AND d.status='running'
+                AND p.guest_port::text=substring(d.healthcheck_url from '^http://127[.]0[.]0[.]1:([0-9]+)/')
+                AND lower(p.name) <> ALL($2::text[]) AND p.name !~ '^[0-9]+-[a-z0-9-]+$'
+                AND NOT EXISTS (SELECT 1 FROM vms collision WHERE lower(collision.name)=lower(p.name))
+                ORDER BY p.created_at DESC LIMIT 1) AS website,
             d.service_name AS "serviceName", d.repository_id AS "repositoryId", d.status,
             d.created_at AS "createdAt", d.updated_at AS "updatedAt", d.healthcheck_url AS "healthcheckUrl",
             d.access_policy AS "accessPolicy", CASE WHEN d.access_policy='public_preview' THEN d.preview_url END AS "previewUrl"
             ${allowed} AND NOT EXISTS (SELECT 1 FROM ai_deployments n
                 WHERE n.vm_name=d.vm_name AND n.service_name=d.service_name AND n.id<>d.id AND n.created_at>=d.created_at)
-            ORDER BY d.created_at DESC`, [owner])
+            ORDER BY d.created_at DESC`, [owner, reservedServiceHostnames])
         return res.send(rows)
     })
 
