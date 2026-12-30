@@ -112,7 +112,7 @@ function Results({ data, tab }: { data: Report, tab: Tab }) {
                 </th>)}</tr></thead>
                 <tbody>{list.slice(page * size, (page + 1) * size).map((row, i) =>
                     <tr key={i} className='border-t border-ui-border hover:bg-ui-raised'>
-                        {row.map((v, j) => <td key={j} className='max-w-80 min-w-20 break-words p-2'>
+                        {row.map((v, j) => <td key={j} className='max-w-80 min-w-20 wrap-break-word p-2'>
                             {typeof v === 'number' ? format(v) : v}
                         </td>)}
                     </tr>)}</tbody>
