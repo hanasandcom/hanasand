@@ -31,6 +31,7 @@ export async function waitForBuild(name: string, user: string, report: (message:
     for (let attempt = 0; attempt < 180; attempt++) {
         if (getCookie('id') !== user) throw Error('Sign in to the original account.')
         const vm = (await personal<VM[]>('vms/' + encodeURIComponent(user)))?.find(item => item.name === name)
+        if (!vm && attempt >= 2) throw Error('Instance missing. Check your personal workspace or disconnect this preview.')
         if (vm) {
             if (vm.deleted_at || vm.owner !== user || vm.organization_id || !vm.can_manage)
                 throw Error('Check instance ownership in your personal workspace.')
@@ -50,8 +51,11 @@ export async function publish(vm: string, name: string) {
     const path = 'vm/' + encodeURIComponent(vm) + '/public-services'
     const { services, canManage } = await personal<VmPublicServicesResponse>(path)
     if (!canManage) throw Error('You need management access to publish this app.')
-    const service = services.find(s => s.name === name) || await personal<VmPublicService>(path, { type: 'http', name, port: 3000 })
+    const existing = services.find(s => s.name === name)
+    const service = existing || await personal<VmPublicService>(path, { type: 'http', name, port: 3000 })
     if (service?.hostname !== name + '.hanasand.com' || service.type !== 'http' || service.port !== 3000)
         throw Error('Could not confirm this address. Check public services on the instance.')
+    // OpenResty refreshes the service map every five seconds. Avoid a cached redirect to the home page.
+    if (!existing) await new Promise(resolve => setTimeout(resolve, 6000))
     return 'https://' + service.hostname
 }

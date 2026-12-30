@@ -37,6 +37,7 @@ export default function NextPreview({ source, id }: { source: string, id: string
             localStorage.setItem(key(), vm)
             await waitForBuild(vm, user, setStatus)
             setStatus('Connecting the public address…')
+            if (getCookie('id') !== user) throw Error('Sign in to the original account.')
             const address = await publish(vm, deploy ? slug : vm.replace('preview-', 'demo-'))
             if (deploy) setLive(address)
             else setUrl(address)
@@ -82,6 +83,14 @@ export default function NextPreview({ source, id }: { source: string, id: string
             <p className='text-xs text-ui-muted'>Publishing adds a public address to this same instance. Both links share its data.</p>
         </>}
         {status && <p role='status'>{status}</p>}
-        {error && <p role='alert'>{error}</p>}
+        {error && <div role='alert' className='grid gap-2 justify-items-start'>
+            <p>{error}</p>
+            <Link className='underline' href='/vms' target='_blank' rel='noopener noreferrer'>Manage personal instances ↗</Link>
+            {machine && !url && <button type='button' className='underline' onClick={() => {
+                localStorage.removeItem(key())
+                setMachine('')
+                setError('')
+            }}>Disconnect preview without deleting instance</button>}
+        </div>}
     </section>
 }
