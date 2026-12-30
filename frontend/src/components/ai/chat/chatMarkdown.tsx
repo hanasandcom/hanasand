@@ -11,7 +11,7 @@ import { Check, Clipboard, Download } from 'lucide-react'
 import { parseAttachmentReference, type AttachmentReference } from './attachmentCitation'
 
 const markdownClassName = [
-    'max-w-none wrap-break-word text-[15px] leading-7 text-ui-text',
+    'max-w-none has-[pre]:basis-full! has-[iframe]:basis-full! wrap-break-word text-[15px] leading-7 text-ui-text',
     '[&_p]:my-3 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0',
     '[&_h1]:mb-4 [&_h1]:mt-7 [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:tracking-tight',
     '[&_h2]:mb-3 [&_h2]:mt-7 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight',
