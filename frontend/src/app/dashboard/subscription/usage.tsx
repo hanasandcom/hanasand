@@ -168,7 +168,7 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
                         </>}
                         {m.key === 'compute' && m.limit != null && m.used != null && m.used > m.limit &&
                             <p className='text-xs text-ui-muted'>
-                                Existing instances count toward this limit. New instances are blocked until you have capacity.</p>}
+                                To create another instance, bring your usage below the limit or choose a larger plan.</p>}
                         {expected != null && m.limit != null && <div className='flex flex-wrap justify-between gap-2 text-xs text-ui-muted'>
                             <span>Projected at reset · {format(m.key,expected)}</span>
                             {expected > m.limit && <Link className='text-ui-text'
