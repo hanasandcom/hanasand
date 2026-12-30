@@ -24,7 +24,7 @@ export default function VmCreateFooter({canCreate, permissionMessage, unresolved
                 <Link href='/pricing?upgrade=compute' target='_blank' rel='noopener noreferrer' className='underline'>
                     Review extra capacity ↗</Link>
             </div>
-        </div> : creationError && <p role='alert' className='rounded-lg bg-ui-danger/5 p-3 text-sm text-ui-danger'>
+        </div> : creationError && <p role='alert' className='rounded-lg border border-ui-danger/25 bg-ui-danger/5 p-3 text-sm text-ui-danger'>
             {creationError}</p>}
     </>
 }
