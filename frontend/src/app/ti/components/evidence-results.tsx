@@ -186,7 +186,10 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
                                 <p className='mt-2 line-clamp-3 text-sm leading-6 text-ui-text'>{displayRequirementText(selected.detail)}</p>}
                             <div className='mt-2 flex flex-wrap gap-3'>
                                 {coverage.find(group => group[0].id === selected.id)?.map(item => item.href && /^https?:\/\//i.test(item.href)
-                                    ? <a className='text-sm text-ui-primary underline' key={item.id} href={item.href} target='_blank' rel='noreferrer'>{item.title.split(' - ')[1] || item.href.split('/')[2]} ↗</a>
+                                    ? <a className='text-sm text-ui-primary underline' key={item.id}
+                                        href={item.href} target='_blank' rel='noopener noreferrer'>
+                                        {item.title.split(' - ')[1] || item.href.split('/')[2]} ↗
+                                    </a>
                                     : null)}
                             </div>
                         </section>
