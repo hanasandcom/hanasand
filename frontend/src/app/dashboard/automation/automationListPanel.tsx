@@ -137,12 +137,15 @@ export function AutomationRow({ automation, selected, onClick }: { automation: A
         <HealthCheckStatusPill automation={automation} variant='row' />
         <CertificateStatus automation={automation} />
         <span className='flex items-center gap-1' aria-label='History'>{historyBars(automation)}</span>
-        <span className='text-xs text-ui-muted'>{automation.uptime == null ? '—' : `${automation.uptime}%`}</span>
+        <span className='text-xs text-ui-muted' title={automation.uptime === undefined ? 'Select this check to load its uptime.' : undefined}>
+            {automation.uptime === undefined ? 'Select to load' : automation.uptime === null ? '—' : `${automation.uptime}%`}
+        </span>
         <span className='text-xs text-ui-muted'>{healthCheckTag(automation)}</span>
     </div>
 }
 
 function historyBars(automation: AgentAutomation) {
+    if (!automation.history) return <span className='text-xs text-ui-muted' title='Select this check to load recent history'>Select to load</span>
     const history = automation.history || []
     if (!history.length) return <span className='text-xs text-ui-muted'>No checks</span>
     return <span className='flex gap-0.5'>{history.map(run => <span key={run.id} title={`${formatAutomationDate(run.started_at)}: ${run.warning ? 'warning' : run.status}`} className={`h-4 w-1 rounded-sm ${run.status === 'failed' ? 'bg-ui-danger' : run.warning ? 'bg-ui-warning' : run.status === 'completed' ? 'bg-ui-success' : 'bg-ui-muted/40'}`} />)}</span>

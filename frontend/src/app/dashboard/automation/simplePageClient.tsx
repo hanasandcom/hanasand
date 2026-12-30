@@ -21,7 +21,10 @@ export default function AutomationsClient({ setup, initialDomain, initial, mode 
     const [canManageSystem, setCanManageSystem] = useState(Boolean(initial.canManageSystem))
     const scope = mode === 'cron' ? 'personal' as const : undefined
     const [detailsOpen, setDetailsOpen] = useState(true)
-    const [selected, setSelected] = useState<AgentAutomation | null>(setup || initialDomain ? null : initial.detail?.automation || initial.automations[0] || null)
+    const initialSelected = initial.detail
+        ? initial.automations.find(item => item.id === initial.detail?.automation.id) || initial.detail.automation
+        : initial.automations[0] || null
+    const [selected, setSelected] = useState<AgentAutomation | null>(setup || initialDomain ? null : initialSelected)
     const [draft, setDraft] = useState<AutomationPayload>(() => selected ? toAutomationDraft(selected)
         : initialDomain ? { ...workflowDraft(setup), name: setup==='sandbox' ? `Watch ${initialDomain}` : `Check ${initialDomain}`, targetUrl: `https://${initialDomain}` }
             : setup === 'schedule' ? newAutomationDraft('cron') : workflowDraft(setup))
@@ -58,7 +61,9 @@ export default function AutomationsClient({ setup, initialDomain, initial, mode 
                 setCanManageSystem(Boolean(result.canManageSystem))
                 setAutomations(result.automations)
                 const fresh = result.automations.find(item => item.id === selected?.id) || result.automations[0] || null
-                setSelected(fresh)
+                setSelected(current => current && fresh?.id === current.id
+                    ? { ...fresh, history: current.history, uptime: current.uptime, caseNumbers: current.caseNumbers }
+                    : fresh)
             }).catch(() => undefined)
         }, 15_000)
         return () => window.clearInterval(refresh)
@@ -70,8 +75,15 @@ export default function AutomationsClient({ setup, initialDomain, initial, mode 
         setEditing(openEditor)
         try {
             const result = await fetchAutomation(automation.id)
-            setSelected(result.automation)
-            setDraft(toAutomationDraft(result.automation))
+            const updated = {
+                ...result.automation,
+                history: result.runs.slice(0, 12).map(({ id, status, warning, startedAt }) => ({ id, status, warning, started_at: startedAt })),
+                uptime: result.uptime,
+                caseNumbers: result.issues?.map(issue => issue.caseNumber) || [],
+            }
+            setSelected(updated)
+            setAutomations(current => current.map(item => item.id === updated.id ? updated : item))
+            setDraft(toAutomationDraft(updated))
         } catch (error) {
             setMessage(error instanceof Error ? error.message : 'Unable to load automation history.')
         }

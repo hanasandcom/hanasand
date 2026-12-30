@@ -128,7 +128,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function fetchAutomations(scope?: 'personal') {
-    return request<{ automations: AgentAutomation[], canManageSystem?: boolean }>(`/automations${scope ? '?scope=personal' : ''}`)
+    const query = new URLSearchParams({ view: 'list' })
+    if (scope) query.set('scope', scope)
+    return request<{ automations: AgentAutomation[], canManageSystem?: boolean }>(`/automations?${query}`)
 }
 
 export function fetchAutomation(id: string, options: { page?: number, from?: string, to?: string } = {}) {
@@ -136,7 +138,7 @@ export function fetchAutomation(id: string, options: { page?: number, from?: str
     query.set('page', String(options.page || 1))
     if (options.from) query.set('from', new Date(options.from).toISOString())
     if (options.to) query.set('to', new Date(options.to).toISOString())
-    return request<{ automation: AgentAutomation, runs: AgentAutomationRun[], issues?: MonitoringIssue[], total: number, nextPage: number | null }>(`/automations/${id}?${query}`)
+    return request<{ automation: AgentAutomation, runs: AgentAutomationRun[], issues?: MonitoringIssue[], total: number, nextPage: number | null, uptime?: number | null }>(`/automations/${id}?${query}`)
 }
 
 export function createAutomation(payload: AutomationPayload) {

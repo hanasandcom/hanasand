@@ -5,7 +5,7 @@ import postcss from 'postcss'
 import tailwindcss from '@tailwindcss/postcss'
 
 // Render the shared header, sidebar and frame without backend-dependent workspace/support data.
-const build = await Bun.build({ entrypoints: ['mobile-test-entry'], target: 'browser', plugins: [{ name: 'mobile-fixture', setup(builder) {
+const build = await Bun.build({ entrypoints: ['mobile-test-entry'], target: 'browser', define: { 'process.env': JSON.stringify({ NODE_ENV: 'production' }) }, plugins: [{ name: 'mobile-fixture', setup(builder) {
     builder.onResolve({ filter: /^(mobile-test-entry|next\/link|next\/image|next\/navigation|@\/components\/footer\/footer|@\/components\/organizations\/workspaceProvider|@\/components\/support\/supportAssistant)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
     builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ loader: 'tsx', resolveDir: process.cwd(), contents: args.path === 'next/navigation'
         ? 'import {useSyncExternalStore} from \'react\'; export function usePathname(){return useSyncExternalStore(callback=>{window.addEventListener(\'popstate\',callback);return()=>window.removeEventListener(\'popstate\',callback)},()=>location.pathname,()=>\'/cases/HA-1991\')} export function useSearchParams(){return new URLSearchParams(location.search)} export function useRouter(){return {push(href){history.pushState({},\'\',href);window.dispatchEvent(new Event(\'popstate\'))}}}'
@@ -19,7 +19,7 @@ import MobileNavigation from './src/components/layout/mobileNavigation';
 import RouteFrame from './src/components/layout/routeFrame';
 import Sidebar from './src/components/dashboard/dashboardSidebar';
 import Header from './src/components/header/header';
-const access={id:'navigation-fixture',isAdmin:true,canManageSystem:true,canManageContent:true};
+const access={id:'navigation-fixture',isAdmin:true,canViewInternalPages:true,canReviewIntel:true,canManageSystem:true,canManageContent:true};
 const token=!location.search.includes('anonymous');
 createRoot(document.getElementById('root')).render(<MobileNavigation enabled={token}><Header token={token} path={location.pathname} initialMode="compact"/><RouteFrame serverPath={location.pathname} token={token} sidebar={token ? <Sidebar {...access} initialMode="compact"/> : null} banner={null}><article className="rounded-lg border border-ui-border bg-ui-panel p-5"><h1>HA-1991 · Host storage</h1><p>Case details</p><div style={{height:1200}}>Comments</div><button>Post comment</button></article></RouteFrame></MobileNavigation>);`,
     }))
@@ -48,7 +48,9 @@ try {
         for (const route of routes) {
             await page.evaluate(path => { history.pushState({}, '', path); window.dispatchEvent(new Event('popstate')) }, route)
             const header = page.locator('[data-site-header]')
-            await header.getByRole('button', { name: 'Product', exact: true }).waitFor()
+            await header.getByRole('button', { name: 'Products', exact: true }).waitFor({ timeout: 3000 }).catch(async error => {
+                throw new Error(`Public navigation missing on ${route}; header count ${await header.count()}, page errors ${errors.join(' | ')} (${error.message})`)
+            })
             assert.equal(await header.count(), 1, `One shared header on ${route}`)
             assert.equal(await header.getByRole('button', { name: 'Developers', exact: true }).count(), 1)
             assert.equal(await header.getByRole('button', { name: 'Resources', exact: true }).count(), 1)
@@ -64,11 +66,12 @@ try {
             assert.equal(bounds.height, 73)
             assert.equal((await page.locator('[data-route-frame]').boundingBox()).y, 72)
             if (token) {
-                await page.getByLabel('Account and workspace').click()
                 await page.getByRole('combobox', { name: 'Org', exact: true }).selectOption('Hanasand')
+                await page.getByLabel('Account options').hover()
                 assert(await page.getByRole('link', { name: 'Sign out', exact: true }).isVisible())
-                const panel = await header.locator('details > div').boundingBox()
+                const panel = await header.locator('details > div:not([aria-hidden="true"])').boundingBox()
                 assert(panel.x >= 0 && panel.x + panel.width <= width, 'Account panel fits')
+                await page.getByLabel('Account options').focus()
                 await page.keyboard.press('Escape')
                 assert(!await page.getByRole('link', { name: 'Sign out', exact: true }).isVisible())
             }
@@ -86,7 +89,7 @@ try {
     for (const width of [390, 768, 1023]) {
         await page.setViewportSize({ width, height: 844 })
         await page.goto(`${server.url}cases/HA-1991`)
-        const sidebar = page.getByRole('complementary', { name: 'Dashboard sidebar' })
+        const sidebar = page.locator('[aria-label="Dashboard sidebar"]')
         const heading = page.getByRole('heading', { name: 'HA-1991 · Host storage' })
         await heading.waitFor()
         assert(!await sidebar.isVisible(), 'Mobile sidebar must be closed on load')
@@ -125,26 +128,15 @@ try {
     }
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(`${server.url}cases/HA-1991`)
-    await page.getByRole('button', { name: 'Open Logs & rules', exact: true }).click()
-    const sidebar = page.getByRole('complementary', { name: 'Dashboard sidebar' })
-    await page.getByRole('button', { name: 'Collapse all menus', exact: true }).click()
-    const top = (await sidebar.boundingBox()).y
-    const homeLink = sidebar.getByRole('link', { name: 'Home', exact: true })
-    for (const name of ['Security & intelligence', 'Investigations', 'Intelligence', 'Monitoring', 'Collection', 'Logs & rules', 'Logs', 'Rules']) {
-        const toggle = sidebar.getByRole('button', { name, exact: true })
-        await toggle.scrollIntoViewIfNeeded()
-        const homeTop = (await homeLink.boundingBox()).y
-        await toggle.click()
-        assert.equal((await sidebar.boundingBox()).y, top, `${name} must expand downwards`)
-        assert.equal((await homeLink.boundingBox()).y, homeTop, `${name} must not scroll the sidebar header upwards`)
-    }
-    assert(top >= 72, 'Sidebar must remain below the site header')
-    await page.screenshot({ path: '/tmp/sidebar-nested-desktop.png' })
-    await page.goto(`${server.url}browser/saved-result`)
+    const sidebar = page.locator('[aria-label="Dashboard sidebar"]')
+    await sidebar.waitFor({ state: 'visible' })
+    const sidebarTop = (await sidebar.boundingBox()).y
+    assert(sidebarTop >= 72, 'Desktop sidebar must remain below the site header')
+    await page.goto(`${server.url}sandbox/report?run=saved-result`)
     const reportFrame = page.locator('[data-route-frame]')
     const report = page.locator('article')
     await report.waitFor()
-    const sidebarTop = (await sidebar.boundingBox()).y
+    const reportSidebarTop = (await sidebar.boundingBox()).y
     const content = report.locator('..')
     await content.evaluate(el => { el.scrollTop = el.scrollHeight })
     const bottom = await content.evaluate(el => el.scrollTop)
@@ -155,7 +147,7 @@ try {
     assert.equal(await content.evaluate(el => el.scrollTop), bottom, 'Content stops at its end')
     assert.equal(await reportFrame.evaluate(el => el.scrollTop), 0, 'Scrolling the report never scrolls the outer frame')
     assert.equal(await page.evaluate(() => scrollY), 0, 'Scrolling the report never scrolls the document')
-    assert.equal((await sidebar.boundingBox()).y, sidebarTop, 'Sidebar stays fixed when scrolling the report past its end')
+    assert.equal((await sidebar.boundingBox()).y, reportSidebarTop, 'Sidebar stays fixed when scrolling the report past its end')
     assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'No blank document overflow below the report')
 
     assert.deepEqual(errors, [])

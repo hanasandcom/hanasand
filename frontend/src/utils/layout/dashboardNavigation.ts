@@ -110,6 +110,7 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
             ]),
             group('Health', [
                 link('AI Metrics', '/system/ai', canManageSystem),
+                link('Vulnerabilities', '/vulnerabilities', canManageSystem),
                 link('Rate Limits', '/system/rates', isAdmin),
                 link('Load Testing', '/load-testing', canManageSystem),
             ]),

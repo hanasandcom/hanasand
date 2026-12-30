@@ -68,6 +68,7 @@ export default function Header({
                     className='mx-auto h-14 w-full justify-between gap-3'
                     actions={
                         <div className='flex min-w-0 items-center gap-2'>
+                            <PublicDesktopNavigation />
                             {token && <div className='[body:has([data-mail-message-reader])_&]:hidden'>
                                 <OrganizationSwitcher />
                             </div>}
@@ -84,6 +85,7 @@ export default function Header({
                                 recentUsers={recentUsers}
                                 autoOpen={showRecentSignIn}
                             />
+                            <PublicMobileMenu key={pathname} token={token} pathname={pathname} />
                         </div>
                     }
                 />

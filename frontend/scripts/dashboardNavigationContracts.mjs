@@ -8,17 +8,18 @@ export const memberAccess = { ...access, canViewInternalPages: false, canManageO
 export function assertDashboardNavigationContracts() {
     const all = navigationLinks(getDashboardNavigation(access))
     assert.equal(all.length, new Set(all.map(item => item.href)).size)
-    assert.deepEqual(getDashboardNavigation(memberAccess).map(item => item.label), ['Security & intelligence', 'Logs & rules', 'Infrastructure', 'Automation', 'Content', 'Communication', 'Organization', 'Resources', 'Account'])
+    assert.deepEqual(getDashboardNavigation(memberAccess).map(item => item.label), ['My workspace', 'Delivery', 'Tools', 'Security & intelligence', 'Logs & rules', 'Infrastructure', 'Automation', 'Content', 'Communication', 'Organization', 'Resources', 'Account'])
     for (const permissions of [access, memberAccess]) {
         const automation = getDashboardNavigation(permissions).find(item => item.label === 'Automation')
         assert.deepEqual(automation.items.map(({ label, href, items }) => ({ label, href, items })), [
+            { label: 'Workflows', href: '/automation/workflows', items: undefined },
             { label: 'Health Checks', href: '/automation/health', items: undefined },
             { label: 'Cron Jobs', href: '/automation/cron', items: undefined },
         ])
     }
     const memberContentLinks = navigationLinks(getDashboardNavigation(memberAccess)).filter(item => item.ancestors.includes('Content'))
-    assert.deepEqual(memberContentLinks.map(item => item.href), ['/gallery', '/upload', '/repositories'])
-    assert.equal(memberContentLinks.find(item => item.href === '/repositories')?.label, 'Repositories')
+    assert.deepEqual(memberContentLinks.map(item => item.href), ['/gallery', '/upload'])
+    assert.equal(navigationLinks(getDashboardNavigation(memberAccess)).find(item => item.href === '/repositories')?.label, 'Repositories')
     const reviewer = navigationLinks(getDashboardNavigation({ ...memberAccess, canReviewIntel: true }))
     assert.deepEqual(reviewer.filter(item => item.href === '/ti/timeliness').map(item => item.label), ['Delivery Health'])
     assert(reviewer.find(item => item.href === '/ti/timeliness').ancestors.includes('Collection'))
@@ -54,7 +55,7 @@ export function assertDashboardNavigationContracts() {
         const links = navigationLinks(getDashboardNavigation(permissions))
         assert(!links.some(item => item.href === '/solutions'), 'Marketing catalog must not appear in the internal menu')
         for (const href of ['/findings', '/cases', '/rules/match', '/rules/analysis', '/rules/detection', '/ti', '/organizations', '/pwned', '/test']) assert(links.some(item => item.href === href), `Missing product destination: ${href}`)
-        assert(links.some(item => item.label === 'Security Scanner' && item.href === (permissions.canViewInternalPages ? '/scanner' : '/solutions/scanner')))
+        assert(links.some(item => item.label === 'Security Scanner' && item.href === '/scanner'))
         for (const category of ['match', 'analysis', 'detection']) assert.deepEqual(links.find(item => item.href === `/rules/${category}`)?.ancestors, ['Logs & rules', 'Rules'])
     }
     for (const path of ['/solutions/scanner', '/solutions/security-monitoring', '/pwned', '/test']) assert(hasAppSidebar(path), `Product loses the signed-in sidebar: ${path}`)

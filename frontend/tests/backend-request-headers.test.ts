@@ -17,7 +17,7 @@ test('notes, automations and system cron forward the shared backend auth headers
         requests.push({ url, init })
         const body = url.endsWith('/notes')
             ? []
-            : url.endsWith('/automations')
+            : url.includes('/automations?view=list')
                 ? { automations: [] }
                 : { jobs: [] }
         return Response.json(body)
@@ -37,7 +37,7 @@ test('notes, automations and system cron forward the shared backend auth headers
         })
 
         expect(requests.map(({ url }) => url).sort()).toEqual([
-            '/api/backend/automations',
+            '/api/backend/automations?view=list',
             '/api/backend/notes',
             '/api/backend/override',
             '/api/backend/system/cron',
@@ -58,7 +58,7 @@ test('notes, automations and system cron forward the shared backend auth headers
         expect(new Headers(overrideRequest?.init?.headers).get('Authorization')).toBe('Bearer delegated-token')
         expect(new Headers(overrideRequest?.init?.headers).get('X-Request-Mode')).toBe('support')
 
-        const automationRequest = requests.find(({ url }) => url.endsWith('/automations'))
+        const automationRequest = requests.find(({ url }) => url.includes('/automations?view=list'))
         expect(automationRequest?.init?.cache).toBe('no-store')
         expect(new Headers(automationRequest?.init?.headers).get('Cache-Control')).toBe('no-cache')
     } finally {
@@ -127,7 +127,7 @@ test('backend JSON clients preserve refresh, cache, and bare apt headers', async
     globalThis.fetch = asFetch((async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         requests.push({ url, init })
-        const token = url.endsWith('/automations') ? 'automation-token' : url.endsWith('/system/cron') ? 'cron-token' : 'apt-token'
+        const token = url.includes('/automations?view=list') ? 'automation-token' : url.endsWith('/system/cron') ? 'cron-token' : 'apt-token'
         return Response.json(url.endsWith('/system/updates?host=ovhcloud') ? { status: {}, history: [] } : {}, {
             headers: { 'x-access-token': token, 'x-access-token-expires-at': '2026-10-20T12:00:00Z' },
         })
@@ -154,7 +154,7 @@ test('backend JSON clients preserve refresh, cache, and bare apt headers', async
 
         cookieValue = 'access_token=initial; id=user-9'
         await fetchAptUpdates('ovhcloud', signal)
-        const automation = requests.find(request => request.url.endsWith('/automations'))!
+        const automation = requests.find(request => request.url.includes('/automations?view=list'))!
         expect(automation.init?.cache).toBe('no-store')
         expect(new Headers(automation.init?.headers).get('Cache-Control')).toBe('no-cache')
         const apt = requests.find(request => request.url.endsWith('/system/updates?host=ovhcloud'))!

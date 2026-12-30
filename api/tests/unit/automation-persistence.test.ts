@@ -2,12 +2,17 @@ import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
 import type { AutomationRow } from '../../src/utils/automations.ts'
 
 let failSave = 0, saveCount = 0, denied = false, probeFails = false, slow = false, clockOffset = 0, probeCount = 0, pushMode = false, pausedRunNow = false
+let listedAutomations: AutomationRow[] = []
 const statements: string[] = [], scheduledValues: Array<{ sql: string, values: unknown[] }> = [], outcomes: Array<{ kind: unknown, message: string }> = []
 const persistenceError = new Error('timeout exceeded when trying to connect')
 const actualNow = Date.now
 const query = async (sql: string, values: unknown[] = []) => {
     statements.push(sql)
     scheduledValues.push({ sql, values })
+    if (sql.includes('AS successful') && sql.includes('AS finished'))
+        return { rows: [{ total: 3, successful: 2, finished: 3 }] }
+    if (sql.includes('SELECT a.* FROM agent_automations a')) return { rows: listedAutomations }
+    if (sql.includes('ANY($1::text[])')) return { rows: [{ automation_id: listedAutomations[0]?.id, case_numbers: ['HA-issue-1'] }] }
     if (pausedRunNow && sql.includes('FROM agent_automations')) return { rows: [{ ...automation, status: 'paused' }] }
     if (pushMode && sql.includes('SELECT * FROM agent_automations WHERE id=$1 FOR UPDATE')) {
         return { rows: [{ ...automation, monitoring_type: 'push', status: 'active' }] }
@@ -49,6 +54,7 @@ const automation = { id: 'persistence-test', owner_id: 'owner', name: 'Backup ch
 } as AutomationRow
 beforeEach(() => {
     failSave = 0; saveCount = 0; denied = false; probeFails = false; slow = false; clockOffset = 0; probeCount = 0; pushMode = false; pausedRunNow = false
+    listedAutomations = []
     statements.length = 0; scheduledValues.length = 0; outcomes.length = 0
     Date.now = () => actualNow() + clockOffset
 })
@@ -159,4 +165,24 @@ test('mobile automation list preserves authorization scope without per-check his
     expect(statements[0]).toContain('FROM agent_automations')
     expect(statements[0]).not.toContain('agent_automation_runs')
     expect(statements[0]).not.toContain('monitoring_issues')
+})
+
+test('automation list batches linked case numbers for visible checks', async () => {
+    listedAutomations = [automation]
+    const { getAutomations } = await import('../../src/handlers/automationReads.ts')
+    const reply = { send: (value: unknown) => value }
+    const response = await getAutomations({ headers: { id: 'owner' }, query: { view: 'list' } } as never, reply as never) as { automations: Array<{ id: string, caseNumbers: string[] }> }
+
+    expect(scheduledValues).toHaveLength(2)
+    expect(scheduledValues[1]?.values).toEqual([['persistence-test']])
+    expect(statements[1]).toContain('monitoring_issue_checks')
+    expect(response.automations[0]).toMatchObject({ id: 'persistence-test', caseNumbers: ['HA-issue-1'] })
+})
+
+test('selected automation history computes uptime from the same filtered run count', async () => {
+    const { loadRuns } = await import('../../src/handlers/automationReads.ts')
+    const page = await loadRuns('automation', 'owner')
+    expect(page.uptime).toBe(66.67)
+    expect(statements[0]).toContain('COUNT(*) FILTER (WHERE status = \'completed\' AND NOT warning)')
+    expect(statements[0]).toContain('COUNT(*) FILTER (WHERE status <> \'running\')')
 })

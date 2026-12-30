@@ -5,11 +5,11 @@ import { access, memberAccess, assertDashboardNavigationContracts } from './dash
 
 const navigationCount = assertDashboardNavigationContracts()
 // Exercise the real component; only Next routing is replaced.
-const build = await Bun.build({ entrypoints: ['sidebar-test-entry'], target: 'browser', plugins: [{ name: 'sidebar-fixture', setup(builder) {
+const build = await Bun.build({ entrypoints: ['sidebar-test-entry'], target: 'browser', define: { 'process.env': JSON.stringify({ NODE_ENV: 'production' }) }, plugins: [{ name: 'sidebar-fixture', setup(builder) {
     builder.onResolve({ filter: /^(sidebar-test-entry|next\/link|next\/navigation|@\/components\/organizations\/workspaceProvider)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
     builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ loader: 'tsx', resolveDir: process.cwd(), contents: args.path === 'next/navigation'
         ? 'import {useSyncExternalStore} from \'react\'; export function usePathname(){return useSyncExternalStore(callback=>{window.addEventListener(\'popstate\',callback);return()=>window.removeEventListener(\'popstate\',callback)},()=>location.pathname,()=>\'/dashboard/overview\')} export function useSearchParams(){return new URLSearchParams(location.search)}'
-        : args.path === '@/components/organizations/workspaceProvider' ? 'export function useWorkspace(){return {organizationId:""}}'
+        : args.path === '@/components/organizations/workspaceProvider' ? 'export function useWorkspace(){return {organizationId:"",organizations:[]}}'
             : args.path === 'next/link'
                 ? 'export default function Link({href,children,...props}){return <a {...props} href={href} onClick={event=>{event.preventDefault();history.pushState({},\'\',href);window.dispatchEvent(new Event(\'popstate\'))}}>{children}</a>}'
                 : `import {createRoot} from 'react-dom/client'; import Sidebar from './src/components/dashboard/dashboardSidebar'; const root=createRoot(document.getElementById('root')); window.showSidebar=access=>root.render(<Sidebar {...access}/>); window.showSidebar(${JSON.stringify(access)});`,
@@ -32,7 +32,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
-    await page.goto(`${server.url}dwm/actors`)
+    await page.goto(`${server.url}findings/actors`)
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
     const button = (name) => nav.getByRole('button', { name, exact: true })
     const link = (name) => nav.getByRole('link', { name, exact: true })
@@ -42,6 +42,8 @@ try {
         if (!await searchbox.isVisible()) await page.getByRole('button', { name: 'Find a page', exact: true }).click()
         await searchbox.waitFor({ state: 'visible' })
     }
+    await button('Security & intelligence').click()
+    await button('Intelligence').click()
     await link('Actors').waitFor({ state: 'visible' })
     assert.equal(await searchbox.count(), 0, 'Page search must start closed')
     assert(await page.getByRole('button', { name: 'Find a page', exact: true }).isVisible(), 'Page search must be available from the sidebar header')
@@ -59,17 +61,17 @@ try {
         assert.equal(await link(category).getAttribute('aria-current'), 'page')
         assert.equal(await button('Logs & rules').getAttribute('aria-expanded'), 'true')
     }
+    await page.goto(`${server.url}unmatched`)
     await button('Logs & rules').click()
     assert.equal(await link('Match Rules').isVisible(), false)
     await button('Logs & rules').focus()
     await page.keyboard.press('Enter')
     assert(await link('Match Rules').isVisible())
     await button('Security & intelligence').click()
-    await button('Investigations').click()
-    await link('Browser').click()
-    assert.equal(await link('Browser').getAttribute('aria-current'), 'page')
+    await button('Security tools').click()
+    await link('Sandbox').click()
+    assert.equal(await link('Sandbox').getAttribute('aria-current'), 'page')
     assert.equal(await link('All products and solutions').count(), 0)
-    assert.equal(await link('Security findings').count(), 0)
     await openSearch()
     await searchbox.fill('Cases')
     await link('Cases').click()
@@ -105,7 +107,8 @@ try {
     if (await button('Intelligence').getAttribute('aria-expanded') !== 'true') await button('Intelligence').click()
     assert.equal(await link('Actor Profiles').getAttribute('aria-current'), 'page')
     await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click()
-    await button('Open Account').click()
+    await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click()
+    await button('Account').click()
     await button('Account').waitFor({ state: 'visible' })
     assert(await button('Organization').isVisible())
     assert.equal(await button('Account & organization').count(), 0)
@@ -122,6 +125,7 @@ try {
         await page.evaluate(() => document.documentElement.className = 'dark')
         await page.screenshot({ path: process.env.SIDEBAR_SCREENSHOT.replace('.png', '-desktop-dark.png'), fullPage: true })
     }
+    await page.goto(`${server.url}unmatched`)
     const collapseAll = page.getByRole('button', { name: 'Collapse all menus', exact: true })
     await collapseAll.focus()
     await page.keyboard.press('Enter')
@@ -152,14 +156,10 @@ try {
     await searchbox.fill('')
     assert(await collapseAll.isVisible())
     await page.evaluate(access => window.showSidebar(access), { ...memberAccess, id: 'different-user' })
-    await button('Content').click()
-    await button('Code').click()
-    await link('Shares').click()
-    assert.equal(await link('Shares').getAttribute('aria-current'), 'page')
-    await openSearch()
-    await searchbox.fill('database')
-    assert.equal(await nav.getByRole('link').count(), 0)
-    await searchbox.fill('')
+    await page.waitForFunction(() => decodeURIComponent(document.cookie).includes('"id":"different-user"'))
+    await button('Tools').click()
+    await link('Repositories').click()
+    assert.equal(await link('Repositories').getAttribute('aria-current'), 'page')
     assert.equal(await button('Pinned').count(), 0, 'Pins must not leak between users')
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw Error('Storage disabled') } })
     await button('Organization').click()

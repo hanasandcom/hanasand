@@ -1,43 +1,42 @@
 import { mock, test, expect } from 'bun:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
-let authStatus: 'ready' | 'unauthenticated' | 'unauthorized' | 'unavailable' = 'ready'
-let redirectTo: string | null = null
-const props: Record<string, unknown>[] = []
+let cookieValues: Record<string, string | undefined> = {}
+let sessionExpired = false
+const received: Record<string, unknown>[] = []
 
-mock.module('next/headers', () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => ({ value: 'present' }) }) }))
-mock.module('next/navigation', () => ({
-    redirect: (path: string) => {
-        redirectTo = path
-        throw new Error('NEXT_REDIRECT')
+mock.module('next/headers', () => ({
+    headers: async () => new Headers({ 'x-hanasand-ai-session-expired': sessionExpired ? '1' : '0' }),
+    cookies: async () => ({ get: (name: string) => ({ value: cookieValues[name] }) }),
+}))
+mock.module('../src/app/ai/AIWorkspaceClientLoader', () => ({
+    default: (props: Record<string, unknown>) => {
+        received.push(props)
+        return createElement('div', { 'data-ai-workspace': 'ready' })
     },
 }))
-mock.module('@/utils/share/getUserShares', () => ({ getUserShares: async () => [] }))
-mock.module('@/utils/organizations/hanasandMembership', () => ({ isHanasandOrganizationMember: async () => false }))
-mock.module('@/utils/ai/getWorkspace', () => ({
-    getAiWorkspace: async () => ({
-        authStatus,
-        conversations: [],
-        repositories: [],
-        deployments: [],
-        releases: [],
-        deployQuota: null,
-        ownershipSummary: null,
-        runtimeState: null,
-    }),
-}))
-mock.module('../src/app/ai/pageClient', () => ({ default: (value: Record<string, unknown>) => { props.push(value); return null } }))
 
 const { default: AIWorkspacePage } = await import('../src/app/ai/AIWorkspacePage')
 
-test('invalid sessions return to sign-in so saved chat history can load again', async () => {
-    authStatus = 'unauthorized'
-    await expect(AIWorkspacePage()).rejects.toThrow('NEXT_REDIRECT')
-    expect(redirectTo).toBe('/login?path=%2Fai&expired=true')
-    expect(props).toHaveLength(0)
+async function renderPage() {
+    return renderToStaticMarkup(await AIWorkspacePage())
+}
+
+test('missing sign-in state gives the client a usable guest workspace', async () => {
+    cookieValues = {}
+    sessionExpired = false
+    received.length = 0
+
+    expect(await renderPage()).toContain('data-ai-workspace="ready"')
+    expect(received.at(-1)).toMatchObject({ isAuthenticated: false, initialWorkspaceLoaded: true, initialSessionExpired: false })
 })
 
-test('temporary workspace failures reach the client as a load error', async () => {
-    authStatus = 'unavailable'
-    const page = await AIWorkspacePage() as { props: Record<string, unknown> }
-    expect(page.props.initialWorkspaceUnavailable).toBe(true)
+test('expired signed-in sessions reach the AI client loader for its recovery flow', async () => {
+    cookieValues = { id: 'user-1', access_token: 'session-token' }
+    sessionExpired = true
+    received.length = 0
+
+    expect(await renderPage()).toContain('data-ai-workspace="ready"')
+    expect(received.at(-1)).toMatchObject({ isAuthenticated: true, initialWorkspaceLoaded: false, initialSessionExpired: true })
 })
