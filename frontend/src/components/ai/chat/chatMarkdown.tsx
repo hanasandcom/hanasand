@@ -157,11 +157,11 @@ function CodeBlock({ children }: { children?: ReactNode }) {
         </div>
         {viewing && file ? <WebsitePreview code={code} file={file}/> :
             <pre className={file ? 'm-0 max-h-[50dvh] overflow-auto' : 'm-0 overflow-x-auto'}>
-            <code
-                className='hljs block min-w-0 font-mono text-[13px] leading-6'
-                dangerouslySetInnerHTML={{ __html: highlightedCode }}
-            />
-        </pre>}
+                <code
+                    className='hljs block min-w-0 font-mono text-[13px] leading-6'
+                    dangerouslySetInnerHTML={{ __html: highlightedCode }}
+                />
+            </pre>}
     </div>
 }
 
