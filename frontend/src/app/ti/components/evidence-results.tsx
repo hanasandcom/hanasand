@@ -32,7 +32,8 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
     const actionability = useMemo(() => buildTiActionability(result, actorIntel, victimObservations), [result, actorIntel, victimObservations])
     const actorArtifacts = useMemo(() => buildActorArtifacts(result, actorIntel, victimObservations, actionability), [result, actorIntel, victimObservations, actionability])
     const workItems = useMemo(() => analystWorkItemsFor(result, victimObservations, sourceUrlById, actionability), [result, victimObservations, sourceUrlById, actionability])
-    const coverage = useMemo(() => groupCoverage(workItems, actorQuery), [actorQuery, workItems])
+    const coverage = useMemo(() => groupCoverage(workItems, actorQuery, result.query),
+        [actorQuery, workItems, result.query])
     const recentItems = useMemo(() => coverage.map(group => group[0]), [coverage])
     const watchlist = useMemo(() => watchlistRelevanceFor(result, victimObservations, sources, actorIntel, actionability), [result, victimObservations, sources, actorIntel, actionability])
     const [selectedId, setSelectedId] = useState(recentItems[0]?.id ?? '')
@@ -162,8 +163,8 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
                                 >
                                     <span className='grid w-full items-baseline gap-1 text-sm md:grid-cols-[7rem_1fr_10rem] md:gap-3'>
                                         <time className='text-xs tabular-nums text-ui-muted'>{formatDate(item.timestamp)}</time>
-                                        <span className='line-clamp-2 font-medium text-ui-text'>{displayRequirementText(item.title).split(' - ')[0]}</span>
-                                        <span className='truncate text-xs text-ui-muted'>{item.title.split(' - ')[1] || item.source}</span>
+                                        <span className='line-clamp-2 font-medium text-ui-text'>{displayRequirementText(item.title)}</span>
+                                        <span className='truncate text-xs text-ui-muted'>{item.source}</span>
                                     </span>
                                 </button>
                             )
@@ -179,7 +180,7 @@ export default function EvidenceResults({ result, error }: { result: TiSearchRes
                                 {coverage.find(group => group[0].id === selected.id)?.map(item => item.href && /^https?:\/\//i.test(item.href)
                                     ? <a className='text-sm text-ui-primary underline' key={item.id}
                                         href={item.href} target='_blank' rel='noopener noreferrer'>
-                                        {item.title.split(' - ')[1] || item.href.split('/')[2]} ↗
+                                        {item.source || item.href.split('/')[2]} ↗
                                     </a>
                                     : null)}
                             </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import {ProfileLink} from '@/components/ti/ProfileLink'
+import { campaignSignals } from '../campaigns'
 import { unique } from '../pageModel'
 import { actorBrief } from '@/utils/ti/actorBrief'
 import type { TiSearchResponse } from '@/utils/ti/search'
@@ -10,6 +11,7 @@ import ActorUpdateTimeline from './actor-update-timeline'
 
 export default function ActorProfileSections({ result, actor, victims }: { result: TiSearchResponse; actor: TiActorIntelligenceProfile; victims: VictimObservation[] }) {
     const brief = actorBrief(result)
+    const signals = campaignSignals(result)
     const facts = [
         { title: 'Target sectors', items: [...(brief?.sectors ?? []), ...actor.targetSectors] },
         { title: 'Reported victims', items: victims.map(item => item.victim) },
@@ -18,8 +20,17 @@ export default function ActorProfileSections({ result, actor, victims }: { resul
         { title: 'Relationships', items: (result.actorRelationships ?? []).map(link => [link.from, link.relation, link.to].join(' ')) },
     ].map(row => ({ ...row, items: unique(row.items).filter(value => value && value.length < 100 && !/unknown|not stated|not disclosed|^company #|^no .*found/i.test(value)) }))
         .filter(row => row.items.length)
-    if (!facts.length && !actor.updateTimeline.length) return null
+    if (!signals.length && !facts.length && !actor.updateTimeline.length) return null
     return <section data-ti-actor-profile='true' className='grid gap-3 border-t border-ui-border pt-4'>
+        {signals.length > 0 && <div className='grid gap-2'>
+            <h2 className='font-semibold'>Possible campaigns</h2>
+            {signals.map(signal => <details key={signal.pattern} className='text-sm'>
+                <summary className='cursor-pointer'>
+                    {signal.pattern} · {signal.victims.length} organizations · {signal.start.slice(0,10)} – {signal.end.slice(0,10)}
+                </summary>
+                <p className='mt-1 text-ui-muted'>{signal.victims.join(', ')}</p>
+            </details>)}
+        </div>}
         <dl className='divide-y divide-ui-border'>
             {facts.map(({title,items}) => <div key={title} className='grid items-baseline gap-2 py-3 sm:grid-cols-[10rem_1fr]'>
                 <dt className='text-sm font-medium text-ui-muted'>{title}</dt>
