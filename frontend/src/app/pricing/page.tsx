@@ -1,3 +1,4 @@
+import ClimateLink from '@/components/ClimateLink'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowUpRight, KeyRound, Radar, Server, ShieldCheck } from 'lucide-react'
@@ -37,6 +38,7 @@ export default function PricingPage() {
                 <Link href='/subscription#spending-limit' className='underline'>set a spending limit</Link> before checkout.
             </p>
             <PackageBuilder testMode={mode === 'test'} unavailable={mode === 'unavailable'} />
+            <ClimateLink />
             <details className='border-t border-ui-border'>
                 <summary className='cursor-pointer list-none py-4 text-sm text-ui-muted after:float-right after:content-["＋"] [&::-webkit-details-marker]:hidden'>Individual add-ons</summary>
                 <p className='pb-3 text-sm text-ui-muted'>These purchases have separate checkouts. Their prices are outside the package total above.</p>

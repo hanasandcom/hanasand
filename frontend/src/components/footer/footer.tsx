@@ -1,5 +1,6 @@
 'use client'
 
+import ClimateLink from '@/components/ClimateLink'
 import config from '@/config'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -110,6 +111,7 @@ export default function Footer() {
                         <Link href='/cookies' className='inline-flex min-h-9 items-center hover:text-ui-text'>Cookie policy</Link>
                         <Link href='/cookie-settings' className='inline-flex min-h-9 items-center hover:text-ui-text'>Cookie settings</Link>
                         <span>© {year} Hanasand</span>
+                        <ClimateLink compact />
                     </div>
                     {isValidReleaseCommit ? (
                         <a href={`https://github.com/hanasandcom/hanasand/commit/${releaseCommit}`} target='_blank' rel='noopener noreferrer' className='hover:text-ui-text' aria-label={`Version ${config.version}`} title='View deployed source commit'>
