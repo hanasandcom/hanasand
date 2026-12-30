@@ -1,3 +1,5 @@
+import {SiteTimeline} from './SiteTimeline'
+import {screenshot} from './reportAssessment'
 import Link from 'next/link'
 import {useState} from 'react'
 import {Clock3,FilePlus2,Building2,Sparkles} from 'lucide-react'
@@ -38,10 +40,14 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
                 <time dateTime={r.observedAt}>Observed {new Date(r.observedAt).toLocaleString()}</time>
             </div>)}
         </section>}
+        <SiteTimeline events={intel?.events||[]}/>
         <ol className='ml-1 grid gap-3 border-l border-ui-border pl-4 [overflow-wrap:anywhere]'>
             {rows.map((row,i)=>{
                 const date=Number.isFinite(row.at)?new Date(row.at).toLocaleString():'Undated run'
-                return <li key={row.href||i}>
+                const preview=screenshot(row.image)
+                return <li key={row.href||i} className='flow-root'>
+                    {preview && <img src={preview} alt={row.title||row.host} loading='lazy' className='float-right ml-2 aspect-video w-24 rounded-md object-cover object-top sm:w-32'/>}
+                    {row.title && <p className='mb-1 text-ui-text'>{row.title}</p>}
                     {row.href?<Link prefetch={false} className='underline underline-offset-2' href={row.href}>{date}</Link>:date}
                     <div className='my-1 text-sm text-ui-text'>{row.host}{row.destination!==row.host && ' → '+row.destination}</div>
                     {row.addresses.map(a=><div key={a}>{a}</div>)}

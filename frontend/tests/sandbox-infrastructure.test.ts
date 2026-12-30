@@ -19,3 +19,12 @@ test('keeps address changes and excludes unrelated history and provider frames',
     expect(links.map(l=>l.kind)).toEqual(['Address history'])
     expect(signals({captures:[{kind:'tool',networkSummary:{recentRequests:[{url:'https://tool.test',ip:'192.0.2.1'}]}}]})).toEqual([])
 })
+
+test('matches documented registrants and mail services without inferring control from a shared issuer',()=>{
+    const domainSignals=(domain: string)=>signals({target:'https://'+domain,domainContext:{
+        domain,checkedAt:'2026-01-01',chosen:null,
+        facts:[{text:'An Org',source:'WHOIS',url:''}],
+        events:[{kind:'MX',value:'10 mail.example.org',date:'2025-01-01'},{kind:'Certificate',value:'Issuer',date:'2025-01-01'}]
+    }})
+    expect(relationships(domainSignals('example.org'),[domainSignals('example.com')]).map(g=>g.kind)).toEqual(['Registrant','Mail provider'])
+})

@@ -3,9 +3,19 @@ import type { NetworkRequestRow } from './ReportComponents'
 import type { SiteNetwork } from '../SiteNetworkDetails'
 import type { RunMetrics } from '../BrowserRunMetrics'
 
+export type SiteEvent = {
+    kind: 'A'|'AAAA'|'NS'|'Archived NS'|'MX'|'Certificate'|'Homepage'
+    value: string
+    date: string
+    expiry?: string
+    id?: string
+    url?: string
+}
+
 export type BrowserReport = {
     domainContext?: {
         domain: string
+        events?: SiteEvent[]
         checkedAt: string
         chosen: number | null
         facts: Array<{source: string; text: string; date?: string; url: string}>
