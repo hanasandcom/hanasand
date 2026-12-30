@@ -30,3 +30,15 @@ test('public claim aggregates exclude raw fields, contradictory rankings and amb
     expect(publicRow?.history).not.toHaveProperty('raw')
     expect(publicActorIdentity({ candidates: [row, row] })?.candidates[0]).not.toHaveProperty('history')
 })
+
+test('only publish complete UTC periods with consistent counts', () => {
+    const project = (recent: number, through: string) => publicActorIdentity({ candidates: [{
+        canonicalName: 'Example', catalogId: 'ransomware-live-current-operations', externalId: 'ransomwarelive:example',
+        status: 'current', checkedAt: '2026-03-01T12:00:00Z', history: {
+            count: 4, first: '2024-02-01', last: '2026-02-28', comparison: { through, recent, previous: 1, privateNotes: 'private' },
+        },
+    }] })?.candidates[0].history.comparison
+    expect(project(3, '2026-02-28')).toEqual({ through: '2026-02-28', recent: 3, previous: 1 })
+    expect(project(4, '2026-02-28')).toBeUndefined()
+    expect(project(3, '2026-03-01')).toBeUndefined()
+})

@@ -7,6 +7,10 @@ export function publicOperationHistory(candidate: Record<string, unknown>) {
     const last = iso(history.last)?.slice(0, 10)
     const checkedAt = iso(candidate.checkedAt)
     if (!Number.isSafeInteger(count) || count < 1 || !first || !last || !checkedAt || first > last || last > checkedAt) return
+    const { recent, previous, through } = record(history.comparison)
+    const validCounts = [recent, previous].every(n => Number.isSafeInteger(n) && n >= 0) && recent + previous <= count
+    const lastCompleteDay = new Date(Date.parse(checkedAt) - 86400000).toISOString().slice(0, 10)
+    const comparison = validCounts && through === lastCompleteDay ? { recent, previous, through } : undefined
     const ranked = (values: unknown, allowed: RegExp, total: number) => {
         let remaining = total
         return records(values).slice(0, 12).flatMap(item => {
@@ -20,7 +24,7 @@ export function publicOperationHistory(candidate: Record<string, unknown>) {
     const located = coverage(history.located)
     const classified = coverage(history.classified)
     return {
-        count, first, last, checkedAt, located, classified,
+        count, first, last, checkedAt, located, classified, ...(comparison ? { comparison } : {}),
         countries: ranked(history.countries, /^[A-Z]{2}$/, located),
         sectors: ranked(history.sectors, /^[A-Za-z][A-Za-z &-]{1,60}$/, classified),
         months: ranked(history.months, /^\d{4}-(?:0[1-9]|1[0-2])$/, count),

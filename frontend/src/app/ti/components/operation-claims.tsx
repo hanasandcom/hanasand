@@ -25,12 +25,22 @@ function Ranking({ title, rows, known, total }: {
 }
 
 export default function OperationClaims({ history }: { history: OperationHistory }) {
+    const period = history.comparison
     const peak = Math.max(1, ...history.months.map(row => row.count))
     return <section className='grid min-w-0 gap-4 border-b border-ui-border py-4' data-ti-claims>
         <div>
             <h2 className='text-xl font-semibold'>{history.count.toLocaleString('en')} public claims</h2>
             <p className='text-sm text-ui-muted'>{history.first} – {history.last} · Claims may be unverified.</p>
         </div>
+        {period && <div className='border-y border-ui-border py-3' data-ti-comparison>
+            <div className='flex flex-wrap items-baseline gap-x-2'>
+                <strong className='text-2xl tabular-nums'>{period.recent.toLocaleString('en')}</strong>
+                <span className='text-sm'>claims in 30 days through {period.through}</span>
+            </div>
+            <p className='text-sm text-ui-muted'>
+                {period.previous.toLocaleString('en')} in the previous 30 days · {changeLabel(period.recent, period.previous)}
+            </p>
+        </div>}
         {history.months.length > 1 && <details>
             <summary className='cursor-pointer text-sm'>Claims by month · Latest {history.months.length} active months</summary>
             <ol className='mt-3 grid gap-2'>
@@ -51,4 +61,10 @@ export default function OperationClaims({ history }: { history: OperationHistory
             {' '}Same-day reports with the same title and group count once.
         </p>
     </section>
+}
+
+function changeLabel(recent: number, previous: number) {
+    if (recent === previous) return 'No change'
+    const difference = Math.abs(recent - previous).toLocaleString('en')
+    return recent > previous ? difference + ' more' : difference + ' fewer'
 }
