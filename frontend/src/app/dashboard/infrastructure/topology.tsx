@@ -1,5 +1,6 @@
 'use client'
 
+import MachineCapacity from './machineCapacity'
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -76,6 +77,7 @@ export default function Topology({targets,launches,ready}: Pick<Services,'target
                                 {t.manageable && <Link prefetch={false}
                                     href={'/vms/'+encodeURIComponent(t.name)+'/console'}>Console ↗</Link>}
                             </div>}
+                            {active===t.name && t.status!=='missing' && <MachineCapacity name={t.name}/>}
                             {t.standby && <p className='ml-4 flex items-center gap-2 py-2 text-xs text-ui-muted'>
                                 <GitBranch size={14}/> Standby · {t.standby}</p>}
                             {!!apps.length && <div className='ml-5 border-l border-ui-border pl-4 pt-2 text-xs'>

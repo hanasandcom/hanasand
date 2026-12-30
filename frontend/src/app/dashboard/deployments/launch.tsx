@@ -5,12 +5,16 @@ import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { aiClientRequest } from '@/utils/ai/client'
 import { bridgeRestriction, stagingNotice } from '@/utils/ai/deploymentSource'
+import { launchBlock, reusableProbe } from './launchPlan'
 import CheckSource from './checkSource'
 import type { Services } from './data'
 
 const field = 'block w-full min-w-0 rounded-lg border border-ui-border bg-ui-panel p-2 text-ui-text mt-1'
 
-export default function Launch({targets,sources,allowPreview}: Pick<Services,'targets'|'sources'|'allowPreview'>) {
+type Inputs = Pick<Services, 'targets' | 'sources' | 'allowPreview' | 'deployments' | 'quota'>
+
+export default function Launch({targets, sources, allowPreview, deployments, quota}: Inputs) {
+    const [priorId, pickPrior] = useState('')
     const [source,choose] = useState(sources[0]?.id)
     const [pending,setPending] = useState(false)
     const [message,set] = useState('')
@@ -23,6 +27,13 @@ export default function Launch({targets,sources,allowPreview}: Pick<Services,'ta
     const available = targets?.filter(t=>t.manageable && t.status==='running')
     if (!selected) return <Link href='/ai'>Attach a repository in AI ↗</Link>
     if (!available || (!available.length && !allowPreview)) return <Link href='/vms'>Open VMs to choose a running target ↗</Link>
+    const profiles = deployments.flatMap(run => {
+        const probe = reusableProbe(selected, run)
+        return probe ? [{ run, probe }] : []
+    })
+    const prior = profiles.find(entry => entry.run.id === priorId)
+    const blocked = launchBlock(quota, target === '@preview')
+    const formKey = JSON.stringify([selected.id, selected.repositoryId, selected.branch, prior?.run.id])
     return <form className='grid gap-4 rounded-xl border border-ui-border p-4 text-sm text-ui-muted' onSubmit={async event=>{
         event.preventDefault()
         const form = new FormData(event.currentTarget)
@@ -31,7 +42,8 @@ export default function Launch({targets,sources,allowPreview}: Pick<Services,'ta
         const fresh = vmName==='@preview'
         if (!selected.deployable || target!==vmName || (fresh ? !allowPreview : !available.some(t=>t.name===vmName))) return
         const destination = fresh ? 'a new personal VM using your compute quota' : vmName
-        if (pending || !window.confirm('Deploy '+selected.name+' from remote branch '+selected.branch+' to '+destination+' ('+environment+')?')) return
+        const confirm = 'Deploy '+selected.name+' from remote branch '+selected.branch+' to '+destination+' ('+environment+')?'
+        if (pending || blocked || !window.confirm(confirm)) return
         const controller = new AbortController()
         request.current = controller
         const input = {
@@ -65,30 +77,57 @@ export default function Launch({targets,sources,allowPreview}: Pick<Services,'ta
     }}>
         <fieldset disabled={pending} className='grid min-w-0 gap-3 sm:grid-cols-2'>
             <label className='min-w-0 sm:col-span-2'>Repository and conversation
-                <select className={field} value={selected.id} onChange={e=>{choose(e.target.value);chooseTarget('');set('')}}>
+                <select className={field} value={selected.id} onChange={e=>{choose(e.target.value);pickPrior('');chooseTarget('');set('')}}>
                     {sources.map(s=><option key={s.id} value={s.id}>{s.name} · {s.title}</option>)}
                 </select>
             </label>
-            <CheckSource key={selected.id} source={selected}/>
-            <p className='text-xs sm:col-span-2'>{selected.deployable ? (preview ? 'Dedicated staging VM · counts toward your quota until you end the preview.' : stagingNotice) : bridgeRestriction}</p>
-            <fieldset key={selected.id} disabled={!selected.deployable} className='grid min-w-0 gap-3 disabled:opacity-50 sm:col-span-2 sm:grid-cols-2'>
+            <CheckSource key={formKey} source={selected}/>
+            {profiles.length > 0 && <label className='min-w-0 sm:col-span-2'>
+                Reuse a launch configuration
+                <select value={prior?.run.id ?? ''} className={field} onChange={event => {
+                    pickPrior(event.target.value)
+                    chooseTarget('')
+                    set('')
+                }}>
+                    <option value=''>Stack defaults</option>
+                    {profiles.map(({run, probe}) => <option key={run.id} value={run.id}>
+                        {run.serviceName} · {run.vmName} · {run.status} · port {probe.port} ·{' '}
+                        {new Date(run.updatedAt).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC
+                    </option>)}
+                </select>
+            </label>}
+            {prior && <div className='grid gap-2 text-xs sm:col-span-2'>
+                <p>Copied the port and health path. Choose a target and re-enter any secrets.
+                    Launches use the latest remote branch, which may have changed since this run.</p>
+                {allowPreview && <button type='button' className='justify-self-start rounded-lg bg-ui-raised px-3 py-2 text-ui-text'
+                    onClick={() => chooseTarget('@preview')}>Use a new isolated preview</button>}
+            </div>}
+            <p className='text-xs sm:col-span-2'>{!selected.deployable ? bridgeRestriction : preview
+                ? 'Dedicated staging VM · counts toward your quota until you end the preview.' : stagingNotice}</p>
+            <fieldset key={formKey} disabled={!selected.deployable}
+                className='grid min-w-0 gap-3 disabled:opacity-50 sm:col-span-2 sm:grid-cols-2'>
                 <label>Target<select required className={field} name='vmName' value={target} onChange={e=>chooseTarget(e.target.value)}>
                     <option disabled value=''>Choose a VM</option>
                     {allowPreview && <option value='@preview'>New isolated preview VM</option>}{available.map(t=><option
                         key={t.name} value={t.name}>{t.name}</option>)}</select></label>
-                <label>Environment<select className={field} name='environment'><option
+                <label>Environment<select key={target} className={field} name='environment'><option
                     value='staging'>Staging</option>{!preview && <option value='production'>Production</option>}</select></label>
-                {!preview && <RuntimeSecrets key={selected.id}/>}
-                {selected.gitlab && selected.owned && <label className='sm:col-span-2' data-private>One-time GitLab token · private repositories only
-                    <input type='password' autoComplete='off' className={field} name='gitlabToken' data-runtime-secret placeholder='read_repository'/>
+                {!preview && <RuntimeSecrets key={target}/>}
+                {selected.gitlab && selected.owned && <label className='sm:col-span-2' data-private>
+                    One-time GitLab token · private repositories only
+                    <input key={target} type='password' autoComplete='off' className={field} name='gitlabToken'
+                        data-runtime-secret placeholder='read_repository'/>
                 </label>}
                 <label>Port<input className={field} key={selected.id} required name='port' type='number'
-                    min={1} max={65535} defaultValue={selected.api?3001:3000}/></label>
+                    min={1} max={65535} defaultValue={prior?.probe.port ?? (selected.api ? 3001 : 3000)}/></label>
                 <label>Health path<input className={field} key={selected.id} required name='healthPath'
-                    pattern='/.*' defaultValue={selected.api?'/ready':'/'}/></label>
-                {!!selected.variables.length && <p className='break-all sm:col-span-2'>Environment keys · {selected.variables.join(', ')}</p>}
+                    pattern='/.*' defaultValue={prior?.probe.path ?? (selected.api ? '/ready' : '/')}/></label>
+                {!!selected.variables.length && <p className='break-all sm:col-span-2'>
+                    Environment keys · {selected.variables.join(', ')}</p>}
                 <Link className='self-center' href={'/ai/'+encodeURIComponent(selected.id)}>Open workspace ↗</Link>
-                <button disabled={!selected.deployable} className='rounded-lg bg-ui-raised p-2 text-ui-text'>Deploy · Owner only</button>
+                {blocked && <p role='status' className='sm:col-span-2'>{blocked}</p>}
+                <button disabled={!selected.deployable || !!blocked}
+                    className='rounded-lg bg-ui-raised p-2 text-ui-text'>Deploy · Owner only</button>
             </fieldset>
         </fieldset>
         {message && <p role='status'>{message}</p>}

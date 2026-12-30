@@ -5,13 +5,15 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
 import type { activitySummary } from './activity'
+import ServiceOperations from './serviceOperations'
+import type { Operation } from './operations'
 import Investigate from './investigate'
 
 type Rows = ReturnType<typeof activitySummary>
 const time = (value: string) => new Date(value).toLocaleString('en-GB',{day:'numeric',month:'short',
     hour:'2-digit',minute:'2-digit',timeZone:'UTC'})
 
-export default function ActivityCenter({ rows }: {rows: Rows | null}) {
+export default function ActivityCenter({ rows, targets }: {rows: Rows | null, targets?: Operation[] | null}) {
     const [query,setQuery] = useState('')
     const [filter,setFilter] = useState('All')
     const [limit,setLimit] = useState(15)
@@ -34,6 +36,7 @@ export default function ActivityCenter({ rows }: {rows: Rows | null}) {
                 className='rounded-lg p-2 text-ui-muted hover:bg-ui-panel'><RefreshCw
                     className={refreshing?'animate-spin':''} size={17}/></button>
         </header>
+        {targets && <ServiceOperations targets={targets} />}
         <label className={'flex items-center gap-3 rounded-xl border border-ui-border'
                 + ' bg-ui-panel px-4 py-3 text-ui-muted focus-within:border-ui-text'}>
             <Search size={16}/><input type='search' value={query} onChange={e=>{setQuery(e.target.value);setLimit(15)}}

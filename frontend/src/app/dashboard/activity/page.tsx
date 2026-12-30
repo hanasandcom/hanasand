@@ -1,4 +1,5 @@
-import { cookies } from 'next/headers'
+import { operations } from './operations'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { DashboardPage } from 'hanasand/dashboard'
 import { getAiWorkspace } from '@/utils/ai/getWorkspace'
@@ -14,7 +15,12 @@ export default async function ActivityPage() {
     if (workspace.authStatus === 'unauthenticated' || workspace.authStatus === 'unauthorized') {
         redirect('/login?path=%2Fagent-activity')
     }
+    const request = await headers()
+    const acting = session.has('impersonating_id') || session.has('impersonation_token')
+        || request.has('x-impersonating-id') || request.has('x-impersonation-token')
+    const targets = !acting && workspace.authStatus === 'ready'
+        ? operations(workspace.deployments, workspace.repositories, session.get('id')?.value || '') : null
     return <DashboardPage>
-        <ActivityCenter rows={workspace.authStatus === 'ready' ? activitySummary(workspace) : null}/>
+        <ActivityCenter targets={targets} rows={workspace.authStatus === 'ready' ? activitySummary(workspace) : null}/>
     </DashboardPage>
 }

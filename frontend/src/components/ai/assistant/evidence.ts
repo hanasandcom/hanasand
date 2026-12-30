@@ -31,7 +31,8 @@ export async function evidence(scope: Scope,signal: AbortSignal) {
     const deploys = get<{workspace: AIWorkspaceBundle}>('/api/ai/workspace',signal).then(({workspace})=>{
         if (workspace.authStatus!=='ready') throw new Error()
         const since = Date.now()-windowHours*3600000
-        const rows = workspace.deployments.filter(d=>Date.parse(d.updatedAt)>=since && (!service || d.serviceName===service))
+        const rows = workspace.deployments.filter(d=>Date.parse(d.updatedAt)>=since && (!service || d.serviceName===service)
+            && (!scope.vm || d.vmName===scope.vm))
             .sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).slice(0,5)
         return 'Recent deployment updates · '+(rows
             .map(d=>redact([d.updatedAt,d.serviceName,d.vmName,d.status].join(' '))).join('\n') || 'None found')

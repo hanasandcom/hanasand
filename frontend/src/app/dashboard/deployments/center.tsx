@@ -59,7 +59,7 @@ export default function Center({targets,sources,deployments,releases,quota,ready
             <details>
                 <summary className='mb-3 flex cursor-pointer items-center gap-2 rounded-xl bg-ui-panel p-3'>
                     <Rocket size={16}/> New deployment</summary>
-                <Launch allowPreview={allowPreview} sources={sources} targets={targets}/>
+                <Launch allowPreview={allowPreview} sources={sources} targets={targets} deployments={deployments} quota={quota}/>
             </details>
             <div className='flex flex-wrap justify-between gap-3'>
                 <div className='rounded-xl bg-ui-panel p-1'>
