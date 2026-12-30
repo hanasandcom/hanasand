@@ -1,3 +1,4 @@
+import { registerMonitorGrants } from './utils/monitorGrant.ts'
 import type { FastifyInstance } from 'fastify'
 import { startLoadTestQueue } from './handlers/test/follow.ts'
 import { registerCoreRoutes } from './routes/core.ts'
@@ -24,6 +25,7 @@ export default async function apiRoutes(fastify: FastifyInstance) {
     if (process.env.API_PREPARE_RELEASE === '1') process.once('SIGUSR2', startLoadTestQueue)
     else if (process.env.API_HTTP_ONLY !== '1') startLoadTestQueue()
 
+    registerMonitorGrants(fastify)
     await registerCoreRoutes(fastify)
     await registerUserContentRoutes(fastify)
     await registerOrganizationsAndComputeRoutes(fastify)

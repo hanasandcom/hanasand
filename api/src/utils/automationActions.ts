@@ -6,7 +6,11 @@ import { deliverDiscordWebhookFile, discordWebhookFileModelLabel, redactSecretBe
 import { getMailHealth } from '#utils/mail/health.ts'
 import { legacyNotificationDestinations } from './automationInputValues.ts'
 
-export async function runAutomationAction(automation: AutomationRow) {
+export async function runAutomationAction(automation: AutomationRow, runId = '') {
+    if (automation.monitoring_type === 'browser') {
+        const {browserCheck} = await import('./automationBrowser.ts')
+        return {provider:'hanasand-monitoring',model:'browser',...await browserCheck(automation,automation.target_url||'',runId)}
+    }
     if (automation.action_type === 'echo') {
         return {
             provider: 'hanasand-automation',

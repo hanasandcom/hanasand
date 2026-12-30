@@ -13,7 +13,7 @@ import { deliverDiscordWebhookFile, redactSecretBearingText } from './alerts/dis
 export const isServiceStatusCheck = (automation: Pick<AutomationRow, 'target_url'>) => /^https:\/\/(?:api\.)?hanasand\.com\/api\/status\?/.test(automation.target_url || '')
 
 export function isRootStorageThresholdCheck(automation: Pick<AutomationRow, 'target_url' | 'monitoring_type' | 'json_rule'>) {
-    const path = automation.json_rule?.path.replace(/^hosts\.ovhcloud\./, 'host.')
+    const path = automation.json_rule?.path?.replace(/^hosts\.ovhcloud\./, 'host.')
     return automation.target_url === 'system:metrics' && automation.monitoring_type === 'json'
         && (path === 'host.storageTargets.regular.usedPercent' || path === 'host.storageTargets.regular.usedInodesPercent')
 }

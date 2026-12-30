@@ -1,3 +1,4 @@
+import { pushBrowserTarget } from './browserTarget.ts'
 import type { AutomationRow } from './automationTypes.ts'
 import { legacyNotificationDestinations } from './automationInputValues.ts'
 
@@ -10,7 +11,8 @@ export function toAutomation(row: AutomationRow) {
         prompt: row.prompt,
         targetUrl: row.target_url,
         monitoringType: row.monitoring_type,
-        jsonRule: row.json_rule || null,
+        jsonRule: row.monitoring_type === 'json' ? row.json_rule || null : null,
+        ...(row.monitoring_type === 'push' ? { browserTarget: pushBrowserTarget(row.json_rule) } : {}),
         followRedirects: row.follow_redirects,
         userAgent: row.user_agent,
         expectedDown: row.expected_down,

@@ -1,3 +1,4 @@
+import { dispatchIncidentBrowser, queueIncidentBrowser } from './pushBrowser.ts'
 import { randomUUID } from 'node:crypto'
 import run, { withTransaction } from '#db'
 import type { AutomationRow } from './automations.ts'
@@ -101,12 +102,16 @@ export async function ingestPushEvent(automationId: string, apiKeyId: string, ev
                 details=COALESCE($6::jsonb,details) WHERE automation_id=$1 RETURNING *`,
             [automationId, event.sequence, event.observedAt, event.type, event.message || null, event.details ? JSON.stringify(event.details) : null])).rows[0] as PushState
             result = await saveRun(query, automation, state, event)
+            if (event.type === 'incident' && !source.incident) await queueIncidentBrowser(query, automation, result.runId)
         }
         await query('INSERT INTO monitoring_push_events (automation_id,event_id,sequence,payload,run_id) VALUES ($1,$2,$3,$4::jsonb,$5)',
             [automationId, event.eventId, event.sequence, JSON.stringify(event), result?.runId || null])
         return { duplicate: false, applied, result }
     })
-    if (saved.result) await notify(saved.result)
+    if (saved.result) {
+        if (event.type === 'incident') dispatchIncidentBrowser(saved.result.automation)
+        await notify(saved.result)
+    }
     return { duplicate: saved.duplicate, applied: saved.applied, caseNumber: saved.result?.issue ? `HA-${saved.result.issue}` : null }
 }
 
@@ -121,7 +126,10 @@ export async function checkPushMonitor(automationId: string) {
         const state = (await query('SELECT * FROM monitoring_push_sources WHERE automation_id=$1', [automationId])).rows[0] as PushState | undefined
         return saveRun(query, automation, state || null)
     })
-    if (result) await notify(result)
+    if (result) {
+        dispatchIncidentBrowser(result.automation)
+        await notify(result)
+    }
 }
 
 export async function recordPushExecutionFailure(automation: AutomationRow, error: unknown) {

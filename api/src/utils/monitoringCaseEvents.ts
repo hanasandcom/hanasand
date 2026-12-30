@@ -18,7 +18,7 @@ export function monitoringCheckDetails(automation: AutomationRow) {
 }
 
 export async function loadMonitoringCaseEvents(issueId: string, page: number, snapshot = new Date().toISOString()) {
-    const result = await run(`SELECT r.id, r.started_at, r.completed_at, r.duration_ms, r.status, r.warning, r.error, r.result, r.check_details,
+    const result = await run(`SELECT r.id, r.started_at, r.completed_at, r.duration_ms, r.status, r.warning, r.error, r.result, r.check_details-'monitorGrant'-'monitorExpiry'-'monitorSession'-'browserLease' AS check_details,
         a.name AS monitor_name, a.target_url FROM agent_automation_runs r JOIN agent_automations a ON a.id = r.automation_id
         WHERE r.issue_id = $1 AND r.started_at <= $3::timestamptz AND (r.completed_at IS NULL OR r.completed_at <= $3::timestamptz)
         ORDER BY r.started_at DESC, r.id DESC LIMIT 50 OFFSET $2`, [issueId, page * 50, snapshot])

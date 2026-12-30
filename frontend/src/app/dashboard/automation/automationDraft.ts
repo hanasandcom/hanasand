@@ -1,3 +1,4 @@
+import {investigationDomain} from '@/components/ti/investigation'
 import type { AgentAutomation, AutomationPayload, JsonRule } from '@/utils/automations/client'
 
 export const automationInputClass = 'h-10 w-full rounded-lg border border-ui-border bg-ui-raised px-3 py-2 text-sm text-ui-text outline-none transition placeholder:text-ui-muted focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/20'
@@ -43,6 +44,7 @@ export function toAutomationDraft(automation: AgentAutomation): AutomationPayloa
             ? normalizeMonitoringUrl(automation.targetUrl || '')
             : automation.targetUrl,
         monitoringType: automation.monitoringType,
+        browserTarget: automation.monitoringType==='push' ? automation.browserTarget||'' : undefined,
         jsonRule: automation.jsonRule,
         followRedirects: automation.followRedirects,
         userAgent: automation.userAgent || '',
@@ -76,6 +78,15 @@ export function hasUrlScheme(value: string) {
 
 export function validateAutomationDraft(draft: AutomationPayload) {
     if (!draft.name.trim()) return { field: 'name' as const, message: 'Name is required.' }
+    const browser=draft.monitoringType==='browser'
+    if (browser || (draft.monitoringType==='push' && draft.browserTarget)) {
+        const value=browser?draft.targetUrl:draft.browserTarget
+        const host=/^(?:https:\/\/)?([a-z0-9.-]+)\/?$/i.exec(value?.trim()||'')?.[1]
+        if(!host || !investigationDomain(host)||/\.(test|example|invalid)$/i.test(host))return {field:browser?'url' as const:'browserTarget' as const,message:'Enter a public HTTPS homepage, e.g. https://example.org.'}
+        if(browser && draft.scheduleKind==='interval' && (!Number.isInteger(draft.intervalMinutes) || Number(draft.intervalMinutes)<60)){
+            return {field:'schedule' as const,message:'Choose at least 60 minutes between browser checks.'}
+        }
+    }
     if (draft.actionType === 'agent_prompt' && draft.monitoringType !== 'push') {
         const targetUrl = draft.monitoringType === 'tcp' || draft.monitoringType === 'ssh'
             ? (draft.targetUrl || '').trim()

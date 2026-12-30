@@ -1,3 +1,4 @@
+import { browserTarget, pushBrowserRule, pushBrowserTarget } from './browserTarget.ts'
 import { normalizeJsonRule } from './jsonMonitoring.ts'
 import { computeNextRunAt } from './automationSchedule.ts'
 import { monitoringUrl } from './publicMonitoringRequest.ts'
@@ -9,8 +10,10 @@ export function normalizeAutomationInput(input: AutomationInput, existing?: Auto
     const prompt = clean(input.prompt) || existing?.prompt || ''
     const monitoringType = parseMonitoringType(input.monitoringType ?? input.monitoring_type ?? existing?.monitoring_type)
     const rawTarget = clean(input.targetUrl ?? input.target_url ?? existing?.target_url)
-    const targetUrl = monitoringType === 'push' || monitoringType === 'tcp' || monitoringType === 'ssh' || monitoringType === 'json' && SYSTEM_JSON_TARGETS.has(rawTarget) ? rawTarget : normalizeTargetUrl(rawTarget)
-    const jsonRule = monitoringType === 'json' ? normalizeJsonRule(input.jsonRule ?? input.json_rule ?? existing?.json_rule) : null
+    const targetUrl = monitoringType === 'browser' ? browserTarget(rawTarget) : monitoringType === 'push' || monitoringType === 'tcp' || monitoringType === 'ssh' || monitoringType === 'json' && SYSTEM_JSON_TARGETS.has(rawTarget) ? rawTarget : normalizeTargetUrl(rawTarget)
+    const jsonRule = monitoringType === 'push'
+        ? pushBrowserRule(input.browserTarget === undefined ? pushBrowserTarget(existing?.json_rule) : input.browserTarget)
+        : monitoringType === 'json' ? normalizeJsonRule(input.jsonRule ?? input.json_rule ?? existing?.json_rule) : null
     const followRedirects = parseBoolean(input.followRedirects ?? input.follow_redirects ?? existing?.follow_redirects, true)
     const userAgent = clean(input.userAgent ?? input.user_agent ?? existing?.user_agent) || null
     const expectedDown = parseBoolean(input.expectedDown ?? input.expected_down ?? existing?.expected_down, false)
@@ -37,6 +40,10 @@ export function normalizeAutomationInput(input: AutomationInput, existing?: Auto
         throw new Error('Prompt is required.')
     }
 
+    if (monitoringType === 'browser') {
+        if (!targetUrl || actionType !== 'agent_prompt') throw new Error('Sandbox checks require a public HTTPS homepage.')
+        if (intervalMinutes !== null && intervalMinutes < 60) throw new Error('Schedule Sandbox checks at least one hour apart.')
+    }
     if (actionType === 'agent_prompt') {
         if (!targetUrl) throw new Error(monitoringType === 'push' ? 'Enter a source ID.' : 'Monitoring needs a URL to check.')
         if (monitoringType === 'push') {

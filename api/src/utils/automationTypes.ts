@@ -5,14 +5,14 @@ export type AutomationStatus = 'active' | 'paused' | 'archived'
 export type AutomationActionType = 'agent_prompt' | 'echo' | 'mail_health_check' | 'system_alert' | 'organization_report'
 
 export type AutomationRow = {
-    json_rule?: JsonRule | null
+    json_rule?: JsonRule | { browserTarget: string; path?: never } | null
     case_numbers?: string[]
     id: string
     owner_id: string
     name: string
     prompt: string
     target_url: string | null
-    monitoring_type: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push' | 'changes'
+    monitoring_type: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push' | 'changes' | 'browser'
     follow_redirects: boolean
     user_agent: string | null
     expected_down: boolean
@@ -73,6 +73,7 @@ export type AutomationRunArtifact = {
 }
 
 export type AutomationInput = {
+    browserTarget?: unknown
     jsonRule?: unknown
     json_rule?: unknown
     name?: unknown
@@ -116,11 +117,11 @@ export type AutomationInput = {
 }
 
 export type NormalizedAutomationInput = {
-    jsonRule: JsonRule | null
+    jsonRule: JsonRule | { browserTarget: string; path?: never } | null
     name: string
     prompt: string
     targetUrl: string | null
-    monitoringType: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push' | 'changes'
+    monitoringType: 'fetch' | 'post' | 'tcp' | 'ssh' | 'json' | 'push' | 'changes' | 'browser'
     followRedirects: boolean
     userAgent: string | null
     expectedDown: boolean

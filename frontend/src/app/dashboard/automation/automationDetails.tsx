@@ -1,3 +1,4 @@
+import { BrowserArtifacts } from './browserMonitor'
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import Link from 'next/link'
@@ -54,6 +55,7 @@ export function AutomationDetails({ automation, runs, history, historyFrom, hist
             </div>
         </div>
         <AutomationSummary automation={automation} missingUrl={missingUrl} />
+        {automation.monitoringType==='push' && automation.browserTarget && <p className='break-all text-sm text-ui-muted'>On incident · Sandbox · {automation.browserTarget}</p>}
         {automation.monitoringType === 'push' && <ExternalSender key={automation.id} id={automation.id} />}
         <MonitoringIssues history={history} />
         <RecentChecks runs={runs} history={history} historyFrom={historyFrom} historyTo={historyTo} onHistoryFromChange={onHistoryFromChange} onHistoryToChange={onHistoryToChange} showHistoryFilters={showHistoryFilters} onShowHistoryFiltersChange={onShowHistoryFiltersChange} onRefresh={onRefresh} bottom={bottom} />
@@ -113,6 +115,7 @@ function RecentChecks({ runs, history, historyFrom, historyTo, onHistoryFromChan
             {runs.map(run => <div key={run.id} className='rounded-lg border border-ui-border bg-ui-raised p-3'>
                 <div className='flex justify-between gap-2 text-xs text-ui-muted'><span>{formatAutomationDate(run.startedAt)}{run.caseNumber ? <> · <Link href={`/cases/${encodeURIComponent(run.caseNumber)}`} className='text-ui-primary underline'>{run.caseNumber}</Link></> : null}</span><span className={run.status === 'failed' ? 'font-semibold text-ui-text' : run.warning ? 'font-semibold text-ui-warning' : 'font-semibold text-ui-success'}>{run.warning ? 'warning' : run.status}</span></div>
                 {run.status === 'failed' ? <ErrorNotice compact className='mt-2' message={run.error || 'Check failed.'} /> : <p className='mt-2 whitespace-pre-wrap text-sm leading-6 text-ui-muted'>{run.result || 'Check completed.'}</p>}
+                <BrowserArtifacts items={run.artifacts}/>
             </div>)}
             {!runs.length && <p className='rounded-lg border border-dashed border-ui-border p-4 text-sm text-ui-muted'>{history.loading ? 'Loading checks…' : history.error ? 'Checks are unavailable.' : 'No checks yet. Run it now or wait for the next check.'}</p>}
             <div ref={bottom} aria-live='polite'>{history.loading ? 'Loading checks…' : history.error ? <button type='button' onClick={history.loadMore}>Retry: {history.error}</button> : history.hasMore ? <button type='button' onClick={history.loadMore}>Load more checks</button> : null}</div>

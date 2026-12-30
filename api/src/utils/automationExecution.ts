@@ -31,7 +31,7 @@ export async function executeAutomation(automation: AutomationRow) {
     try {
         await checkScheduledAutomationAccess({ actionType: automation.action_type, targetUrl: automation.target_url, organizationId: automation.organization_id, modelName: automation.model_name, notificationDestinations: automation.notification_destinations }, automation.owner_id)
         accessGranted = true
-        const result = await runAutomationAction(automation)
+        const result = await runAutomationAction(automation, runId)
         actionCompleted = true
         outcome = { kind: 'warning' in result && result.warning === true ? 'warning' : null, message: result.message }
         const durationMs = Date.now() - startedAt

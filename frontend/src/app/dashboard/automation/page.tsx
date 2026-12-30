@@ -15,6 +15,6 @@ export default async function Page({ searchParams }: { searchParams?: Promise<Re
     const setup = Array.isArray(params?.setup) ? params.setup[0] : params?.setup
     if (setup === 'dwm') return <DashboardPage><MonitoringSetup /></DashboardPage>
     const initial = await loadAutomations()
-    const domain = setup === 'health' || setup === 'sandbox' ? investigationDomain(params?.domain) : ''
-    return <DashboardPage><AutomationsClient key={setup+'-'+domain} setup={setup === 'sandbox' ? 'sandbox' : undefined} initialDomain={domain} initial={initial} /></DashboardPage>
+    const domain = setup === 'health' || setup === 'sandbox' || setup === 'browser' ? investigationDomain(params?.domain) : ''
+    return <DashboardPage><AutomationsClient key={setup+'-'+domain} setup={setup === 'sandbox' || setup === 'browser' ? setup : undefined} initialDomain={domain} initial={initial} /></DashboardPage>
 }
