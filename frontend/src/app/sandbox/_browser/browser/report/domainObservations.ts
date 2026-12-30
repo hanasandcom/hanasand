@@ -41,7 +41,7 @@ export function registrantSnapshot(text: string,host: string){
     return null
 }
 
-export function registrationHistory(report:BrowserReport,host:string){
+export function registrationHistory(report: BrowserReport,host: string){
     const domain=getDomain(host,{allowPrivateDomains:true})
     const rows=Array.isArray(report.registrations)?report.registrations:[]
     const sorted=rows.filter(r=>r?.domain===domain&&Number.isFinite(Date.parse(r.observedAt))
