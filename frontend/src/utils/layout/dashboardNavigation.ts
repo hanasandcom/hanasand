@@ -4,7 +4,6 @@ export type NavigationItem = {
     items?: NavigationItem[]
     visible?: boolean
 }
-
 export type NavigationAccess = {
     id: string
     canManageOrganizations?: boolean
@@ -16,7 +15,6 @@ export type NavigationAccess = {
     hasVMs?: boolean
     canReviewIntel?: boolean
 }
-
 export function getDashboardNavigation(access: NavigationAccess): NavigationItem[] {
     const {
         id,
@@ -189,7 +187,6 @@ export function getDashboardNavigation(access: NavigationAccess): NavigationItem
         .filter(item => !item.items || item.items.length > 0)
     return permitted(sections)
 }
-
 export function navigationLinks(items: NavigationItem[], ancestors: string[] = []): Array<{ label: string, href: string, ancestors: string[] }> {
     return items.flatMap(item => item.items
         ? navigationLinks(item.items, [...ancestors, item.label])

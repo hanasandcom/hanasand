@@ -54,7 +54,8 @@ export function Activity({data,compact=false}: {data: UsageData,compact?: boolea
     return <>
         <div className='flex flex-wrap items-center justify-between gap-2 py-4 text-xs text-ui-muted'>
             {date(days[0])} – {hourly?'now':date(days[period-1])} UTC
-            <div className='rounded-xl bg-ui-panel p-1'>{[24,7,30].map(n=><button key={n} className={tab} aria-pressed={period===n} onClick={()=>setPeriod(n)}>{n===24?'24h':n+' days'}</button>)}</div>
+            <div className='rounded-xl bg-ui-panel p-1'>{[24,7,30].map(n=><button key={n} className={tab}
+                aria-pressed={period===n} onClick={()=>setPeriod(n)}>{n===24?'24h':n+' days'}</button>)}</div>
         </div>
         <div className='mb-4 flex w-fit rounded-xl bg-ui-panel p-1' role='group' aria-label='Group AI usage'>
             {(['model','platform'] as const).map(key=><button key={key} className={tab} aria-pressed={group===key}
@@ -67,8 +68,10 @@ export function Activity({data,compact=false}: {data: UsageData,compact?: boolea
         {!!chats.size && <section className='border-t border-ui-border py-5 text-sm'>
             <h2 className='mb-3 font-semibold'>Top conversations</h2>
             {[...chats].sort((a,b)=>b[1].total-a[1].total).slice(0,5).map(([id,c])=><details key={id}>
-                <summary className='flex cursor-pointer justify-between gap-4 py-2'><span className='truncate'>{c.title}</span><span className='shrink-0 text-ui-muted'>{number(c.total)} tokens</span></summary>
-                <div className='grid gap-2 rounded-lg bg-ui-panel p-3 text-xs'>{grouped(runs.filter(r=>r.chat===id),tokens).map(s=><p key={s.label}>{s.label} · {number(sum(s.values))}</p>)}
+                <summary className='flex cursor-pointer justify-between gap-4 py-2'><span className='truncate'>{c.title}</span>
+                    <span className='shrink-0 text-ui-muted'>{number(c.total)} tokens</span></summary>
+                <div className='grid gap-2 rounded-lg bg-ui-panel p-3 text-xs'>
+                    {grouped(runs.filter(r=>r.chat===id),tokens).map(s=><p key={s.label}>{s.label} · {number(sum(s.values))}</p>)}
                     <Link href={'/ai/'+encodeURIComponent(id)}>Open conversation ↗</Link></div>
             </details>)}
         </section>}
@@ -82,13 +85,15 @@ export function Activity({data,compact=false}: {data: UsageData,compact?: boolea
                 return <details key={end}>
                     <summary className='flex cursor-pointer justify-between py-2'>{date(week[0])} – {date(week[week.length-1])}
                         <span className='text-ui-muted'>{number(sum(group.map(tokens)))} tokens</span></summary>
-                    <div className='rounded-lg bg-ui-panel p-3 text-xs'>{sum(group.map(r=>r.runs ?? 1))} runs · {number(sum(group.map(r=>Number(r.tools))))} tool calls</div>
+                    <div className='rounded-lg bg-ui-panel p-3 text-xs'>
+                        {sum(group.map(r=>r.runs ?? 1))} runs · {number(sum(group.map(r=>Number(r.tools))))} tool calls</div>
                 </details>
             })}
         </section>}
         <Chart title={'Tool calls by '+group} days={days} line series={grouped(runs,r=>Number(r.tools))}/>
         <Chart title={'Assistant messages by '+group} days={days} line series={grouped(messages,r=>r.messages)}/>
-        {selected && <><select aria-label='Usage metric' className='mb-3 rounded-lg bg-ui-panel p-2 text-sm' value={selected} onChange={e=>setMetric(e.target.value)}>
+        {selected && <><select aria-label='Usage metric' className='mb-3 rounded-lg bg-ui-panel p-2 text-sm'
+            value={selected} onChange={e=>setMetric(e.target.value)}>
             {keys.map(k=><option key={k} value={k}>{labels[k]||k}</option>)}</select>
         <Chart title={selected==='logBytes'?'Log bytes':'Product activity'} days={days}
             series={[{label:labels[selected]||selected,values:byDay(history.filter(p=>p.key===selected),p=>p.amount)}]}/></>}

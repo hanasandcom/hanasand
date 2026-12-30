@@ -50,7 +50,8 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
         </div>
         <nav className='mt-6 flex flex-wrap items-center gap-1 border-b border-ui-border pb-4'>
             <div className='flex rounded-xl bg-ui-panel p-1'>
-                {['Overview','Analytics','Weekly'].map((title,i) => <button key={title} className={tab} aria-pressed={view===title.toLowerCase()}
+                {['Overview','Analytics','Weekly'].map((title,i) => <button key={title} className={tab}
+                    aria-pressed={view===title.toLowerCase()}
                     onClick={() => {
                         window.history.pushState(null,'',i ? '?view='+title.toLowerCase() : location.pathname)
                         setView(title.toLowerCase())
@@ -61,7 +62,8 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
         {!data ? <p role='status' className='py-6 text-sm text-ui-muted'>Usage data is unavailable. Refresh to try again.</p>
             : view==='weekly' ? <WeeklyReport data={data}/>
                 : view==='analytics' ? <Activity data={data} />
-                    : <>{plan}<Insights data={data} labels={labels} refresh={refresh}/><div className='mb-6'>{meters.length ? meters.map(m => {
+                    : <>{plan}<Insights data={data} labels={labels} refresh={refresh}/>
+                        <div className='mb-6'>{meters.length ? meters.map(m => {
                         const expected = forecast(m)
                         return <div key={m.key} className='grid gap-2 border-b border-ui-border py-4 text-sm'>
                             <div className='flex flex-wrap justify-between gap-1'>
@@ -71,7 +73,8 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
                             </div>
                             {m.used != null && m.limit != null && m.limit>0 && <>
                                 <div className='h-1.5 overflow-hidden rounded-full bg-ui-raised'>
-                                    <div className='h-full rounded-full bg-ui-danger' style={{width: Math.min(100,100*m.used/m.limit)+'%'}} />
+                                    <div className='h-full rounded-full bg-ui-danger'
+                                        style={{width: Math.min(100,100*m.used/m.limit)+'%'}} />
                                 </div>
                                 <div className='flex justify-between text-xs text-ui-muted'>
                                     <span>{m.resetsAt ? 'Resets ' + new Date(m.resetsAt).toLocaleString() : 'Current allocation'}</span>
@@ -84,7 +87,8 @@ export default function Usage({ data, refresh, children, plan }: { children: Rea
                             {m.key === 'compute' && m.limit != null && m.used != null && m.used > m.limit &&
                             <p className='text-xs text-ui-muted'>
                                 Existing instances count toward this limit. Free up capacity or change plans to add another.</p>}
-                            {expected != null && m.limit != null && <div className='flex flex-wrap justify-between gap-2 text-xs text-ui-muted'>
+                            {expected != null && m.limit != null && 
+                                <div className='flex flex-wrap justify-between gap-2 text-xs text-ui-muted'>
                                 <span>Projected at reset · {format(m.key,expected)}</span>
                                 {expected > m.limit && <Link className='text-ui-text'
                                     href='/pricing'>Compare plans for {format(m.key,expected)} {labels[m.key]} ↗</Link>}
