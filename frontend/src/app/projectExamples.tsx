@@ -74,11 +74,20 @@ const series = [
     [53, 86, 110, 145, 130, 185, 210, 190, 250, 315, 294, 348, 270, 290, 303, 231, 201, 194, 130, 95, 66],
 ]
 
-export function LoadChart({ view }: Props) {
-    const data = series[view]
-    const [limit, setLimit] = useState(200)
+type ChartProps = Props & { progress: number, limit: number, setLimit: (n: number) => void }
+
+export function LoadChart({ view, progress, limit, setLimit }: ChartProps) {
+    const samples = series[view]
+    const [hover, inspect] = useState<number>()
+    const position = progress * (samples.length - 1)
+    const index = Math.floor(position)
+    const data = samples.slice(0, index + 1)
+    const current = samples[index] + (position - index) * (samples[Math.ceil(position)] - samples[index])
+    const x = position * 25
+    const y = 120 - current / 3
     const over = data.filter(ms => ms > limit).length
-    const points = data.map((ms, i) => i * 25 + ',' + (120 - ms / 3)).join(' ')
+    const points = data.map((ms, i) => i * 25 + ',' + (120 - ms / 3)).join(' ') + ' ' + x + ',' + y
+    const marker = hover === undefined ? undefined : Math.min(index, hover)
     return (
         <div>
             <label className='mb-3 flex flex-wrap items-center gap-2'>
@@ -89,14 +98,21 @@ export function LoadChart({ view }: Props) {
             </label>
             <div className='flex items-end justify-between text-ui-muted'>
                 <div>Peak latency<strong className='block text-3xl font-medium tracking-tight text-ui-text'>{Math.max(...data)} ms</strong></div>
-                <span>Mean · {Math.round(data.reduce((a, b) => a + b) / data.length)} ms</span>
+                <span>{marker === undefined ? 'Mean · ' + Math.round(data.reduce((a, b) => a + b) / data.length)
+                    : marker * 3 + 's · ' + data[marker]} ms</span>
             </div>
-            <svg role='img' aria-label='Response time over one minute, scale 0 to 360 milliseconds' className='mt-4 h-28 w-full text-ui-danger' viewBox='0 0 500 120' preserveAspectRatio='none'>
+            <svg onPointerLeave={() => inspect(undefined)} onPointerMove={event => {
+                const rect = event.currentTarget.getBoundingClientRect()
+                inspect(Math.max(0, Math.round(20 * (event.clientX - rect.left) / rect.width)))
+            }} role='img' aria-label='Response time over one minute, scale 0 to 360 milliseconds'
+            className='mt-4 h-28 w-full overflow-visible text-ui-danger' viewBox='0 0 500 120' preserveAspectRatio='none'>
                 <defs><linearGradient id='latency-fill' x1='0' y1='0' x2='0' y2='1'><stop stopColor='currentColor' stopOpacity='.35' /><stop offset='1' stopColor='currentColor' stopOpacity='.02' /></linearGradient></defs>
                 <path d='M0 0H500 M0 40H500 M0 80H500 M0 120H500' stroke='var(--ui-border)' strokeDasharray='3 5' />
-                <polygon points={'0,120 ' + points + ' 500,120'} fill='url(#latency-fill)' />
+                <polygon points={'0,120 ' + points + ' ' + x + ',120'} fill='url(#latency-fill)' />
                 <line x1='0' x2='500' y1={120 - limit / 3} y2={120 - limit / 3} stroke='var(--ui-muted)' strokeDasharray='4 4' />
                 <polyline key={view} pathLength='1' points={points} fill='none' stroke='currentColor' strokeWidth='2' strokeLinejoin='round' vectorEffect='non-scaling-stroke' />
+                <circle cx={x} cy={y} r='4' fill='currentColor' />
+                {marker !== undefined && <circle cx={marker * 25} cy={120 - data[marker] / 3} r='4' fill='var(--ui-text)' />}
             </svg>
             <div className='mt-2 flex justify-between font-mono text-xs text-ui-muted'>{[0, 15, 30, 45, 60].map(s => <span key={s}>{s}s</span>)}</div>
         </div>
