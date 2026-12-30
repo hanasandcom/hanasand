@@ -31,7 +31,8 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
     return <DashboardPage><section className='mx-auto w-full min-w-0 max-w-2xl px-1 py-6 wrap-anywhere sm:px-4'>
         {goal ? <Start key={goal.id} goalId={goal.id}/> : <h1 className='text-3xl font-bold tracking-tight'>Set up workspace</h1>}
         <p className='mt-5 text-xs text-ui-muted'>{completed} of {steps.length} complete</p>
-        <progress aria-label='Setup progress' value={completed} max={steps.length} className='my-3 h-1 w-full appearance-none overflow-hidden rounded-full border-0 bg-ui-raised
+        <progress aria-label='Setup progress' value={completed} max={steps.length}
+            className='my-3 h-1 w-full appearance-none overflow-hidden rounded-full border-0 bg-ui-raised
             [&::-webkit-progress-bar]:bg-ui-raised [&::-webkit-progress-value]:bg-ui-primary [&::-moz-progress-bar]:bg-ui-primary'/>
         {steps.map(t=>{
             const Icon = t.done ? Check : Circle
@@ -43,6 +44,7 @@ export default async function Setup({ searchParams }: { searchParams: Promise<{ 
                 <ArrowUpRight size={15} className="text-ui-muted"/>
             </Link>
         })}
-        <Link className='mt-7 inline-flex items-center gap-2 text-sm text-ui-muted' href='/getting-started'>Explore other guides <ArrowUpRight size={15}/></Link>
+        <Link className='mt-7 inline-flex items-center gap-2 text-sm text-ui-muted' href='/getting-started'>
+            Explore other guides <ArrowUpRight size={15}/></Link>
     </section></DashboardPage>
 }
