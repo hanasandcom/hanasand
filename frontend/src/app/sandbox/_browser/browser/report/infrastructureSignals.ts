@@ -59,6 +59,7 @@ export function relationships(current: Signal[], history: Signal[][]){
         add(s,s.kind,s.value,s.host,batch===current)
         if(s.kind==='IP')add(s,'Address history',s.host,s.value,batch===current)
     }
-    const order: Kind[]=['Download','TLS metadata','Address history','IP','Registrant','Certificate fingerprint','Nameserver','Mail provider']
+    const order: Kind[]=['Download','TLS metadata','Address history','IP','Registrant',
+        'Certificate fingerprint','Nameserver','Mail provider']
     return [...groups.values()].filter(g=>g.hosts.size>1).sort((a,b)=>Number(b.flagged)-Number(a.flagged)||order.indexOf(a.kind)-order.indexOf(b.kind))
 }

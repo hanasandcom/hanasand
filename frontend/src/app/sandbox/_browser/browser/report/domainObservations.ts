@@ -22,7 +22,10 @@ export function domainSnapshot(report: BrowserReport,date?: string,href?: string
     const context=report.domainContext
     const intelligence=context?.domain===getDomain(host,{allowPrivateDomains:true})&&Array.isArray(context?.facts)?context:undefined
     const capture=report.captures?.filter(c=>c.kind!=='tool'&&!c.frameQuality?.looksBlank&&c.image).at(-1)
-    return {title:capture?.title,image:capture?.image,change:registrantChange(report,host),intelligence,registrations:registrationHistory(report,host),host,destination,addresses:[...addresses],certificates:[...certificates],at,href}
+    return {
+        title:capture?.title,image:capture?.image,change:registrantChange(report,host),intelligence,
+        registrations:registrationHistory(report,host),host,destination,addresses:[...addresses],certificates:[...certificates],at,href,
+    }
 }
 
 // Compare user-supplied RDAP snapshots locally. Retain no contacts, handles or raw records.

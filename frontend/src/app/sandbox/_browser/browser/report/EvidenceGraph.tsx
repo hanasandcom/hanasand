@@ -24,8 +24,11 @@ export function EvidenceGraph({links,history,snapshots}: {links: Edge[];history:
         <ul className='ml-1 max-h-96 overflow-auto overscroll-contain border-l border-ui-border [scrollbar-width:none]'>
             {visible.map(g=>{
                 const hosts=[...g.hosts]
-                const shared=['Nameserver','Mail provider'].includes(g.kind)||g.kind!=='Address history'&&hosts.some(host=>serviceForHost(host))
-                const note=g.kind==='Registrant'?'Matching registrant name':g.flagged?'Flagged download':g.kind==='Download'?'Identical file':g.kind==='Address history'?'Observed addresses':shared?'Shared service':'Possible overlap'
+                const shared=['Nameserver','Mail provider'].includes(g.kind)||
+                    g.kind!=='Address history'&&hosts.some(host=>serviceForHost(host))
+                const note=g.kind==='Registrant'?'Matching registrant name':
+                    g.flagged?'Flagged download':g.kind==='Download'?'Identical file':
+                        g.kind==='Address history'?'Observed addresses':shared?'Shared service':'Possible overlap'
                 return <li className='relative pl-4 before:absolute before:left-0 before:top-5 before:w-4 before:border-t before:border-ui-border' key={g.kind+g.value}>
                     <details className='group/edge' open={g.flagged||undefined}>
                         <summary className='flex cursor-pointer list-none items-center gap-2 rounded-lg p-2 hover:bg-ui-raised'>

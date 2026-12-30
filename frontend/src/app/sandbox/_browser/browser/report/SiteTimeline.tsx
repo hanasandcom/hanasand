@@ -2,7 +2,8 @@ import {useState} from 'react'
 import {ArrowUpRight,Globe,KeyRound,Server} from 'lucide-react'
 import type {SiteEvent} from './reportTypes'
 
-const labels={A:'IPv4',AAAA:'IPv6',NS:'Nameservers','Archived NS':'Archived nameservers',MX:'Mail routing',Certificate:'Certificate',Homepage:'Archived homepage'}
+const labels={A:'IPv4',AAAA:'IPv6',NS:'Nameservers','Archived NS':'Archived nameservers',MX:'Mail routing',
+    Certificate:'Certificate',Homepage:'Archived homepage'}
 function group(item: SiteEvent){
     return item.kind==='Certificate'?'TLS':item.kind==='Homepage'?'Website':'DNS'
 }
@@ -18,13 +19,14 @@ export function SiteTimeline({events}: {events: SiteEvent[]}){
         <div className='mb-3 flex flex-wrap gap-1'>
             {['All',...new Set(items.map(group))].map(name=><button type='button' key={name}
                 aria-pressed={filter===name} onClick={()=>{setFilter(name);setExpanded(false)}}
-                className='rounded-md px-2.5 py-1.5 hover:text-ui-text aria-pressed:bg-ui-raised aria-pressed:text-ui-text'>{name}</button>)}
+                className='rounded-md px-2.5 py-1.5 aria-pressed:bg-ui-raised aria-pressed:text-ui-text'>{name}</button>)}
         </div>
         <ol className='grid gap-3'>
             {visible.slice(0,expanded?visible.length:5).map((e,i)=>{
                 const prior=visible.slice(i+1).find(item=>item.kind===e.kind)
                 const Icon=e.kind==='Certificate'?KeyRound:e.kind==='Homepage'?Globe:Server
-                const change=prior&&prior.value!==e.value?(e.kind==='Certificate'?'Different issuer':e.kind==='Homepage'?'Title changed':'Changed'):''
+                const change=prior&&prior.value!==e.value?
+                    (e.kind==='Certificate'?'Different issuer':e.kind==='Homepage'?'Title changed':'Changed'):''
                 const url=typeof e.url==='string'&&/^https:\/\/(web\.archive\.org|api\.certspotter\.com)\//.test(e.url)?e.url:null
                 return <li key={e.kind+e.date+i} className='flex items-start gap-2'>
                     <Icon size={14} className='mt-0.5 shrink-0'/>
@@ -37,7 +39,9 @@ export function SiteTimeline({events}: {events: SiteEvent[]}){
                         <div className='mt-0.5 text-ui-text'>{e.value==='0 .'?'No incoming mail':e.value}</div>
                         {e.expiry && <span>Valid until {e.expiry.slice(0,10)}</span>}
                     </div>
-                    {url&&<a href={url} target='_blank' rel='noopener noreferrer' className='rounded p-1 hover:bg-ui-raised' aria-label={'Open '+labels[e.kind]+' source'}><ArrowUpRight size={14}/></a>}
+                    {url&&<a href={url} target='_blank' rel='noopener noreferrer'
+                        className='rounded p-1 hover:bg-ui-raised'
+                        aria-label={'Open '+labels[e.kind]+' source'}><ArrowUpRight size={14}/></a>}
                 </li>
             })}
         </ol>

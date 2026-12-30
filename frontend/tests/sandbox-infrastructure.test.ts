@@ -26,5 +26,6 @@ test('matches documented registrants and mail services without inferring control
         facts:[{text:'An Org',source:'WHOIS',url:''}],
         events:[{kind:'MX',value:'10 mail.example.org',date:'2025-01-01'},{kind:'Certificate',value:'Issuer',date:'2025-01-01'}]
     }})
-    expect(relationships(domainSignals('example.org'),[domainSignals('example.com')]).map(g=>g.kind)).toEqual(['Registrant','Mail provider'])
+    expect(relationships(domainSignals('example.org'),[domainSignals('example.com')]).map(g=>g.kind))
+        .toEqual(['Registrant','Mail provider'])
 })

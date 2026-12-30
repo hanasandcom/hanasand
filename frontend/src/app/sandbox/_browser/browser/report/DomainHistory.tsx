@@ -47,7 +47,8 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
                 const date=Number.isFinite(row.at)?new Date(row.at).toLocaleString():'Undated run'
                 const preview=screenshot(row.image)
                 return <li key={row.href||i} className='flow-root'>
-                    {preview && <img src={preview} alt={row.title||row.host} loading='lazy' className='float-right ml-2 aspect-video w-24 rounded-md object-cover object-top sm:w-32'/>}
+                    {preview && <img src={preview} alt={row.title||row.host} loading='lazy'
+                        className='float-right ml-2 aspect-video w-24 rounded-md object-cover object-top sm:w-32'/>}
                     {row.title && <p className='mb-1 text-ui-text'>{row.title}</p>}
                     {row.href?<Link prefetch={false} className='underline underline-offset-2' href={row.href}>{date}</Link>:date}
                     <div className='my-1 text-sm text-ui-text'>{row.host}{row.destination!==row.host && ' → '+row.destination}</div>
