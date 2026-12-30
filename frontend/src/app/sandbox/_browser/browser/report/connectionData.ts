@@ -11,6 +11,10 @@ export function webHost(url?: string){
 }
 
 const services=new Map([
+    ['workers.dev','Shared hosting'],['web.app','Shared hosting'],['onrender.com','Shared hosting'],
+    ['azureedge.net','CDN'],['stackpathdns.com','CDN'],['cachefly.net','CDN'],
+    ['amazon-adsystem.com','Advertising'],['taboola.com','Advertising'],
+    ['mixpanel.com','Analytics'],['amplitude.com','Analytics'],['mouseflow.com','Analytics'],
     ['gcore.com','CDN'],['stackpathcdn.com','CDN'],['kxcdn.com','CDN'],['staticaly.com','CDN'],
     ['b-cdn.net','CDN'],['edgekey.net','CDN'],['edgesuite.net','CDN'],['cloudflareinsights.com','Analytics'],
     ['casalemedia.com','Advertising'],['indexww.com','Advertising'],['openx.com','Advertising'],

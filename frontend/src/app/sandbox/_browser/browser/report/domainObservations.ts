@@ -90,7 +90,7 @@ export function historySignals(context: BrowserReport['domainContext']){
     const notes: string[]=[]
     const created=context.facts.find(f=>f.source==='RDAP'&&f.text.endsWith('Registry creation date'))?.date
     if(created&&pages[0]&&Date.parse(pages[0].date)<Date.parse(created))
-        notes.push(`Archived page from ${pages[0].date.slice(0,10)} predates the registry creation date (${created}).`)
+        notes.push(`Archived ${pages[0].date.slice(0,10)} · Registered ${created}`)
     const names=context.facts.filter(f=>['WHOIS','RDAP registrant'].includes(f.source)&&f.date&&Number.isFinite(Date.parse(f.date)))
         .sort((a,b)=>Date.parse(a.date!)-Date.parse(b.date!))
     for(let i=names.length-1;i>0;i--){
@@ -99,7 +99,7 @@ export function historySignals(context: BrowserReport['domainContext']){
         const within=pages.filter(p=>p.date.slice(0,10)>=before.date!&&p.date.slice(0,10)<=after.date!&&p.value!==context.domain)
         const first=within[0],last=within.at(-1)
         if(first&&last&&first.value!==last.value)
-            notes.push(`The homepage title also changed between ${first.date.slice(0,10)} and ${last.date.slice(0,10)}.`)
+            notes.push(`Title changed · ${first.date.slice(0,10)} – ${last.date.slice(0,10)}`)
         break
     }
     return notes

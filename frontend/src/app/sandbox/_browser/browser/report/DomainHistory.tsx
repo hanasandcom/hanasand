@@ -1,8 +1,9 @@
+import {timeline,changes} from './historyChanges'
 import {SiteTimeline} from './SiteTimeline'
 import {screenshot} from './reportAssessment'
 import Link from 'next/link'
 import {useState} from 'react'
-import {Clock3,FilePlus2,Building2,Sparkles} from 'lucide-react'
+import {Clock3,FilePlus2,Sparkles} from 'lucide-react'
 import {domainSnapshot,registrantSnapshot,historySignals} from './domainObservations'
 
 type Snapshot=ReturnType<typeof domainSnapshot>
@@ -12,13 +13,18 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
     const [expanded,setExpanded]=useState(false)
     const intel=current.intelligence
     const facts=intel?.facts.map((fact,i)=>({...fact,chosen:i===intel.chosen}))
+        .filter(f=>!['WHOIS','RDAP registrant'].includes(f.source)||!f.date)
         .filter(f=>typeof f.text==='string'&&typeof f.source==='string')
         .sort((a,b)=>Number(b.chosen)-Number(a.chosen))
     if(!current.host)return null
     const rows=[current,...history.filter(row=>row.host===current.host)].sort((a,b)=>(b.at||0)-(a.at||0))
+    const events=timeline(current,history)
+    const count=changes(events).length
     return <details className='my-3 text-xs text-ui-muted'>
-        <summary className='flex cursor-pointer list-none items-center gap-2 py-2 text-ui-text'><Clock3 size={14}/>Domain history <span className='ml-auto'>{rows.length}</span></summary>
-        {current.change && <p className='mb-3 text-ui-text [overflow-wrap:anywhere]'>{current.change}</p>}
+        <summary className='flex cursor-pointer list-none items-center gap-2 py-2 text-ui-text'><Clock3 size={14}/>History
+            {!!count && <span className='ml-auto text-ui-muted'>{count} {count===1?'change':'changes'}</span>}</summary>
+        <SiteTimeline events={events}/>
+        {current.change?.startsWith('Conflicting') && <p className='mb-3 text-ui-text [overflow-wrap:anywhere]'>{current.change}</p>}
         {historySignals(intel).map(note=><p key={note} className='mb-2'>{note}</p>)}
         {!!facts?.length && <section className='mb-4 grid gap-2 [overflow-wrap:anywhere]'>
             {facts.slice(0,expanded?facts.length:3).map((fact,i)=><div key={i} className='flex items-start gap-2'>
@@ -34,14 +40,6 @@ export function DomainHistory({current,history}: {current: Snapshot;history: Sna
             {facts.length>3 && <button type='button' className='w-fit py-1 hover:text-ui-text' aria-expanded={expanded}
                 onClick={()=>setExpanded(!expanded)}>{expanded?'Show less':`Show ${facts.length-3} more`}</button>}
         </section>}
-        {!!current.registrations.length && <section className='mb-4 grid gap-2'>
-            <h4 className='flex items-center gap-2'><Building2 size={14}/>Registrant · {current.registrations[0].domain}</h4>
-            {current.registrations.map((r,i)=><div key={i} className='flex flex-wrap justify-between gap-1 [overflow-wrap:anywhere]'>
-                <span className={r.organization?'text-ui-text':''}>{r.organization||'Organization not disclosed'}</span>
-                <time dateTime={r.observedAt}>Observed {new Date(r.observedAt).toLocaleString()}</time>
-            </div>)}
-        </section>}
-        <SiteTimeline events={intel?.events||[]}/>
         <ol className='ml-1 grid gap-3 border-l border-ui-border pl-4 [overflow-wrap:anywhere]'>
             {rows.map((row,i)=>{
                 const date=Number.isFinite(row.at)?new Date(row.at).toLocaleString():'Undated run'

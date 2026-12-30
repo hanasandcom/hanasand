@@ -1,3 +1,6 @@
+import {getDomain} from 'tldts'
+import {ReportMentions} from './ReportMentions'
+import {reportDomain} from '@/components/ti/investigation'
 import {DomainHistory} from './DomainHistory'
 import {domainSnapshot} from './domainObservations'
 import {EvidenceGraph} from './EvidenceGraph'
@@ -18,13 +21,14 @@ export function Infrastructure({report,clientId}: {report: BrowserReport;clientI
         if(!open||!clientId)return
         const controller=new AbortController()
         const load=async()=>{
-            setStatus('Checking recent runs…')
+            setStatus('Checking runs…')
             const {runs}=await fetchPagedBrowserHistory(clientId,0,controller.signal)
             const batches: ReturnType<typeof signals>[]=[]
             const observed: ReturnType<typeof domainSnapshot>[]=[]
             let missed=0
             const host=webHost(report.target)
-            const recent=runs.filter(r=>r.id!==report.runId)
+            const at=domainSnapshot(report).at
+            const recent=runs.filter(r=>r.id!==report.runId&&(!Number.isFinite(at)||Date.parse(r.startedAt)<at))
             const related=recent.filter(r=>webHost(r.target)===host).slice(0,5)
             const candidates=[...new Set([...recent.slice(0,5),...related])]
             for(const run of candidates){
@@ -48,17 +52,18 @@ export function Infrastructure({report,clientId}: {report: BrowserReport;clientI
         void load().catch(()=>{if(!controller.signal.aborted)setStatus('Recent runs unavailable')})
         return ()=>controller.abort()
     },[clientId,report,open])
+    const domain=getDomain(reportDomain(report.target||''),{allowPrivateDomains:true})
     const links=open?relationships(signals(report),history):[]
     return <details className='group/map border-t border-ui-border' onToggle={e=>setOpen(e.currentTarget.open)}>
         <summary className='flex cursor-pointer list-none items-center gap-3 py-3 text-sm [&::-webkit-details-marker]:hidden'>
-            <Network size={16}/>Related infrastructure<ChevronDown size={15} className='ml-auto group-open/map:rotate-180'/>
+            <Network size={16}/>Connections<ChevronDown size={15} className='ml-auto group-open/map:rotate-180'/>
         </summary>
         {open && <div className='pb-3 text-xs text-ui-muted'>
             {status}
-            {!links.length && !status.includes('…') && <p className='py-2'>No shared indicators found.</p>}
+            {!links.length && !status.includes('…') && <p className='py-2'>No matches.</p>}
             <DomainHistory current={domainSnapshot(report)} history={snapshots}/>
             <EvidenceGraph links={links} history={history} snapshots={snapshots}/>
-            {!!links.length && <p>Shared infrastructure alone does not establish common control.</p>}
+            {domain && <ReportMentions key={domain} domain={domain}/> }
         </div>}
     </details>
 }

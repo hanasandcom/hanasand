@@ -1,3 +1,4 @@
+import {matchStrength} from './reportLinks'
 import Link from 'next/link'
 import type {domainSnapshot} from './domainObservations'
 import type {signals} from './infrastructureSignals'
@@ -24,21 +25,18 @@ export function EvidenceGraph({links,history,snapshots}: {links: Edge[];history:
         <ul className='ml-1 max-h-96 overflow-auto overscroll-contain border-l border-ui-border [scrollbar-width:none]'>
             {visible.map(g=>{
                 const hosts=[...g.hosts]
-                const shared=['Nameserver','Mail provider'].includes(g.kind)||
-                    g.kind!=='Address history'&&hosts.some(host=>serviceForHost(host))
-                const note=g.kind==='Registrant'?'Matching registrant name':
-                    g.flagged?'Flagged download':g.kind==='Download'?'Identical file':
-                        g.kind==='Address history'?'Observed addresses':shared?'Shared service':'Possible overlap'
+                const [note,strength,reason]=matchStrength(g)
                 return <li className='relative pl-4 before:absolute before:left-0 before:top-5 before:w-4 before:border-t before:border-ui-border' key={g.kind+g.value}>
                     <details className='group/edge' open={g.flagged||undefined}>
                         <summary className='flex cursor-pointer list-none items-center gap-2 rounded-lg p-2 hover:bg-ui-raised'>
                             {g.flagged?<ShieldAlert size={15} className='shrink-0 text-ui-warning'/>:<ChevronRight size={14} className='shrink-0 group-open/edge:rotate-90'/>}
                             <span className='min-w-0 flex-1'>
-                                <span className='block text-ui-text'>{note}</span>
+                                <span className='block text-ui-text'>{g.flagged?'Flagged file':note}</span>
                                 <span className='block truncate'>{g.kind} · {g.value}</span>
                             </span>{hosts.length}
                         </summary>
                         <div className='ml-4 grid gap-2 border-l border-ui-border py-2 pl-4 [overflow-wrap:anywhere]'>
+                            <span>{strength==='Direct'?reason:strength+' match · '+reason}</span>
                             <code className='select-text'>{[g.value,...g.networks].join(' · ')}</code>
                             {hosts.map(h=><div key={h} className='relative flex flex-wrap items-center gap-2 before:absolute before:-left-4 before:w-3 before:border-t before:border-ui-border'>
                                 <span className='text-sm text-ui-text'>{investigationDomain(h)?<ProfileLink value={h}/>:h}</span>
