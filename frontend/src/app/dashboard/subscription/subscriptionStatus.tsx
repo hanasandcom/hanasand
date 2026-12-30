@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import Refund from './refund'
@@ -97,7 +98,7 @@ export default function SubscriptionStatus({children}: {children: React.ReactNod
             <button type='button' onClick={openPortal} disabled={opening} className='inline-flex h-9 items-center rounded-md bg-ui-panel px-3 text-sm font-medium text-ui-text hover:border-ui-primary disabled:opacity-60'>
                 {opening ? 'Opening…' : 'Manage or cancel in Stripe ↗'}
             </button>
-            {plan?.active && <a href='/purchase' className='w-full text-sm hover:underline'>View purchase &amp; open products ↗</a>}
+            {plan?.active && <Link prefetch={false} href='/purchase' className='w-full text-sm hover:underline'>Open products ↗</Link>}
             {subscription.status === 'active' && !subscription.cancelAtPeriodEnd &&
                 <p className='w-full text-xs text-ui-muted'>
                     Select Cancel subscription in Stripe to stop renewal. Access continues through the paid period.</p>}

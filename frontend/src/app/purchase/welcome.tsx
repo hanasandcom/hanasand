@@ -70,7 +70,7 @@ export function PurchaseView({ amount, plan, live, invoice, access, waiting, onR
             <button className='mx-auto mt-4 block underline' onClick={onRetry}>Check again</button>
         </div> : <p className='mt-4 text-ui-muted'>Checking access to your products…</p>}
         <div className='mt-8 flex justify-center gap-5 text-sm text-ui-muted'>
-            {invoice && <a className='hover:underline' href={invoice} target='_blank' rel='noreferrer'>View receipt ↗</a>}
+            {invoice && <a className='hover:underline' href={invoice} target='_blank' rel="noopener noreferrer">View receipt ↗</a>}
             <Link className='hover:underline' href='/subscription'>Manage subscription</Link>
         </div>
     </section>
