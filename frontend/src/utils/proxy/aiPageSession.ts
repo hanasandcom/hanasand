@@ -16,7 +16,7 @@ export async function prepareAiPageSession(
     headers: Headers,
 ): Promise<AiPageSession> {
     const entryPath = path === '/ai' || path === '/ai/window'
-    const conversationId = path.match(/^\/ai\/([^/]+)$/)?.[1]
+    const conversationId = entryPath ? undefined : path.match(/^\/ai\/([^/]+)$/)?.[1]
     const guestDraftId = request.cookies.get('ai_guest_draft')?.value
     const isGuestConversation = Boolean(conversationId && conversationId === guestDraftId)
     const isAiPage = entryPath || Boolean(conversationId)
