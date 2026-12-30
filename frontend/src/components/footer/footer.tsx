@@ -26,7 +26,7 @@ const footerGroups = [
 
 function FooterWaves() {
     return (
-        <svg aria-hidden='true' viewBox='0 0 1440 118' preserveAspectRatio='none' className='block h-16 w-full sm:h-28'>
+        <svg aria-hidden='true' viewBox='0 0 1440 118' preserveAspectRatio='none' className='block h-16 w-full overflow-visible sm:h-28'>
             <defs>
                 <linearGradient id='footer-tide'>
                     <stop stopColor='#e9ad53' />
@@ -78,7 +78,7 @@ export default function Footer() {
     const statusCopy = footerStatusCopy(publicStatus)
 
     return (
-        <footer className={`site-chrome ${isShare ? 'hidden' : ''} w-full bg-ui-canvas pb-8 text-sm text-ui-muted`}>
+        <footer className={`site-chrome ${isShare ? 'hidden' : ''} w-full overflow-x-clip bg-ui-canvas pb-8 text-sm text-ui-muted`}>
             <FooterWaves />
             <div className='px-5 md:px-8'>
                 <section className='mx-auto grid max-w-7xl gap-9 pt-6 lg:grid-cols-[1fr_3fr]'>

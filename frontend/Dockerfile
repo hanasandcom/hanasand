@@ -55,8 +55,8 @@ RUN --mount=type=cache,id=hanasand-musl-packages,target=/root/.bun/install/cache
 
 FROM musl AS assets
 COPY frontend/public ./public
-COPY frontend/scripts/pdf-worker.mjs ./scripts/
-RUN bun scripts/pdf-worker.mjs
+COPY frontend/scripts/chat-preview.js frontend/scripts/pdf-worker.mjs ./scripts/
+RUN bun run build:preview && bun scripts/pdf-worker.mjs
 
 # Compile directly on the locked dependency layer, independently of runtime assets.
 FROM musl AS bundle
@@ -64,7 +64,7 @@ FROM musl AS bundle
 # below, but cannot change the generated client or server application.
 COPY --exclude=tests --exclude=test-results --exclude=docs --exclude=.vscode \
     --exclude=Dockerfile* --exclude=*.vcl --exclude=entrypoint.sh --exclude=scripts frontend/ ./
-COPY frontend/scripts/pdf-worker.mjs frontend/scripts/generate-static-articles.mjs \
+COPY frontend/scripts/chat-preview.js frontend/scripts/pdf-worker.mjs frontend/scripts/generate-static-articles.mjs \
     frontend/scripts/generate-site-search-routes.mjs frontend/scripts/generatedOutputLineCap.mjs ./scripts/
 COPY --exclude=tests api/ /workspace/api/
 ARG HANASAND_STAGE_BUILD=0

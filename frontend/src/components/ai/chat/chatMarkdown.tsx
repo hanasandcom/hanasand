@@ -1,5 +1,6 @@
 'use client'
 
+import WebsitePreview, { pageFile } from './WebsitePreview'
 import { parseCard, AnswerCard } from './answerCard'
 import { useState, type ReactElement, type ReactNode } from 'react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
@@ -97,9 +98,7 @@ export function MarkdownBlock({ content, assistant, pages, sources, onAttachment
                         ? <code className={`font-mono ${className || ''}`} {...props}>{String(children).replace(/\n$/, '')}</code>
                         : <code className='rounded bg-ui-raised px-1.5 py-0.5 font-mono text-[0.9em] text-ui-text' {...props}>{children}</code>
                 },
-                pre({ children }) {
-                    return <CodeBlock>{children}</CodeBlock>
-                },
+                pre: CodeBlock,
             }}
         >
             {content}
@@ -107,18 +106,23 @@ export function MarkdownBlock({ content, assistant, pages, sources, onAttachment
     </div>
 }
 
-function CodeBlock({ children }: { children: ReactNode }) {
+function CodeBlock({ children }: { children?: ReactNode }) {
+    const [preview, setPreview] = useState('')
     const [copied, setCopied] = useState(false)
     const codeElement = children as ReactElement<{ children?: ReactNode, className?: string }>
     const code = String(codeElement.props.children ?? '')
     const language = /language-([\w-]+)/.exec(codeElement.props.className || '')?.[1]
-    const highlightedCode = highlightMarkdownCode(code, language)
+    const file = pageFile(code, language)
+    const viewing = Boolean(file && preview && preview === code)
+    const highlightedCode = viewing ? '' : highlightMarkdownCode(code, language)
 
-    function downloadHtml() {
-        const url = URL.createObjectURL(new Blob([code], { type: 'text/html;charset=utf-8' }))
+    function downloadPage() {
+        if (!file) return
+        const type = file === 'index.html' ? 'text/html;charset=utf-8' : 'text/plain;charset=utf-8'
+        const url = URL.createObjectURL(new Blob([code], { type }))
         const link = document.createElement('a')
         link.href = url
-        link.download = 'index.html'
+        link.download = file
         link.click()
         window.setTimeout(() => URL.revokeObjectURL(url), 60000)
     }
@@ -136,22 +140,28 @@ function CodeBlock({ children }: { children: ReactNode }) {
     return <div className={codeBlockClassName}>
         <div className='flex h-9 items-center justify-between border-b border-ui-border px-3 text-xs text-ui-muted'>
             <span className='mr-auto'>{language || 'Code'}</span>
-            {language?.toLowerCase() === 'html' && /<html[\s>]/i.test(code) && /<\/html>\s*$/i.test(code) &&
-                <button type='button' onClick={downloadHtml} aria-label='Download HTML'
-                    className='mr-1 inline-flex items-center gap-1.5 rounded px-2 py-1 hover:bg-ui-raised hover:text-ui-text'>
-                    <Download className='size-3.5'/>Download
-                </button>}
+            {file && <>
+                <button type='button' onClick={() => setPreview(viewing ? '' : code)}
+                    className='rounded-md bg-ui-raised px-2 py-1 text-ui-text hover:bg-ui-panel'>
+                    {viewing ? 'Code' : 'Preview'}
+                </button>
+                <button type='button' onClick={downloadPage} aria-label={'Download ' + (file === 'index.html' ? 'HTML' : file)}
+                    title={'Download ' + file} className='mx-1 rounded p-2 hover:bg-ui-raised hover:text-ui-text'>
+                    <Download className='size-3.5'/>
+                </button>
+            </>}
             <button type='button' onClick={() => void copyCode()} aria-label='Copy code' className='inline-flex items-center gap-1.5 rounded px-2 py-1 hover:bg-ui-raised hover:text-ui-text'>
                 {copied ? <Check className='h-3.5 w-3.5' /> : <Clipboard className='h-3.5 w-3.5' />}
                 {copied ? 'Copied' : 'Copy'}
             </button>
         </div>
-        <pre className='m-0 overflow-x-auto'>
+        {viewing && file ? <WebsitePreview code={code} file={file}/> :
+            <pre className={file ? 'm-0 max-h-[50dvh] overflow-auto' : 'm-0 overflow-x-auto'}>
             <code
                 className='hljs block min-w-0 font-mono text-[13px] leading-6'
                 dangerouslySetInnerHTML={{ __html: highlightedCode }}
             />
-        </pre>
+        </pre>}
     </div>
 }
 

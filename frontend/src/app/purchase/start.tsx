@@ -42,8 +42,10 @@ export default function Start({ goalId, organization }: { goalId: string, organi
                     return <button type='button' key={name} className='flex min-h-11 w-full items-center
                         gap-3 border-b border-ui-border py-2 text-left text-sm hover:text-ui-primary'
                     onClick={() => setDraft([
-                        'Write one complete HTML file with inline CSS and JavaScript in a code block.',
-                        prompt, 'Include instructions to run it locally. No tools or deployment.',
+                        prompt,
+                        'Return only one concise Next.js app/page.jsx in a jsx code block.',
+                        'Start with "use client" and export default function Page. React only, inline styles.',
+                        'Aim for 500 tokens. No tools, scaffolding or deployment.',
                     ].join(' '))}>
                         <Icon className='size-4 shrink-0 text-ui-muted'/>{name}
                         <ArrowRight className='ml-auto size-4 shrink-0 text-ui-muted'/>
