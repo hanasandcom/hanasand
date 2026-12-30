@@ -44,7 +44,7 @@ export function ChatTranscript({
 }) {
     const [attachmentReference, setAttachmentReference] = useState<AttachmentReference>()
     const hasPendingAssistant = Boolean(conversation?.messages.some(message => message.role === 'assistant' && message.pending))
-    return <div ref={scrollRef} className={setup ? 'min-w-0 max-h-[50dvh] overflow-y-auto py-3'
+    return <div ref={scrollRef} className={setup ? 'min-w-0 max-w-full py-3'
         : 'min-h-0 w-full max-w-full overflow-y-auto px-4 py-8 md:px-8 xl:px-16'}>
         <div className='mx-auto w-full max-w-4xl space-y-6'>
             {!conversation?.messages.length ? (

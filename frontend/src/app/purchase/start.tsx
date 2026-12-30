@@ -38,7 +38,10 @@ export default function Start({ goalId }: { goalId: string }) {
                     const Icon = icons[index]
                     return <button type='button' key={name} className='flex min-h-11 w-full items-center
                         gap-3 border-b border-ui-border py-2 text-left text-sm hover:text-ui-primary'
-                    onClick={() => setDraft(prompt + ' Show me how to test it locally before deploying.')}>
+                    onClick={() => setDraft([
+                        'Write one complete HTML file with inline CSS and JavaScript in a code block.',
+                        prompt, 'Include instructions to run it locally. No tools or deployment.',
+                    ].join(' '))}>
                         <Icon className='size-4 shrink-0 text-ui-muted'/>{name}
                         <ArrowRight className='ml-auto size-4 shrink-0 text-ui-muted'/>
                     </button>
