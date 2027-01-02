@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getCookie } from 'hanasand/cookies'
-import { GitBranch } from 'lucide-react'
+import { GitBranch, PanelsTopLeft, Server, ExternalLink } from 'lucide-react'
 import { importGitHubRepository, persistGitHubRepository } from '@/components/ai/github'
 import { createConversation, toConversationPayload } from '@/components/ai/workbench/conversationModel'
 import { withRepositorySync } from '@/components/ai/workbench/repositoryModel'
@@ -11,15 +11,22 @@ import { aiClientRequest } from '@/utils/ai/client'
 import { canDeploySource } from '@/utils/ai/deploymentSource'
 import { importRepositoryToShare } from '@/utils/ai/importRepositoryToShare'
 import { githubRoot } from './links'
+import { connectedSource, launchSettings, starters, type KnownSource } from './starters'
 
-export default function ImportRepository({known}: {known: string[]}) {
+export default function ImportRepository({known}: {known: KnownSource[]}) {
     const router = useRouter()
     const [pending, setPending] = useState(false)
     const [message, report] = useState('')
     async function connect(input: string) {
         const root = githubRoot(input)
         if (!root) return report('Enter a public GitHub repository such as owner/project.')
-        if (known.some(name => name.toLowerCase() === root.toLowerCase())) return report('Already connected. Select this repository below.')
+        const existing = connectedSource(known, root)
+        if (existing.action==='review') return report('Already connected. Review the available workspaces below.')
+        if (existing.action==='select') {
+            report('Connected. Review deployment settings below.')
+            router.replace(launchSettings(existing.id))
+            return
+        }
         setPending(true)
         report('Checking repository…')
         let syncing: AIImportedRepo | undefined
@@ -42,7 +49,7 @@ export default function ImportRepository({known}: {known: string[]}) {
             const response = await aiClientRequest('/ai/conversations', {method:'POST', body:JSON.stringify(chat)})
             if (!response.ok) return report('Files imported. Open Hanasand AI to attach the repository to a workspace.')
             report('Connected. Loading deployment settings…')
-            router.replace('/applications?new=1&source=' + encodeURIComponent(chat.id!))
+            router.replace(launchSettings(chat.id!))
         } catch {
             if (syncing) await persistGitHubRepository(withRepositorySync(syncing, {
                 status:'error', source:'import', message:'Import interrupted. Check your workspace before retrying.',
@@ -64,6 +71,24 @@ export default function ImportRepository({known}: {known: string[]}) {
         </div>
         <p className='text-xs leading-5 text-ui-muted'>
             Copies the default branch into a new personal workspace. Review the source before deploying.</p>
+        <h3 className='mt-3 font-semibold'>Start with a Docker example</h3>
+        <p className='text-xs text-ui-muted'>Connect a public example, then review deployment settings before launching.</p>
+        <div className='grid gap-2 sm:grid-cols-2'>
+            {starters.map(({kind,name,repo,detail})=>{
+                const Icon = kind==='site' ? PanelsTopLeft : Server
+                const existing = connectedSource(known,repo)
+                return <div key={repo} className='grid content-start gap-2 rounded-lg border border-ui-border p-3'>
+                    <h4 className='flex items-center gap-2 font-medium'><Icon size={17} aria-hidden/>{name}</h4>
+                    <p className='text-xs text-ui-muted'>{detail}</p>
+                    <a href={'https://github.com/'+repo} target='_blank' rel='noopener noreferrer'
+                        className='inline-flex items-center gap-1 text-xs underline'>{repo}<ExternalLink size={12} aria-hidden/></a>
+                    <button type='button' disabled={pending} onClick={()=>void connect(repo)}
+                        className='justify-self-start rounded-lg border border-ui-border px-3 py-2 font-medium disabled:opacity-60'>
+                        {existing.action==='connect' ? 'Connect' : 'Review'} {name}
+                    </button>
+                </div>
+            })}
+        </div>
         {message && <p role='status'>{message}</p>}
     </form>
 }

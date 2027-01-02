@@ -1,3 +1,5 @@
+import InfrastructureMap from './InfrastructureMap'
+import ApplicationCost from './ApplicationCost'
 import { useEffect, useState } from 'react'
 import { Activity, AlertTriangle, Boxes, Database, ExternalLink, GitCommitHorizontal, RefreshCw,
     Rocket, RotateCcw, ScrollText, SlidersHorizontal } from 'lucide-react'
@@ -85,6 +87,7 @@ export default function ApplicationOverview({app,input}: {app: Operation,input: 
                 </button>
             </div>
             {error && <p role='status' className='py-2'>{error}</p>}
+            {data && <InfrastructureMap app={app} data={data}/>}
             {data?.services && data.checkedAt ? <>
                 <div className='divide-y divide-ui-border'>{data.services.map(row=><ServiceRow key={row.role} unit={row}/>)}</div>
                 <p className='text-xs text-ui-muted'>Last snapshot · {date(data.checkedAt)} · Usage totals across running replicas.</p>
@@ -94,5 +97,6 @@ export default function ApplicationOverview({app,input}: {app: Operation,input: 
                 {' · '}{metric(probe.latency,' ms')} · CPU {metric(probe.cpu,'%')} · RAM {metric(probe.memory,' MiB')}
             </a>}
         </div>
+        <ApplicationCost target={app.vmName} personal={!!input.targets?.find(t=>t.name===app.vmName)?.personal}/>
     </section>
 }

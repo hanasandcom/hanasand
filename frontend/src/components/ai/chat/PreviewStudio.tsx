@@ -6,13 +6,13 @@ import NextPreview from './NextPreview'
 
 export type Revision = { id: string, source: string }
 type Props = {
+    phone: boolean, setPhone: (value: boolean) => void,
     versions: Revision[], current: Revision, select: (version: Revision) => void,
     save: (version: Revision) => void, close: () => void, ask: (prompt: string) => void, chat: () => void,
 }
 
 const control = 'inline-flex min-h-9 items-center gap-2 rounded-lg px-3 hover:bg-ui-raised aria-pressed:bg-ui-raised'
-export default function PreviewStudio({ versions, current, select, save, close, ask, chat }: Props) {
-    const [phone, setPhone] = useState(false)
+export default function PreviewStudio({ phone, setPhone, versions, current, select, save, close, ask, chat }: Props) {
     const [editing, edit] = useState(false)
     const [draft, setDraft] = useState(current.source)
     const [preview, setPreview] = useState(current.source)

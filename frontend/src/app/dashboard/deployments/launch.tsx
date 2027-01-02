@@ -1,6 +1,8 @@
 'use client'
 
 import { appLink } from '../applications/links'
+import ApplicationCost from '../applications/ApplicationCost'
+import LaunchProgress, { launchReceipt } from './LaunchProgress'
 import Link from 'next/link'
 import ServiceSettings from './ServiceSettings'
 import RuntimeSecrets, { runtimeValues } from './RuntimeSecrets'
@@ -23,12 +25,14 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
     const [source,choose] = useState(initialSource || sources[0]?.id)
     const [pending,setPending] = useState(false)
     const [published,showApplication] = useState('')
+    const [receipt, record] = useState<ReturnType<typeof launchReceipt> | null>(null)
     const [message,set] = useState('')
     const [target, chooseTarget] = useState('')
     const request = useRef<AbortController|null>(null)
     useEffect(()=>()=>request.current?.abort(),[])
     const router = useRouter()
     function resetTarget(value: string) {
+        record(null)
         chooseTarget(value)
         showApplication('')
         set('')
@@ -68,10 +72,12 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                 runtimeSecrets:preview ? undefined : runtimeValues(form),
             }
             event.currentTarget.querySelectorAll<HTMLInputElement>('input[data-runtime-secret]').forEach(element=>{element.value=''})
+            record(null)
             setPending(true)
             if (fresh) {
                 try { vmName = await provisionPreview(set, controller.signal) }
                 catch (error) {
+                    if (controller.signal.aborted) return
                     set(error instanceof Error ? error.message : 'Check the preview machine before retrying.')
                     setPending(false)
                     router.refresh()
@@ -80,18 +86,32 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                 if (controller.signal.aborted) return
                 chooseTarget(vmName)
             }
-            set('Starting deployment…')
+            set('Waiting for deployment on '+vmName+'…')
             try {
-                const response = await aiClientRequest('/ai/deployments',{method:'POST',body:JSON.stringify({...input,vmName})})
+                const response = await aiClientRequest('/ai/deployments',{
+                    method:'POST',signal:controller.signal,body:JSON.stringify({...input,vmName}),
+                })
                 const result = await response.json()
+                if (controller.signal.aborted) return
+                if (result.deployment) record(launchReceipt(result.deployment))
                 if (allowPreview && result.deployment?.serviceName && result.deployment.vmName) showApplication(appLink(result.deployment))
                 if (result.deployment?.status==='running') set(preview
                     ? 'Preview passed its health check. Deploy to a regular VM to publish.'
                     : 'Private health check passed. Review deployment history for details.')
-                else set(result.deployment ? 'Deployment status · '+result.deployment.status+' · Check deployment history.'
-                    : 'Could not start deployment. Check the target and quota.')
-            } catch { set('Result unknown. Check the history before retrying.') }
-            finally {setPending(false);router.refresh()}
+                else if (['blocked','failed'].includes(result.deployment?.status)) set('Deployment stopped on '+vmName+'.')
+                else if (response.status===429) set('Deployment limit reached. Review your quota and running services.')
+                else if (response.status===403) set('Check your permission to deploy to this VM.')
+                else if (!result.deployment && response.status>=400 && response.status<500)
+                    set('Could not start deployment. Check the repository and VM selection.')
+                else set('Check deployment history before retrying.')
+            } catch {
+                if (!controller.signal.aborted) set('Result unknown. Check the history before retrying.')
+            } finally {
+                if (!controller.signal.aborted) {
+                    setPending(false)
+                    router.refresh()
+                }
+            }
         }}>
         <fieldset disabled={pending} className='grid min-w-0 grid-cols-1 gap-3 [&>label]:min-w-0 @min-[30rem]/launch:grid-cols-2'>
             <label className='min-w-0 col-span-full'>Repository and conversation
@@ -134,6 +154,7 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
                 <label>Environment<select className={field} name='environment' value={preview?'staging':environmentName}
                     onChange={e=>changeEnv(e.target.value)}><option
                         value='staging'>Staging</option>{!preview && <option value='production'>Production</option>}</select></label>
+                <ApplicationCost target={target} personal={target === '@preview' || !!available.find(t => t.name === target)?.personal} />
                 {!preview && <RuntimeSecrets key={target+environmentName}/>}
                 {!preview && !selected.gitlab && selected.owned && available.some(t=>t.name===target && t.personal) &&
                     <ServiceSettings key={JSON.stringify([target,environmentName,selected.id,selected.branch])}
@@ -164,6 +185,6 @@ export default function Launch({targets, sources, allowPreview, deployments, quo
             </fieldset>
         </fieldset>
         {published && <Link className='underline' href={published}>Open application ↗</Link>}
-        {message && <p role='status'>{message}</p>}
+        <LaunchProgress pending={pending} message={message} receipt={receipt}/>
     </form>
 }

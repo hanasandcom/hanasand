@@ -12,6 +12,8 @@ export type Overview = {
     incidents: {at: string, status: string}[]
     domains: {site: string, port: number, domain: string | null}[]
     services?: Unit[]
+    gateway?: number | null
+    edges?: [Unit['role'],Unit['role']][]
     checkedAt?: string
 }
 export function addresses(data: Overview | undefined, website?: string) {
@@ -24,3 +26,9 @@ export function serviceState(row: Unit) {
 }
 export const metric = (n: number | null | undefined,unit: string) => typeof n==='number' && Number.isFinite(n)
     ? n.toLocaleString(undefined,{maximumFractionDigits:1})+unit : '—'
+
+export function routesFor(data: Overview, role: Unit['role'], launchPort?: number) {
+    const port = role==='launch' ? launchPort : role==='gateway' ? data.gateway : null
+    if (!port || launchPort===data.gateway) return []
+    return addresses({...data,domains:data.domains.filter(d=>d.port===port)})
+}

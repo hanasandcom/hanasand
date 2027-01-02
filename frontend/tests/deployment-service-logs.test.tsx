@@ -3,7 +3,9 @@ import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Services } from '../src/app/dashboard/deployments/data'
 
-mock.module('next/navigation', () => ({ useRouter: () => ({ refresh() {}, push() {} }) }))
+mock.module('next/navigation', () => ({
+    usePathname: () => '/deployments', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ refresh() {}, push() {} })
+}))
 mock.module('next/link', () => ({
     default: ({ href, children }: { href: string, children: ReactNode }) => createElement('a', { href }, children),
 }))

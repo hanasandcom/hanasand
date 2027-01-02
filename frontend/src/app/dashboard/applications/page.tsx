@@ -35,9 +35,10 @@ export default async function Page({searchParams}: {searchParams: Promise<{app?:
                                 <h2 className='text-lg font-semibold'>Deploy an application</h2>
                                 <p className='text-ui-muted'>Test privately on a preview VM or choose a running VM for production.</p>
                             </div>
-                            <details open={!data.sources.length} className='border-y border-ui-border py-3'>
-                                <summary className='cursor-pointer font-medium'>Connect a repository</summary>
-                                <ImportRepository known={data.sources.map(source=>source.name)}/>
+                            <details key={String(params.source)} open={!data.sources.length} className='border-y border-ui-border py-3'>
+                                <summary className='cursor-pointer font-medium'>Connect a repository or try a starter</summary>
+                                <ImportRepository known={data.sources.map(({name,id,owned,deployable})=>
+                                    ({name,id,owned,deployable}))}/>
                                 <p className='mt-2 text-xs text-ui-muted'>For private repositories, connect through
                                     {' '}<Link href='/ai' className='underline'>Hanasand AI</Link> and return here.</p>
                             </details>
