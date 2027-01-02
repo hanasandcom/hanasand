@@ -65,7 +65,7 @@ FROM musl AS bundle
 COPY --exclude=tests --exclude=test-results --exclude=docs --exclude=.vscode \
     --exclude=Dockerfile* --exclude=*.vcl --exclude=entrypoint.sh --exclude=scripts frontend/ ./
 COPY frontend/scripts/chat-preview.js frontend/scripts/pdf-worker.mjs frontend/scripts/generate-static-articles.mjs \
-    frontend/scripts/generate-site-search-routes.mjs frontend/scripts/generatedOutputLineCap.mjs ./scripts/
+    frontend/scripts/generate-site-search-routes.mjs frontend/scripts/generatedOutputLineCap.mjs frontend/scripts/mail-source-loader.cjs ./scripts/
 COPY --exclude=tests api/ /workspace/api/
 ARG HANASAND_STAGE_BUILD=0
 ENV NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production RAYON_NUM_THREADS=12 TOKIO_WORKER_THREADS=8
