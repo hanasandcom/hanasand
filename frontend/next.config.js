@@ -157,7 +157,7 @@ const nextConfig = {
         return config
     },
     turbopack: {
-        rules: {
+        rules: process.env.HANASAND_MAIL_PREPARED === '1' ? {} : {
             '**/packages/hanasand/src/mail/**/*.ts*': {
                 loaders: [path.resolve(__dirname, 'scripts/mail-source-loader.cjs')],
             },

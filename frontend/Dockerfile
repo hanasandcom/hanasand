@@ -65,13 +65,15 @@ FROM musl AS bundle
 COPY --exclude=tests --exclude=test-results --exclude=docs --exclude=.vscode \
     --exclude=Dockerfile* --exclude=*.vcl --exclude=entrypoint.sh --exclude=scripts frontend/ ./
 COPY frontend/scripts/chat-preview.js frontend/scripts/pdf-worker.mjs frontend/scripts/generate-static-articles.mjs \
-    frontend/scripts/generate-site-search-routes.mjs frontend/scripts/generatedOutputLineCap.mjs frontend/scripts/mail-source-loader.cjs ./scripts/
+    frontend/scripts/generate-site-search-routes.mjs frontend/scripts/generatedOutputLineCap.mjs frontend/scripts/mail-source-loader.cjs \
+    frontend/scripts/prepare-mail.cjs ./scripts/
 COPY --exclude=tests api/ /workspace/api/
 ARG HANASAND_STAGE_BUILD=0
 ENV NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production RAYON_NUM_THREADS=12 TOKIO_WORKER_THREADS=8
 RUN --mount=type=tmpfs,target=/workspace/frontend/.next \
     --mount=type=cache,id=hanasand-frontend-bundle-v2,target=/workspace/frontend/.next/cache/turbopack,sharing=locked \
     export HANASAND_REPO_ROOT=/workspace HANASAND_RUNTIME_DEPLOYMENT=1 NEXT_DEPLOYMENT_ID=hs_static_release_marker_000000000000000 && \
+    bun scripts/prepare-mail.cjs && export HANASAND_MAIL_PREPARED=1 && \
     bun --bun run build:generate && \
     HANASAND_EXTERNAL_TYPECHECK=1 bun run build:bundle && \
     arch=$(bun -p 'process.arch') && img=".next/standalone/frontend/node_modules/@img" && \
