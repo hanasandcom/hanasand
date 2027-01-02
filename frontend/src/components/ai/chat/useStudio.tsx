@@ -7,6 +7,7 @@ import { nextFiles } from './nextFiles'
 export function useStudio(conversation: AIConversation | null, ask: (prompt: string) => void) {
     const [history, setHistory] = useState<Revision[]>([])
     const [active, setActive] = useState('')
+    const [phone, setPhone] = useState(false)
     const [showChat, setShowChat] = useState(false)
     const generated = useMemo(() => conversation?.messages.filter(m =>
         m.role === 'assistant' && !m.pending && !m.error && m.content && nextFiles(m.content).length
@@ -37,7 +38,7 @@ export function useStudio(conversation: AIConversation | null, ask: (prompt: str
                 {children}
             </div>
             <div className={(showChat ? 'hidden' : 'block') + ' min-h-0 min-w-0 md:block'}>
-                <PreviewStudio key={current.id} current={current} versions={history} close={() => setActive('')}
+                <PreviewStudio phone={phone} setPhone={setPhone} key={current.id} current={current} versions={history} close={() => setActive('')}
                     select={version => open(version.id)} ask={ask} chat={() => setShowChat(true)}
                     save={version => { setHistory([...history, version]); open(version.id) }}/>
             </div>
