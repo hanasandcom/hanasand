@@ -97,7 +97,7 @@ export default function ChatPane({
             {(!setup || !!activeConversation?.messages.length) && <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
                 <div className='relative grid min-h-0 min-w-0'>
                     <ChatTranscript openStudio={readOnly ? undefined : studio.open}
-                         setup={setup && !studio.visible} onRetry={readOnly ? undefined : onRetry} browser={browser} stopAgent={onStop}
+                        setup={setup && !studio.visible} onRetry={readOnly ? undefined : onRetry} browser={browser} stopAgent={onStop}
                         agentSend={isAuthenticated && !readOnly ? agentSend : undefined}
                         conversation={activeConversation}
                         scrollRef={scrollRef}

@@ -47,12 +47,12 @@ export default function Start({ goalId, organization }: { goalId: string, organi
                     Server previews use one of three included personal instances.
                     They sleep when idle and stay yours until you delete them.</p>
             </div> :
-            <button type='button' className='group flex min-h-12 w-full items-center
+                <button type='button' className='group flex min-h-12 w-full items-center
                 gap-3 rounded-xl border border-ui-border px-4 py-3 text-left text-sm hover:bg-ui-panel'
-            onClick={() => setDraft(goal.prompt)}>
-                <Sparkles className='size-4 shrink-0 text-ui-primary'/>Plan it with Hanasand AI
-                <ArrowRight className='ml-auto size-4 shrink-0 text-ui-muted'/>
-            </button>}
+                onClick={() => setDraft(goal.prompt)}>
+                    <Sparkles className='size-4 shrink-0 text-ui-primary'/>Plan it with Hanasand AI
+                    <ArrowRight className='ml-auto size-4 shrink-0 text-ui-muted'/>
+                </button>}
             {goal.id === 'build' && <div>
                 <h2 className='mb-1 text-xs font-medium text-ui-muted'>Start from an example</h2>
                 <button type='button' className='flex min-h-11 w-full items-center gap-3 border-b border-ui-border text-sm'
