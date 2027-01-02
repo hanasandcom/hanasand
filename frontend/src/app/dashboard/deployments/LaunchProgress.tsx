@@ -12,7 +12,7 @@ const stages = {
     healthcheck: ['Health check', 'Check that the app listens on the configured port and responds at the health path.'],
     healthcheck_failed: ['Health check failed', 'Check the port and health path. Confirm the app listens on 0.0.0.0.'],
     manual_step_required: ['Manual step required', 'Review the repository setup and complete the required steps before retrying.'],
-    blocked: ['Blocked', 'Review the target VM and deployment settings before retrying.'],
+    blocked: ['Check deployment settings', 'Review the target VM and deployment settings before retrying.'],
 } satisfies Record<AIDeploymentStage, string[]>
 
 // Bridge messages and failure reasons may contain environment values or HTTP response bodies.
