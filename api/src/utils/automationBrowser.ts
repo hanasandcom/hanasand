@@ -1,3 +1,4 @@
+import {reassessDownloads} from './browserReassessment.ts'
 import {compareRelations,observedRelations} from './browserRelations.ts'
 import {createHash} from 'node:crypto'
 import WebSocket from 'ws'
@@ -49,7 +50,11 @@ export function collectBrowser(session: string,target: string,grant: string,endp
             if(msg.type==='ready'&&/^[a-f0-9-]{36}$/.test(msg.run?.resultId))resultId=msg.run.resultId
             if(msg.type==='frame'&&typeof msg.image==='string'&&/^https?:/.test(msg.url)){
                 const frame=observedRelations(msg.url,msg.networkSummary)
-                if(frame.destination)relations={destination:frame.destination,files:[...new Set([...(relations?.files||[]),...frame.files])].slice(0,10)}
+                if(frame.destination)relations={
+                    destination:frame.destination,
+                    files:[...new Set([...(relations?.files||[]),...frame.files])].slice(0,10),
+                    hashes:[...new Set([...(relations?.hashes||[]),...frame.hashes])].slice(0,50),
+                }
                 if(msg.reason==='initial_target'||!image||!settled)image=Buffer.from(msg.image,'base64')
                 if(msg.reason==='initial_target')settled=true
             }
@@ -80,7 +85,11 @@ export async function browserCheck(automation: AutomationRow,value: string,id: s
     const visual=compareVisual(target,image,prior.rows[0]?.artifacts,prior.rows.slice(1).map(row=>row.artifacts))
     const checks=reputation(scores)
     const links=compareRelations(target,relations,prior.rows.map(row=>row.artifacts))
-    const artifacts=[...visual.artifacts,...links.artifacts,{type:'log',label:'Reputation',text:checks.text},
+    if(relations?.files.length&&!links.changes.some(change=>change.startsWith('New flagged download from ')))
+        links.changes.push('Flagged download from '+relations.files[0].split(' ')[0])
+    const review=await reassessDownloads(run,automation,target,relations?.hashes||[])
+    links.changes.push(...review.changes)
+    const artifacts=[...visual.artifacts,...links.artifacts,...review.artifacts,{type:'log',label:'Reputation',text:checks.text},
         {type:'log',label:'Visual change',text:visual.message},
         ...(resultId?[{type:'link',label:'Sandbox report',href:'/sandbox/'+resultId+'?run='+session}]:[])]
     return {message:[new URL(target).hostname,visual.message,...links.changes,checks.text].join(' · '),warning:visual.warning||checks.warning||links.changes.length>0,artifacts}

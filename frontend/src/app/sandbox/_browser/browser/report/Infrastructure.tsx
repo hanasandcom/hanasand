@@ -1,3 +1,4 @@
+import {RiskHistory} from './RiskHistory'
 import {footprint,matches} from './campaign'
 import {getDomain} from 'tldts'
 import {ReportMentions} from './ReportMentions'
@@ -72,23 +73,26 @@ export function Infrastructure({report,clientId,profile}: {profile?: boolean;rep
         return reasons.length?[{site,reasons}]:[]
     }):[]
     const links=open?relationships(signals(report),history):[]
-    return <details className='group/map border-t border-ui-border' onToggle={e=>setOpen(e.currentTarget.open)}>
-        <summary className='flex cursor-pointer list-none items-center gap-3 py-3 text-sm [&::-webkit-details-marker]:hidden'>
-            <Network size={16}/>Connections<ChevronDown size={15} className='ml-auto group-open/map:rotate-180'/>
-        </summary>
-        {open && <div className='pb-3 text-xs text-ui-muted'>
-            {status}
-            {rows.map(({site,reasons})=><a href={site.href} key={site.href}
-                className='my-2 block rounded-lg bg-ui-raised p-2 hover:underline [overflow-wrap:anywhere]'>
-                <time className='float-right' dateTime={site.date}>{new Date(site.date).toLocaleDateString()}</time>
-                <strong className='text-ui-text'>{site.host}</strong>
-                <span className='ml-2'>{site.providers.map(p=>p.name+' '+p.count).join(' · ')}</span>
-                {reasons.map(reason=><div key={reason} className='mt-1'>{reason}</div>)}
-            </a>)}
-            {!rows.length && !links.length && !status.includes('…') && <p className='py-2'>No matches.</p>}
-            {!profile&&<DomainHistory current={domainSnapshot(report)} history={snapshots}/>}
-            <EvidenceGraph links={links} history={history} snapshots={snapshots}/>
-            {domain && <ReportMentions key={domain} domain={domain} edges={links} observations={signals(report)}/> }
-        </div>}
-    </details>
+    return <>
+        {report.runId&&clientId&&<RiskHistory key={JSON.stringify([report.runId,clientId])} run={report.runId} clientId={clientId}/>}
+        <details className='group/map border-t border-ui-border' onToggle={e=>setOpen(e.currentTarget.open)}>
+            <summary className='flex cursor-pointer list-none items-center gap-3 py-3 text-sm [&::-webkit-details-marker]:hidden'>
+                <Network size={16}/>Connections<ChevronDown size={15} className='ml-auto group-open/map:rotate-180'/>
+            </summary>
+            {open && <div className='pb-3 text-xs text-ui-muted'>
+                {status}
+                {rows.map(({site,reasons})=><a href={site.href} key={site.href}
+                    className='my-2 block rounded-lg bg-ui-raised p-2 hover:underline [overflow-wrap:anywhere]'>
+                    <time className='float-right' dateTime={site.date}>{new Date(site.date).toLocaleDateString()}</time>
+                    <strong className='text-ui-text'>{site.host}</strong>
+                    <span className='ml-2'>{site.providers.map(p=>p.name+' '+p.count).join(' · ')}</span>
+                    {reasons.map(reason=><div key={reason} className='mt-1'>{reason}</div>)}
+                </a>)}
+                {!rows.length && !links.length && !status.includes('…') && <p className='py-2'>No matches.</p>}
+                {!profile&&<DomainHistory current={domainSnapshot(report)} history={snapshots}/>}
+                <EvidenceGraph links={links} history={history} snapshots={snapshots}/>
+                {domain && <ReportMentions key={domain} domain={domain} edges={links} observations={signals(report)}/> }
+            </div>}
+        </details>
+    </>
 }

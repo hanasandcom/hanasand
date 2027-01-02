@@ -25,3 +25,11 @@ test('case report exports validated fields and selected hashes only',()=>{
     expect(html).not.toContain('private')
     expect(renderToStaticMarkup(<SandboxCaseEvidence notes={['unrelated']}/>)).toBe('')
 })
+
+test('campaign notes only include validated public domains and known evidence labels',()=>{
+    const q=new URLSearchParams('source=sandbox&investigate=first.net&peer=second.net&signal=file&observed=2026-01-02')
+    const note=sandboxEvidence(q)?.summary
+    expect(note).toBe('Sandbox · first.net\nSandbox · second.net\nSame flagged download · 2026-01-02')
+    q.set('peer','https://private.example.org/?key=secret')
+    expect(sandboxEvidence(q)?.summary).toBe('Sandbox · first.net')
+})

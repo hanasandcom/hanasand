@@ -1,3 +1,4 @@
+import { exposureFields } from '@/components/ti/exposure'
 import { activeOrganizationId } from '@/utils/organizations/serverWorkspace'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -11,8 +12,10 @@ export default async function CasesPage({ searchParams }: {
 } = {}) {
     const [cookieStore, params] = await Promise.all([cookies(), searchParams])
     if (!cookieStore.get('id')?.value || !cookieStore.get('access_token')?.value) {
-        const returnPath = contextualLoginPath('/cases', params,
-            ['investigate', 'source', 'requests', 'screenshots', 'downloads', 'draft', 'alert', 'org', 'organizationId', 'orgId'])
+        const row = exposureFields(firstSearchParam(params?.investigate) || '', firstSearchParam(params?.exposure) || '',
+            firstSearchParam(params?.claimant), firstSearchParam(params?.observed))
+        const returnPath = contextualLoginPath('/cases', { ...params, exposure: row?.kind, claimant: row?.name, observed: firstSearchParam(params?.source) === 'sandbox' ? firstSearchParam(params?.observed) : row?.day },
+            ['investigate', 'exposure', 'claimant', 'observed', 'source', 'peer', 'signal', 'requests', 'screenshots', 'downloads', 'draft', 'alert', 'org', 'organizationId', 'orgId'])
         redirect(`/login?path=${encodeURIComponent(returnPath)}`)
     }
     const organizationId = firstSearchParam(params?.org) || firstSearchParam(params?.organizationId)

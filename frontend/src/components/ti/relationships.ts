@@ -1,5 +1,6 @@
 import type {IncidentFeedItem} from '../../app/incidentFeed'
 import type {TiSearchResponse} from '../../utils/ti/search/response'
+import {describesImpersonation,type ExposureKind} from './exposure'
 import {investigationTerm,reportDomain} from './investigation'
 
 export function profilePath(value: string) {
@@ -27,7 +28,7 @@ export function actorRows(result: TiSearchResponse){
     const actor=result.actorIntelligence
     if(result.queryKind!=='actor'||!actor || result.actorIdentity?.ambiguous || result.mode==='seeded' || result.mode==='unavailable')return []
     const sources=new Map(result.sources.map(source=>[source.id,source]))
-    const rows: Array<{label: string;value: string;date?: string;source?: string;sourceId?: string;term?: string}>=[]
+    const rows: Array<{label: string;value: string;date?: string;source?: string;sourceId?: string;term?: string;exposure?: ExposureKind}>=[]
     const period=[actor.firstSeen,actor.lastSeen].map(observationDate).filter(Boolean).sort()
     if(period.length)rows.push({label:'Reported activity',value:[...new Set(period)].join(' – ')})
     if(result.aliases.length)rows.push({label:'Aliases',value:result.aliases.join(' · ')})
@@ -81,10 +82,17 @@ export function companyRows(result: TiSearchResponse): ReturnType<typeof actorRo
     for(const item of valid){
         if(item.victimName?.trim().toLowerCase()!==name)continue
         const source=result.sources.find(s=>item.sourceIds.includes(s.id))
-        rows.push({label:item.reviewState==='confirmed'?'Reviewed report':'Name match',value:item.title,sourceId:source?.id,source:source?.name,date:observationDate(item.date)})
+        const impersonation=describesImpersonation(result.query,item.title,item.detail)
+        rows.push({
+            label:impersonation?'Possible impersonation':item.reviewState==='confirmed'?'Reviewed report':'Name match',
+            exposure:impersonation?'impersonation':'report',
+            value:item.title,sourceId:source?.id,source:source?.name,
+            date:observationDate(item.date)||observationDate(item.firstReportedAt)||observationDate(source?.reportDate),
+        })
         for(const country of item.countries||[])if(country.trim()&&!/unknown|not disclosed|global|worldwide/i.test(country))countries.add(country.trim().toLowerCase())
         for(const sector of item.affectedSectors||[])if(sector.trim()&&!/^(unknown|other|unspecified|not disclosed)$/i.test(sector.trim()))sectors.add(sector.trim().toLowerCase())
     }
+    rows.sort((a,b)=>(b.date||'').localeCompare(a.date||''))
     for(const item of valid){
         if(item.victimName?.trim().toLowerCase()===name)continue
         const sector=item.affectedSectors?.find(value=>sectors.has(value.trim().toLowerCase()))

@@ -31,3 +31,11 @@ test('inference requires three consecutive failed runs before paging', () => {
     expect(ready([180, 'failure'], [120, 'healthy'], [60, 'failure'], [0, 'failure'])).toBe(false)
     expect(ready([120, 'failure'], [60, 'failure'], [0, 'failure'])).toBe(true)
 })
+
+test('a visual change cannot advance the notification timer for a file detection', () => {
+    const checks = history([120, 'warning'], [0, 'warning']).map((check, index) =>
+        ({ ...check, issue_id: index ? 'visual' : 'download' }))
+    expect(monitoringAlertReady(checks, 'warning', 'monitor', 'download')).toBe(false)
+    checks[1].issue_id = 'download'
+    expect(monitoringAlertReady(checks, 'warning', 'monitor', 'download')).toBe(true)
+})

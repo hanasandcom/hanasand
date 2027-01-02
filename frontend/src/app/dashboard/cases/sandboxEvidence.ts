@@ -18,7 +18,15 @@ export function sandboxEvidence(params?: Pick<URLSearchParams,'get'> | null) {
         const value = params.get(key)
         return value && /^(0|[1-9]\d{0,8})$/.test(value) ? [value + ' ' + key] : []
     })
-    return { subject, summary: ['Sandbox · ' + subject, ...counts].join(' · ') }
+    const summary = ['Sandbox', subject, ...counts].join(' · ')
+    const peer = investigationDomain(params.get('peer') || '')
+    const signal = params.get('signal')
+    const observed = params.get('observed') || ''
+    if (!peer || peer === subject || !investigationDomain(subject) || !['file', 'script'].includes(signal || '')) return { subject, summary }
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(observed) && Number.isFinite(Date.parse(observed)) &&
+        new Date(observed).toISOString().slice(0, 10) === observed ? ' · ' + observed : ''
+    const note = signal === 'file' ? 'Same flagged download' : 'Matching script and redirect'
+    return { subject, summary: summary + '\nSandbox · ' + peer + '\n' + note + date }
 }
 
 // Only validated metadata is exported. Case notes, paths, tokens and identities stay in the workspace.

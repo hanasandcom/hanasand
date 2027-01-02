@@ -1,10 +1,10 @@
-type CheckOutcome = { status: string, warning: boolean | null, completed_at: Date | string | null }
+type CheckOutcome = { issue_id?: string | null, status: string, warning: boolean | null, completed_at: Date | string | null }
 
 // Newest first. Two healthy runs end an episode; one success must not hide
 // alternating failures. Measure from completed failures, not request starts.
-export function monitoringAlertReady(history: CheckOutcome[], kind: 'failure' | 'warning', automationId?: string): boolean {
+export function monitoringAlertReady(history: CheckOutcome[], kind: 'failure' | 'warning', automationId?: string, warningIssue?: string): boolean {
     const unhealthy = (check: CheckOutcome) => kind === 'failure'
-        ? check.status === 'failed' : check.status === 'completed' && check.warning === true
+        ? check.status === 'failed' : check.status === 'completed' && check.warning === true && (!warningIssue || check.issue_id === warningIssue)
     if (!history.length || !unhealthy(history[0])) return false
     // Inference capacity can fluctuate between minute checks. Page only on sustained failures.
     if (automationId === 'monitor-ai-inference' && kind === 'failure') {

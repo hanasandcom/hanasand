@@ -129,10 +129,10 @@ export async function notifyMonitoringOutcome(automation: AutomationRow, runId: 
     if (!issue || !kind || automation.notify_on === 'never' || kind === 'warning' && !automation.notify_warnings && automation.notify_on !== 'always') return
     // Use persisted check history so restarts and intermittent successes do not
     // bypass the grace period. Cases and their raw outcomes remain immediate.
-    const history = await run(`SELECT id, status, warning, completed_at FROM agent_automation_runs
+    const history = await run(`SELECT id, status, warning, completed_at, issue_id FROM agent_automation_runs
         WHERE automation_id = $1 AND status IN ('completed', 'failed')
         ORDER BY started_at DESC, id DESC LIMIT 100`, [automation.id])
-    if (history.rows[0]?.id !== runId || !monitoringAlertReady(history.rows, kind!, automation.id)) return
+    if (history.rows[0]?.id !== runId || !monitoringAlertReady(history.rows, kind, automation.id, automation.monitoring_type === 'browser' ? issue : undefined)) return
     const preferences = await run('SELECT notifications_enabled, kind, summary, occurrences, first_seen_at, last_seen_at, resolved_at, severity_override, status_override FROM monitoring_issues WHERE id = $1', [issue])
     const details = preferences.rows[0]
     if (!details || details.notifications_enabled === false) return

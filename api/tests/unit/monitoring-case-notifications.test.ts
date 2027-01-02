@@ -19,6 +19,7 @@ mock.module('../../src/utils/db.ts', () => ({
     },
     withTransaction: async (work: (query: (sql: string) => Promise<unknown>) => Promise<unknown>) => work(async sql => {
         if (sql.startsWith('INSERT INTO monitoring_issue_notifications')) claims++
+        if (sql.startsWith('SELECT correlation_key, fingerprint, summary')) return { rows: [] }
         return { rows: sql.startsWith('INSERT') ? [{ id: '1' }] : [{}] }
     }),
 }))

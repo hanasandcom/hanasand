@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { exposureDraft } from '@/components/ti/exposure'
 import { investigationTerm } from '@/components/ti/investigation'
 import { sandboxEvidence } from './sandboxEvidence'
 import { createCaseFromAlert } from './alertCaseHandoff'
@@ -13,7 +14,7 @@ export function CreateCase({ organizationId, draft, cases = [], tenantId, alertI
     const headingId = useId()
     const router = useRouter()
     const search = useSearchParams()
-    const evidence = draft ? undefined : sandboxEvidence(search)
+    const evidence = draft ? undefined : sandboxEvidence(search) ?? exposureDraft(search)
     const sourceAlertId = alertId || search?.get('alert') || undefined
     const subject = evidence?.subject || investigationTerm(search?.get('investigate'))
     const autoOpenedDraft = useRef('')
@@ -35,8 +36,9 @@ export function CreateCase({ organizationId, draft, cases = [], tenantId, alertI
         dialog.current?.showModal()
     }
     useEffect(() => {
-        if (search?.get('draft') !== 'case' || !subject || autoOpenedDraft.current === subject) return
-        autoOpenedDraft.current = subject
+        const draftKey = JSON.stringify([subject, evidence?.summary])
+        if (search?.get('draft') !== 'case' || !subject || autoOpenedDraft.current === draftKey) return
+        autoOpenedDraft.current = draftKey
         open()
     }, [search, subject])
     async function create(event: React.FormEvent) {

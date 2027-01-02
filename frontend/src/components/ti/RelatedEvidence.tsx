@@ -1,4 +1,5 @@
 'use client'
+import {ExposureAction} from './ExposureAction'
 import {CompanyContext} from './CompanyContext'
 import {DomainMatches} from './DomainMatches'
 import Link from 'next/link'
@@ -24,6 +25,8 @@ export function RelatedEvidence({result}: {result: TiSearchResponse}){
     const counterpart=actor?'company':'actor'
     const rows=actor?actorRows(result):companyRows(result)
     const candidates=(result.actionability?.watchlistCandidates||[]).filter(c=>c.value.toLowerCase()!==query.toLowerCase() && ['domain','company'].includes(c.kind))
+    const direct=rows.filter(row=>row.exposure)
+    const impersonations=direct.filter(row=>row.exposure==='impersonation').length
     const sources=new Map(result.sources.map(source=>[source.id,safePublicTiUrl(source.url)]))
     const activity='/activity?'+new URLSearchParams({[filter]:query})
     useEffect(()=>{
@@ -42,18 +45,24 @@ export function RelatedEvidence({result}: {result: TiSearchResponse}){
     return <details className='group/related border-y border-ui-border text-sm' onToggle={e=>setOpen(e.currentTarget.open)}>
         <summary className='flex cursor-pointer list-none items-center gap-2 py-3 [&::-webkit-details-marker]:hidden'>
             <Network size={16}/>{actor?'Actor history and connections':'Related claims and evidence'}
-            <ChevronDown className='ml-auto group-open/related:rotate-180' size={15}/>
+            {direct.length>0 && <span className='text-xs text-ui-muted'>
+                {impersonations?impersonations+' possible impersonation'+(impersonations===1?'':'s'):direct.length+' report'+(direct.length===1?'':'s')}
+            </span>}
+            <ChevronDown className='ml-auto shrink-0 group-open/related:rotate-180' size={15}/>
         </summary>
         {open && <div className='grid gap-2 pb-3 [overflow-wrap:anywhere]'>
             {!actor && <CompanyContext result={result} claims={failed?[]:claims||[]}/>}
             {rows.map((row,i)=><div key={i} className='grid gap-1 sm:grid-cols-[10rem_1fr]'>
                 <span className='text-ui-muted'>{row.label}</span>
-                <span>{row.term?<ProfileLink value={row.term}>{row.value}</ProfileLink>:row.value}
-                    <small className='block text-ui-muted'>
-                        {row.sourceId && sources.get(row.sourceId) ? <a target='_blank' rel='noopener noreferrer' className='underline underline-offset-2' href={sources.get(row.sourceId)}>{row.source}</a> : row.source}
-                        {row.date && ' · '+row.date}
-                    </small>
-                </span>
+                <div className='flex items-center gap-2'>
+                    <span>{row.term?<ProfileLink value={row.term}>{row.value}</ProfileLink>:row.value}
+                        <small className='block text-ui-muted'>
+                            {row.sourceId && sources.get(row.sourceId) ? <a target='_blank' rel='noopener noreferrer' className='underline underline-offset-2' href={sources.get(row.sourceId)}>{row.source||'Source'}</a> : row.source}
+                            {row.date && ' · '+row.date}
+                        </small>
+                    </span>
+                    {row.exposure && <ExposureAction company={query} kind={row.exposure} date={row.date}/>}
+                </div>
             </div>)}
             {!!candidates.length && <div className='grid gap-1'>
                 <span className='text-xs text-ui-muted'>Suggested watchlist links</span>

@@ -11,15 +11,18 @@ function host(value: unknown) {
 export function observedRelations(url: unknown,network: unknown){
     const destination=host(url)
     const files=new Set<string>()
+    const hashes=new Set<string>()
     if(network && typeof network==='object' && 'downloads' in network && Array.isArray(network.downloads)){
         for(const item of network.downloads){
             const origin=host(item?.url)
             const count=item?.virusTotal?.flagged
-            if(origin && Number.isSafeInteger(count) && count>0 && typeof item.sha256==='string' && /^[a-f0-9]{64}$/i.test(item.sha256))
-                files.add(origin+' '+item.sha256.toLowerCase())
+            if(!origin||typeof item.sha256!=='string'||!/^[a-f0-9]{64}$/i.test(item.sha256))continue
+            const hash=item.sha256.toLowerCase()
+            if(Number.isSafeInteger(count)&&count>0)files.add(origin+' '+hash)
+            else if(hashes.size<50)hashes.add(hash)
         }
     }
-    return {destination,files:[...files].sort().slice(0,10)}
+    return {destination,hashes:[...hashes],files:[...files].sort().slice(0,10)}
 }
 
 export function compareRelations(target: string, current: ReturnType<typeof observedRelations>|undefined, history: unknown[]){

@@ -2,6 +2,7 @@ import {Bell,ChevronRight,MapPin} from 'lucide-react'
 import Link from 'next/link'
 import type {TiSearchResponse} from '@/utils/ti/search'
 import type {IncidentFeedItem} from '@/app/incidentFeed'
+import {ExposureAction} from './ExposureAction'
 import {ProfileLink} from './ProfileLink'
 import {observationDate} from './relationships'
 import {companyContext} from './companyContextData'
@@ -25,10 +26,14 @@ export function CompanyContext({result,claims}: {result: TiSearchResponse;claims
                         <span className='text-xs tabular-nums'>{actor.items.length}</span>
                     </summary>
                     <div className='grid gap-2 pl-7 text-xs text-ui-muted'>
-                        {actor.items.map(item=><div key={item.id}>{[observationDate(item.claimTime),item.sourceName,item.country].filter(Boolean).join(' · ')||'Undated claim'}</div>)}
+                        {actor.items.map(item=><div key={item.id} className='flex items-center gap-2'>
+                            <Link prefetch={false} className='hover:underline' href={'/activity?'+new URLSearchParams({company:result.query,actor:actor.name})}>
+                                {[observationDate(item.claimTime)||'Undated claim',item.sourceName,item.country].filter(Boolean).join(' · ')}
+                            </Link>
+                            <ExposureAction company={result.query} kind='claim' actor={actor.name} date={observationDate(item.claimTime)}/>
+                        </div>)}
                         <div className='flex items-center gap-3 text-ui-text'>
                             <ProfileLink value={actor.name}>Actor profile</ProfileLink>
-                            <Link prefetch={false} href={'/activity?'+new URLSearchParams({company:result.query,actor:actor.name})}>View claims</Link>
                             <Link prefetch={false} aria-label={'Watch '+actor.name} href={'/watchlists?term='+encodeURIComponent(actor.name)+'#watchlist-editor'}><Bell size={14}/></Link>
                         </div>
                     </div>
