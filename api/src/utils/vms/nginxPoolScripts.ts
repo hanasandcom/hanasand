@@ -30,10 +30,11 @@ sed -i "s/^127[.]0[.]1[.]1 .*/127.0.1.1 $name $name/" /etc/hosts
 printf 'preserve_hostname: true\\nmanage_etc_hosts: false\\n' > /etc/cloud/cloud.cfg.d/99-hanasand-hostname.cfg
 sed -i "s/$old/$name/g" /var/lib/cloud/instance/cloud-config.txt
 `
-export const assignProject = `systemctl stop hanasand-nextjs.service
+export const projectScript = (prepare: string) => `systemctl stop hanasand-nextjs.service
 ${renameGuest}
 sed -i "s/$old/$name/g" /etc/systemd/system/hanasand-nextjs.service
 systemctl daemon-reload
+${prepare}
 systemctl start hanasand-nextjs.service
 # Probe at short intervals while Next.js binds its socket. Keep the longer
 # retry window for slow starts and transient HTTP failures.
@@ -48,6 +49,7 @@ wait_for_project() {
 }
 wait_for_project >/dev/null
 printf 'Running\\tSetup complete\\n' > "$state"`
+export const assignProject = projectScript('')
 export const configure = `${renameGuest}
 if [[ -n "$3" ]]; then
     root=/usr/share/nginx/html

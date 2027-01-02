@@ -1,6 +1,7 @@
+import { previewPayload, previewStarter, installPreview } from './previewReserve.ts'
 import { sandboxStarter } from './sandboxStarter.ts'
 import { createHash, randomBytes } from 'node:crypto'
-import { assignProject, configure, health, projectHealth } from './nginxPoolScripts.ts'
+import { projectScript, configure, health, projectHealth } from './nginxPoolScripts.ts'
 import config from '#constants'
 import { withDatabaseAdvisoryLock } from '#db'
 import { claimKey, clearPoolLookup, rememberAssignment, poolInventory, poolKey, reserveName } from './nginxInstances.ts'
@@ -13,6 +14,7 @@ import { vmSetupUserData } from './vmSetupUserData.ts'
 
 const loginKey = 'user.hanasand.prepared_login'
 const starterKey = 'user.hanasand.sandbox_template'
+const previewRevision = createHash('sha256').update(JSON.stringify(previewStarter)).digest('hex')
 const revision = createHash('sha256').update(JSON.stringify(sandboxStarter)).digest('hex')
 
 export function matchesStarter(plan: VmProvisionOptions) {
@@ -67,13 +69,13 @@ function spare(vm: LxdInstance) {
         && ['building', 'ready'].includes(vm.config?.[poolKey] || '')
 }
 
-function ready(vm: LxdInstance, project: boolean) {
+function ready(vm: LxdInstance, project: boolean, preview = false) {
     const values = vm.config
     if (!spare(vm) || values?.[poolKey] !== 'ready' || vm.status !== 'Running') return false
     if (values[loginKey] !== undefined && (!project || !/^warmv-[0-9a-f]{6}$/.test(vm.name)
         || values[loginKey] !== 'sandbox-' + vm.name.slice(6))) return false
-    return (project ? values[starterKey] === revision : !values[starterKey])
-        && values['limits.cpu'] === (project ? '2' : '1') && values['limits.memory'] === (project ? '4GiB' : '2GiB')
+    return (project ? values[starterKey] === (preview ? previewRevision : revision) : !values[starterKey])
+        && values['limits.cpu'] === (project && !preview ? '2' : '1') && values['limits.memory'] === (project && !preview ? '4GiB' : '2GiB')
         && vm.expanded_devices?.root?.size === (project ? '20GiB' : '10GiB') && Date.parse(vm.created_at || '') > Date.now() - lifetime
 }
 
@@ -88,13 +90,14 @@ export async function preparedStarterName(options: VmProvisionOptions): Promise<
 const running = { status: 'Running', message: 'Setup complete' }
 
 export async function claimNginx(name: string, options: VmProvisionOptions, hash: string) {
-    const project = matchesStarter(options)
+    const data = previewPayload(name, options)
+    const project = !!data || matchesStarter(options)
     if (!target || config.lxd_project || (!project && !matchesNginxPlan(options)) || !/^[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(name)
         || reserveName.test(name) || ['root', 'nobody'].includes(name)) return false
     const vm = await withDatabaseAdvisoryLock(poolLock, async () => {
         const pool = await poolInventory()
         if (pool.some(item => item.config?.[claimKey] === name)) throw new Error('VM name is already assigned.')
-        const available = pool.filter(item => ready(item, project))
+        const available = pool.filter(item => ready(item, project, !!data))
         const candidate = available.find(item => item.config?.[loginKey] === name) || available[0]
         if (!candidate) return
         const prepared = project && candidate.config?.[loginKey] === name
@@ -111,7 +114,8 @@ export async function claimNginx(name: string, options: VmProvisionOptions, hash
     if (!vm) return false
     const login = vm.config?.[loginKey] || vm.name
     if (project && login === name) return true
-    const ok = await exec(vm, project ? assignProject : configure, login, name, Buffer.from(options.websiteHtml || '').toString('base64')).catch(() => false)
+    const script = project ? projectScript(data ? installPreview : '') : configure
+    const ok = await exec(vm, script, login, name, data || Buffer.from(options.websiteHtml || '').toString('base64')).catch(() => false)
     await change(pathFor(vm), 'PATCH', { config: {
         [poolKey]: 'assigned', [statusKey]: JSON.stringify(ok ? running
             : { status: 'Error', message: 'VM assignment failed.' }),
@@ -122,7 +126,7 @@ export async function claimNginx(name: string, options: VmProvisionOptions, hash
     return true
 }
 
-async function buildReserve(project: boolean) {
+async function buildReserve(project: boolean, preview = false) {
     const suffix = randomBytes(3).toString('hex')
     const name = 'warmv-' + suffix
     const login = project ? 'sandbox-' + suffix : name
@@ -132,10 +136,10 @@ async function buildReserve(project: boolean) {
     await change('/1.0/instances', 'POST', {
         name, type: 'virtual-machine', profiles: ['default'],
         devices: { ...ubuntuAptCacheDevice('ubuntu-24.04'), root: { type: 'disk', path: '/', pool, size: project ? '20GiB' : '10GiB' } },
-        config: { [poolKey]: 'building', 'limits.cpu': project ? '2' : '1', 'limits.memory': project ? '4GiB' : '2GiB',
-            ...(project ? { [starterKey]: revision, [loginKey]: login } : {}),
+        config: { [poolKey]: 'building', 'limits.cpu': project && !preview ? '2' : '1', 'limits.memory': project && !preview ? '4GiB' : '2GiB',
+            ...(project ? { [starterKey]: preview ? previewRevision : revision, [loginKey]: login } : {}),
             'cloud-init.user-data': vmSetupUserData(login, project
-                ? { services: ['nodejs'], nextjsProjectFiles: sandboxStarter } : { services: ['nginx'] }) },
+                ? { services: ['nodejs'], nextjsProjectFiles: preview ? previewStarter : sandboxStarter } : { services: ['nginx'] }) },
         source: { type: 'image', alias: 'hanasand-ubuntu-24.04-vm' },
     })
     const { reserveIpv4 } = await import('./persistentIpv4.ts')
@@ -161,7 +165,8 @@ export async function replenishNginx() {
             }
         }
         const projects = pool.filter(vm => vm.config?.[starterKey])
-        if (projects.length < Math.min(target, 2)) await buildReserve(true)
+        if (!projects.some(vm => vm.config?.[starterKey] === previewRevision)) await buildReserve(true, true)
+        if (projects.filter(vm => vm.config?.[starterKey] === revision).length < Math.min(target, 2)) await buildReserve(true)
         if (pool.length - projects.length < target) await buildReserve(false)
     })
 }
