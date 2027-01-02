@@ -1,3 +1,4 @@
+import { PublicationNote, usePublicationNotes } from './publication-note'
 import { Newspaper } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatDate } from '../pageClientShared'
@@ -23,6 +24,7 @@ function usePreviousVisit(actor: string, groups: AnalystWorkItem[][]) {
 }
 
 export default function ActorPublications({ actor, groups }: { actor: string; groups: AnalystWorkItem[][] }) {
+    const notes = usePublicationNotes(groups.flatMap(group => group.map(item => safePublicTiUrl(item.href))))
     const visit = usePreviousVisit(actor, groups)
     const rows = groups.map(group => {
         const item = group[0]
@@ -37,6 +39,7 @@ export default function ActorPublications({ actor, groups }: { actor: string; gr
             <time className='pt-0.5 text-xs tabular-nums text-ui-muted'>{formatDate(item.timestamp)}</time>
             <div className='min-w-0 [overflow-wrap:anywhere]'>
                 {url ? <a className='hover:underline' href={url}>{title} ↗</a> : title}
+                {url && <PublicationNote url={url} note={notes[url]} />}
                 <div className='mt-1 flex flex-wrap gap-2 text-xs text-ui-muted'>
                     {links.size ? [...links].map(([href, label]) =>
                         <a key={href} className='hover:underline' href={href}>{label}</a>) : item.source}

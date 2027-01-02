@@ -1,3 +1,4 @@
+import { PublicationNote, usePublicationNotes } from './publication-note'
 import type { TiSearchResponse } from '@/utils/ti/search'
 import { safePublicTiUrl } from '../publicResultUrls'
 import { headlineParts } from '../campaigns'
@@ -50,6 +51,7 @@ export function incidentTimelines(result: TiSearchResponse) {
 
 export default function IncidentReports({ result }: { result: TiSearchResponse }) {
     const reports = incidentTimelines(result)
+    const notes = usePublicationNotes(reports.flatMap(report => report.entries.map(entry => entry.row.url)))
     if (!reports.length) return null
     return <section className='grid gap-2 border-t border-ui-border pt-4'>
         <h2 className='font-semibold'>Incident reports</h2>
@@ -66,6 +68,7 @@ export default function IncidentReports({ result }: { result: TiSearchResponse }
                                 {row.date.slice(0,10)} · {host} ↗
                             </a> : <span className='text-ui-muted'>{row.date.slice(0,10)} · {host}</span>}
                             <span className='line-clamp-2'>{headline}</span>
+                            {!facts && row.url && <PublicationNote url={row.url} note={notes[row.url]} />}
                             {facts && <span className='font-medium'>{facts}</span>}
                         </li>)}
                 </ol>
