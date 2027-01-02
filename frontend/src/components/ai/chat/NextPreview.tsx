@@ -6,10 +6,13 @@ import { getCookie } from 'hanasand/cookies'
 import { nextFiles } from './nextFiles'
 import { createInstance, publish, waitForBuild } from './nextInstance'
 
-export default function NextPreview({ source, id }: { source: string, id: string }) {
+export default function NextPreview({ source, id, openStudio }: {
+    source: string, id: string, openStudio?: (id: string) => void
+}) {
     const files = useMemo(() => nextFiles(source || ''), [source])
     const [machine, setMachine] = useState('')
     const [status, setStatus] = useState('')
+    const [steps, setSteps] = useState<string[]>([])
     const [error, setError] = useState('')
     const [url, setUrl] = useState('')
     const [live, setLive] = useState('')
@@ -28,15 +31,20 @@ export default function NextPreview({ source, id }: { source: string, id: string
         if (lock.current) return
         lock.current = true
         setError('')
+        setSteps([])
+        function report(message: string) {
+            setStatus(message)
+            setSteps(old => old.at(-1) === message ? old : [...old, message])
+        }
         try {
             const user = getCookie('id')
             if (!user) throw Error('Sign in to preview your application.')
-            setStatus(deploy ? 'Publishing…' : 'Preparing your instance…')
+            report(deploy ? 'Publishing…' : 'Preparing your instance…')
             const vm = machine || await createInstance(files, user)
             setMachine(vm)
             localStorage.setItem(key(), vm)
-            await waitForBuild(vm, user, setStatus)
-            setStatus('Connecting the public address…')
+            await waitForBuild(vm, user, report)
+            report('Connecting the public address…')
             if (getCookie('id') !== user) throw Error('Sign in to the original account.')
             const address = await publish(vm, deploy ? slug : vm.replace('preview-', 'demo-'))
             if (deploy) setLive(address)
@@ -51,7 +59,9 @@ export default function NextPreview({ source, id }: { source: string, id: string
     const button = 'rounded-lg bg-ui-text px-4 py-2 font-medium text-ui-canvas disabled:opacity-50'
     return <section className='my-5 grid min-w-0 grid-cols-1 gap-3 border-y border-ui-border py-4 text-sm'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
-            <strong>Next.js · Server preview</strong>
+            <strong>Next.js</strong>
+            {openStudio && <button type='button' disabled={!!status} className={button}
+                onClick={() => openStudio(id)}>Open workspace ↗</button>}
             {machine && <Link className='underline' href={'/vms/' + machine}>Manage instance ↗</Link>}
         </div>
         <details className='text-ui-muted'>
@@ -59,7 +69,7 @@ export default function NextPreview({ source, id }: { source: string, id: string
             {files.map(file => <div key={file.path} className='break-all font-mono text-xs'>{file.path}</div>)}
         </details>
         {!url ? <>
-            <p className='text-ui-muted'>Uses one free personal instance. Anyone with the link can open it.
+            <p className='text-ui-muted'>Uses one of three free personal instances. Anyone with the link can open it.
                 Review the code and remove secrets first. Idle instances sleep.</p>
             <button type='button' disabled={!!status} className={button + ' w-fit'} onClick={() => run(false)}>
                 {machine ? 'Reconnect preview' : 'Start server preview'}
@@ -83,6 +93,12 @@ export default function NextPreview({ source, id }: { source: string, id: string
             <p className='text-xs text-ui-muted'>Publishing adds a public address to this same instance. Both links share its data.</p>
         </>}
         {status && <p role='status'>{status}</p>}
+        {steps.length > 1 && <details className='text-xs text-ui-muted'>
+            <summary className='cursor-pointer'>Build progress</summary>
+            <ol className='mt-2 grid gap-1'>
+                {steps.map((step, i) => <li key={i}>{i + 1}. {step}</li>)}
+            </ol>
+        </details>}
         {error && <div role='alert' className='grid gap-2 justify-items-start'>
             <p>{error}</p>
             <Link className='underline' href='/vms' target='_blank' rel='noopener noreferrer'>Manage personal instances ↗</Link>

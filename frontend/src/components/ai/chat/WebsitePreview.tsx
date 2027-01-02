@@ -14,10 +14,22 @@ export function pageFile(code: string, language?: string) {
         && /<[A-Za-z>]/.test(code)) return lang.startsWith('t') ? 'page.tsx' : 'page.jsx'
 }
 
-async function reactDocument(code: string, signal: AbortSignal) {
-    const response = await fetch('/chat-preview.js', { signal })
+let runtimePromise: Promise<string> | undefined
+async function loadRuntime() {
+    const response = await fetch('/chat-preview.js')
     if (!response.ok) throw new Error('Preview runtime unavailable')
-    const runtime = (await response.text()).replace(/<\/script/gi, '<\\/script')
+    return (await response.text()).replace(/<\/script/gi, '<\\/script')
+}
+
+export function warmPreview() {
+    return runtimePromise ??= loadRuntime().catch(error => {
+        runtimePromise = undefined
+        throw error
+    })
+}
+
+async function reactDocument(code: string) {
+    const runtime = await warmPreview()
     const source = JSON.stringify(code).replaceAll('<', '\\u003c')
     return head + '<style>body{margin:0;font-family:system-ui}*{box-sizing:border-box}</style>' +
         '<div id="app"></div><script id="source" type="application/json">' + source + '</script><script>' + runtime + '</script>'
@@ -27,9 +39,12 @@ export default function WebsitePreview({ code, file }: { code: string, file: str
     const [document, setDocument] = useState('')
     const [failed, setFailed] = useState(false)
     useEffect(() => {
+        setFailed(false)
         const controller = new AbortController()
         if (file === 'index.html') setDocument(head + code)
-        else void reactDocument(code, controller.signal).then(setDocument).catch(() => {
+        else void reactDocument(code).then(result => {
+            if (!controller.signal.aborted) setDocument(result)
+        }).catch(() => {
             if (!controller.signal.aborted) setFailed(true)
         })
         return () => controller.abort()

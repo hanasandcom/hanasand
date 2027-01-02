@@ -30,7 +30,16 @@ export async function createInstance(files: ReturnType<typeof nextFiles>, user: 
 export async function waitForBuild(name: string, user: string, report: (message: string) => void) {
     for (let attempt = 0; attempt < 180; attempt++) {
         if (getCookie('id') !== user) throw Error('Sign in to the original account.')
-        const vm = (await personal<VM[]>('vms/' + encodeURIComponent(user)))?.find(item => item.name === name)
+        let vm: VM | undefined
+        try {
+            const instances = await personal<VM[]>('vms/' + encodeURIComponent(user))
+            vm = instances.find(item => item.name === name)
+        } catch (error) {
+            if (attempt >= 179) throw error
+            report('Connection interrupted. Checking the same instance again…')
+            await new Promise(resolve => setTimeout(resolve, 5000))
+            continue
+        }
         if (!vm && attempt >= 2) throw Error('Instance missing. Check your personal workspace or disconnect this preview.')
         if (vm) {
             if (vm.deleted_at || vm.owner !== user || vm.organization_id || !vm.can_manage)

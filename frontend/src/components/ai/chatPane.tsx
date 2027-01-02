@@ -1,5 +1,6 @@
 'use client'
 
+import { useStudio } from './chat/useStudio'
 import ContextReview from './assistant/contextReview'
 import LiveActivity from './chat/liveActivity'
 import { BrowserApproval } from './chat/browserControls'
@@ -76,7 +77,8 @@ export default function ChatPane({
     ).filter(item => ['screenshot', 'link', 'file', 'diff'].includes(item.kind)) || []
     const groupedArtifacts = useMemo(() => groupArtifacts(latestArtifacts), [latestArtifacts])
 
-    return <Fragment>
+    const studio = useStudio(activeConversation, onComposerChange)
+    return studio.wrap(<Fragment>
         <section className='relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden'>
             {!setup && <ChatHeader
                 activity={isAuthenticated && !readOnly && browser && activeConversation && <LiveActivity
@@ -94,7 +96,8 @@ export default function ChatPane({
             {!readOnly && <ContextReview draft={composer} onEdit={onComposerChange}/>}
             {(!setup || !!activeConversation?.messages.length) && <div className={`relative grid min-h-0 w-full max-w-full flex-1 ${showArtifacts ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}>
                 <div className='relative grid min-h-0 min-w-0'>
-                    <ChatTranscript setup={setup} onRetry={readOnly ? undefined : onRetry} browser={browser} stopAgent={onStop}
+                    <ChatTranscript openStudio={readOnly ? undefined : studio.open}
+                         setup={setup && !studio.visible} onRetry={readOnly ? undefined : onRetry} browser={browser} stopAgent={onStop}
                         agentSend={isAuthenticated && !readOnly ? agentSend : undefined}
                         conversation={activeConversation}
                         scrollRef={scrollRef}
@@ -118,7 +121,7 @@ export default function ChatPane({
                 .map(page => <div key={page.approval?.id} className='mx-auto w-full max-w-4xl px-4'>
                     <BrowserApproval page={page} send={browser.send} />
                 </div>)}
-            <ChatComposer setup={setup}
+            <ChatComposer setup={setup && !studio.visible}
                 value={composer}
                 blockedReason={blockedReason}
                 modelAvailable={modelAvailable}
@@ -147,7 +150,7 @@ export default function ChatPane({
             />
         </section>
         <ArtifactPreviewOverlay artifact={previewArtifact} onClose={() => setPreviewArtifact(null)} />
-    </Fragment>
+    </Fragment>)
 }
 
 function buildSuggestions(repositories: AIImportedRepo[]) {

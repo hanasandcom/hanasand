@@ -24,9 +24,10 @@ import type { InferenceTiming } from '../workbench/inferenceTiming'
 import type { ProjectStartupTiming } from '@/components/vms/consoleStartupTiming'
 
 export function ChatTranscript({
-    setup, browser, agentSend, stopAgent, onRetry, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
+    openStudio, setup, browser, agentSend, stopAgent, onRetry, conversation, scrollRef, isThinking, suggestions, onSelectSuggestion,
     onEditPrompt, onDeletePrompt, onMovePrompt, onPreview, onProjectStartupTiming,
 }: {
+    openStudio?: (id: string) => void
     onRetry?: (prompt: string) => void
     stopAgent?: () => void
     agentSend?: import('./agentFollowup').AgentSend
@@ -103,7 +104,7 @@ export function ChatTranscript({
                                     {!rows.labels.length && timer}
                                 </div>
                                 {message.role === 'assistant' && !message.pending && !message.error &&
-                                    <NextPreview source={message.content} id={message.id} />}
+                                    <NextPreview openStudio={openStudio} source={message.content} id={message.id} />}
                                 {browser && <BrowserPages pending={!!message.pending} browser={browser} conversationId={conversation.id} messageId={message.id} />}
                                 <ChatActivityResults rows={rows} timer={timer} activities={message.metadata?.toolActivities} pending={message.pending}
                                     onSelectSuggestion={onSelectSuggestion}>
